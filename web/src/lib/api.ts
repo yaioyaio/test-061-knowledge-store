@@ -117,3 +117,97 @@ export const search = {
       `/search?q=${encodeURIComponent(q)}&limit=${limit}`,
     ),
 };
+
+// ── 알림 (API 명세 §4.9) ────────────────────────────────────────────
+
+/** 알림 항목 (GET /notifications 응답의 items[]). */
+export interface NotificationItem {
+  id: string;
+  level: string;
+  title: string;
+  body?: string;
+  targetScreen?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+/** 알림 목록 응답. */
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  count: number;
+}
+
+export const notifications = {
+  /** 알림 목록. */
+  list: (limit = 50) =>
+    request<NotificationListResponse>(`/notifications?limit=${limit}`),
+
+  /** 미읽음 수 (내비 배지용). */
+  unreadCount: () =>
+    request<{ count: number }>('/notifications/unread-count'),
+
+  /** 읽음 처리. */
+  markRead: (id: string) =>
+    request<void>(`/notifications/${id}/read`, { method: 'POST' }),
+
+  /** 전체 읽음. */
+  markAllRead: () =>
+    request<void>('/notifications/read-all', { method: 'POST' }),
+};
+
+// ── 백업 (API 명세 §4.10) ───────────────────────────────────────────
+
+/** 백업 항목 (GET /backups 응답). */
+export interface BackupItem {
+  id: string;
+  kind: string;
+  includesGraph: boolean;
+  path: string;
+  state: string;
+  createdAt: string;
+}
+
+export const backups = {
+  /** 백업 목록. */
+  list: () =>
+    request<{ items: BackupItem[]; count: number }>('/backups'),
+
+  /** 백업 생성 (202 + 항목 반환). */
+  create: (includesGraph = false) =>
+    request<BackupItem>('/backups', {
+      method: 'POST',
+      body: JSON.stringify({ includesGraph }),
+    }),
+
+  /** 복원. */
+  restore: (id: string) =>
+    request<void>(`/backups/${id}/restore`, { method: 'POST' }),
+
+  /** 삭제. */
+  remove: (id: string) =>
+    request<void>(`/backups/${id}`, { method: 'DELETE' }),
+};
+
+// ── 설정 (API 명세 §4.10) ──────────────────────────────────────────
+
+/** 설정 응답 (계층 구조). */
+export interface Settings {
+  integrationMode: string;
+  llmBackend: { provider: string; endpoint: string };
+  notifications: { retentionDays: number };
+  search: { excludeAmbiguous: boolean };
+  session: { timeoutMinutes: number };
+  'ingest.excludedPatterns': string[];
+}
+
+export const settings = {
+  /** 전체 설정 조회. */
+  get: () => request<Settings>('/settings'),
+
+  /** 설정 변경 — 허용 키만. */
+  update: (patch: Partial<Settings>) =>
+    request<{ updated: number }>('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+};
