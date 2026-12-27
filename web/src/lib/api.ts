@@ -469,7 +469,8 @@ export interface ReviewItem {
   bucketId: string;
   targetGid: string;
   targetKind: string;
-  confidenceAtSubmit: number;
+  // 서버는 제출 시점 신뢰도 스냅샷이 없으면 null을 보낸다 (스키마상 NULL 가능).
+  confidenceAtSubmit: number | null;
   promotedTag: string;
   createdAt: string;
 }
