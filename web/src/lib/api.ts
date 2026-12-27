@@ -155,6 +155,71 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 인제스트 (API 명세 §4.5) ────────────────────────────────────────
+
+/** 인제스트 잡 항목. */
+export interface IngestJob {
+  id: string;
+  bucketId: string;
+  kind: string;
+  state: string;
+  sourceRef?: string;
+  errorDetail?: string;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export const ingest = {
+  /** 버킷별 인제스트 상태 목록 (화면 05). */
+  bucketStatus: (bucketId: string, limit = 50) =>
+    request<{ items: IngestJob[]; count: number }>(
+      `/buckets/${bucketId}/ingest/status?limit=${limit}`,
+    ),
+
+  /** 잡 상태 조회. */
+  getJob: (jobId: string) => request<IngestJob>(`/ingest/jobs/${jobId}`),
+
+  /** 잡 취소 (queued만 가능). */
+  cancelJob: (jobId: string) =>
+    request<void>(`/ingest/jobs/${jobId}`, { method: 'DELETE' }),
+};
+
+// ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
+
+/** 스토어 상태 항목 (GET /stores 응답의 items[]). */
+export interface StoreItem {
+  bucketId: string;
+  storePath: string;
+  state: string;
+  pid?: number;
+  startedAt?: string;
+  lastSeenAt?: string;
+  errorDetail?: string;
+}
+
+export const stores = {
+  /** 스토어 목록 + 프로세스 상태. */
+  list: () =>
+    request<{ items: StoreItem[]; count: number }>('/stores'),
+
+  /** 스토어 상세. */
+  get: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}`),
+
+  /** 기동. */
+  start: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}/start`, { method: 'POST' }),
+
+  /** 중지. */
+  stop: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}/stop`, { method: 'POST' }),
+
+  /** 재시작. */
+  restart: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}/restart`, { method: 'POST' }),
+};
+
 // ── 버킷 (API 명세 §4.2) ────────────────────────────────────────────
 
 /** 버킷 항목 (GET /buckets 응답의 items[]). */
