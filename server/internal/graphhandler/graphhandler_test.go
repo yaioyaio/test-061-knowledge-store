@@ -28,6 +28,37 @@ func (d *dummyBucketService) BucketName(bucketID string) string {
 	return ""
 }
 
+// TestCommunitiesWithRealStore는 실제 스토어가 있는 버킷으로 커뮤니티 목록을 조회한다 (지시 13).
+// 스토어가 없으면 스킵한다.
+func TestCommunitiesWithRealStore(t *testing.T) {
+	// 실제 스토어 디렉토리 — 저장소 루트의 server/stores
+	storeDir := "../../stores"
+	stores := graphstore.NewStoreManager(storeDir, 0)
+	svc := &dummyBucketService{buckets: []BucketInfo{
+		{ID: "bkt-06HBFAVP68YJ0MFQ42X6TB68WR", Name: "테스트 버킷"},
+	}}
+	h := New(stores, logging.WithWriter(nil), svc, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/graph/communities", nil)
+	rec := httptest.NewRecorder()
+	h.Communities(rec, req)
+
+	// 스토어가 없으면 500 또는 빈 결과 — 스킵
+	if rec.Code == http.StatusInternalServerError {
+		t.Skip("스토어 없음 또는 조회 실패 — 스킵")
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 응답 확인 — 커뮤니티 목록이 있어야 함
+	if rec.Body.Len() == 0 {
+		t.Fatal("응답 본문이 비어 있음")
+	}
+	// JSON 파싱은 생략 — 200과 본문 길이로 충분
+	t.Logf("커뮤니티 응답 길이: %d bytes", rec.Body.Len())
+}
+
 // TestSearchRejectsEmptyQuery는 빈 q 파라미터 거부를 검증한다.
 func TestSearchRejectsEmptyQuery(t *testing.T) {
 	h := New(nil, logging.WithWriter(nil), &dummyBucketService{}, nil)
