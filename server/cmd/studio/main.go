@@ -37,6 +37,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/wikihandler"
 )
 
 // 버전은 빌드 시 ldflags로 삽입한다.
@@ -98,6 +99,14 @@ func main() {
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/graph/neighbors", graph.GetNeighbors)
 		api.Get("/graph/explore", graph.Explore)
+
+		// 위키 라우트 (API 명세 §4.4) — 페이지 목록·본문 조회
+		wiki := wikihandler.New(pool, log)
+
+		api.Route("/wiki", func(wk chi.Router) {
+			wk.Get("/pages", wiki.ListPages)
+			wk.Get("/pages/{slug}", wiki.GetPage)
+		})
 
 		// 스토어 관리 라우트 (API 명세 §4.8) — 착수 6단계
 		storeSvc := storesvc.New(pool, "stores", "relate")

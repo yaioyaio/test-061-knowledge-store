@@ -185,6 +185,37 @@ export const graph = {
     ),
 };
 
+// ── 위키 (API 명세 §4.4) ────────────────────────────────────────────
+
+/** 위키 페이지 목록 항목 (GET /wiki/pages 응답의 items[]). */
+export interface WikiPageListItem {
+  id: string;
+  slug: string;
+  title: string;
+  bucketId: string;
+  updatedAt: string;
+}
+
+/** 위키 페이지 본문 (GET /wiki/pages/{slug} 응답). */
+export interface WikiPageDetail {
+  id: string;
+  slug: string;
+  title: string;
+  bucketId: string;
+  bodyMarkdown: string;
+  updatedAt: string;
+}
+
+export const wiki = {
+  /** 위키 페이지 목록 (R-VIS-3). */
+  listPages: () =>
+    request<{ items: WikiPageListItem[]; count: number }>('/wiki/pages'),
+
+  /** 위키 페이지 본문 조회. */
+  getPage: (slug: string) =>
+    request<WikiPageDetail>(`/wiki/pages/${encodeURIComponent(slug)}`),
+};
+
 // ── 태그 (API 명세 §4.9) ────────────────────────────────────────────
 
 /** 태그 항목 (GET /tags 응답의 items[]). */
