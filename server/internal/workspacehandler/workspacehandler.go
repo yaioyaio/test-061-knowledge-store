@@ -1,0 +1,197 @@
+// Package workspacehandler는 워크스페이스 엔드포인트를 구현한다.
+// 규격: API 명세 §4.1 — 워크스페이스 조회·통합 모드·통계.
+// 통합 모드는 논리적 기본 (R-INT-2), 물리적은 확인 토큰 필요.
+package workspacehandler
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"sync"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+)
+
+// Handler는 워크스페이스 요청을 처리한다.
+type Handler struct {
+	pool *pgxpool.Pool
+	log  *logging.Logger
+	// ConfirmTokens는 물리적 통합 확인 토큰 발급소 — 서버 메모리 유지.
+	mu      sync.Mutex
+	tokens  map[string]string
+}
+
+// New는 워크스페이스 핸들러를 생성한다.
+func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
+	return &Handler{
+		pool:   pool,
+		log:    log,
+		tokens: map[string]string{},
+	}
+}
+
+type workspaceResponse struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	IntegrationMode string `json:"integrationMode"`
+}
+
+// Get은 워크스페이스를 반환한다 (GET /workspace — 현재 1개).
+func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
+	var id, name, mode string
+	err := h.pool.QueryRow(r.Context(),
+		`SELECT id, name, integration_mode::text FROM workspace ORDER BY created_at ASC LIMIT 1`).
+		Scan(&id, &name, &mode)
+	if err != nil {
+		h.log.Error("워크스페이스 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(workspaceResponse{
+		ID:             id,
+		Name:           name,
+		IntegrationMode: mode,
+	})
+}
+
+// GetIntegrationMode는 통합 모드를 반환한다 (GET /workspace/integration-mode — R-INT-1).
+func (h *Handler) GetIntegrationMode(w http.ResponseWriter, r *http.Request) {
+	var mode string
+	err := h.pool.QueryRow(r.Context(),
+		"SELECT integration_mode::text FROM workspace ORDER BY created_at ASC LIMIT 1").
+		Scan(&mode)
+	if err != nil {
+		h.log.Error("통합 모드 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]string{"mode": mode})
+}
+
+type updateModeRequest struct {
+	Mode           string   `json:"mode"`
+	TargetBuckets  []string `json:"targetBuckets"`
+	ConfirmToken   string   `json:"confirmToken"`
+}
+
+// UpdateIntegrationMode는 통합 모드를 변경한다
+// (PUT /workspace/integration-mode — R-INT-1/2).
+// 물리적 통합은 확인 토큰 필수, 없으면 422. 전환은 비동기 202.
+func (h *Handler) UpdateIntegrationMode(w http.ResponseWriter, r *http.Request) {
+	var req updateModeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	if req.Mode != "logical" && req.Mode != "physical" {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	// 물리적 통합은 확인 토큰 필수 (R-INT-2)
+	if req.Mode == "physical" && req.ConfirmToken == "" {
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		p.Detail = "물리적 통합은 확인 토큰이 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 전환 잡 생성 (비동기 — 202). 스키마: migration 테이블
+	// (id, direction, state, source_bucket_ids, requested_at)
+	jobID, err := newMigrationID()
+	if err != nil {
+		h.log.Error("마이그레이션 ID 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	direction := "logical_to_physical"
+	if req.Mode == "logical" {
+		direction = "physical_to_logical"
+	}
+
+	_, err = h.pool.Exec(r.Context(),
+		`INSERT INTO migration (id, direction, state, source_bucket_ids, requested_at)
+		 VALUES ($1, $2::migration_direction, 'pending', $3, now())`,
+		jobID, direction, req.TargetBuckets)
+	if err != nil {
+		h.log.Error("마이그레이션 잡 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"jobId": jobID,
+		"status": "queued",
+		"mode":   req.Mode,
+	})
+}
+
+// Stats는 워크스페이스 통계를 반환한다 (GET /workspace/stats).
+// 버킷 수·스토어 상태 기반 — 그래프 노드 수는 스토어 연동 후속.
+func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
+	var bucketCount, activeBucketCount, runningStoreCount, totalStoreCount int
+
+	if err := h.pool.QueryRow(r.Context(),
+		"SELECT count(*), count(*) FILTER (WHERE state = 'active') FROM bucket").
+		Scan(&bucketCount, &activeBucketCount); err != nil {
+		h.log.Error("버킷 수 조회 실패 (통계)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	if err := h.pool.QueryRow(r.Context(),
+		"SELECT count(*), count(*) FILTER (WHERE state = 'running') FROM bucket_store").
+		Scan(&totalStoreCount, &runningStoreCount); err != nil {
+		h.log.Error("스토어 수 조회 실패 (통계)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"buckets": map[string]any{
+			"total":          bucketCount,
+			"active":         activeBucketCount,
+		},
+		"stores": map[string]any{
+			"total":   totalStoreCount,
+			"running": runningStoreCount,
+		},
+		"meta": map[string]any{
+			"note": "그래프 노드 수는 스토어 연동 후속",
+		},
+	})
+}
+
+// newMigrationID는 마이그레이션 ID를 생성한다 — 스키마 제약: mig- + 크록포드 26자.
+func newMigrationID() (string, error) {
+	const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	buf := make([]byte, 26)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	out := make([]byte, 26)
+	for i, b := range buf {
+		out[i] = crockford[int(b)%32]
+	}
+	return "mig-" + string(out), nil
+}
+
+// IssueConfirmToken은 물리적 통합 확인 토큰을 발급한다 (화면 연동용).
+func (h *Handler) IssueConfirmToken() string {
+	buf := make([]byte, 16)
+	_, _ = rand.Read(buf)
+	token := hex.EncodeToString(buf)
+	h.mu.Lock()
+	h.tokens[token] = "physical"
+	h.mu.Unlock()
+	return token
+}
