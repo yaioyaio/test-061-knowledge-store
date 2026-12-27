@@ -26,6 +26,8 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reviewhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
@@ -116,6 +118,17 @@ func main() {
 			n.Post("/read-all", ntf.MarkAllRead)
 			n.Post("/rebuild", ntf.Rebuild)
 			n.Delete("/purge", ntf.Purge)
+		})
+
+		// 검수 큐 라우트 (API 명세 §4.6)
+		reviewStore := reviewstore.New(pool)
+		review := reviewhandler.New(reviewStore, log)
+
+		api.Route("/review", func(rv chi.Router) {
+			rv.Get("/queue", review.List)
+			rv.Get("/queue/stats", review.Stats)
+			rv.Post("/items/{gid}/approve", review.Approve)
+			rv.Post("/items/{gid}/reject", review.Reject)
 		})
 
 		// 설정 라우트 (API 명세 §4.10)

@@ -155,6 +155,48 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 검수 큐 (API 명세 §4.6) ─────────────────────────────────────────
+
+/** 검수 큐 항목 (GET /review/queue 응답의 items[]). */
+export interface ReviewItem {
+  id: string;
+  bucketId: string;
+  targetGid: string;
+  targetKind: string;
+  confidenceAtSubmit: number;
+  promotedTag: string;
+  createdAt: string;
+}
+
+/** 큐 통계 (GET /review/queue/stats). */
+export interface ReviewStats {
+  pending: number;
+  threshold: number;
+  overThreshold: boolean;
+}
+
+export const review = {
+  /** 검수 대상 목록. */
+  list: (bucketId?: string, limit = 50) =>
+    request<{ items: ReviewItem[]; count: number }>(
+      `/review/queue?limit=${limit}${bucketId ? `&bucketId=${bucketId}` : ''}`,
+    ),
+
+  /** 큐 통계 (임계 초과 여부 포함). */
+  stats: () => request<ReviewStats>('/review/queue/stats'),
+
+  /** 승인 — 신뢰도 승격. */
+  approve: (gid: string) =>
+    request<{ gid: string; confidenceTag: string; confidence: number }>(
+      `/review/items/${gid}/approve`,
+      { method: 'POST' },
+    ),
+
+  /** 거부 — 큐 제외, 원본 보존. */
+  reject: (gid: string) =>
+    request<void>(`/review/items/${gid}/reject`, { method: 'POST' }),
+};
+
 // ── 백업 (API 명세 §4.10) ───────────────────────────────────────────
 
 /** 백업 항목 (GET /backups 응답). */
