@@ -218,6 +218,61 @@ export const report = {
   get: () => request<ReportResponse>('/graph/report'),
 };
 
+// ── 노트 (API 명세 §4.11) ───────────────────────────────────────────
+
+/** 노트 목록 항목 (GET /notes 응답의 items[]). */
+export interface NoteListItem {
+  id: string;
+  bucketId: string;
+  title: string;
+  path: string;
+  sizeBytes: number;
+  updatedAt: string;
+}
+
+/** 노트 본문 (GET /notes/{noteId} 응답). */
+export interface NoteDetail {
+  id: string;
+  bucketId: string;
+  title: string;
+  path: string;
+  sizeBytes: number;
+  body: string;
+  updatedAt: string;
+}
+
+export const notes = {
+  /** 노트 목록 (버킷 필터·검색). */
+  list: (q?: string, bucketId?: string) =>
+    request<{ items: NoteListItem[]; count: number }>(
+      `/notes?${new URLSearchParams({ ...(q ? { q } : {}), ...(bucketId ? { bucketId } : {}) })}`,
+    ),
+
+  /** 노트 본문 조회. */
+  get: (id: string) => request<NoteDetail>(`/notes/${encodeURIComponent(id)}`),
+
+  /** 노트 저장 (마크다운 원본). */
+  save: (id: string, body: string) =>
+    request<{ id: string; saved: boolean }>(`/notes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ body }),
+    }),
+
+  /** 새 노트 생성. */
+  create: (bucketId: string, title: string, body = '') =>
+    request<NoteListItem>('/notes', {
+      method: 'POST',
+      body: JSON.stringify({ bucketId, title, body }),
+    }),
+
+  /** 재색인 (인제스트 잡 생성 — 202). */
+  reindex: (id: string) =>
+    request<{ jobId: string; status: string }>(
+      `/notes/${encodeURIComponent(id)}/reindex`,
+      { method: 'POST' },
+    ),
+};
+
 // ── 위키 (API 명세 §4.4) ────────────────────────────────────────────
 
 /** 위키 페이지 목록 항목 (GET /wiki/pages 응답의 items[]). */
