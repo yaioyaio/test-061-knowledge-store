@@ -30,6 +30,7 @@ const (
 	CodeSessionExpired            = "session-expired"
 	CodeSingleUserLocked          = "single-user-locked"
 	CodeBucketNotFound            = "bucket-not-found"
+	CodeBucketArchived            = "bucket-archived"
 	CodeNodeNotFound              = "node-not-found"
 	CodeStoreBusy                 = "store-busy"
 	CodeBucketNotEmpty            = "bucket-not-empty"
