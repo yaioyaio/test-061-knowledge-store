@@ -26,6 +26,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -115,6 +116,16 @@ func main() {
 			n.Post("/read-all", ntf.MarkAllRead)
 			n.Post("/rebuild", ntf.Rebuild)
 			n.Delete("/purge", ntf.Purge)
+		})
+
+		// 설정 라우트 (API 명세 §4.10)
+		setting := settinghandler.New(pool, log)
+
+		api.Route("/settings", func(s chi.Router) {
+			s.Get("/", setting.Get)
+			s.Put("/", setting.Update)
+			s.Get("/llm-backend", setting.LlmBackendStatus)
+			s.Post("/llm-backend/test", setting.LlmBackendTest)
 		})
 
 		// 백업 라우트 (API 명세 §4.10) — 후속
