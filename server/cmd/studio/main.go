@@ -162,7 +162,7 @@ func main() {
 		})
 
 		// 버킷 관리 라우트 (API 명세 §4.2)
-		bucketHandler := buckethandler.New(pool, log)
+		bucketHandler := buckethandler.New(pool, log, graphStores)
 		ingestHandler := ingesthandler.New(pool, log)
 
 		api.Route("/buckets", func(bk chi.Router) {

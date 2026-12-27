@@ -96,7 +96,7 @@ var allowedViews = map[string]string{
 	"neighbors":    `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
 	"backlinks":    `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
 	"links":        `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
-	"graph_stats":  `MATCH (n) WITH count(n) AS nodeCount MATCH ()-[r]->() WITH nodeCount, count(r) AS relCount RETURN nodeCount, relCount`,
+	"graph_stats":  `MATCH (n) RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
 	"all_nodes": `MATCH (n) WHERE ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
 }
@@ -177,19 +177,66 @@ func (m *StoreManager) Query(ctx context.Context, bucketID, viewName string, par
 }
 
 // GetStats는 스토어 통계를 반환한다.
+// graphStatsRow는 통계 쿼리의 집계 행이다.
+type graphStatsRow struct {
+	NodeCount int64 `json:"nodeCount"`
+	RelCount  int64 `json:"relCount"`
+}
+
+// GetStats는 스토어 통계를 반환한다.
+// 노드 수와 엣지 수는 별개 집계 쿼리로 조회한다 (이중 MATCH 패턴 미지원 대응).
 func (m *StoreManager) GetStats(ctx context.Context, bucketID string) (*Stats, error) {
-	results, err := m.Query(ctx, bucketID, "graph_stats", map[string]any{})
+	stats := &Stats{}
+
+	nodeResults, err := m.queryRaw(ctx, bucketID, `MATCH (n) RETURN count(n) AS nodeCount`)
 	if err != nil {
 		return nil, err
 	}
-	stats := &Stats{}
-	if len(results) > 0 {
-		// graph_stats는 nodeCount/relCount를 별도 필드로 반환
-		// JSON 파싱에서 누락되므로 재조회 방식 사용
-		stats.NodeCount = 0
-		stats.RelCount = 0
+	if len(nodeResults) > 0 {
+		stats.NodeCount = nodeResults[0].NodeCount
 	}
+
+	relResults, err := m.queryRaw(ctx, bucketID, `MATCH ()-[r]->() RETURN count(r) AS relCount`)
+	if err != nil {
+		return nil, err
+	}
+	if len(relResults) > 0 {
+		stats.RelCount = relResults[0].RelCount
+	}
+
 	return stats, nil
+}
+
+// queryRaw는 내부 전용 원시 쿼리를 실행한다 — 외부 노출 없음 (화이트리스트 원칙 T-1).
+// 호출자는 이 파일 내의 고정 쿼리만 사용할 수 있다.
+func (m *StoreManager) queryRaw(ctx context.Context, bucketID, query string) ([]graphStatsRow, error) {
+	storePath := m.StorePath(bucketID)
+
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		query,
+	}
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("graphstore: 집계 쿼리 실패: %w", err)
+	}
+
+	var envelope struct {
+		Data []graphStatsRow `json:"data"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
+		return nil, fmt.Errorf("graphstore: 집계 결과 파싱 실패: %w", err)
+	}
+	return envelope.Data, nil
 }
 
 // ── 내부 헬퍼 ─────────────────────────────────────────────────────────────
