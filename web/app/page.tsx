@@ -65,6 +65,9 @@ export default function OverviewPage() {
           <Link href="/stores">
             <Button label="스토어" />
           </Link>
+          <Link href="/ingest">
+            <Button label="인제스트" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>

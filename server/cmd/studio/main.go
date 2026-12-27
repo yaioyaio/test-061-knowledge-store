@@ -21,6 +21,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backuphandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/buckethandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
@@ -110,6 +111,7 @@ func main() {
 
 		// 버킷 관리 라우트 (API 명세 §4.2)
 		bucketHandler := buckethandler.New(pool, log)
+		ingestHandler := ingesthandler.New(pool, log)
 
 		api.Route("/buckets", func(bk chi.Router) {
 			bk.Get("/", bucketHandler.List)
@@ -118,6 +120,14 @@ func main() {
 			bk.Delete("/{bucketId}", bucketHandler.Archive)
 			bk.Post("/{bucketId}/restore", bucketHandler.Restore)
 			bk.Delete("/{bucketId}/purge", bucketHandler.Purge)
+			// 버킷별 인제스트 상태 (화면 05)
+			bk.Get("/{bucketId}/ingest/status", ingestHandler.BucketStatus)
+		})
+
+		// 인제스트 라우트 (API 명세 §4.5) — 상태 조회/취소만 (실행은 워커)
+		api.Route("/ingest", func(ig chi.Router) {
+			ig.Get("/jobs/{jobId}", ingestHandler.GetJob)
+			ig.Delete("/jobs/{jobId}", ingestHandler.CancelJob)
 		})
 
 		// 알림 라우트 (API 명세 §4.9) — 후속
