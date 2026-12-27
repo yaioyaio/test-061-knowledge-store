@@ -201,7 +201,7 @@ func main() {
 			ig.Post("/repositories", ingestHandler.DisconnectRepo)
 		})
 
-		// 알림 라우트 (API 명세 §4.9) — 후속
+		// 알림 라우트 (API 명세 §4.9)
 		ntfStore := ntfstore.New(pool)
 		ntf := ntfhandler.New(ntfStore, log)
 
@@ -260,7 +260,7 @@ func main() {
 			s.Post("/llm-backend/test", setting.LlmBackendTest)
 		})
 
-		// 백업 라우트 (API 명세 §4.10) — 후속
+		// 백업 라우트 (API 명세 §4.10)
 		backupStore := backupstore.New(pool)
 		backup := backuphandler.New(backupStore, log)
 
