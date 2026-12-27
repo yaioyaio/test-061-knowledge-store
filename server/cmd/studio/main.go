@@ -132,7 +132,7 @@ func main() {
 		api.Get("/graph/explore", graph.Explore)
 
 		// 리포트 라우트 (API 명세 §4.4) — 그래프 리포트 데이터
-		report := reporthandler.New(pool, log)
+		report := reporthandler.New(pool, log, graphStores)
 
 		api.Get("/graph/report", report.Report)
 		// 코드 심볼 라우트 (API 명세 §4.4 — R-VIS-4)
