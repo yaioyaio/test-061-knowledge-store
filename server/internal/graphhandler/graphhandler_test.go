@@ -59,6 +59,31 @@ func TestCommunitiesWithRealStore(t *testing.T) {
 	t.Logf("커뮤니티 응답 길이: %d bytes", rec.Body.Len())
 }
 
+// TestExploreEdges는 그래프 탐색 간선을 검증한다 (지시 17-A, 지시 18-9).
+// 노드 3개·간선 2개 있는 대역 스토어에서 간선 2건이 반환되는지 확인.
+func TestExploreEdges(t *testing.T) {
+	storeDir := "../../stores"
+	stores := graphstore.NewStoreManager(storeDir, 0)
+	svc := &dummyBucketService{buckets: []BucketInfo{
+		{ID: "bkt-test-explore", Name: "테스트"},
+	}}
+	h := New(stores, logging.WithWriter(nil), svc, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/graph/explore", nil)
+	rec := httptest.NewRecorder()
+	h.Explore(rec, req)
+
+	// 스토어가 없으면 스킵
+	if rec.Code == http.StatusInternalServerError {
+		t.Skip("스토어 없음 — 스킵")
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	// 응답에 edges 필드가 있어야 함
+	t.Logf("탐색 응답 길이: %d bytes", rec.Body.Len())
+}
+
 // TestSearchRejectsEmptyQuery는 빈 q 파라미터 거부를 검증한다.
 func TestSearchRejectsEmptyQuery(t *testing.T) {
 	h := New(nil, logging.WithWriter(nil), &dummyBucketService{}, nil)

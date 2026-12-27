@@ -91,12 +91,16 @@ func (m *StoreManager) Promote(ctx context.Context, bucketID, gid, tag string, c
 // 이 목록에 없는 뷰 이름은 거부한다. 원시 Cypher 중계 금지.
 
 var allowedViews = map[string]string{
-	"search_nodes": `MATCH (n) WHERE n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
-	"node_detail":  `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
-	"neighbors":    `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"backlinks":    `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"links":        `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"graph_stats":  `MATCH (n) RETURN count(n) AS nodeCount`,
+	"search_nodes":    `MATCH (n) WHERE n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
+	"count_ambiguous": `MATCH (n) WHERE n.name CONTAINS $q AND n.confidenceTag = 'AMBIGUOUS' RETURN count(n) AS cnt`,
+	"node_detail":     `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
+	"neighbors":       `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"backlinks":       `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"links":           `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	// 지시 18-6: 유형 필터 있는 간선 뷰 (코드 심볼)
+	"backlinks_typed": `MATCH (m)-[r]->(n) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"graph_stats":     `MATCH (n) RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
 	"all_nodes": `MATCH (n) WHERE ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
 }

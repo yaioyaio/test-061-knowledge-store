@@ -14,6 +14,9 @@ import (
 // ErrNotFound는 큐에 해당 항목이 없을 때 반환한다.
 var ErrNotFound = errors.New("reviewstore: 검수 항목 없음")
 
+// ErrAlreadyDecided는 이미 판정된 항목일 때 반환한다 (지시 18-2).
+var ErrAlreadyDecided = errors.New("reviewstore: 이미 판정됨")
+
 // ErrInvalidTag는 유효하지 않은 승격 태그일 때 반환한다.
 var ErrInvalidTag = errors.New("reviewstore: 유효하지 않은 승격 태그")
 
@@ -117,14 +120,21 @@ func (s *Store) Approve(ctx context.Context, gid string) (string, float64, error
 
 	// 승인: 큐 항목 결정 + 노드 신뢰도 승격은 스토어 계층에서 수행
 	// (여기서는 메타데이터만 — 그래프 승격은 후속, 노드가 Relate에 있음)
+	// 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지
 	tag, err := tx.Exec(ctx,
-		"UPDATE review_item SET state = 'approved', decided_at = now() WHERE target_gid = $1",
+		"UPDATE review_item SET state = 'approved', decided_at = now() WHERE target_gid = $1 AND state = 'pending'",
 		gid)
 	if err != nil {
 		return "", 0, err
 	}
 	if tag.RowsAffected() == 0 {
-		return "", 0, ErrNotFound
+		// 대기 중이 아님 — 이미 판정됨
+		var currentState string
+		err := tx.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&currentState)
+		if err != nil {
+			return "", 0, ErrNotFound
+		}
+		return "", 0, ErrAlreadyDecided
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -134,15 +144,22 @@ func (s *Store) Approve(ctx context.Context, gid string) (string, float64, error
 }
 
 // Reject는 검수 항목을 거부한다 — 큐에서만 제외, 원본 보존 (F6).
+// 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지
 func (s *Store) Reject(ctx context.Context, gid string) error {
 	tag, err := s.pool.Exec(ctx,
-		"UPDATE review_item SET state = 'rejected', decided_at = now() WHERE target_gid = $1",
+		"UPDATE review_item SET state = 'rejected', decided_at = now() WHERE target_gid = $1 AND state = 'pending'",
 		gid)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+		// 대기 중이 아님 — 이미 판정됨
+		var currentState string
+		err := s.pool.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&currentState)
+		if err != nil {
+			return ErrNotFound
+		}
+		return ErrAlreadyDecided
 	}
 	return nil
 }

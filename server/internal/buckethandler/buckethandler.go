@@ -234,10 +234,15 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 18-4: 실제 아카이브 시각 반환
+	var archivedAt string
+	_ = h.pool.QueryRow(r.Context(),
+		"SELECT archived_at FROM bucket WHERE id = $1", bucketID).Scan(&archivedAt)
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"id":         bucketID,
 		"status":     "archived",
-		"archivedAt": "now",
+		"archivedAt": archivedAt,
 	})
 }
 
