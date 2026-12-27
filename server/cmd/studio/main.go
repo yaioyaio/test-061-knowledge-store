@@ -27,6 +27,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/migrationhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/notehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
@@ -97,6 +98,16 @@ func main() {
 			wsp.Get("/integration-mode", ws.GetIntegrationMode)
 			wsp.Put("/integration-mode", ws.UpdateIntegrationMode)
 			wsp.Get("/stats", ws.Stats)
+		})
+
+		// 마이그레이션 라우트 (API 명세 §4.7)
+		mig := migrationhandler.New(pool, log)
+
+		api.Route("/migration", func(mg chi.Router) {
+			mg.Post("/physical", mig.Physical)
+			mg.Post("/restore-logical", mig.RestoreLogical)
+			mg.Get("/snapshots", mig.Snapshots)
+			mg.Get("/{migrationId}", mig.Get)
 		})
 
 		// OpenAPI 문서 (인증 세션 필요 — §6.2)
