@@ -103,7 +103,13 @@ export default function ReviewQueuePage() {
               <Text weight="medium">{item.targetGid}</Text>
               <Stack direction="horizontal" gap={2}>
                 <Badge label={item.targetKind} />
-                <Badge label={`신뢰도 ${item.confidenceAtSubmit.toFixed(2)}`} />
+                <Badge
+                  label={
+                    item.confidenceAtSubmit != null
+                      ? `신뢰도 ${item.confidenceAtSubmit.toFixed(2)}`
+                      : '신뢰도 없음'
+                  }
+                />
                 <Badge label={`승격 대상: ${item.promotedTag}`} />
               </Stack>
               <Text color="secondary" size="xsm">
