@@ -155,6 +155,51 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 버킷 (API 명세 §4.2) ────────────────────────────────────────────
+
+/** 버킷 항목 (GET /buckets 응답의 items[]). */
+export interface BucketItem {
+  id: string;
+  name: string;
+  ingestMode: string;
+  sortOrder: number;
+  integrationException: boolean;
+  state: string;
+  createdAt: string;
+}
+
+export const buckets = {
+  /** 버킷 목록 (활성, 순서 포함). */
+  list: () =>
+    request<{ items: BucketItem[]; count: number }>('/buckets'),
+
+  /** 버킷 생성. */
+  create: (name: string, ingestMode = 'manual') =>
+    request<BucketItem>('/buckets', {
+      method: 'POST',
+      body: JSON.stringify({ name, ingestMode }),
+    }),
+
+  /** 이름·순서 수정. */
+  update: (id: string, patch: { name?: string; sortOrder?: number }) =>
+    request<BucketItem>(`/buckets/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  /** 아카이브 (즉시 삭제 아님). */
+  archive: (id: string) =>
+    request<{ id: string; status: string }>(`/buckets/${id}`, {
+      method: 'DELETE',
+    }),
+
+  /** 아카이브에서 복원. */
+  restore: (id: string) =>
+    request<{ id: string; status: string }>(`/buckets/${id}/restore`, {
+      method: 'POST',
+    }),
+};
+
 // ── 검수 큐 (API 명세 §4.6) ─────────────────────────────────────────
 
 /** 검수 큐 항목 (GET /review/queue 응답의 items[]). */

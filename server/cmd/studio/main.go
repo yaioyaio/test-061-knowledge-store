@@ -20,6 +20,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/authmw"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backuphandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/buckethandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
@@ -105,6 +106,18 @@ func main() {
 			s.Post("/{bucketId}/start", store.Start)
 			s.Post("/{bucketId}/stop", store.Stop)
 			s.Post("/{bucketId}/restart", store.Restart)
+		})
+
+		// 버킷 관리 라우트 (API 명세 §4.2)
+		bucketHandler := buckethandler.New(pool, log)
+
+		api.Route("/buckets", func(bk chi.Router) {
+			bk.Get("/", bucketHandler.List)
+			bk.Post("/", bucketHandler.Create)
+			bk.Patch("/{bucketId}", bucketHandler.Update)
+			bk.Delete("/{bucketId}", bucketHandler.Archive)
+			bk.Post("/{bucketId}/restore", bucketHandler.Restore)
+			bk.Delete("/{bucketId}/purge", bucketHandler.Purge)
 		})
 
 		// 알림 라우트 (API 명세 §4.9) — 후속
