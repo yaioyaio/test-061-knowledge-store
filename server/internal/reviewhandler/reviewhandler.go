@@ -22,6 +22,12 @@ type Handler struct {
 	// graphStores는 노드 신뢰도 승격용 스토어 매니저다 (F6 — nil이면 메타데이터만).
 	graphStores GraphStore
 	log         *logging.Logger
+	wikiTrigger WikiTrigger // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+}
+
+// WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
+type WikiTrigger interface {
+	Request(bucketID string)
 }
 
 // GraphStore는 검수 승격 시 노드 신뢰도를 갱신하는 인터페이스다.
@@ -31,8 +37,8 @@ type GraphStore interface {
 }
 
 // New는 검수 큐 핸들러를 생성한다. graphStores는 선택 (nil 허용).
-func New(store *reviewstore.Store, log *logging.Logger, graphStores GraphStore) *Handler {
-	return &Handler{store: store, graphStores: graphStores, log: log}
+func New(store *reviewstore.Store, log *logging.Logger, graphStores GraphStore, wikiTrigger WikiTrigger) *Handler {
+	return &Handler{store: store, graphStores: graphStores, log: log, wikiTrigger: wikiTrigger}
 }
 
 type itemResponse struct {
@@ -114,6 +120,10 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 			if err := h.graphStores.Promote(r.Context(), bucketID, gid, tag, conf); err != nil {
 				h.log.Error("노드 신뢰도 승격 실패 (검수 승인)", err)
 				// 승격 실패가 큐 결정을 무효화하지는 않는다 — 재시도 가능 (멱등 SET)
+			}
+			// 위키 자동 재생성 트리거 (지시 12-B) — 검수 승인은 그래프 변경
+			if h.wikiTrigger != nil {
+				h.wikiTrigger.Request(bucketID)
 			}
 		}
 	}
@@ -197,6 +207,10 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 		if bucketID != "" {
 			if err := h.graphStores.Promote(r.Context(), bucketID, gid, tag, req.Confidence); err != nil {
 				h.log.Error("노드 신뢰도 갱신 실패 (검수 편집)", err)
+			}
+			// 위키 자동 재생성 트리거 (지시 12-B) — 검수 편집도 그래프 변경
+			if h.wikiTrigger != nil {
+				h.wikiTrigger.Request(bucketID)
 			}
 		}
 	}

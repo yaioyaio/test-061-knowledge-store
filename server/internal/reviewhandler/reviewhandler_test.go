@@ -38,7 +38,7 @@ func setup(t *testing.T) (*Handler, *pgxpool.Pool) {
 	}
 	t.Cleanup(func() { pool.Close() })
 
-	h := New(reviewstore.New(pool), logging.New(), nil)
+	h := New(reviewstore.New(pool), logging.New(), nil, nil)
 	return h, pool
 }
 
