@@ -27,7 +27,6 @@ export default function BucketDashboardPage() {
   const [selectedBucket, setSelectedBucket] = useState<string>('');
   const [stats, setStats] = useState<BucketStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [statsLoading, setStatsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
@@ -50,15 +49,26 @@ export default function BucketDashboardPage() {
       .finally(() => setLoading(false));
   }, [router]);
 
+  // 선택 버킷이 바뀌면 통계를 다시 불러온다. 응답은 콜백에서만 setState한다
+  // (이펙트 본체 동기 setState 금지 — 렌더 연쇄 방지, react-hooks 규칙).
   useEffect(() => {
     if (!selectedBucket) return;
-    setStatsLoading(true);
+    let cancelled = false;
     buckets
       .stats(selectedBucket)
-      .then(setStats)
-      .catch(() => setError('버킷 통계를 불러오지 못했습니다.'))
-      .finally(() => setStatsLoading(false));
+      .then((res) => {
+        if (!cancelled) setStats(res);
+      })
+      .catch(() => {
+        if (!cancelled) setError('버킷 통계를 불러오지 못했습니다.');
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedBucket]);
+
+  // 로딩은 파생 상태 — 선택 버킷과 통계 버킷이 다르면 불러오는 중 (버킷 전환 시 포함).
+  const statsLoading = selectedBucket !== '' && stats?.bucketId !== selectedBucket;
 
   if (loading) {
     return (
