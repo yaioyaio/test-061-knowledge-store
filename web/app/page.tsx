@@ -62,6 +62,9 @@ export default function OverviewPage() {
           <Link href="/buckets">
             <Button label="버킷 관리" />
           </Link>
+          <Link href="/stores">
+            <Button label="스토어" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>

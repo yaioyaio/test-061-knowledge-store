@@ -155,6 +155,41 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
+
+/** 스토어 상태 항목 (GET /stores 응답의 items[]). */
+export interface StoreItem {
+  bucketId: string;
+  storePath: string;
+  state: string;
+  pid?: number;
+  startedAt?: string;
+  lastSeenAt?: string;
+  errorDetail?: string;
+}
+
+export const stores = {
+  /** 스토어 목록 + 프로세스 상태. */
+  list: () =>
+    request<{ items: StoreItem[]; count: number }>('/stores'),
+
+  /** 스토어 상세. */
+  get: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}`),
+
+  /** 기동. */
+  start: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}/start`, { method: 'POST' }),
+
+  /** 중지. */
+  stop: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}/stop`, { method: 'POST' }),
+
+  /** 재시작. */
+  restart: (bucketId: string) =>
+    request<StoreItem>(`/stores/${bucketId}/restart`, { method: 'POST' }),
+};
+
 // ── 버킷 (API 명세 §4.2) ────────────────────────────────────────────
 
 /** 버킷 항목 (GET /buckets 응답의 items[]). */
