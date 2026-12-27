@@ -43,13 +43,16 @@ func TestNewStoreManagerDefaults(t *testing.T) {
 func TestViewNamesWhitelist(t *testing.T) {
 	names := ViewNames()
 	expected := map[string]bool{
-		"search_nodes": true,
-		"node_detail":  true,
-		"neighbors":    true,
-		"backlinks":    true,
-		"links":        true,
-		"graph_stats":  true,
-		"all_nodes":    true,
+		"search_nodes":    true,
+		"count_ambiguous": true,
+		"node_detail":     true,
+		"neighbors":       true,
+		"backlinks":       true,
+		"links":           true,
+		"backlinks_typed": true,
+		"links_typed":     true,
+		"graph_stats":     true,
+		"all_nodes":       true,
 	}
 
 	if len(names) != len(expected) {

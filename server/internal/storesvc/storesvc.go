@@ -152,7 +152,8 @@ func (s *Service) Stop(ctx context.Context, bucketID string) (*StoreInfo, error)
 	}
 
 	// 중지: 프로세스 종료 시도 — 실패해도 상태는 전이 (고아 프로세스 정리는 후속)
-	if st.PID != nil && processAlive(*st.PID) {
+	// 지시 18-7: 자기 자신을 종료하지 않도록 안전장치
+	if st.PID != nil && *st.PID > 0 && *st.PID != syscall.Getpid() && processAlive(*st.PID) {
 		_ = syscall.Kill(*st.PID, syscall.SIGTERM)
 	}
 

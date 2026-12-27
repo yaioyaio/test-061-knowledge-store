@@ -595,18 +595,26 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var parsed []map[string]any
-	if len(preview) > 0 {
-		_ = json.Unmarshal(preview, &parsed)
+	// 워커는 {"nodes": [...]} 객체로 저장 (지시 18-1)
+	var previewObj struct {
+		Nodes []map[string]any `json:"nodes"`
 	}
-	if parsed == nil {
-		parsed = []map[string]any{}
+	if len(preview) > 0 {
+		if err := json.Unmarshal(preview, &previewObj); err != nil {
+			h.log.Error("미리보기 파싱 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+	}
+	nodes := previewObj.Nodes
+	if nodes == nil {
+		nodes = []map[string]any{}
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"jobId":   jobID,
 		"state":   state,
-		"preview": parsed,
+		"preview": map[string]any{"nodes": nodes},
 		"meta": map[string]any{
 			"note": "추출 결과는 워커가 생성 — 미리보기 검수 후 commit으로 적재 (R-ING-1)",
 		},

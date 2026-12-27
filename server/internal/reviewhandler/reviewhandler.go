@@ -108,6 +108,13 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
 			return
 		}
+		if err == reviewstore.ErrAlreadyDecided {
+			// 지시 18-2: 이미 판정됨 — 409
+			p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+			p.Detail = "이미 판정된 검수 항목입니다."
+			problem.Write(w, p)
+			return
+		}
 		h.log.Error("검수 승인 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -142,6 +149,13 @@ func (h *Handler) Reject(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.Reject(r.Context(), gid); err != nil {
 		if err == reviewstore.ErrNotFound {
 			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
+			return
+		}
+		if err == reviewstore.ErrAlreadyDecided {
+			// 지시 18-2: 이미 판정됨 — 409
+			p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+			p.Detail = "이미 판정된 검수 항목입니다."
+			problem.Write(w, p)
 			return
 		}
 		h.log.Error("검수 거부 실패", err)
