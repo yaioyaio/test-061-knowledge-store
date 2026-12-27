@@ -38,7 +38,8 @@ func TestNewStoreManagerDefaults(t *testing.T) {
 	}
 }
 
-// TestViewNamesWhitelist은 화이트리스트 뷰 6종이 있는지 검증한다 (확정 T-1).
+// TestViewNamesWhitelist은 화이트리스트 뷰 7종이 있는지 검증한다 (확정 T-1).
+// 7번째(all_nodes)는 그래프 탐색기(화면 08) 추가 시 확장 — 고정 쿼리만 허용 원칙 유지.
 func TestViewNamesWhitelist(t *testing.T) {
 	names := ViewNames()
 	expected := map[string]bool{
@@ -48,6 +49,7 @@ func TestViewNamesWhitelist(t *testing.T) {
 		"backlinks":    true,
 		"links":        true,
 		"graph_stats":  true,
+		"all_nodes":    true,
 	}
 
 	if len(names) != len(expected) {

@@ -155,6 +155,36 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 그래프 탐색 (API 명세 §4.4) ─────────────────────────────────────
+
+/** 그래프 탐색 노드 (GET /graph/explore 응답의 nodes[]). */
+export interface GraphNode {
+  gid: string;
+  label: string;
+  type: string;
+  bucketId: string;
+  bucketName: string;
+  confidenceTag: string;
+  confidence: number;
+}
+
+/** 그래프 탐색 응답. */
+export interface GraphExploreResponse {
+  nodes: GraphNode[];
+  edges: unknown[];
+  meta: { storesQueried: number; nodeCount: number };
+}
+
+export const graph = {
+  /** 그래프 탐색 — 버킷 노드 전체. */
+  explore: (buckets?: string[], limit = 200, confidence = 'all') =>
+    request<GraphExploreResponse>(
+      `/graph/explore?limit=${limit}&confidence=${confidence}${
+        buckets && buckets.length > 0 ? `&buckets=${buckets.join(',')}` : ''
+      }`,
+    ),
+};
+
 // ── 태그 (API 명세 §4.9) ────────────────────────────────────────────
 
 /** 태그 항목 (GET /tags 응답의 items[]). */

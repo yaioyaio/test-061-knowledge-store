@@ -60,6 +60,8 @@ var allowedViews = map[string]string{
 	"backlinks":    `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
 	"links":        `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
 	"graph_stats":  `MATCH (n) WITH count(n) AS nodeCount MATCH ()-[r]->() WITH nodeCount, count(r) AS relCount RETURN nodeCount, relCount`,
+	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
+	"all_nodes": `MATCH (n) WHERE ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
 }
 
 // ViewNames는 허용된 뷰 이름 목록을 반환한다 (테스트·문서화용).

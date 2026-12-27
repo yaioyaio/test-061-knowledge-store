@@ -71,6 +71,9 @@ export default function OverviewPage() {
           <Link href="/tags">
             <Button label="태그" />
           </Link>
+          <Link href="/graph">
+            <Button label="그래프" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>
