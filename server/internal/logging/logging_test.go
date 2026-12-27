@@ -75,6 +75,41 @@ func TestWithRequestInjectsCorrelationFields(t *testing.T) {
 	}
 }
 
+// TestRequestLogAlwaysHasElapsedMs는 요청 로그에서 elapsedMs가 항상 나오는지 검증한다.
+// 코딩 규칙 §1.5: 요청 상관 필드 (traceId·req·status·elapsedMs)는 필수.
+func TestRequestLogAlwaysHasElapsedMs(t *testing.T) {
+	// 0ms 요청 — elapsedMs가 0이므로 omitempty로 빠질 수 있음
+	var buf bytes.Buffer
+	l := WithWriter(&buf).WithRequest("01J8ZK7R9W", "GET /api/v1/healthz", 200, 0)
+	l.Info("request completed")
+
+	var e map[string]any
+	_ = json.Unmarshal(buf.Bytes(), &e)
+
+	// 요청 로그이므로 elapsedMs가 반드시 있어야 함
+	if _, ok := e["elapsedMs"]; !ok {
+		t.Error("요청 로그에 elapsedMs 필드 누락 (0ms여도 있어야 함)")
+	}
+	if e["elapsedMs"] != float64(0) {
+		t.Errorf("elapsedMs=%v, 기대 0", e["elapsedMs"])
+	}
+}
+
+// TestNonRequestLogNoElapsedMs는 요청이 아닌 로그에 elapsedMs가 없는지 검증한다.
+func TestNonRequestLogNoElapsedMs(t *testing.T) {
+	var buf bytes.Buffer
+	l := WithWriter(&buf)
+	l.Info("server started")
+
+	var e map[string]any
+	_ = json.Unmarshal(buf.Bytes(), &e)
+
+	// 요청이 아닌 로그이므로 elapsedMs가 없어야 함
+	if _, ok := e["elapsedMs"]; ok {
+		t.Error("요청이 아닌 로그에 elapsedMs 필드가 있음")
+	}
+}
+
 // TestWithJobInjectsJobFields는 잡 상관 필드 주입을 검증한다.
 func TestWithJobInjectsJobFields(t *testing.T) {
 	var buf bytes.Buffer

@@ -14,6 +14,13 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/session"
 )
 
+// writeJSON은 JSON 응답을 작성한다. Content-Type을 명시적으로 설정한다.
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
 // Handler는 인증 라우트를 처리한다.
 type Handler struct {
 	store           *authstore.Store
@@ -74,8 +81,7 @@ func (h *Handler) Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	writeJSON(w, http.StatusCreated, map[string]any{
 		"displayName": req.DisplayName,
 	})
 }
@@ -111,7 +117,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	cookie := session.BuildCookie(token, sess.ExpiresAt)
 	http.SetCookie(w, cookie)
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"sessionId": sess.ID,
 		"expiresAt": sess.ExpiresAt,
 	})
@@ -142,18 +148,18 @@ type SessionResponse struct {
 func (h *Handler) CurrentSession(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(session.CookieName)
 	if err != nil || cookie.Value == "" {
-		_ = json.NewEncoder(w).Encode(SessionResponse{Authenticated: false})
+		writeJSON(w, http.StatusOK, SessionResponse{Authenticated: false})
 		return
 	}
 
 	sess := h.store.ValidateSession(r.Context(), cookie.Value)
 	if sess == nil {
-		_ = json.NewEncoder(w).Encode(SessionResponse{Authenticated: false})
+		writeJSON(w, http.StatusOK, SessionResponse{Authenticated: false})
 		return
 	}
 
 	expiresAt := sess.ExpiresAt
-	_ = json.NewEncoder(w).Encode(SessionResponse{
+	writeJSON(w, http.StatusOK, SessionResponse{
 		Authenticated: true,
 		SessionID:     sess.ID,
 		ExpiresAt:     &expiresAt,

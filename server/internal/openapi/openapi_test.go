@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -33,7 +34,7 @@ func TestSpecJSONIsValid(t *testing.T) {
 }
 
 // TestEndpointCount는 오퍼레이션 수가 API 명세와 일치하는지 검증한다.
-// 원본: API 명세 §4(72종) + §5 인증(5종) = 77종
+// 원본: API 명세 §4(81종) + §5 인증(5종) = 86종
 func TestEndpointCount(t *testing.T) {
 	data, err := SpecJSON()
 	if err != nil {
@@ -57,8 +58,8 @@ func TestEndpointCount(t *testing.T) {
 		}
 	}
 
-	if count != 77 {
-		t.Errorf("오퍼레이션 수 = %d, 기대 77 (API 명세 §4 72종 + §5 인증 5종)", count)
+	if count != 86 {
+		t.Errorf("오퍼레이션 수 = %d, 기대 86 (API 명세 §4 81종 + §5 인증 5종)", count)
 	}
 }
 
@@ -107,5 +108,163 @@ func TestAuthEndpointsExist(t *testing.T) {
 		if _, ok := doc.Paths[p]; !ok {
 			t.Errorf("인증 경로 누락: %s", p)
 		}
+	}
+}
+
+// TestRoutesMatchSpec은 실제 라우터가 등록한 경로가 OpenAPI 스펙에 모두 있는지 검증한다.
+// /healthz, /openapi.json은 제외 (인증 불필요).
+func TestRoutesMatchSpec(t *testing.T) {
+	// 실제 라우터에서 추출한 경로 목록 (main.go의 모든 마운트 경로)
+	// 이 목록은 수동으로 관리되므로, 라우터 구조가 바뀌면 함께 업데이트해야 한다.
+	routes := []struct {
+		method string
+		path   string
+	}{
+		// 인증 (5종)
+		{"post", "/auth/setup"},
+		{"post", "/auth/login"},
+		{"post", "/auth/logout"},
+		{"get", "/auth/session"},
+		{"post", "/auth/password"},
+
+		// 워크스페이스
+		{"get", "/workspace"},
+		{"get", "/workspace/integration-mode"},
+		{"put", "/workspace/integration-mode"},
+		{"get", "/workspace/stats"},
+		{"patch", "/workspace"},
+
+		// 마이그레이션
+		{"post", "/migration/physical"},
+		{"post", "/migration/restore-logical"},
+		{"get", "/migration/snapshots"},
+		{"get", "/migration/{migrationId}"},
+
+		// 검색
+		{"get", "/search"},
+		{"post", "/search"},
+		{"get", "/search/suggest"},
+
+		// 노드·그래프
+		{"get", "/nodes/{gid}"},
+		{"get", "/nodes/{gid}/context"},
+		{"get", "/nodes/{gid}/links"},
+		{"post", "/nodes/{gid}/links"},
+		{"get", "/nodes/{gid}/backlinks"},
+		{"get", "/graph/neighbors"},
+		{"get", "/graph/explore"},
+		{"get", "/graph/report"},
+		{"get", "/code/symbols/{gid}/calls"},
+		{"get", "/code/symbols/{gid}/impact"},
+		{"get", "/graph/communities"},
+
+		// 위키
+		{"get", "/wiki/pages"},
+		{"get", "/wiki/pages/{slug}"},
+		{"post", "/wiki/generate"},
+
+		// 스토어
+		{"get", "/stores"},
+		{"get", "/stores/{bucketId}"},
+		{"post", "/stores/rebuild"},
+		{"post", "/stores/{bucketId}/start"},
+		{"post", "/stores/{bucketId}/stop"},
+		{"post", "/stores/{bucketId}/restart"},
+
+		// 버킷
+		{"get", "/buckets"},
+		{"post", "/buckets"},
+		{"patch", "/buckets/{bucketId}"},
+		{"get", "/buckets/{bucketId}"},
+		{"delete", "/buckets/{bucketId}"},
+		{"post", "/buckets/{bucketId}/restore"},
+		{"delete", "/buckets/{bucketId}/purge"},
+		{"get", "/buckets/{bucketId}/ingest/status"},
+		{"post", "/buckets/{bucketId}/ingest/repos"},
+		{"post", "/buckets/{bucketId}/ingest/documents"},
+		{"get", "/buckets/{bucketId}/stats"},
+
+		// 인제스트
+		{"get", "/ingest/jobs/{jobId}"},
+		{"delete", "/ingest/jobs/{jobId}"},
+		{"post", "/ingest/jobs/{jobId}/commit"},
+		{"post", "/ingest/jobs/{jobId}/preview"},
+		{"get", "/ingest/repositories"},
+		{"post", "/ingest/repositories"},
+
+		// 검수
+		{"get", "/review/queue"},
+		{"get", "/review/queue/stats"},
+		{"post", "/review/items/{gid}/approve"},
+		{"post", "/review/items/{gid}/reject"},
+		{"post", "/review/items/{gid}/edit"},
+
+		// 태그
+		{"get", "/tags"},
+		{"post", "/tags"},
+		{"patch", "/tags/{tagId}"},
+		{"delete", "/tags/{tagId}"},
+		{"post", "/tags/bulk"},
+		{"post", "/tags/recalculate"},
+
+		// 알림
+		{"get", "/notifications"},
+		{"get", "/notifications/unread-count"},
+		{"post", "/notifications/{id}/read"},
+		{"post", "/notifications/read-all"},
+		{"post", "/notifications/rebuild"},
+		{"delete", "/notifications/purge"},
+
+		// 백업
+		{"get", "/backups"},
+		{"post", "/backups"},
+		{"get", "/backups/archives"},
+		{"delete", "/backups/{backupId}"},
+		{"post", "/backups/{backupId}/restore"},
+
+		// 설정
+		{"get", "/settings"},
+		{"put", "/settings"},
+		{"patch", "/settings"},
+		{"get", "/settings/llm-backend"},
+		{"post", "/settings/llm-backend/test"},
+
+		// 노트
+		{"get", "/notes"},
+		{"post", "/notes"},
+		{"get", "/notes/{noteId}"},
+		{"put", "/notes/{noteId}"},
+		{"post", "/notes/{noteId}/reindex"},
+	}
+
+	// OpenAPI 스펙 로드
+	data, err := SpecJSON()
+	if err != nil {
+		t.Fatalf("스펙 읽기 실패: %v", err)
+	}
+
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("파싱 실패: %v", err)
+	}
+
+	// 각 라우트가 스펙에 있는지 확인
+	missing := []string{}
+	for _, route := range routes {
+		pathKey := route.path
+		methods, ok := doc.Paths[pathKey]
+		if !ok {
+			missing = append(missing, route.method+" "+route.path)
+			continue
+		}
+		if _, ok := methods[route.method]; !ok {
+			missing = append(missing, route.method+" "+route.path)
+		}
+	}
+
+	if len(missing) > 0 {
+		t.Errorf("스펙에 누락된 라우트 %d건:\n%s", len(missing), strings.Join(missing, "\n"))
 	}
 }
