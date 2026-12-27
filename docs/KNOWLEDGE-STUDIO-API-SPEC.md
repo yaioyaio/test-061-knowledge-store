@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.8
+- 문서 버전: 0.9
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -350,6 +350,7 @@ POST /api/v1/buckets
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 | R-VIS-2 |
 | GET | `/wiki/pages` | 위키 페이지 목록 | R-VIS-3 |
 | GET | `/wiki/pages/{slug}` | 위키 페이지 본문 | R-VIS-3 |
+| POST | `/wiki/generate` | 위키 생성 파이프라인 실행 (F9) | R-VIS-3 |
 | GET | `/code/symbols/{gid}/calls` | 호출 체인 | R-VIS-4 |
 | GET | `/code/symbols/{gid}/impact` | blast radius | R-VIS-4 |
 
@@ -370,6 +371,19 @@ GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&depth=2&confidence=all&limit=200
 > 그래프는 파생물이므로(P1) 이 응답은 캐시 후 재구축 가능해야 한다.
 > 뷰어는 필수, 시각적 에디터는 보류(부록 C.3) — 따라서 노드·엣지 **생성/수정 API는 두지 않는다.**
 > 예외는 수동 링크 생성(§4.4 POST)뿐이고, 이는 원본 마크다운에 기록되는 방식이다.
+
+**위키 생성 파이프라인 (F9, R-VIS-3)**
+
+```
+POST /api/v1/wiki/generate
+{ "bucketId": "bkt-..." }
+→ 200 { "generated": 3, "pages": ["..."], "meta": { "note": "..." } }
+```
+
+- 그래프에서 마크다운 위키를 생성한다: 커뮤니티 단위 페이지 + 개념 페이지 구조.
+- 위키는 파생물(P1) — 직접 편집하지 않고 원본 노트에서 수정한다.
+- 위키 내부 링크는 gid 참조로 해석한다(R-ID-1). 그래프 갱신 시 자동 재생성된다.
+- `bucketId` 생략 시 전체 버킷 대상. 기존 페이지는 같은 slug로 갱신(upsert).
 
 ### 4.5 인제스트
 
@@ -670,7 +684,7 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | 08 그래프 탐색기 | `GET /graph/explore`, `GET /graph/communities` |
 | 10 그래프 리포트 | `GET /graph/report` |
 | 24 데이터 브라우저 | `GET /nodes/{gid}`, Cypher 콘솔은 별도 (아래 주석) |
-| 09 위키 뷰 | `GET /wiki/pages`, `GET /wiki/pages/{slug}` |
+| 09 위키 뷰 | `GET /wiki/pages`, `GET /wiki/pages/{slug}`, `POST /wiki/generate` |
 | 26 온보딩 | `POST /auth/setup` (1단계 계정 생성, §5) |
 | 30 로그인 | `POST /auth/login`, `POST /auth/logout`, `POST /auth/password`, `GET /auth/session` (§5) |
 
@@ -788,3 +802,5 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.5 | 2026-12-26 | 요구사항 v0.9 동기화 — §7.3 화면 매핑에 버킷 대시보드 화면 29·30 행 추가(요구사항 부록 C.5, 내비 버킷 항목 전용 화면) |
 | 0.6 | 2026-12-26 | 요구사항 v1.1 동기화 — 계정 관리 공백 보완(요구사항 부록 C.6): §5 인증 표에 계정 생성(POST /auth/setup)·비밀번호 변경(POST /auth/password) 행 추가, 로그아웃에 화면 위치 명시. §7.3 화면 매핑 표를 재부여 신번호로 재작성하고 온보딩(26) 행 추가. §8 추적 매트릭스에 R-AUTH-5~7 행 추가 |
 | 0.7 | 2026-12-27 | **백엔드 스택 개편 (사용자 확정 2026-12-27)** — 스프링 부트(단일 JVM)·스프링도크를 제거하고 경량 멀티 언어로 재구성: §1.2 스택 표를 **Go(API 서버)·Python(인제스트 파이프라인)·Rust(고성능 쿼리)** 3행으로 교체, §1.3 배포 형상도를 멀티 프로세스 구조로 갱신, §6을 스프링도크 의존성·설정 제거 후 "Go가 서빙하는 수동 작성 OpenAPI" 절로 대체, §2.1 경로·§2.4 에러·§7.2 타입 생성 경로를 신 스택에 맞게 갱신. 대상 독자 문구·하위 문서 참조 정리. 기술 스택 문서([[`KNOWLEDGE-STUDIO-TECH-STACK.md`]]) v0.2와 동기화 |
+| 0.8 | 2026-12-27 | 노트 절 §4.11 신설 — 마크다운 원본 CRUD 4종 + 재색인 1종(`GET /notes`, `GET/PUT /notes/{noteId}`, `POST /notes`, `POST /notes/{noteId}/reindex`). 원본은 파일 시스템 소유(G-1 공백 해소) |
+| 0.9 | 2026-12-28 | 위키 생성 파이프라인 엔드포인트 추가(F9, R-VIS-3) — `POST /wiki/generate`: 그래프 → 마크다운 위키 변환(커뮤니티 페이지 + 개념 페이지, 동일 slug upsert). §7.3 위키 행 갱신 |

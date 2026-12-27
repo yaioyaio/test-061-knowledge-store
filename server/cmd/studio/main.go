@@ -141,11 +141,12 @@ func main() {
 		api.Get("/graph/communities", graph.Communities)
 
 		// 위키 라우트 (API 명세 §4.4) — 페이지 목록·본문 조회
-		wiki := wikihandler.New(pool, log)
+		wiki := wikihandler.New(pool, log, graphStores)
 
 		api.Route("/wiki", func(wk chi.Router) {
 			wk.Get("/pages", wiki.ListPages)
 			wk.Get("/pages/{slug}", wiki.GetPage)
+			wk.Post("/generate", wiki.Generate)
 		})
 
 		// 스토어 관리 라우트 (API 명세 §4.8) — 착수 6단계
