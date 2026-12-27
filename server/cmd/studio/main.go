@@ -97,6 +97,7 @@ func main() {
 		api.Get("/search", graph.Search)
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/graph/neighbors", graph.GetNeighbors)
+		api.Get("/graph/explore", graph.Explore)
 
 		// 스토어 관리 라우트 (API 명세 §4.8) — 착수 6단계
 		storeSvc := storesvc.New(pool, "stores", "relate")
