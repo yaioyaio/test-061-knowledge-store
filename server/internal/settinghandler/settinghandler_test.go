@@ -8,11 +8,13 @@ package settinghandler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -196,4 +198,168 @@ func TestLlmBackendTestOK(t *testing.T) {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
 	// 연결 여부는 필드 존재만으로 검증 (실제 연결은 환경 의존)
+}
+
+// T3: 설정 중첩 객체 저장 테스트 (지시 18-3, 지시 19)
+// 중첩 본문(GET /settings 응답과 같은 형태)으로 PUT → GET 재조회 시 값 반영.
+// 모르는 키 → 400. 타입이 틀린 값 → 400. 테스트 후 원래 값 복원.
+func TestSettingsNestedBody(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 원래 값 저장
+	var origRetention string
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'notificationsRetentionDays'").Scan(&origRetention)
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'notificationsRetentionDays'", origRetention)
+	})
+
+	// 중첩 본문으로 PUT (GET /settings 응답 형태)
+	body := `{"notifications":{"retentionDays":45}}`
+	req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.Update(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	// GET 재조회
+	req = httptest.NewRequest(http.MethodGet, "/settings", nil)
+	rec = httptest.NewRecorder()
+	h.Get(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("재조회 상태 = %d, 기대 200", rec.Code)
+	}
+
+	var resp struct {
+		Notifications struct {
+			RetentionDays int `json:"retentionDays"`
+		} `json:"notifications"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Notifications.RetentionDays != 45 {
+		t.Errorf("retentionDays = %d, 기대 45", resp.Notifications.RetentionDays)
+	}
+}
+
+// T3b: 모르는 키 → 400
+func TestSettingsUnknownKey(t *testing.T) {
+	h, _ := setup(t)
+
+	body := `{"unknownKey":"value"}`
+	req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.Update(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("상태 = %d, 기대 400", rec.Code)
+	}
+}
+
+// T3c: 타입이 틀린 값 → 400 (정수여야 할 곳에 문자열)
+func TestSettingsWrongType(t *testing.T) {
+	h, _ := setup(t)
+
+	body := `{"notifications":{"retentionDays":"not-a-number"}}`
+	req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.Update(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("상태 = %d, 기대 400 (타입 오류는 무시하지 않음)", rec.Code)
+	}
+}
+
+// T9: LLM 백엔드 상태 테스트 (지시 17-B, 지시 19).
+// httptest 서버 200 → reachable true, 닫힌 포트 → false, 3초 지연 서버 → 2초 타임아웃으로 false.
+// 테스트 전체는 4초 이내. 설정 키를 임시 값으로 바꾸고 복원한다.
+func TestLlmBackendReachable(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 원래 값 저장·복원
+	var origProvider, origEndpoint string
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendProvider'").Scan(&origProvider)
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendEndpoint'").Scan(&origEndpoint)
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendProvider'", origProvider)
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", origEndpoint)
+	})
+
+	setSetting := func(provider, endpoint string) {
+		pool.Exec(ctx, "UPDATE setting SET value = $1 WHERE key = 'llmBackendProvider'", fmt.Sprintf("%q", provider))
+		pool.Exec(ctx, "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", fmt.Sprintf("%q", endpoint))
+	}
+
+	status := func() (configured, reachable bool) {
+		req := httptest.NewRequest(http.MethodGet, "/settings/llm-backend", nil)
+		rec := httptest.NewRecorder()
+		h.LlmBackendStatus(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("상태 = %d, 기대 200", rec.Code)
+		}
+		var resp struct {
+			Configured bool `json:"configured"`
+			Reachable  bool `json:"reachable"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("본문 파싱 실패: %v", err)
+		}
+		return resp.Configured, resp.Reachable
+	}
+
+	// 케이스 1: 도달 가능한 서버 (200)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	setSetting("ollama", srv.URL)
+	configured, reachable := status()
+	if !configured {
+		t.Error("configured = false, 기대 true")
+	}
+	if !reachable {
+		t.Error("reachable = false, 기대 true (서버 200)")
+	}
+
+	// 케이스 2: 닫힌 포트 — 사용 중이지 않은 로컬 포트
+	closedURL := "http://127.0.0.1:1" // 특권 미만 포트, 리스너 없음
+	setSetting("ollama", closedURL)
+	configured, reachable = status()
+	if !configured {
+		t.Error("닫힌 포트: configured = false, 기대 true")
+	}
+	if reachable {
+		t.Error("닫힌 포트: reachable = true, 기대 false")
+	}
+
+	// 케이스 3: 3초 지연 서버 — 2초 타임아웃으로 false, 전체 4초 이내
+	slowSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(3 * time.Second)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer slowSrv.Close()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		setSetting("ollama", slowSrv.URL)
+		_, r := status()
+		if r {
+			t.Error("지연 서버: reachable = true, 기대 false (2초 타임아웃)")
+		}
+	}()
+	select {
+	case <-done:
+		// 정상 종료
+	case <-time.After(4 * time.Second):
+		t.Fatal("테스트가 4초를 넘김 — 타임아웃 미적용")
+	}
 }

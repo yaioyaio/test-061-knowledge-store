@@ -115,7 +115,7 @@ func (s *Store) Approve(ctx context.Context, gid string) (string, float64, error
 		return "", 0, err
 	}
 	if state != "pending" {
-		return "", 0, ErrNotFound
+		return "", 0, ErrAlreadyDecided
 	}
 
 	// 승인: 큐 항목 결정 + 노드 신뢰도 승격은 스토어 계층에서 수행
@@ -146,6 +146,19 @@ func (s *Store) Approve(ctx context.Context, gid string) (string, float64, error
 // Reject는 검수 항목을 거부한다 — 큐에서만 제외, 원본 보존 (F6).
 // 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지
 func (s *Store) Reject(ctx context.Context, gid string) error {
+	// 먼저 상태 확인
+	var state string
+	err := s.pool.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if state != "pending" {
+		return ErrAlreadyDecided
+	}
+
 	tag, err := s.pool.Exec(ctx,
 		"UPDATE review_item SET state = 'rejected', decided_at = now() WHERE target_gid = $1 AND state = 'pending'",
 		gid)
@@ -153,12 +166,7 @@ func (s *Store) Reject(ctx context.Context, gid string) error {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		// 대기 중이 아님 — 이미 판정됨
-		var currentState string
-		err := s.pool.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&currentState)
-		if err != nil {
-			return ErrNotFound
-		}
+		// 동시성으로 인해 대기 중이 아님
 		return ErrAlreadyDecided
 	}
 	return nil

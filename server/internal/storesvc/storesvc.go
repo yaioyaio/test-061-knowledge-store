@@ -51,6 +51,8 @@ type Service struct {
 	pool      *pgxpool.Pool
 	storeDir  string
 	relateBin string
+	// killFn은 SIGTERM 전송 함수 — 테스트에서 주입해 호출 여부를 확인한다 (지시 19-T7).
+	killFn func(pid int, sig syscall.Signal) error
 }
 
 // New는 스토어 서비스를 만든다.
@@ -62,7 +64,7 @@ func New(pool *pgxpool.Pool, storeDir, relateBin string) *Service {
 	if relateBin == "" {
 		relateBin = "relate"
 	}
-	return &Service{pool: pool, storeDir: storeDir, relateBin: relateBin}
+	return &Service{pool: pool, storeDir: storeDir, relateBin: relateBin, killFn: syscall.Kill}
 }
 
 // ── 조회 (API 명세 §4.8) ─────────────────────────────────────────────────
@@ -152,9 +154,13 @@ func (s *Service) Stop(ctx context.Context, bucketID string) (*StoreInfo, error)
 	}
 
 	// 중지: 프로세스 종료 시도 — 실패해도 상태는 전이 (고아 프로세스 정리는 후속)
-	// 지시 18-7: 자기 자신을 종료하지 않도록 안전장치
+	// 지시 18-7: 자기 자신을 종료하지 않도록 안전장치 — 지시 19-T7: 테스트 주입 가능
+	killFn := s.killFn
+	if killFn == nil {
+		killFn = syscall.Kill
+	}
 	if st.PID != nil && *st.PID > 0 && *st.PID != syscall.Getpid() && processAlive(*st.PID) {
-		_ = syscall.Kill(*st.PID, syscall.SIGTERM)
+		_ = killFn(*st.PID, syscall.SIGTERM)
 	}
 
 	_, err = s.pool.Exec(ctx,

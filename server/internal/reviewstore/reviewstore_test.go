@@ -198,7 +198,8 @@ func TestApproveNotFound(t *testing.T) {
 	}
 }
 
-// TestApproveNonPending은 이미 결정된 항목이 ErrNotFound인지 확인한다.
+// TestApproveNonPending은 이미 결정된 항목이 ErrAlreadyDecided인지 확인한다.
+// 지시 18-2/19: 이미 판정된 항목은 덮어쓰지 않고 ErrAlreadyDecided (핸들러는 409).
 func TestApproveNonPending(t *testing.T) {
 	store, pool := setup(t)
 	ctx := context.Background()
@@ -206,8 +207,8 @@ func TestApproveNonPending(t *testing.T) {
 	gid := seedReviewItem(t, pool, bktID, "rejected")
 
 	_, _, err := store.Approve(ctx, gid)
-	if !errors.Is(err, ErrNotFound) {
-		t.Errorf("기존 거부 항목 재승인 에러 = %v, 기대 ErrNotFound", err)
+	if !errors.Is(err, ErrAlreadyDecided) {
+		t.Errorf("기존 거부 항목 재승인 에러 = %v, 기대 ErrAlreadyDecided", err)
 	}
 }
 

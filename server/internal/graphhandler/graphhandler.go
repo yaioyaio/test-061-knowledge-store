@@ -130,11 +130,12 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// fan-out: 각 버킷의 스토어를 병렬 조회
+	// fan-out: 각 버킷의 스토어를 병렬 조회 — 결과 노드와 제외 건수를 함께 수집
 	type bucketResult struct {
-		bucketID string
-		items    []graphstore.NodeResult
-		err      error
+		bucketID      string
+		items         []graphstore.NodeResult
+		excludedCount int64 // AMBIGUOUS 제외 건수 (지시 19-2)
+		err           error
 	}
 
 	results := make(chan bucketResult, len(buckets))
@@ -145,7 +146,21 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 				"confidence": confidence,
 				"limit":      limit,
 			})
-			results <- bucketResult{bucketID: b.ID, items: items, err: err}
+			if err != nil {
+				results <- bucketResult{bucketID: b.ID, err: err}
+				return
+			}
+			res := bucketResult{bucketID: b.ID, items: items}
+			// 기본(AMBIGUOUS 제외) 조회일 때 제외 건수를 센다 (R-SEA-4)
+			if confidence != "all" {
+				cnt, err := h.stores.QueryCount(r.Context(), b.ID, "count_ambiguous", map[string]any{
+					"q": q,
+				})
+				if err == nil {
+					res.excludedCount = cnt
+				}
+			}
+			results <- res
 		}(bucket)
 	}
 
@@ -170,6 +185,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		storesQueried++
+		excludedAmbiguous += int(res.excludedCount)
 		for _, item := range res.items {
 			// R-SEA-2: 신뢰도·최신성·버킷 우선순위 가중치
 			// 최신성은 노드 저장값이 없어 중립(0.5) — 스토어 스키마 확장 후 정밀화
@@ -193,23 +209,6 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 				Source:        item.Source,
 				Excerpt:       item.Excerpt,
 			})
-		}
-	}
-
-	// 지시 18-5: AMBIGUOUS 제외 건수 집계 (R-SEA-4)
-	if confidence != "all" {
-		for i := 0; i < len(buckets); i++ {
-			res := <-results
-			if res.err != nil {
-				continue
-			}
-			// AMBIGUOUS 노드 카운트
-			countRes, err := h.stores.Query(r.Context(), res.bucketID, "count_ambiguous", map[string]any{
-				"q": q,
-			})
-			if err == nil && len(countRes) > 0 {
-				// 결과는 신뢰할 수 없으므로 0으로 처리 (초기 구현)
-			}
 		}
 	}
 

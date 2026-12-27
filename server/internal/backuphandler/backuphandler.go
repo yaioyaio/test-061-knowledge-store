@@ -5,6 +5,7 @@ package backuphandler
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -175,9 +176,12 @@ func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
 	items := []archiveItem{}
 	for rows.Next() {
 		var item archiveItem
-		if err := rows.Scan(&item.BucketID, &item.Name, &item.ArchivedAt); err != nil {
+		var archivedAt time.Time
+		if err := rows.Scan(&item.BucketID, &item.Name, &archivedAt); err != nil {
+			h.log.Error("아카이브 행 스캔 실패", err)
 			continue
 		}
+		item.ArchivedAt = archivedAt.Format(time.RFC3339)
 		items = append(items, item)
 	}
 
