@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,8 +22,8 @@ type Handler struct {
 	pool *pgxpool.Pool
 	log  *logging.Logger
 	// ConfirmTokens는 물리적 통합 확인 토큰 발급소 — 서버 메모리 유지.
-	mu      sync.Mutex
-	tokens  map[string]string
+	mu     sync.Mutex
+	tokens map[string]string
 }
 
 // New는 워크스페이스 핸들러를 생성한다.
@@ -35,8 +36,8 @@ func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 }
 
 type workspaceResponse struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
 	IntegrationMode string `json:"integrationMode"`
 }
 
@@ -53,8 +54,8 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(workspaceResponse{
-		ID:             id,
-		Name:           name,
+		ID:              id,
+		Name:            name,
 		IntegrationMode: mode,
 	})
 }
@@ -75,9 +76,9 @@ func (h *Handler) GetIntegrationMode(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateModeRequest struct {
-	Mode           string   `json:"mode"`
-	TargetBuckets  []string `json:"targetBuckets"`
-	ConfirmToken   string   `json:"confirmToken"`
+	Mode          string   `json:"mode"`
+	TargetBuckets []string `json:"targetBuckets"`
+	ConfirmToken  string   `json:"confirmToken"`
 }
 
 // UpdateIntegrationMode는 통합 모드를 변경한다
@@ -129,7 +130,7 @@ func (h *Handler) UpdateIntegrationMode(w http.ResponseWriter, r *http.Request) 
 
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"jobId": jobID,
+		"jobId":  jobID,
 		"status": "queued",
 		"mode":   req.Mode,
 	})
@@ -158,8 +159,8 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"buckets": map[string]any{
-			"total":          bucketCount,
-			"active":         activeBucketCount,
+			"total":  bucketCount,
+			"active": activeBucketCount,
 		},
 		"stores": map[string]any{
 			"total":   totalStoreCount,
@@ -194,4 +195,57 @@ func (h *Handler) IssueConfirmToken() string {
 	h.tokens[token] = "physical"
 	h.mu.Unlock()
 	return token
+}
+
+type updateWorkspaceRequest struct {
+	Name *string `json:"name"`
+}
+
+// Update는 워크스페이스 설정을 변경한다 (PATCH /workspace).
+// 현재 변경 가능 항목은 이름뿐이다 — 통합 모드는 전용 엔드포인트(R-INT-1/2).
+func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
+	var req updateWorkspaceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			p.Detail = "이름은 비어 있을 수 없습니다."
+			problem.Write(w, p)
+			return
+		}
+		tag, err := h.pool.Exec(r.Context(),
+			"UPDATE workspace SET name = $1, updated_at = now()", name)
+		if err != nil {
+			h.log.Error("워크스페이스 이름 변경 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if tag.RowsAffected() == 0 {
+			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+			return
+		}
+	}
+
+	// 변경 후 현재 상태 반환
+	var id, currentName, mode string
+	err := h.pool.QueryRow(r.Context(),
+		`SELECT id, name, integration_mode::text FROM workspace
+		 ORDER BY created_at ASC LIMIT 1`).
+		Scan(&id, &currentName, &mode)
+	if err != nil {
+		h.log.Error("워크스페이스 조회 실패 (변경 후)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(workspaceResponse{
+		ID:              id,
+		Name:            currentName,
+		IntegrationMode: mode,
+	})
 }
