@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/authhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/authmw"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
@@ -56,10 +57,14 @@ func main() {
 	r.Use(middleware.RequestID)
 	r.Use(requestLogging(log))
 
-	// 공개 라우트 (인증 불필요)
+	authStore := authstore.New(pool)
+
+	// 전역 인증 미들웨어 — 인증 라우트와 헬스체크 외 전부 세션 필요
+	// (보안 가이드: API 명세 §5 인증 세션 필요)
+	r.Use(authmw.New(sessionValidator{store: authStore}))
+
 	r.Route("/api/v1", func(api chi.Router) {
 		// 인증 라우트 (API 명세 §5)
-		authStore := authstore.New(pool)
 		auth := authhandler.New(authStore, log)
 
 		api.Route("/auth", func(a chi.Router) {
@@ -71,7 +76,6 @@ func main() {
 		})
 
 		// OpenAPI 문서 (인증 세션 필요 — §6.2)
-		// 인증 미들웨어는 3단계에서 추가 예정. 지금은 스캐폴딩 확인용 공개.
 		api.Get("/openapi.json", openapi.Handler)
 
 		// 소비 계층 라우트 (API 명세 §4.3~4.4) — 착수 4단계
@@ -201,4 +205,13 @@ func (a *bucketServiceAdapter) ListBuckets(ctx interface{ Done() <-chan struct{}
 func (a *bucketServiceAdapter) BucketName(bucketID string) string {
 	// 이름 조회는 검색 결과 병합 시 사용 — 현재는 ID 그대로
 	return bucketID
+}
+
+// sessionValidator는 authstore.Store를 authmw.SessionValidator로 어댑팅한다.
+type sessionValidator struct {
+	store *authstore.Store
+}
+
+func (v sessionValidator) ValidateSessionToken(r *http.Request, token string) string {
+	return v.store.ValidateToken(r.Context(), token)
 }

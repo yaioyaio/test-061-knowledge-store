@@ -131,10 +131,11 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 // SessionResponse는 현재 세션 조회 응답이다.
+// ExpiresAt은 포인터 — 미인증 시 zero time이 직렬화되는 것을 방지한다.
 type SessionResponse struct {
-	Authenticated bool      `json:"authenticated"`
-	SessionID     string    `json:"sessionId,omitempty"`
-	ExpiresAt     time.Time `json:"expiresAt,omitempty"`
+	Authenticated bool       `json:"authenticated"`
+	SessionID     string     `json:"sessionId,omitempty"`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
 }
 
 // CurrentSession은 현재 세션 상태를 반환한다 (GET /auth/session).
@@ -151,10 +152,11 @@ func (h *Handler) CurrentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	expiresAt := sess.ExpiresAt
 	_ = json.NewEncoder(w).Encode(SessionResponse{
 		Authenticated: true,
 		SessionID:     sess.ID,
-		ExpiresAt:     sess.ExpiresAt,
+		ExpiresAt:     &expiresAt,
 	})
 }
 
