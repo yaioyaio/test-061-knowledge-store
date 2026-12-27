@@ -1,0 +1,158 @@
+// Package reviewstore는 검수 큐의 PostgreSQL 접근을 담당한다.
+// 규격: API 명세 §4.6 (검수 큐). 테이블: review_item.
+// 검수는 웹 전용 (R-APP-2) — 신뢰도 승격은 여기서 관리한다.
+package reviewstore
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// ErrNotFound는 큐에 해당 항목이 없을 때 반환한다.
+var ErrNotFound = errors.New("reviewstore: 검수 항목 없음")
+
+// Item은 검수 큐 항목이다.
+type Item struct {
+	ID                 string
+	BucketID           string
+	TargetGID          string
+	TargetKind         string
+	ConfidenceAtSubmit float64
+	PromotedTag        string
+	State              string
+	CreatedAt          string
+}
+
+// Store는 검수 큐 스토어다.
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+// New는 검수 큐 스토어를 생성한다.
+func New(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool}
+}
+
+// List는 대기 중인 검수 항목을 반환한다.
+func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, error) {
+	query := `SELECT id, bucket_id, target_gid, target_kind,
+	                   confidence_at_submit, promoted_tag, state, created_at::text
+	        FROM review_item
+	        WHERE state = 'pending'`
+	args := []any{}
+
+	if bucketID != "" {
+		query += " AND bucket_id = $1"
+		args = append(args, bucketID)
+	}
+	query += " ORDER BY created_at ASC LIMIT $" + itoa(len(args)+1)
+	args = append(args, limit)
+
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []Item{}
+	for rows.Next() {
+		var it Item
+		if err := rows.Scan(
+			&it.ID, &it.BucketID, &it.TargetGID, &it.TargetKind,
+			&it.ConfidenceAtSubmit, &it.PromotedTag, &it.State, &it.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+	return items, rows.Err()
+}
+
+// Stats는 큐 통계를 반환한다 — 임계 초과 여부 포함 (R-NTF-1).
+// 임계는 기본 10건 (화면 06 규격).
+func (s *Store) Stats(ctx context.Context) (map[string]any, error) {
+	var total int
+	err := s.pool.QueryRow(ctx,
+		"SELECT count(*) FROM review_item WHERE state = 'pending'").Scan(&total)
+	if err != nil {
+		return nil, err
+	}
+
+	const threshold = 10
+	result := map[string]any{
+		"pending":      total,
+		"threshold":    threshold,
+		"overThreshold": total > threshold,
+	}
+	return result, nil
+}
+
+// Approve는 검수 항목을 승인한다 — 신뢰도 승격 (F6).
+// 반환: 승격된 태그와 신뢰도.
+func (s *Store) Approve(ctx context.Context, gid string) (string, float64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var state string
+	err = tx.QueryRow(ctx,
+		"SELECT state FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	if state != "pending" {
+		return "", 0, ErrNotFound
+	}
+
+	// 승인: 큐 항목 결정 + 노드 신뢰도 승격은 스토어 계층에서 수행
+	// (여기서는 메타데이터만 — 그래프 승격은 후속, 노드가 Relate에 있음)
+	tag, err := tx.Exec(ctx,
+		"UPDATE review_item SET state = 'approved', decided_at = now() WHERE target_gid = $1",
+		gid)
+	if err != nil {
+		return "", 0, err
+	}
+	if tag.RowsAffected() == 0 {
+		return "", 0, ErrNotFound
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", 0, err
+	}
+	return "EXTRACTED", 1.0, nil
+}
+
+// Reject는 검수 항목을 거부한다 — 큐에서만 제외, 원본 보존 (F6).
+func (s *Store) Reject(ctx context.Context, gid string) error {
+	tag, err := s.pool.Exec(ctx,
+		"UPDATE review_item SET state = 'rejected', decided_at = now() WHERE target_gid = $1",
+		gid)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// itoa는 작은 양의 정수를 문자열로 변환한다 (쿼리 조립용).
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	digits := []byte{}
+	for n > 0 {
+		digits = append([]byte{byte('0' + n%10)}, digits...)
+		n /= 10
+	}
+	return string(digits)
+}

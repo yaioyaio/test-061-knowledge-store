@@ -20,12 +20,15 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/authmw"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backuphandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/buckethandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reviewhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
@@ -105,6 +108,18 @@ func main() {
 			s.Post("/{bucketId}/restart", store.Restart)
 		})
 
+		// 버킷 관리 라우트 (API 명세 §4.2)
+		bucketHandler := buckethandler.New(pool, log)
+
+		api.Route("/buckets", func(bk chi.Router) {
+			bk.Get("/", bucketHandler.List)
+			bk.Post("/", bucketHandler.Create)
+			bk.Patch("/{bucketId}", bucketHandler.Update)
+			bk.Delete("/{bucketId}", bucketHandler.Archive)
+			bk.Post("/{bucketId}/restore", bucketHandler.Restore)
+			bk.Delete("/{bucketId}/purge", bucketHandler.Purge)
+		})
+
 		// 알림 라우트 (API 명세 §4.9) — 후속
 		ntfStore := ntfstore.New(pool)
 		ntf := ntfhandler.New(ntfStore, log)
@@ -116,6 +131,17 @@ func main() {
 			n.Post("/read-all", ntf.MarkAllRead)
 			n.Post("/rebuild", ntf.Rebuild)
 			n.Delete("/purge", ntf.Purge)
+		})
+
+		// 검수 큐 라우트 (API 명세 §4.6)
+		reviewStore := reviewstore.New(pool)
+		review := reviewhandler.New(reviewStore, log)
+
+		api.Route("/review", func(rv chi.Router) {
+			rv.Get("/queue", review.List)
+			rv.Get("/queue/stats", review.Stats)
+			rv.Post("/items/{gid}/approve", review.Approve)
+			rv.Post("/items/{gid}/reject", review.Reject)
 		})
 
 		// 설정 라우트 (API 명세 §4.10)
