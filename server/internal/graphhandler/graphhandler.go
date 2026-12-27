@@ -199,6 +199,56 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(response)
 }
 
+// Suggest는 검색 자동완성을 반환한다 (GET /search/suggest).
+// 검색 파사드를 재사용하되 결과 수를 제한해 라벨 목록만 반환.
+func (h *Handler) Suggest(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"suggestions": []string{},
+		})
+		return
+	}
+
+	// 자동완성은 소수 결과 — 상위 10개
+	buckets, err := h.bucketSvc.ListBuckets(r.Context())
+	if err != nil {
+		h.log.Error("버킷 목록 조회 실패 (제안)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	suggestions := []string{}
+	seen := map[string]bool{}
+	for _, bucket := range buckets {
+		results, err := h.stores.Query(r.Context(), bucket.ID, "search_nodes", map[string]any{
+			"q":          q,
+			"confidence": "all",
+			"limit":      10,
+		})
+		if err != nil {
+			continue // 부분 결과 정책
+		}
+		for _, item := range results {
+			if seen[item.Label] {
+				continue
+			}
+			seen[item.Label] = true
+			suggestions = append(suggestions, item.Label)
+			if len(suggestions) >= 10 {
+				break
+			}
+		}
+		if len(suggestions) >= 10 {
+			break
+		}
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"suggestions": suggestions,
+	})
+}
+
 // ── 노드 조회 (API 명세 §4.4) ─────────────────────────────────────────────
 
 // NodeResponse는 노드 상세 응답이다.
@@ -332,6 +382,50 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 		Confidence:    item.Confidence,
 		Source:        item.Source,
 		Excerpt:       item.Excerpt,
+	})
+}
+
+// GetContext는 노드의 원문 맥락을 반환한다 (GET /nodes/{gid}/context — 화면 22).
+// 검수 컨텍스트: source에서 발췌를 확장해 보여준다. 현재는 excerpt 기반 최소 구현.
+func (h *Handler) GetContext(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+
+	results, err := h.stores.Query(r.Context(), bucketID, "node_detail", map[string]any{
+		"gid": gid,
+	})
+	if err != nil {
+		h.log.Error("노드 컨텍스트 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+
+	if len(results) == 0 {
+		p := problem.New(problem.CodeNodeNotFound, http.StatusNotFound)
+		p.Detail = "노드를 찾을 수 없습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	item := results[0]
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"gid":     item.GID,
+		"source":  item.Source,
+		"excerpt": item.Excerpt,
+		"meta": map[string]any{
+			"note": "원문 확장 컨텍스트는 마크다운 원본 파싱 연동 후속",
+		},
 	})
 }
 
