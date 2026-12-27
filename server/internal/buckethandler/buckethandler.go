@@ -320,7 +320,7 @@ func (h *Handler) IssueToken(bucketID string) string {
 }
 
 // Stats는 버킷 통계를 반환한다 (GET /buckets/{bucketId}/stats — 화면 02·03).
-// 현재는 메타데이터 기반 최소 구현 — 그래프 통계(노드·엣지 수)는 스토어 연동 후속.
+// 메타데이터(인제스트 잡·검수 큐)와 그래프 통계(노드·엣지 수)를 반환한다.
 func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 

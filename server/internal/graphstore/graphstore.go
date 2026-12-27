@@ -93,9 +93,9 @@ func (m *StoreManager) Promote(ctx context.Context, bucketID, gid, tag string, c
 var allowedViews = map[string]string{
 	"search_nodes": `MATCH (n) WHERE n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
 	"node_detail":  `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
-	"neighbors":    `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
-	"backlinks":    `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
-	"links":        `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
+	"neighbors":    `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"backlinks":    `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"links":        `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
 	"graph_stats":  `MATCH (n) RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
 	"all_nodes": `MATCH (n) WHERE ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
@@ -122,6 +122,7 @@ type NodeResult struct {
 	Confidence    float64 `json:"confidence,omitempty"`
 	Source        string  `json:"source,omitempty"`
 	Excerpt       string  `json:"excerpt,omitempty"`
+	EdgeType      string  `json:"edgeType,omitempty"` // 간선 조회 시 간선 타입
 }
 
 // Stats는 스토어 통계를 담는다.
