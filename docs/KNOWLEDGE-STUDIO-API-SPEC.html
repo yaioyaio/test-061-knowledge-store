@@ -201,6 +201,7 @@
         <li><a class="d3" href="#4.8-스토어-관리">4.8 스토어 관리</a></li>
         <li><a class="d3" href="#4.9-태그-알림">4.9 태그 · 알림</a></li>
         <li><a class="d3" href="#4.10-설정-백업">4.10 설정 · 백업</a></li>
+        <li><a class="d3" href="#4.11-노트-마크다운-원본">4.11 노트 (마크다운 원본)</a></li>
         <li><a class="d2" href="#5.-인증-세션">5. 인증 · 세션</a></li>
         <li><a class="d2" href="#6.-openapi-구성">6. OpenAPI 구성</a></li>
         <li><a class="d3" href="#6.1-작성-원칙">6.1 작성 원칙</a></li>
@@ -220,8 +221,8 @@
   <main>
 <h1 id="지식-스튜디오-api-명세-api-spec">지식 스튜디오 API 명세 (API SPEC)</h1>
 <ul>
-<li>문서 버전: 0.7</li>
-<li>작성일: 2026-12-26</li>
+<li>문서 버전: 0.8</li>
+<li>작성일: 2026-12-27</li>
 <li>상위 문서: [<a href="KNOWLEDGE-STUDIO-REQUIREMENTS.html"><code>KNOWLEDGE-STUDIO-REQUIREMENTS.md</code></a>](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1</li>
 <li>하위 문서: [<a href="KNOWLEDGE-STUDIO-DB-SCHEMA.html"><code>KNOWLEDGE-STUDIO-DB-SCHEMA.md</code></a>](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)</li>
 <li>대상 독자: 백엔드(고·파이썬·러스트 경량 멀티 언어), 프런트엔드(넥스트JS), 에이전트 연동 개발자</li>
@@ -517,6 +518,27 @@ Content-Type: multipart/form-data
 </ul>
 <p><strong>설정 스키마 (주요 항목)</strong></p>
 <div class="tbl-wrap"><table><thead><tr><th>경로</th><th>타입</th><th>기본값</th><th>요구사항</th></tr></thead><tbody><tr><td><code>integrationMode</code></td><td><code>logical</code> | <code>physical</code></td><td><code>logical</code></td><td>R-INT-2</td></tr><tr><td><code>llmBackend.provider</code></td><td><code>ollama</code> | <code>openai</code> | <code>none</code></td><td><code>none</code></td><td>R-ING-2</td></tr><tr><td><code>llmBackend.endpoint</code></td><td>string</td><td>—</td><td>R-ING-2</td></tr><tr><td><code>notifications.retentionDays</code></td><td>integer (1~365)</td><td><code>30</code></td><td>R-NTF-4</td></tr><tr><td><code>search.excludeAmbiguous</code></td><td>boolean</td><td><code>true</code></td><td>R-SEA-4</td></tr><tr><td><code>session.timeoutMinutes</code></td><td>integer</td><td><code>30</code></td><td>§5</td></tr><tr><td><code>ingest.excludedPatterns</code></td><td>string[]</td><td>빌드 출력·반복 문서</td><td>R-ING-1</td></tr></tbody></table></div>
+<h3 id="4.11-노트-마크다운-원본">4.11 노트 (마크다운 원본)</h3>
+<div class="tbl-wrap"><table><thead><tr><th>메서드</th><th>경로</th><th>설명</th><th>요구사항</th></tr></thead><tbody><tr><td>GET</td><td><code>/notes</code></td><td>노트 목록 (버킷 필터·검색)</td><td>화면 04, P1</td></tr><tr><td>GET</td><td><code>/notes/{noteId}</code></td><td>노트 본문 조회</td><td>화면 04</td></tr><tr><td>PUT</td><td><code>/notes/{noteId}</code></td><td>노트 저장 (마크다운)</td><td>P1, 화면 04</td></tr><tr><td>POST</td><td><code>/notes</code></td><td>새 노트 생성</td><td>화면 04</td></tr><tr><td>POST</td><td><code>/notes/{noteId}/reindex</code></td><td>재색인 (인제스트 잡 생성)</td><td>화면 04</td></tr></tbody></table></div>
+<ul>
+<li>노트는 마크다운 원본이다 — 원본 원칙(P1): 노트가 원본이고 그래프는 파생물이다.</li>
+<li>노트 원본은 파일 시스템에 보관한다 (<code>ws-local/notes/</code>). DB에는 메타데이터만.</li>
+<li>재색인은 인제스트 잡(<code>kind=note</code>)을 생성하고 jobId를 반환한다 (202).</li>
+<li>본문 한도 1MiB (D6 — 위키와 동일 정책).</li>
+<li>노트 삭제는 하지 않는다 — 아카이브 정책은 버킷 삭제와 동일한 절차로 후속 (Q1).</li>
+</ul>
+<p><strong>노트 응답 형식</strong></p>
+<pre><code class="language-json">GET /api/v1/notes/note-01J8ZK4N2R
+{
+  &quot;id&quot;: &quot;note-...&quot;,
+  &quot;bucketId&quot;: &quot;bkt-...&quot;,
+  &quot;title&quot;: &quot;아키텍처 결정록&quot;,
+  &quot;path&quot;: &quot;ws-local/notes/architecture-decisions.md&quot;,
+  &quot;sizeBytes&quot;: 4210,
+  &quot;body&quot;: &quot;# 아키텍처 결정록\n...&quot;,
+  &quot;updatedAt&quot;: &quot;2026-12-25T10:00:00Z&quot;
+}
+</code></pre>
 <hr>
 <h2 id="5.-인증-세션">5. 인증 · 세션</h2>
 <p>단일 사용자 전제(§1.3)이므로 인증은 단순하다.</p>
@@ -564,7 +586,7 @@ pnpm add -D openapi-typescript
 pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/api/schema.d.ts
 </code></pre>
 <h3 id="7.3-화면-api-매핑">7.3 화면 ↔ API 매핑</h3>
-<div class="tbl-wrap"><table><thead><tr><th>화면</th><th>주요 호출</th></tr></thead><tbody><tr><td>01 버킷 개요</td><td><code>GET /buckets</code>, <code>GET /workspace/stats</code></td></tr><tr><td>02 코드 버킷 대시보드</td><td><code>GET /buckets/{bucketId}/stats</code>, <code>GET /buckets/{bucketId}/ingest/status</code></td></tr><tr><td>03 지식 버킷 대시보드</td><td><code>GET /buckets/{bucketId}/stats</code>, <code>GET /buckets/{bucketId}/ingest/status</code></td></tr><tr><td>06 검수 큐</td><td><code>GET /review/queue</code>, <code>POST /review/items/{gid}/approve</code></td></tr><tr><td>07 통합 검색</td><td><code>GET /search</code></td></tr><tr><td>11 태그 관리</td><td><code>GET /tags</code>, <code>POST /tags/bulk</code></td></tr><tr><td>12 버킷 관리</td><td><code>GET/PATCH/DELETE /buckets</code></td></tr><tr><td>15 설정</td><td><code>GET/PUT /settings</code> (알림 보관 기간·세션 만료 포함)</td></tr><tr><td>16 알림</td><td><code>GET /notifications</code>, <code>GET /notifications/unread-count</code></td></tr><tr><td>08 그래프 탐색기</td><td><code>GET /graph/explore</code>, <code>GET /graph/communities</code></td></tr><tr><td>10 그래프 리포트</td><td><code>GET /graph/report</code></td></tr><tr><td>24 데이터 브라우저</td><td><code>GET /nodes/{gid}</code>, Cypher 콘솔은 별도 (아래 주석)</td></tr><tr><td>09 위키 뷰</td><td><code>GET /wiki/pages</code>, <code>GET /wiki/pages/{slug}</code></td></tr><tr><td>26 온보딩</td><td><code>POST /auth/setup</code> (1단계 계정 생성, §5)</td></tr><tr><td>30 로그인</td><td><code>POST /auth/login</code>, <code>POST /auth/logout</code>, <code>POST /auth/password</code>, <code>GET /auth/session</code> (§5)</td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>화면</th><th>주요 호출</th></tr></thead><tbody><tr><td>01 버킷 개요</td><td><code>GET /buckets</code>, <code>GET /workspace/stats</code></td></tr><tr><td>02 코드 버킷 대시보드</td><td><code>GET /buckets/{bucketId}/stats</code>, <code>GET /buckets/{bucketId}/ingest/status</code></td></tr><tr><td>03 지식 버킷 대시보드</td><td><code>GET /buckets/{bucketId}/stats</code>, <code>GET /buckets/{bucketId}/ingest/status</code></td></tr><tr><td>04 개인 노트</td><td><code>GET /notes</code>, <code>GET/PUT /notes/{noteId}</code>, <code>POST /notes</code>, <code>POST /notes/{noteId}/reindex</code></td></tr><tr><td>06 검수 큐</td><td><code>GET /review/queue</code>, <code>POST /review/items/{gid}/approve</code></td></tr><tr><td>07 통합 검색</td><td><code>GET /search</code></td></tr><tr><td>11 태그 관리</td><td><code>GET /tags</code>, <code>POST /tags/bulk</code></td></tr><tr><td>12 버킷 관리</td><td><code>GET/PATCH/DELETE /buckets</code></td></tr><tr><td>15 설정</td><td><code>GET/PUT /settings</code> (알림 보관 기간·세션 만료 포함)</td></tr><tr><td>16 알림</td><td><code>GET /notifications</code>, <code>GET /notifications/unread-count</code></td></tr><tr><td>08 그래프 탐색기</td><td><code>GET /graph/explore</code>, <code>GET /graph/communities</code></td></tr><tr><td>10 그래프 리포트</td><td><code>GET /graph/report</code></td></tr><tr><td>24 데이터 브라우저</td><td><code>GET /nodes/{gid}</code>, Cypher 콘솔은 별도 (아래 주석)</td></tr><tr><td>09 위키 뷰</td><td><code>GET /wiki/pages</code>, <code>GET /wiki/pages/{slug}</code></td></tr><tr><td>26 온보딩</td><td><code>POST /auth/setup</code> (1단계 계정 생성, §5)</td></tr><tr><td>30 로그인</td><td><code>POST /auth/login</code>, <code>POST /auth/logout</code>, <code>POST /auth/password</code>, <code>GET /auth/session</code> (§5)</td></tr></tbody></table></div>
 <blockquote>
 <p><strong>데이터 브라우저의 Cypher 콘솔(화면 24)</strong> — Relate에 직접 쿼리를 보내는 기능이다.
 이건 REST로 감싸기 어렵다. 두 선택지가 있다:
