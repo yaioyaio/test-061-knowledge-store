@@ -221,7 +221,7 @@
   <main>
 <h1 id="지식-스튜디오-api-명세-api-spec">지식 스튜디오 API 명세 (API SPEC)</h1>
 <ul>
-<li>문서 버전: 0.9</li>
+<li>문서 버전: 0.10</li>
 <li>작성일: 2026-12-27</li>
 <li>상위 문서: [<a href="KNOWLEDGE-STUDIO-REQUIREMENTS.html"><code>KNOWLEDGE-STUDIO-REQUIREMENTS.md</code></a>](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1</li>
 <li>하위 문서: [<a href="KNOWLEDGE-STUDIO-DB-SCHEMA.html"><code>KNOWLEDGE-STUDIO-DB-SCHEMA.md</code></a>](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)</li>
@@ -317,7 +317,7 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
   &quot;traceId&quot;: &quot;01J8ZK7R9W&quot;
 }
 </code></pre>
-<div class="tbl-wrap"><table><thead><tr><th>HTTP</th><th>용도</th><th>주요 에러 코드</th></tr></thead><tbody><tr><td>400</td><td>잘못된 요청</td><td><code>validation-failed</code>, <code>invalid-gid</code></td></tr><tr><td>401</td><td>인증 실패</td><td><code>session-expired</code></td></tr><tr><td>403</td><td>권한 없음</td><td><code>single-user-locked</code></td></tr><tr><td>404</td><td>없음</td><td><code>bucket-not-found</code>, <code>node-not-found</code></td></tr><tr><td>409</td><td>충돌</td><td><code>store-busy</code>, <code>bucket-not-empty</code>, <code>bucket-archived</code>, <code>migration-in-progress</code></td></tr><tr><td>413</td><td>페이드 초과</td><td><code>upload-too-large</code></td></tr><tr><td>422</td><td>의미상 불가</td><td><code>physical-integration-forbidden</code></td></tr><tr><td>429</td><td>요청 한도</td><td><code>rate-limited</code></td></tr><tr><td>500</td><td>서버 오류</td><td><code>internal-error</code></td></tr><tr><td>503</td><td>의존성 없음</td><td><code>store-unavailable</code>, <code>llm-backend-unavailable</code></td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>HTTP</th><th>용도</th><th>주요 에러 코드</th></tr></thead><tbody><tr><td>400</td><td>잘못된 요청</td><td><code>validation-failed</code>, <code>invalid-gid</code></td></tr><tr><td>401</td><td>인증 실패</td><td><code>session-expired</code></td></tr><tr><td>403</td><td>권한 없음</td><td><code>single-user-locked</code></td></tr><tr><td>404</td><td>없음</td><td><code>bucket-not-found</code>, <code>node-not-found</code></td></tr><tr><td>409</td><td>충돌</td><td><code>store-busy</code>, <code>bucket-not-empty</code>, <code>bucket-archived</code>, <code>migration-in-progress</code></td></tr><tr><td>413</td><td>페이로드 초과</td><td><code>upload-too-large</code></td></tr><tr><td>422</td><td>의미상 불가</td><td><code>physical-integration-forbidden</code></td></tr><tr><td>429</td><td>요청 한도</td><td><code>rate-limited</code></td></tr><tr><td>500</td><td>서버 오류</td><td><code>internal-error</code></td></tr><tr><td>503</td><td>의존성 없음</td><td><code>store-unavailable</code>, <code>llm-backend-unavailable</code></td></tr></tbody></table></div>
 <blockquote>
 <p><code>requirement</code> 필드는 에러가 어느 요구사항에서 비롯됐는지를 드러낸다.
 예: <code>physical-integration-forbidden</code>은 R-INT-2(기본값 논리적)에서,
@@ -451,10 +451,21 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
 <p><strong>문서 업로드 — 선별 적재 게이트 (R-ING-1)</strong></p>
 <pre><code>POST /api/v1/buckets/{bucketId}/ingest/documents
 Content-Type: multipart/form-data
-→ 202 { &quot;jobId&quot;: &quot;job-...&quot;, &quot;status&quot;: &quot;queued&quot; }
+필드: files (반복, 파일마다 하나의 파트)
+→ 202 { &quot;jobId&quot;: &quot;job-...&quot;, &quot;status&quot;: &quot;queued&quot;, &quot;skipped&quot;: [ { &quot;name&quot;: &quot;...&quot;, &quot;reason&quot;: &quot;...&quot; } ] }
 </code></pre>
 <ul>
-<li>빌드 출력·반복 문서는 자동 배제된다. 배제 목록은 응답의 <code>skipped</code>에 담는다.</li>
+<li><strong>업로드 제한</strong> (보안 가이드 §4.2 경로 순회·§4.5 악성 파일):<ul>
+<li>허용 확장자: <code>.md</code> <code>.markdown</code> <code>.txt</code> — 그 외 형식은 <code>skipped</code>로 배제</li>
+<li>파일당 최대 <strong>10MB</strong>, 요청당 최대 <strong>20개</strong> 파일</li>
+<li>서버는 파일을 업로드 루트(<code>server</code> 실행 폴더 기준 <code>uploads/{jobId}/</code>) 아래에만 저장하고
+<code>source_ref</code>에는 업로드 루트 기준 상대 경로를 저장한다</li>
+<li>클라이언트 파일명은 정리(경로 구분자·<code>..</code>·제어 문자 거부 또는 안전한 이름으로 치환) 후 사용한다</li>
+</ul>
+</li>
+<li>배제 목록은 응답의 <code>skipped</code>에 담는다(배제된 파일명과 사유). 빌드 출력·반복 문서는 후속 단계에서 자동 배제된다.</li>
+<li>오류: 형식 불가 <code>400 validation-failed</code>, 크기 초과 <code>413 upload-too-large</code>, 없는 버킷 <code>404 bucket-not-found</code>.</li>
+<li>JSON <code>{ &quot;path&quot;: ... }</code> 입력은 받지 않는다 — <code>400 validation-failed</code> (경로 직접 지정 방식은 제거).</li>
 <li>시맨틱 추출은 LLM 백엔드가 필요하다. 없으면 <code>503 llm-backend-unavailable</code>.</li>
 <li><strong>R-ING-2</strong>: LLM 백엔드는 설정에서 로컬(Ollama) 선택 가능 — §4.10.</li>
 </ul>
@@ -647,7 +658,7 @@ Relate에 있으므로, &quot;태그 집합을 쿼리에서 뽑아 Relate에 주
 </ul>
 <hr>
 <h2 id="부록.-변경-이력">부록. 변경 이력</h2>
-<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-26</td><td>최초 작성 — 기술 스택 확정(넥스트JS 16.5.3·pnpm·부트 4.2.1·포스트그레SQL 18.7·스프링도크 3.3.1), 배포 형상 서버형 전환(P6&#39; 개정), 그래프는 Relate 유지·포스트그레SQL은 메타데이터 확정, 리소스 모델·엔드포인트·추적 매트릭스·미결정 6건</td></tr><tr><td>0.2</td><td>2026-12-26</td><td>요구사항 전수 대조 반영 — 원본 R-xxx 40건 중 누락 8건 확인. R-NTF-3(알림 재구축)·R-NTF-4(보관 기간·정리)에 실제 엔드포인트 2종 추가(<code>POST /notifications/rebuild</code>, <code>DELETE /notifications/purge</code>) 및 알림 스키마(<code>targetScreen</code>/<code>targetParams</code>) 명문화, 설정 스키마 표 추가(R-NTF-4 <code>retentionDays</code> 포함). R-APP-1·R-APP-3·R-NAV-1~4는 API 대상이 아님을 §8.1로 명시. 표기 오류 수정(한자 혼입 2건, 헤딩 공백 1건, 오타 1건)</td></tr><tr><td>0.3</td><td>2026-12-26</td><td>미결정 항목 정리 — U2(포스트그레SQL 스키마)를 [<a href="KNOWLEDGE-STUDIO-DB-SCHEMA.html"><code>KNOWLEDGE-STUDIO-DB-SCHEMA.md</code></a>](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.1로 해소, U4(마크다운 원본 저장 위치)를 파일 시스템 결정으로 해소, U3(노드 검색 인덱스)는 Relate 담당으로 범위 이동. 세 항목의 파급을 §9.1에 명문화. 미결정은 U1·U5·U6 세 건으로 축소</td></tr><tr><td>0.4</td><td>2026-12-26</td><td>요구사항 v0.8 동기화 — 상위 문서 버전 표기 갱신(v0.8), §7.3 화면 매핑에 화면 14 설정·화면 28 로그인 행 추가, §8 추적 매트릭스에 R-AUTH-1~4 행 추가(요구사항 §5.12 신설분)</td></tr><tr><td>0.5</td><td>2026-12-26</td><td>요구사항 v0.9 동기화 — §7.3 화면 매핑에 버킷 대시보드 화면 29·30 행 추가(요구사항 부록 C.5, 내비 버킷 항목 전용 화면)</td></tr><tr><td>0.6</td><td>2026-12-26</td><td>요구사항 v1.1 동기화 — 계정 관리 공백 보완(요구사항 부록 C.6): §5 인증 표에 계정 생성(POST /auth/setup)·비밀번호 변경(POST /auth/password) 행 추가, 로그아웃에 화면 위치 명시. §7.3 화면 매핑 표를 재부여 신번호로 재작성하고 온보딩(26) 행 추가. §8 추적 매트릭스에 R-AUTH-5~7 행 추가</td></tr><tr><td>0.7</td><td>2026-12-27</td><td><strong>백엔드 스택 개편 (사용자 확정 2026-12-27)</strong> — 스프링 부트(단일 JVM)·스프링도크를 제거하고 경량 멀티 언어로 재구성: §1.2 스택 표를 <strong>Go(API 서버)·Python(인제스트 파이프라인)·Rust(고성능 쿼리)</strong> 3행으로 교체, §1.3 배포 형상도를 멀티 프로세스 구조로 갱신, §6을 스프링도크 의존성·설정 제거 후 &quot;Go가 서빙하는 수동 작성 OpenAPI&quot; 절로 대체, §2.1 경로·§2.4 에러·§7.2 타입 생성 경로를 신 스택에 맞게 갱신. 대상 독자 문구·하위 문서 참조 정리. 기술 스택 문서([[<code>KNOWLEDGE-STUDIO-TECH-STACK.md</code>]]) v0.2와 동기화</td></tr><tr><td>0.8</td><td>2026-12-27</td><td>노트 절 §4.11 신설 — 마크다운 원본 CRUD 4종 + 재색인 1종(<code>GET /notes</code>, <code>GET/PUT /notes/{noteId}</code>, <code>POST /notes</code>, <code>POST /notes/{noteId}/reindex</code>). 원본은 파일 시스템 소유(G-1 공백 해소)</td></tr><tr><td>0.9</td><td>2026-12-28</td><td>위키 생성 파이프라인 엔드포인트 추가(F9, R-VIS-3) — <code>POST /wiki/generate</code>: 그래프 → 마크다운 위키 변환(커뮤니티 페이지 + 개념 페이지, 동일 slug upsert). §7.3 위키 행 갱신</td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-26</td><td>최초 작성 — 기술 스택 확정(넥스트JS 16.5.3·pnpm·부트 4.2.1·포스트그레SQL 18.7·스프링도크 3.3.1), 배포 형상 서버형 전환(P6&#39; 개정), 그래프는 Relate 유지·포스트그레SQL은 메타데이터 확정, 리소스 모델·엔드포인트·추적 매트릭스·미결정 6건</td></tr><tr><td>0.2</td><td>2026-12-26</td><td>요구사항 전수 대조 반영 — 원본 R-xxx 40건 중 누락 8건 확인. R-NTF-3(알림 재구축)·R-NTF-4(보관 기간·정리)에 실제 엔드포인트 2종 추가(<code>POST /notifications/rebuild</code>, <code>DELETE /notifications/purge</code>) 및 알림 스키마(<code>targetScreen</code>/<code>targetParams</code>) 명문화, 설정 스키마 표 추가(R-NTF-4 <code>retentionDays</code> 포함). R-APP-1·R-APP-3·R-NAV-1~4는 API 대상이 아님을 §8.1로 명시. 표기 오류 수정(한자 혼입 2건, 헤딩 공백 1건, 오타 1건)</td></tr><tr><td>0.3</td><td>2026-12-26</td><td>미결정 항목 정리 — U2(포스트그레SQL 스키마)를 [<a href="KNOWLEDGE-STUDIO-DB-SCHEMA.html"><code>KNOWLEDGE-STUDIO-DB-SCHEMA.md</code></a>](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.1로 해소, U4(마크다운 원본 저장 위치)를 파일 시스템 결정으로 해소, U3(노드 검색 인덱스)는 Relate 담당으로 범위 이동. 세 항목의 파급을 §9.1에 명문화. 미결정은 U1·U5·U6 세 건으로 축소</td></tr><tr><td>0.4</td><td>2026-12-26</td><td>요구사항 v0.8 동기화 — 상위 문서 버전 표기 갱신(v0.8), §7.3 화면 매핑에 화면 14 설정·화면 28 로그인 행 추가, §8 추적 매트릭스에 R-AUTH-1~4 행 추가(요구사항 §5.12 신설분)</td></tr><tr><td>0.5</td><td>2026-12-26</td><td>요구사항 v0.9 동기화 — §7.3 화면 매핑에 버킷 대시보드 화면 29·30 행 추가(요구사항 부록 C.5, 내비 버킷 항목 전용 화면)</td></tr><tr><td>0.6</td><td>2026-12-26</td><td>요구사항 v1.1 동기화 — 계정 관리 공백 보완(요구사항 부록 C.6): §5 인증 표에 계정 생성(POST /auth/setup)·비밀번호 변경(POST /auth/password) 행 추가, 로그아웃에 화면 위치 명시. §7.3 화면 매핑 표를 재부여 신번호로 재작성하고 온보딩(26) 행 추가. §8 추적 매트릭스에 R-AUTH-5~7 행 추가</td></tr><tr><td>0.7</td><td>2026-12-27</td><td><strong>백엔드 스택 개편 (사용자 확정 2026-12-27)</strong> — 스프링 부트(단일 JVM)·스프링도크를 제거하고 경량 멀티 언어로 재구성: §1.2 스택 표를 <strong>Go(API 서버)·Python(인제스트 파이프라인)·Rust(고성능 쿼리)</strong> 3행으로 교체, §1.3 배포 형상도를 멀티 프로세스 구조로 갱신, §6을 스프링도크 의존성·설정 제거 후 &quot;Go가 서빙하는 수동 작성 OpenAPI&quot; 절로 대체, §2.1 경로·§2.4 에러·§7.2 타입 생성 경로를 신 스택에 맞게 갱신. 대상 독자 문구·하위 문서 참조 정리. 기술 스택 문서([[<code>KNOWLEDGE-STUDIO-TECH-STACK.md</code>]]) v0.2와 동기화</td></tr><tr><td>0.8</td><td>2026-12-27</td><td>노트 절 §4.11 신설 — 마크다운 원본 CRUD 4종 + 재색인 1종(<code>GET /notes</code>, <code>GET/PUT /notes/{noteId}</code>, <code>POST /notes</code>, <code>POST /notes/{noteId}/reindex</code>). 원본은 파일 시스템 소유(G-1 공백 해소)</td></tr><tr><td>0.9</td><td>2026-12-28</td><td>위키 생성 파이프라인 엔드포인트 추가(F9, R-VIS-3) — <code>POST /wiki/generate</code>: 그래프 → 마크다운 위키 변환(커뮤니티 페이지 + 개념 페이지, 동일 slug upsert). §7.3 위키 행 갱신</td></tr><tr><td>0.10</td><td>2026-12-28</td><td>§4.5 문서 업로드를 멀티파트로 명문화 — 필드 <code>files</code>(반복), 허용 확장자 <code>.md .markdown .txt</code>, 파일당 10MB·요청당 20개 제한, 응답 202에 <code>skipped[]</code>(배제 파일명+사유), 오류 400/413/404. 서버 업로드 루트(<code>uploads/{jobId}/</code>)·상대 경로 <code>source_ref</code>·파일명 정리 규칙 명기. JSON <code>{path}</code> 입력 폐기. §2.4 오타 정정(페이드→페이로드). 엔드포인트 수는 그대로 83</td></tr></tbody></table></div>
 
   </main>
 </div>

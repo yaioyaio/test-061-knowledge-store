@@ -82,3 +82,96 @@ def test_extract_returns_empty_for_stub() -> None:
     )
     nodes = worker._extract(job)
     assert nodes == []
+
+
+# ── 문서 업로드 보안 테스트 (지시 10, API 명세 §4.5 v0.10) ────────────────
+
+
+def test_read_source_text_rejects_outside_upload_root(tmp_path) -> None:
+    """업로드 루트 밖 경로는 읽지 않고 빈 문자열을 반환하는지 (보안 가이드 §4.2)."""
+    import os
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    # 임시 업로드 루트 생성
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    os.environ["UPLOAD_ROOT"] = str(upload_root)
+
+    # 루트 밖 파일 생성
+    outside_file = tmp_path / "outside.md"
+    outside_file.write_text("# 외부 파일\n", encoding="utf-8")
+
+    job = IngestJob(
+        id="job-test",
+        bucket_id="bkt-test",
+        kind=JobKind.DOCUMENT,
+        source_ref=str(outside_file),
+    )
+
+    result = worker._read_source_text(job)
+    assert result == ""
+
+    # 환경변수 정리
+    del os.environ["UPLOAD_ROOT"]
+
+
+def test_read_source_text_rejects_symlink(tmp_path) -> None:
+    """심링크는 읽지 않고 빈 문자열을 반환하는지 (보안 가이드 §4.2)."""
+    import os
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    # 임시 업로드 루트 생성
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    os.environ["UPLOAD_ROOT"] = str(upload_root)
+
+    # 실제 파일과 심링크 생성
+    real_file = upload_root / "real.md"
+    real_file.write_text("# 실제 파일\n", encoding="utf-8")
+
+    symlink = upload_root / "link.md"
+    symlink.symlink_to(real_file)
+
+    job = IngestJob(
+        id="job-test",
+        bucket_id="bkt-test",
+        kind=JobKind.DOCUMENT,
+        source_ref=str(symlink),
+    )
+
+    result = worker._read_source_text(job)
+    assert result == ""
+
+    # 환경변수 정리
+    del os.environ["UPLOAD_ROOT"]
+
+
+def test_read_source_text_accepts_inside_upload_root(tmp_path) -> None:
+    """업로드 루트 안 파일은 정상적으로 읽는지."""
+    import os
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    # 임시 업로드 루트 생성
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    os.environ["UPLOAD_ROOT"] = str(upload_root)
+
+    # 루트 안 파일 생성
+    inside_file = upload_root / "inside.md"
+    inside_file.write_text("# 내부 파일\n", encoding="utf-8")
+
+    job = IngestJob(
+        id="job-test",
+        bucket_id="bkt-test",
+        kind=JobKind.DOCUMENT,
+        source_ref=str(inside_file),
+    )
+
+    result = worker._read_source_text(job)
+    assert result == "# 내부 파일\n"
+
+    # 환경변수 정리
+    del os.environ["UPLOAD_ROOT"]
