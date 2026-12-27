@@ -1,0 +1,8 @@
+# Rust 쿼리 컴포넌트 — T-7 확정: 초기 제외, 정량 병목 확인된 경로만 추출.
+# 빈 껍데기로 존재만 확인하고 코드는 작성하지 않는다 (착수 전 가이드 §2.1).
+[package]
+name = "studio-query"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
