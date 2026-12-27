@@ -1,6 +1,6 @@
 # 지식 스튜디오 코딩 규칙 (Coding Standards)
 
-- 문서 버전: 0.5
+- 문서 버전: 0.6
 - 작성일: 2026-12-27
 - 상위 문서: 요구사항 v1.2 · API 명세 v0.7 · 기술 스택 v0.4 · 착수 전 가이드 v0.4
 - 성격: **구현 규칙 SSOT** — 모든 언어의 코드 작성 규칙과 검증 방법을 담는다. 모순 시 이 문서가 우선하고, 이 문서에 없는 규칙은 언어별 관례를 따른다.
@@ -154,7 +154,7 @@
 |---|---|---|---|
 | `main` | 릴리스 진실 — 항상 동작 | 영구 | `develop` PR로만 반영. 태깅·배포 기준 |
 | `develop` | 통합 브랜치 — 다음 릴리스 조립 | 영구 | `feature/*` PR로만 반영. 직접 커밋 금지 |
-| `feature/*` | 기능·문서·수정 작업 | 단기 | `develop`에서 분기 → 커밋 → PR → `develop` 머지 후 삭제 |
+| `feature/*` | 기능·문서·수정 작업 | 유지 | `develop`에서 분기 → 커밋 → PR → `develop` 머지. **브랜치는 삭제하지 않고 보존** |
 
 **브랜치 이름 규칙 (사용자 확정):** `feature/{오늘날짜}-{기능|요약영문명}`
 - 날짜는 `YYYYMMDD` (예: `20261227`)
@@ -175,8 +175,26 @@ feature/…      ●──●                    ●  (작업 커밋, 테스트 
 2. `feature/{오늘날짜}-{요약}` 분기 (`git switch -c feature/20261227-이름`)
 3. 커밋 — 의도 1개, 테스트 포함 (§7.3)
 4. 푸시 → PR → 체크 통과(빌드·테스트·정적 분석) → **`develop`에 PR 머지**
-5. 로컬·원격 피처 브랜치 삭제
-6. 릴리스 시점에 `develop` → `main` PR을 열어 머지 (체크 통과 후)
+5. 릴리스 시점에 `develop` → `main` PR을 열어 머지 (체크 통과 후)
+
+**브랜치 보존 원칙 (사용자 확정 2026-12-27):** 피처 브랜치는 머지 후에도 **삭제하지 않는다**. 브랜치는 작업 이력의 보존 단위이며, 삭제는 되돌릴 수 없는 작업이므로 금지한다. 로컬·원격 모두 동일하다.
+
+**위험 명령어 금지 (사용자 확정 2026-12-27):** 아래 명령은 이 저장소에서 **어떤 경우에도 실행하지 않는다** — 사용자 지시가 있어도 먼저 확인하고 진행한다:
+
+| 금지 명령 | 이유 |
+|---|---|
+| `git branch -D` / `git push origin --delete` | 브랜치 삭제 — 이력 소실 |
+| `git reset --hard` | 워킹 트리·커밋 소실 |
+| `git clean -fd` / `-fdx` | 추적 안 되는 파일 소실 |
+| `git push --force` / `--force-with-lease` | 원격 이력 덮어쓰기 |
+| `git rebase` (이미 푸시한 브랜치) | 공개 이력 재작성 |
+| `git filter-branch` / `git filter-repo` | 전체 이력 재작성 |
+| `git checkout -- <파일>` (되돌릴 수 없는 변경) | 로컬 변경 소실 |
+| `git stash drop` / `git stash clear` | 스태시 소실 |
+| `git update-ref -d` | 참조 삭제 |
+| `gh pr merge --delete-branch` | PR 도구가 브랜치를 함께 삭제 |
+
+**허용 명령:** `git switch` / `git switch -c` / `git pull` / `git fetch` / `git add` / `git commit` / `git push` (일반) / `gh pr create` / `gh pr merge` (`--delete-branch` 없이) / `git log` / `git diff` / `git status` / `git branch` (조회) 등.
 
 **머지 방식:**
 - 피처 → develop: **squash merge** — 피처 안의 WIP 커밋을 단일 커밋으로 정리해 `develop` 히스토리를 "의도 1커밋 = 1변경"으로 유지
@@ -217,3 +235,4 @@ feature/…      ●──●                    ●  (작업 커밋, 테스트 
 | 0.3 | 2026-12-27 | **디자인 시스템 Astryx 반영 (사용자 확정 2026-12-27)** — §5.7 디자인 시스템(Astryx) 신설: UI/UX 작업은 `@astryxdesign/core` 우선 사용, 초기화 `astryx init`(AGENTS.md 가이드 저장), 테마는 CSS 커스텀 프로퍼티 오버라이드(포크·래핑 금지), 스타일 오버라이드는 `className`, 접근성 내장 의존, 차트 컴포넌트(canary) 제외, Beta 버전 고정. 기술 스택 §2.1.1 참조 |
 | 0.4 | 2026-12-27 | **저장소 연동 + 브랜치 전략·깃 작업 규칙 반영 (사용자 확정 2026-12-27)** — 원격 저장소 `yaioyaio/test-061-knowledge-store` 연동 확인. §7을 "저장소·브랜치 전략·커밋 규칙"으로 확장: §7.1 저장소(단일 원격·기본 브랜치 main·GitHub noreply 이메일·github-email-guard 확인), §7.2 브랜치 전략(경량 GitHub Flow — main + feat/fix/docs/chore, squash merge, 브랜치 이름 규칙), §7.3 커밋 규칙(기존 + noreply·검증 방법 본문). 상위 문서 참조를 기술 스택 v0.4·착수 전 가이드 v0.4로 갱신 |
 | 0.5 | 2026-12-27 | **브랜치 전략을 3단계로 전환 + .gitignore 보강 (사용자 확정 2026-12-27)** — §7.2를 경량 GitHub Flow에서 **Feature → Develop → Main 3단계 PR 머지**로 재작성: `feature/{오늘날짜}-{기능|요약영문명}` 네이밍(날짜 YYYYMMDD), 피처→develop squash·develop→main merge commit, 초기 부트스트랩 예외 명기. `.gitignore`를 시크릿(환경·키·토큰·자격증명·.npmrc)·의존성·빌드 산출물·임시·데이터·OS·테스트 캐시 7분류로 보강하고 인라인 주석으로 매칭이 깨지던 버그를 수정(주석을 별도 줄로 분리) |
+| 0.6 | 2026-12-27 | **브랜치 삭제 금지 + 위험 명령어 금지 반영 (사용자 확정 2026-12-27)** — 피처 브랜치는 머지 후 삭제하지 않고 보존(로컬·원격 동일). 금지 명령어 10종 명문화: 브랜치 삭제(`branch -D`·`push --delete`), 이력 소실(`reset --hard`·`clean -fd`), 강제 푸시(`--force`), 공개 이력 재작성(`rebase`·`filter-branch`), 로컬 변경 소실(`checkout --`), 스태시 소실, 참조 삭제, PR 도구 브랜치 삭제(`--delete-branch`). 허용 명령 목록 명기 |
