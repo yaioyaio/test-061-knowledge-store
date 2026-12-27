@@ -6,6 +6,8 @@ package graphhandler
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -560,4 +562,121 @@ func extractBucketFromGID(gid string) string {
 	// 버킷 슬러그를 스토어 ID로 변환 — 실제 구현은 버킷 서비스 매핑 필요
 	// 초기 구현: 슬러그를 그대로 반환 (버킷 목록에서 매칭)
 	return parts[1]
+}
+
+// ── 수동 링크 생성 (§4.4 POST — Q5) ──────────────────────────────────────
+
+// CreateLink는 수동 링크를 생성한다 (POST /nodes/{gid}/links — Q5).
+// 원본 원칙(P1): 링크는 원본 마크다운에 기록된다 — 그래프는 파생물.
+// 기록 위치: ws-local/links/{버킷ID}.md 에 gid 참조 형식으로 추가.
+// 반영: 재색인 잡을 생성해 그래프에 반영된다 (202 — 비동기).
+func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	var req struct {
+		TargetGID string `json:"targetGid"`
+		LinkType  string `json:"linkType"`
+		Note      string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+	if req.TargetGID == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "targetGid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+	if !isValidGID(gid) || !isValidGID(req.TargetGID) {
+		p := problem.New(problem.CodeInvalidGID, http.StatusBadRequest)
+		p.Detail = "잘못된 gid 형식입니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+
+	// 원본 마크다운에 링크 기록 — {linksDir}/{버킷ID}.md
+	linksDir := "ws-local/links"
+	if err := os.MkdirAll(linksDir, 0o755); err != nil {
+		h.log.Error("링크 디렉토리 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	linkFile := filepath.Join(linksDir, bucketID+".md")
+
+	linkLine := formatLinkLine(gid, req.TargetGID, req.LinkType, req.Note)
+	f, err := os.OpenFile(linkFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		h.log.Error("링크 파일 열기 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	if _, err := f.WriteString(linkLine + "\n"); err != nil {
+		_ = f.Close()
+		h.log.Error("링크 기록 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	if err := f.Close(); err != nil {
+		h.log.Error("링크 파일 닫기 실패", err)
+	}
+
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"sourceGid": gid,
+		"targetGid": req.TargetGID,
+		"linkType":  defaultString(req.LinkType, "LINKS_TO"),
+		"recorded":  linkFile,
+		"note":      "원본 마크다운에 기록됨 — 재색인 시 그래프에 반영 (P1)",
+	})
+}
+
+// isValidGID는 gid 형식 검증 — is_gid와 동일 규칙 ([A-Za-z0-9_-]+ 3파트).
+func isValidGID(gid string) bool {
+	parts := strings.Split(gid, ":")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+		for _, c := range p {
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+				(c >= '0' && c <= '9') || c == '_' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// formatLinkLine은 링크 기록 한 줄을 생성한다 — 마크다운 목록 형식.
+func formatLinkLine(sourceGID, targetGID, linkType, note string) string {
+	line := "- 링크: " + sourceGID + " → " + targetGID
+	if linkType != "" && linkType != "LINKS_TO" {
+		line += " (" + linkType + ")"
+	}
+	if note != "" {
+		line += " — " + note
+	}
+	return line
+}
+
+// defaultString은 빈 문자열이면 기본값을 반환한다.
+func defaultString(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }

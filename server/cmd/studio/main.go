@@ -113,6 +113,7 @@ func main() {
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/nodes/{gid}/context", graph.GetContext)
 		api.Get("/nodes/{gid}/links", graph.GetLinks)
+		api.Post("/nodes/{gid}/links", graph.CreateLink)
 		api.Get("/nodes/{gid}/backlinks", graph.GetBacklinks)
 		api.Get("/graph/neighbors", graph.GetNeighbors)
 		api.Get("/graph/explore", graph.Explore)
