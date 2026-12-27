@@ -6,6 +6,7 @@ package graphhandler
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/searchscore"
 )
 
 // Handler는 검색·노드·그래프 라우트를 처리한다.
@@ -35,8 +37,9 @@ type BucketService interface {
 
 // BucketInfo는 버킷 요약이다.
 type BucketInfo struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sortOrder"` // R-SEA-2 버킷 우선순위
 }
 
 // New는 그래프 핸들러를 만든다.
@@ -133,9 +136,12 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	storesQueried := 0
 	excludedAmbiguous := 0
 
+	// 점수 계산용 버킷 정보 맵 (R-SEA-2)
 	bucketMap := make(map[string]string)
-	for _, b := range buckets {
+	bucketOrderMap := make(map[string]int)
+	for i, b := range buckets {
 		bucketMap[b.ID] = b.Name
+		bucketOrderMap[b.ID] = i
 	}
 
 	for i := 0; i < len(buckets); i++ {
@@ -147,6 +153,16 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		}
 		storesQueried++
 		for _, item := range res.items {
+			// R-SEA-2: 신뢰도·최신성·버킷 우선순위 가중치
+			// 최신성은 노드 저장값이 없어 중립(0.5) — 스토어 스키마 확장 후 정밀화
+			score := searchscore.Compute(searchscore.Input{
+				ConfidenceTag:   item.ConfidenceTag,
+				Confidence:      item.Confidence,
+				CreatedAt:       time.Time{}, // 중립
+				BucketSortOrder: bucketOrderMap[res.bucketID],
+				TotalBuckets:    len(buckets),
+			}, time.Now())
+
 			merged = append(merged, SearchItem{
 				GID:           item.GID,
 				Label:         item.Label,
@@ -155,12 +171,17 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 				BucketName:    bucketMap[res.bucketID],
 				ConfidenceTag: item.ConfidenceTag,
 				Confidence:    item.Confidence,
-				Score:         item.Confidence, // R-SEA-2: 현재는 신뢰도만 — 가중치는 단계 6에서
+				Score:         score,
 				Source:        item.Source,
 				Excerpt:       item.Excerpt,
 			})
 		}
 	}
+
+	// 점수 내림차순 정렬 (R-SEA-2 재정렬)
+	sort.SliceStable(merged, func(i, j int) bool {
+		return merged[i].Score > merged[j].Score
+	})
 
 	// AMBIGUOUS 제외 카운트 (R-SEA-4) — 뷰 쿼리에서 이미 제외됐으므로 0
 	// 실제 카운트는 스토어별 별도 쿼리가 필요하나, 초기 구현에서는 0으로 둔다.

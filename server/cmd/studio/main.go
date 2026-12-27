@@ -226,7 +226,11 @@ func (a *bucketServiceAdapter) ListBuckets(ctx interface{ Done() <-chan struct{}
 	}
 	infos := make([]graphhandler.BucketInfo, 0, len(buckets))
 	for _, b := range buckets {
-		infos = append(infos, graphhandler.BucketInfo{ID: b.ID, Name: b.Name})
+		infos = append(infos, graphhandler.BucketInfo{
+			ID:        b.ID,
+			Name:      b.Name,
+			SortOrder: b.SortOrder,
+		})
 	}
 	return infos, nil
 }

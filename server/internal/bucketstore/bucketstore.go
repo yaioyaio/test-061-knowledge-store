@@ -16,7 +16,7 @@ type Bucket struct {
 	Name        string
 	SortOrder   int
 	State       string
-	Exception   *string
+	Exception   bool // integration_exception — 예외 버킷 여부 (R-INT-1)
 	CreatedAt   string
 	UpdatedAt   string
 }
