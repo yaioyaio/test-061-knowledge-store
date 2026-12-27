@@ -86,8 +86,8 @@ func (s *Store) Stats(ctx context.Context) (map[string]any, error) {
 
 	const threshold = 10
 	result := map[string]any{
-		"pending":      total,
-		"threshold":    threshold,
+		"pending":       total,
+		"threshold":     threshold,
 		"overThreshold": total > threshold,
 	}
 	return result, nil

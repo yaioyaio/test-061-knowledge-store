@@ -65,8 +65,8 @@ func TestNewWithTimeRandomPortitionIsFull(t *testing.T) {
 // TestParseRejectsInvalidFormat은 잘못된 형식 거절을 검증한다.
 func TestParseRejectsInvalidFormat(t *testing.T) {
 	cases := []string{
-		"",                    // 빈 문자열
-		"short",               // 길이 부족
+		"",                                 // 빈 문자열
+		"short",                            // 길이 부족
 		"01J8ZK3M9QABCDEFGHJKMNPQRSTVWXY!", // 길이 27 + 잘못된 문자
 		"01J8ZK3M9QABCDEFGHJKMNPQRSTVWXX",  // 잘못된 문자 X (크록포드 제외)
 		"01J8ZK3M9QABCDEFGHJKMNPQRSTVWY",   // 길이 25

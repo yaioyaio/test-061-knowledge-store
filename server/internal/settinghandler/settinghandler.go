@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Handler는 설정 요청을 처리한다.
@@ -28,12 +28,12 @@ func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 
 // 설정 응답의 계층 구조 (API 명세 §4.10 설정 스키마).
 type settingsResponse struct {
-	IntegrationMode   string         `json:"integrationMode"`
-	LlmBackend        llmBackendResp `json:"llmBackend"`
-	Notifications     notifResp      `json:"notifications"`
-	Search            searchResp     `json:"search"`
-	Session           sessionResp    `json:"session"`
-	IngestExcluded    []string       `json:"ingest.excludedPatterns"`
+	IntegrationMode string         `json:"integrationMode"`
+	LlmBackend      llmBackendResp `json:"llmBackend"`
+	Notifications   notifResp      `json:"notifications"`
+	Search          searchResp     `json:"search"`
+	Session         sessionResp    `json:"session"`
+	IngestExcluded  []string       `json:"ingest.excludedPatterns"`
 }
 
 type llmBackendResp struct {
@@ -109,13 +109,13 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 
 	// 허용 키 매핑 (요청 경로 → 설정 테이블 키)
 	allowed := map[string]string{
-		"integrationMode":              "integrationMode",
-		"llmBackend.provider":          "llmBackendProvider",
-		"llmBackend.endpoint":          "llmBackendEndpoint",
-		"notifications.retentionDays":  "notificationsRetentionDays",
-		"search.excludeAmbiguous":      "searchExcludeAmbiguous",
-		"session.timeoutMinutes":       "sessionTimeoutMinutes",
-		"ingest.excludedPatterns":      "ingestExcludedPatterns",
+		"integrationMode":             "integrationMode",
+		"llmBackend.provider":         "llmBackendProvider",
+		"llmBackend.endpoint":         "llmBackendEndpoint",
+		"notifications.retentionDays": "notificationsRetentionDays",
+		"search.excludeAmbiguous":     "searchExcludeAmbiguous",
+		"session.timeoutMinutes":      "sessionTimeoutMinutes",
+		"ingest.excludedPatterns":     "ingestExcludedPatterns",
 	}
 
 	updated := 0
@@ -207,8 +207,8 @@ func (h *Handler) LlmBackendTest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result := map[string]any{
-		"provider": provider,
-		"endpoint": endpoint,
+		"provider":  provider,
+		"endpoint":  endpoint,
 		"reachable": false,
 	}
 

@@ -123,3 +123,4 @@ for (const [파일, 변환] of 대상) {
 
 console.log(`\n총 문제 ${총문제}건`);
 if (총문제 === 0) console.log('시뮬레이션 검증 통과 — 파일은 변경되지 않음');
+else process.exit(1);

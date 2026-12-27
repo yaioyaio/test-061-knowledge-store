@@ -5,7 +5,8 @@
 // 세션 식별: app_session.id는 세션 토큰 원문의 SHA-256 해시와 별도로
 // ULID 접두사 없는 26자 랜덤 식별자를 쓴다. 토큰 대조는 token_hash로 한다.
 // — 왜 둘로 나누나: id는 로그·디버깅 상관용, token_hash는 보안 대조용.
-//   같은 값이면 로그에 해시가 노출돼 토큰 유출 추적이 어려움해진다.
+//
+//	같은 값이면 로그에 해시가 노출돼 토큰 유출 추적이 어려움해진다.
 package authstore
 
 import (
@@ -44,8 +45,8 @@ type User struct {
 
 // 세션 도메인 모델.
 type Session struct {
-	ID         string
-	ExpiresAt  time.Time
+	ID        string
+	ExpiresAt time.Time
 }
 
 // Store는 PostgreSQL 접근을 캡슐화한다.
@@ -63,10 +64,10 @@ func New(pool *pgxpool.Pool) *Store {
 // Argon2id 파라미터 상수 — OWASP 권고 기준.
 const (
 	argon2Memory     = 64 * 1024 // 64 MiB
-	argon2Iterations  = 3
-	argon2Threads     = 4
-	argon2KeyLength   = 32
-	argon2SaltLength  = 16
+	argon2Iterations = 3
+	argon2Threads    = 4
+	argon2KeyLength  = 32
+	argon2SaltLength = 16
 )
 
 // HashPassword는 argon2id 해시를 만든다 (확정 D9).
@@ -294,6 +295,7 @@ func (s *Store) ChangePassword(ctx context.Context, passwordHash string) error {
 
 	return tx.Commit(ctx)
 }
+
 // ValidateToken은 세션 토큰을 검증한다.
 // 유효하면 세션 ID를, 유효하지 않으면 빈 문자열을 반환한다.
 func (s *Store) ValidateToken(ctx context.Context, token string) string {

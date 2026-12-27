@@ -265,7 +265,7 @@ class IngestWorker:
             self.log.error(
                 "시맨틱 추출 실패 — 빈 결과로 계속",
                 jobId=job.id,
-                err=result.error,
+                err=RuntimeError(result.error),
             )
 
         for reason in result.skipped:
@@ -292,7 +292,7 @@ class IngestWorker:
 
         try:
             with psycopg.connect(self.dsn) as conn:
-                rows = dict(
+                rows: dict[str, Any] = dict(
                     conn.execute(
                         "SELECT key, value FROM setting "
                         "WHERE key IN ('llmBackendProvider', 'llmBackendEndpoint')"

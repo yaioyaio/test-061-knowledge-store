@@ -19,10 +19,10 @@ func TestWeightsSumToOne(t *testing.T) {
 // TestExtractedBeatsInferred는 같은 조건에서 EXTRACTED가 INFERRED보다 높은지.
 func TestExtractedBeatsInferred(t *testing.T) {
 	base := Input{
-		Confidence: 1.0,
-		CreatedAt:  now,
+		Confidence:      1.0,
+		CreatedAt:       now,
 		BucketSortOrder: 0,
-		TotalBuckets: 3,
+		TotalBuckets:    3,
 	}
 
 	extracted := base
@@ -41,10 +41,10 @@ func TestExtractedBeatsInferred(t *testing.T) {
 // TestRecentBeatsOld는 같은 조건에서 최신이 높은지.
 func TestRecentBeatsOld(t *testing.T) {
 	base := Input{
-		ConfidenceTag: "EXTRACTED",
-		Confidence:    1.0,
+		ConfidenceTag:   "EXTRACTED",
+		Confidence:      1.0,
 		BucketSortOrder: 0,
-		TotalBuckets: 1,
+		TotalBuckets:    1,
 	}
 
 	recent := base
@@ -102,10 +102,10 @@ func TestScoreRange(t *testing.T) {
 // TestZeroTimeIsNeutral은 생성 시각 없으면 중립(0.5)인지.
 func TestZeroTimeIsNeutral(t *testing.T) {
 	in := Input{
-		ConfidenceTag:  "EXTRACTED",
-		Confidence:     1.0,
-		CreatedAt:      time.Time{},
-		TotalBuckets:   1,
+		ConfidenceTag: "EXTRACTED",
+		Confidence:    1.0,
+		CreatedAt:     time.Time{},
+		TotalBuckets:  1,
 	}
 
 	// 신뢰도 1.0 + 중립 0.5 + 우선순위 1.0
