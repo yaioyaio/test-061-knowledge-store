@@ -4,6 +4,7 @@
 package workspacehandler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -13,25 +14,33 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
 // Handler는 워크스페이스 요청을 처리한다.
 type Handler struct {
-	pool *pgxpool.Pool
-	log  *logging.Logger
+	pool        *pgxpool.Pool
+	log         *logging.Logger
+	graphStores GraphStore
 	// ConfirmTokens는 물리적 통합 확인 토큰 발급소 — 서버 메모리 유지.
 	mu     sync.Mutex
 	tokens map[string]string
 }
 
+// GraphStore는 그래프 통계 조회 인터페이스다.
+type GraphStore interface {
+	GetStats(ctx context.Context, bucketID string) (*graphstore.Stats, error)
+}
+
 // New는 워크스페이스 핸들러를 생성한다.
-func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
+func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
 	return &Handler{
-		pool:   pool,
-		log:    log,
-		tokens: map[string]string{},
+		pool:        pool,
+		log:         log,
+		graphStores: graphStores,
+		tokens:      map[string]string{},
 	}
 }
 
@@ -137,7 +146,7 @@ func (h *Handler) UpdateIntegrationMode(w http.ResponseWriter, r *http.Request) 
 }
 
 // Stats는 워크스페이스 통계를 반환한다 (GET /workspace/stats).
-// 버킷 수·스토어 상태 기반 — 그래프 노드 수는 스토어 연동 후속.
+// 버킷 수·스토어 상태·그래프 통계(노드·간선 수)를 반환한다 (지시 17-C).
 func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 	var bucketCount, activeBucketCount, runningStoreCount, totalStoreCount int
 
@@ -157,17 +166,46 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 그래프 통계 — 활성 버킷의 노드·간선 수 합계 (지시 17-C)
+	var totalNodes, totalEdges int64
+	var availableStoreCount int
+	if h.graphStores != nil {
+		rows, err := h.pool.Query(r.Context(),
+			"SELECT id FROM bucket WHERE state = 'active'")
+		if err == nil {
+			bucketIDs := []string{}
+			for rows.Next() {
+				var id string
+				if err := rows.Scan(&id); err == nil {
+					bucketIDs = append(bucketIDs, id)
+				}
+			}
+			rows.Close()
+
+			for _, bucketID := range bucketIDs {
+				st, err := h.graphStores.GetStats(r.Context(), bucketID)
+				if err == nil {
+					totalNodes += st.NodeCount
+					totalEdges += st.RelCount
+					availableStoreCount++
+				}
+			}
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"buckets": map[string]any{
 			"total":  bucketCount,
 			"active": activeBucketCount,
 		},
 		"stores": map[string]any{
-			"total":   totalStoreCount,
-			"running": runningStoreCount,
+			"total":     totalStoreCount,
+			"running":   runningStoreCount,
+			"available": availableStoreCount,
 		},
-		"meta": map[string]any{
-			"note": "그래프 노드 수는 스토어 연동 후속",
+		"graph": map[string]any{
+			"nodeCount": totalNodes,
+			"edgeCount": totalEdges,
 		},
 	})
 }

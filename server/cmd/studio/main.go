@@ -82,6 +82,9 @@ func main() {
 	// (보안 가이드: API 명세 §5 인증 세션 필요)
 	r.Use(authmw.New(sessionValidator{store: authStore}))
 
+	// 소비 계층 스토어 — 워크스페이스·그래프·버킷 핸들러가 공유
+	graphStores := graphstore.NewStoreManager("stores", 0)
+
 	r.Route("/api/v1", func(api chi.Router) {
 		// 인증 라우트 (API 명세 §5)
 		auth := authhandler.New(authStore, log)
@@ -95,7 +98,7 @@ func main() {
 		})
 
 		// 워크스페이스 라우트 (API 명세 §4.1)
-		ws := workspacehandler.New(pool, log)
+		ws := workspacehandler.New(pool, log, graphStores)
 
 		api.Route("/workspace", func(wsp chi.Router) {
 			wsp.Get("/", ws.Get)
@@ -121,7 +124,6 @@ func main() {
 
 		// 소비 계층 라우트 (API 명세 §4.3~4.4) — 착수 4단계
 		bucketStore := bucketstore.New(pool)
-		graphStores := graphstore.NewStoreManager("stores", 0)
 		bucketSvc := newBucketServiceAdapter(bucketStore)
 		graph := graphhandler.New(graphStores, log, bucketSvc, nil) // 위키 트리거는 아래에서 주입
 
