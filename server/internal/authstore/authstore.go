@@ -294,3 +294,12 @@ func (s *Store) ChangePassword(ctx context.Context, passwordHash string) error {
 
 	return tx.Commit(ctx)
 }
+// ValidateToken은 세션 토큰을 검증한다.
+// 유효하면 세션 ID를, 유효하지 않으면 빈 문자열을 반환한다.
+func (s *Store) ValidateToken(ctx context.Context, token string) string {
+	sess := s.ValidateSession(ctx, token)
+	if sess == nil {
+		return ""
+	}
+	return sess.ID
+}

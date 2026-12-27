@@ -17,11 +17,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/authhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/authmw"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/backuphandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
@@ -56,10 +61,14 @@ func main() {
 	r.Use(middleware.RequestID)
 	r.Use(requestLogging(log))
 
-	// 공개 라우트 (인증 불필요)
+	authStore := authstore.New(pool)
+
+	// 전역 인증 미들웨어 — 인증 라우트와 헬스체크 외 전부 세션 필요
+	// (보안 가이드: API 명세 §5 인증 세션 필요)
+	r.Use(authmw.New(sessionValidator{store: authStore}))
+
 	r.Route("/api/v1", func(api chi.Router) {
 		// 인증 라우트 (API 명세 §5)
-		authStore := authstore.New(pool)
 		auth := authhandler.New(authStore, log)
 
 		api.Route("/auth", func(a chi.Router) {
@@ -71,7 +80,6 @@ func main() {
 		})
 
 		// OpenAPI 문서 (인증 세션 필요 — §6.2)
-		// 인증 미들웨어는 3단계에서 추가 예정. 지금은 스캐폴딩 확인용 공개.
 		api.Get("/openapi.json", openapi.Handler)
 
 		// 소비 계층 라우트 (API 명세 §4.3~4.4) — 착수 4단계
@@ -94,6 +102,31 @@ func main() {
 			s.Post("/{bucketId}/start", store.Start)
 			s.Post("/{bucketId}/stop", store.Stop)
 			s.Post("/{bucketId}/restart", store.Restart)
+		})
+
+		// 알림 라우트 (API 명세 §4.9) — 후속
+		ntfStore := ntfstore.New(pool)
+		ntf := ntfhandler.New(ntfStore, log)
+
+		api.Route("/notifications", func(n chi.Router) {
+			n.Get("/", ntf.List)
+			n.Get("/unread-count", ntf.UnreadCount)
+			n.Post("/{id}/read", ntf.MarkRead)
+			n.Post("/read-all", ntf.MarkAllRead)
+			n.Post("/rebuild", ntf.Rebuild)
+			n.Delete("/purge", ntf.Purge)
+		})
+
+		// 백업 라우트 (API 명세 §4.10) — 후속
+		backupStore := backupstore.New(pool)
+		backup := backuphandler.New(backupStore, log)
+
+		api.Route("/backups", func(b chi.Router) {
+			b.Get("/", backup.List)
+			b.Post("/", backup.Create)
+			b.Get("/archives", backup.Archives)
+			b.Delete("/{backupId}", backup.Delete)
+			b.Post("/{backupId}/restore", backup.Restore)
 		})
 	})
 
@@ -193,7 +226,11 @@ func (a *bucketServiceAdapter) ListBuckets(ctx interface{ Done() <-chan struct{}
 	}
 	infos := make([]graphhandler.BucketInfo, 0, len(buckets))
 	for _, b := range buckets {
-		infos = append(infos, graphhandler.BucketInfo{ID: b.ID, Name: b.Name})
+		infos = append(infos, graphhandler.BucketInfo{
+			ID:        b.ID,
+			Name:      b.Name,
+			SortOrder: b.SortOrder,
+		})
 	}
 	return infos, nil
 }
@@ -201,4 +238,13 @@ func (a *bucketServiceAdapter) ListBuckets(ctx interface{ Done() <-chan struct{}
 func (a *bucketServiceAdapter) BucketName(bucketID string) string {
 	// 이름 조회는 검색 결과 병합 시 사용 — 현재는 ID 그대로
 	return bucketID
+}
+
+// sessionValidator는 authstore.Store를 authmw.SessionValidator로 어댑팅한다.
+type sessionValidator struct {
+	store *authstore.Store
+}
+
+func (v sessionValidator) ValidateSessionToken(r *http.Request, token string) string {
+	return v.store.ValidateToken(r.Context(), token)
 }

@@ -1,0 +1,160 @@
+// Package backuphandler는 백업 엔드포인트를 구현한다.
+// 규격: API 명세 §4.10 (백업 5종)
+package backuphandler
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+)
+
+// Handler는 백업 라우트를 처리한다.
+type Handler struct {
+	store *backupstore.Store
+	log   *logging.Logger
+}
+
+// New는 백업 핸들러를 만든다.
+func New(store *backupstore.Store, log *logging.Logger) *Handler {
+	return &Handler{store: store, log: log}
+}
+
+// backupResponse는 백업 응답이다.
+type backupResponse struct {
+	ID            string `json:"id"`
+	Kind          string `json:"kind"`
+	IncludesGraph bool   `json:"includesGraph"`
+	Path          string `json:"path"`
+	State         string `json:"state"`
+	CreatedAt     string `json:"createdAt"`
+}
+
+func toResponse(b *backupstore.Backup) backupResponse {
+	return backupResponse{
+		ID:            b.ID,
+		Kind:          b.Kind,
+		IncludesGraph: b.IncludesGraph,
+		Path:          b.Path,
+		State:         b.State,
+		CreatedAt:     b.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+	}
+}
+
+// List는 백업 목록을 반환한다 (GET /backups).
+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	items, err := h.store.List(r.Context())
+	if err != nil {
+		h.log.Error("백업 목록 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	resps := make([]backupResponse, 0, len(items))
+	for i := range items {
+		resps = append(resps, toResponse(&items[i]))
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": resps,
+		"count": len(resps),
+	})
+}
+
+// CreateRequest는 백업 생성 요청 본문이다.
+type CreateRequest struct {
+	Kind          string `json:"kind"`          // "manual" | "scheduled"
+	IncludesGraph bool   `json:"includesGraph"` // 기본 false — 그래프는 파생물
+}
+
+// Create는 백업을 생성한다 (POST /backups).
+// 비동기 — 202 Accepted + 레코드 (진행은 폴링).
+func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	var req CreateRequest
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req) // 본문 없어도 수동 백업 가능
+	}
+	if req.Kind == "" {
+		req.Kind = "manual"
+	}
+
+	backup, err := h.store.Create(r.Context(), req.Kind, req.IncludesGraph)
+	if err != nil {
+		h.log.Error("백업 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(toResponse(backup))
+}
+
+// Delete는 백업을 삭제한다 (DELETE /backups/{backupId}).
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "backupId")
+
+	if err := h.store.Delete(r.Context(), id); err != nil {
+		if err == backupstore.ErrNotFound {
+			problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+			return
+		}
+		if err == backupstore.ErrStillRunning {
+			p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+			p.Detail = "실행 중이거나 대기 중인 백업은 삭제할 수 없습니다."
+			problem.Write(w, p)
+			return
+		}
+		h.log.Error("백업 삭제 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Restore는 백업을 복원한다 (POST /backups/{backupId}/restore).
+// 초기 구현: 레코드 상태 확인만 — 실제 복원 실행은 후속.
+func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "backupId")
+
+	backup, err := h.store.Get(r.Context(), id)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+		return
+	}
+	if backup.State != "finished" {
+		p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+		p.Detail = "완료된 백업만 복원할 수 있습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 실제 복원은 후속 — 현재는 확인만
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// Archives는 아카이브 조회를 반환한다 (GET /backups/archives).
+// R-BKT-4: 버킷 복원 원본 조회 — 현재는 전체 완료 백업 목록.
+func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
+	items, err := h.store.List(r.Context())
+	if err != nil {
+		h.log.Error("아카이브 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	resps := make([]backupResponse, 0, len(items))
+	for i := range items {
+		if items[i].State == "finished" {
+			resps = append(resps, toResponse(&items[i]))
+		}
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": resps,
+		"count": len(resps),
+	})
+}
