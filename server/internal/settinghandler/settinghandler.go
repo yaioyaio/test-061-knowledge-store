@@ -146,7 +146,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 // LlmBackendStatus는 LLM 백엔드 상태를 반환한다 (GET /settings/llm-backend).
-// 연결 여부는 엔드포인트 설정 유무로만 판정 — 실제 헬스체크는 후속.
+// 설정 여부와 도달 가능성을 구분해 반환 (지시 17-B).
 func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.pool.Query(r.Context(),
 		"SELECT key, value FROM setting WHERE key IN ('llmBackendProvider','llmBackendEndpoint')")
@@ -171,11 +171,33 @@ func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	configured := provider != "none" && endpoint != ""
+	reachable := false
+
+	// 도달 확인 — 2초 타임아웃 (지시 17-B)
+	if configured {
+		reqCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+
+		req, err := http.NewRequestWithContext(
+			reqCtx, http.MethodGet,
+			strings.TrimRight(endpoint, "/")+"/api/tags", nil)
+		if err == nil {
+			client := &http.Client{}
+			if res, err := client.Do(req); err == nil {
+				_ = res.Body.Close()
+				reachable = res.StatusCode == http.StatusOK
+			}
+		}
+		// 엔드포인트 URL을 로그에 싣지 않음 (보안)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"provider":   provider,
 		"endpoint":   endpoint,
-		"configured": provider != "none" && endpoint != "",
+		"configured": configured,
+		"reachable":  reachable,
 	})
 }
 

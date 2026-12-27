@@ -35,7 +35,7 @@ func setup(t *testing.T) *Handler {
 	}
 	t.Cleanup(func() { pool.Close() })
 
-	return New(pool, logging.New())
+	return New(pool, logging.New(), nil)
 }
 
 func problemType(t *testing.T, rec *httptest.ResponseRecorder) string {

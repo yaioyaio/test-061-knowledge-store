@@ -283,7 +283,14 @@ type NodeResponse struct {
 
 // GetNode는 노드 상세를 반환한다 (GET /nodes/{gid}).
 // Explore는 그래프 탐색 데이터를 반환한다 (GET /graph/explore — 화면 08).
-// 버킷 목록의 노드를 전부 모아 반환. 엣지는 후속 (뷰 확장 시).
+// 버킷 목록의 노드와 간선을 모아 반환 (지시 17-A: 간선 뷰 포함).
+type ExploreEdge struct {
+	GID       string `json:"gid"`
+	SourceGID string `json:"sourceGid"`
+	TargetGID string `json:"targetGid"`
+	Type      string `json:"type"`
+}
+
 func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 	limit := 200
 	if l := r.URL.Query().Get("limit"); l != "" {
@@ -345,30 +352,65 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 커뮤니티 클러스터링 — 노드에 커뮤니티 식별자 실기 (지시 13)
-	if len(nodes) > 0 && len(nodes) <= community.MaxNodes {
-		nodeGIDs := make([]string, len(nodes))
-		edges := []community.Edge{}
-		for i, n := range nodes {
-			nodeGIDs[i] = n.GID
-		}
-		for _, bk := range buckets {
-			for _, n := range nodes {
-				if n.BucketID != bk.ID {
-					continue
-				}
-				neighbors, err := h.stores.Query(r.Context(), bk.ID, "neighbors", map[string]any{
-					"gid":   n.GID,
-					"limit": 50,
-				})
-				if err == nil {
-					for _, neighbor := range neighbors {
-						edges = append(edges, community.Edge{Src: n.GID, Dst: neighbor.GID})
+	// 간선 수집 — 응답에 포함 (지시 17-A)
+	// 노드 집합 내의 양 끝점을 가진 간선만 반환 (limit으로 잘린 노드로 향하는 간선 제외)
+	nodeGIDSet := make(map[string]bool)
+	for _, n := range nodes {
+		nodeGIDSet[n.GID] = true
+	}
+	exploreEdges := []ExploreEdge{}
+	edgeSeen := make(map[string]bool) // 중복 간선 제거용
+	for _, bk := range buckets {
+		for _, n := range nodes {
+			if n.BucketID != bk.ID {
+				continue
+			}
+			neighbors, err := h.stores.Query(r.Context(), bk.ID, "neighbors", map[string]any{
+				"gid":   n.GID,
+				"limit": 50,
+			})
+			if err == nil {
+				for _, neighbor := range neighbors {
+					// 노드 집합 내의 간선만 포함
+					if !nodeGIDSet[neighbor.GID] {
+						continue
 					}
+					// 간선 키 (정규화: 작은 gid가 앞)
+					src, dst := n.GID, neighbor.GID
+					if src > dst {
+						src, dst = dst, src
+					}
+					edgeKey := src + "|" + dst
+					if edgeSeen[edgeKey] {
+						continue
+					}
+					edgeSeen[edgeKey] = true
+					edgeType := neighbor.EdgeType
+					if edgeType == "" {
+						edgeType = "RELATED"
+					}
+					exploreEdges = append(exploreEdges, ExploreEdge{
+						GID:       "e-" + edgeKey,
+						SourceGID: src,
+						TargetGID: dst,
+						Type:      edgeType,
+					})
 				}
 			}
 		}
-		if cluster, err := community.Louvain(nodeGIDs, edges); err == nil {
+	}
+
+	// 커뮤니티 클러스터링 — 노드에 커뮤니티 식별자 실기 (지시 13)
+	if len(nodes) > 0 && len(nodes) <= community.MaxNodes {
+		nodeGIDs := make([]string, len(nodes))
+		communityEdges := []community.Edge{}
+		for i, n := range nodes {
+			nodeGIDs[i] = n.GID
+		}
+		for _, e := range exploreEdges {
+			communityEdges = append(communityEdges, community.Edge{Src: e.SourceGID, Dst: e.TargetGID})
+		}
+		if cluster, err := community.Louvain(nodeGIDs, communityEdges); err == nil {
 			for i := range nodes {
 				if comm, ok := cluster[nodes[i].GID]; ok {
 					nodes[i].CommunityID = fmt.Sprintf("c%d", comm)
@@ -379,10 +421,11 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"nodes": nodes,
-		"edges": []any{}, // 엣지 뷰는 후속 — 현재 빈 배열
+		"edges": exploreEdges,
 		"meta": map[string]any{
 			"storesQueried": storesQueried,
 			"nodeCount":     len(nodes),
+			"edgeCount":     len(exploreEdges),
 		},
 	})
 }
