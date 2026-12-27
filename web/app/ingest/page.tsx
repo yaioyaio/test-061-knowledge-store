@@ -4,6 +4,7 @@
  * 인제스트 화면 (화면 05) — 버킷별 인제스트 잡 상태 목록.
  * 규격: 목업 SCREEN-05-INGEST-STATUS, API 명세 §4.5.
  * 잡 실행은 Python 워커 담당 — 화면은 상태 조회와 취소만 (확정 T-6).
+ * 지시 15-C: 문서 업로드 섹션 추가 (화면 21, API 명세 §4.5).
  */
 
 import { useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ import {
   BucketItem,
   ingest,
   IngestJob,
+  UploadResponse,
 } from '@/src/lib/api';
 
 const STATE_LABEL: Record<string, string> = {
@@ -36,6 +38,12 @@ export default function IngestPage() {
   const [jobs, setJobs] = useState<IngestJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // 문서 업로드 상태
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     buckets
@@ -71,6 +79,41 @@ export default function IngestPage() {
     }
   }
 
+  // 지시 15-C: 문서 업로드
+  async function handleUpload() {
+    if (!selectedBucket || uploadFiles.length === 0) return;
+    setUploading(true);
+    setUploadError(null);
+    setUploadResult(null);
+    try {
+      const result = await ingest.uploadDocuments(selectedBucket, uploadFiles);
+      setUploadResult(result);
+      setUploadFiles([]);
+      // 업로드 성공 후 잡 목록 새로고침
+      const jobsRes = await ingest.bucketStatus(selectedBucket);
+      setJobs(jobsRes.items);
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('413')) {
+        setUploadError('업로드 용량이 초과되었습니다.');
+      } else if (err instanceof Error && err.message.includes('400')) {
+        setUploadError('허용되지 않는 파일 형식입니다. (.md, .markdown, .txt만 허용)');
+      } else if (err instanceof Error && err.message.includes('404')) {
+        setUploadError('버킷을 찾을 수 없습니다.');
+      } else {
+        setUploadError('업로드에 실패했습니다.');
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    setUploadFiles(files);
+    setUploadResult(null);
+    setUploadError(null);
+  }
+
   if (loading) {
     return (
       <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
@@ -102,6 +145,83 @@ export default function IngestPage() {
               />
             ))}
           </Stack>
+        </Stack>
+      )}
+
+      {/* 지시 15-C: 문서 업로드 섹션 */}
+      {selectedBucket && (
+        <Stack gap={3} style={{ maxWidth: '32rem' }}>
+          <Heading level={2}>문서 업로드</Heading>
+          <Text color="secondary" size="sm">
+            .md, .markdown, .txt 파일만 허용됩니다. 파일당 10MB, 요청당 20개까지 업로드할 수 있습니다.
+          </Text>
+
+          {/* 파일 입력 */}
+          <Stack gap={2}>
+            <label htmlFor="doc-upload-files" style={{ fontWeight: 600 }}>
+              파일 선택
+            </label>
+            <input
+              id="doc-upload-files"
+              type="file"
+              multiple
+              accept=".md,.markdown,.txt"
+              onChange={handleFileSelect}
+              style={{
+                padding: 'var(--spacing-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-2)',
+              }}
+            />
+            {uploadFiles.length > 0 && (
+              <Text color="secondary" size="sm">
+                선택된 파일: {uploadFiles.length}개
+              </Text>
+            )}
+          </Stack>
+
+          {/* 업로드 버튼 */}
+          <Button
+            label={uploading ? '업로드 중…' : '업로드'}
+            isDisabled={uploading || uploadFiles.length === 0}
+            clickAction={handleUpload}
+          />
+
+          {/* 업로드 결과 */}
+          {uploadError && (
+            <Text color="accent" role="alert">
+              {uploadError}
+            </Text>
+          )}
+
+          {uploadResult && (
+            <Stack gap={2}>
+              <Text weight="semibold">업로드 결과</Text>
+              <Text color="secondary" size="sm">
+                잡 {uploadResult.jobs.length}개 생성
+              </Text>
+              {uploadResult.jobs.map((job) => (
+                <Stack key={job.jobId} gap={1}>
+                  <Text size="sm">{job.name}</Text>
+                  <Text color="secondary" size="xsm">
+                    jobId: {job.jobId}
+                  </Text>
+                </Stack>
+              ))}
+              {uploadResult.skipped.length > 0 && (
+                <Stack gap={1}>
+                  <Text weight="semibold" size="sm">
+                    건너뛴 파일 ({uploadResult.skipped.length}개)
+                  </Text>
+                  {uploadResult.skipped.map((item, idx) => (
+                    <Text key={idx} color="secondary" size="xsm">
+                      {item.name}: {item.reason}
+                    </Text>
+                  ))}
+                </Stack>
+              )}
+            </Stack>
+          )}
         </Stack>
       )}
 

@@ -194,6 +194,7 @@ func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 // 커뮤니티 페이지 + 개념 페이지를 생성하고, 생성된 페이지 수와 슬러그 목록을 반환한다.
 // 수동 생성(Generate)과 자동 재생성 트리거가 모두 이 함수를 호출한다.
 // 지시 13: 커뮤니티 페이지는 Louvain 클러스터링 결과를 사용한다.
+// 지시 15-A: 생성 성공 시 같은 버킷의 고아 페이지를 정리한다.
 func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, []string, error) {
 	if h.graphStores == nil {
 		return 0, nil, errors.New("그래프 스토어 미연동")
@@ -279,7 +280,51 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 		conceptCount++
 	}
 
+	// 지시 15-A: 생성 성공 시 같은 버킷의 고아 페이지 정리
+	// 생성된 페이지 수가 0이면 정리하지 않음 (그래프가 일시적으로 비어 보일 때 위키가 통째로 사라지는 것 방지)
+	if generated > 0 {
+		if err := h.cleanupOrphanPages(ctx, bucketID, pages); err != nil {
+			h.log.Error("고아 페이지 정리 실패", err)
+			// 정리 실패가 생성 자체를 실패시키지 않음
+		}
+	}
+
 	return generated, pages, nil
+}
+
+// cleanupOrphanPages는 같은 버킷의 고아 페이지를 정리한다 (지시 15-A).
+// 이번 생성 결과의 slug 집합에 없는 같은 bucket_id 행을 삭제한다.
+// bucket_id가 NULL인 행이나 다른 버킷 행은 건드리지 않는다.
+func (h *Handler) cleanupOrphanPages(ctx context.Context, bucketID string, currentSlugs []string) error {
+	if len(currentSlugs) == 0 {
+		return nil
+	}
+
+	// 현재 slug 집합을 SQL WHERE IN 조건으로 변환
+	// pgx는 []string을 직접 사용할 수 없으므로 문자열.Join으로 변환
+	slugList := make([]string, len(currentSlugs))
+	copy(slugList, currentSlugs)
+
+	// 트랜잭션: 삭제와 로깅을 함께
+	tx, err := h.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	// 같은 버킷의 페이지 중 현재 slug 집합에 없는 것을 삭제
+	// bucket_id가 NULL인 행은 건드리지 않음 (IS NOT NULL 조건)
+	_, err = tx.Exec(ctx,
+		`DELETE FROM wiki_page
+		 WHERE bucket_id = $1
+		   AND bucket_id IS NOT NULL
+		   AND slug <> ALL($2::text[])`,
+		bucketID, slugList)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 // upsertPage는 위키 페이지를 생성 또는 갱신한다 (동일 slug).
