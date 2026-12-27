@@ -5,7 +5,9 @@ package graphhandler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,10 +53,10 @@ func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketS
 
 // SearchResponse는 검색 응답이다 (API 명세 §4.3 응답 형식).
 type SearchResponse struct {
-	Items             []SearchItem `json:"items"`
-	NextCursor        *string      `json:"nextCursor"`
-	HasMore           bool         `json:"hasMore"`
-	Meta              SearchMeta   `json:"meta"`
+	Items      []SearchItem `json:"items"`
+	NextCursor *string      `json:"nextCursor"`
+	HasMore    bool         `json:"hasMore"`
+	Meta       SearchMeta   `json:"meta"`
 }
 
 // SearchItem은 검색 결과 항목이다.
@@ -332,7 +334,7 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 		"edges": []any{}, // 엣지 뷰는 후속 — 현재 빈 배열
 		"meta": map[string]any{
 			"storesQueried": storesQueried,
-			"nodeCount":      len(nodes),
+			"nodeCount":     len(nodes),
 		},
 	})
 }
@@ -560,4 +562,105 @@ func extractBucketFromGID(gid string) string {
 	// 버킷 슬러그를 스토어 ID로 변환 — 실제 구현은 버킷 서비스 매핑 필요
 	// 초기 구현: 슬러그를 그대로 반환 (버킷 목록에서 매칭)
 	return parts[1]
+}
+
+// ── 커뮤니티 · 조건 검색 (§4.3·4.4 보강) ────────────────────────────────
+
+// Communities는 커뮤니티(서브시스템) 목록을 반환한다 (GET /graph/communities — R-VIS-2).
+// 커뮤니티 파생(클러스터링)은 후속 — 현재는 노드 유형 분포 기반 최소 목록.
+func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
+	buckets, err := h.bucketSvc.ListBuckets(r.Context())
+	if err != nil {
+		h.log.Error("버킷 목록 조회 실패 (커뮤니티)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// 유형별 노드 수 집계 — 커뮤니티 파생의 대체 지표
+	typeCounts := map[string]int{}
+	for _, bk := range buckets {
+		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
+			"confidence": "all",
+			"limit":      200,
+		})
+		if err != nil {
+			h.log.Error("커뮤니티 집계 스토어 조회 실패", err)
+			continue
+		}
+		for _, item := range results {
+			typeCounts[item.Type]++
+		}
+	}
+
+	type communityInfo struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+		Size  int    `json:"size"`
+	}
+	items := []communityInfo{}
+	idx := 1
+	for t, count := range typeCounts {
+		items = append(items, communityInfo{
+			ID:    fmt.Sprintf("c%d", idx),
+			Label: t,
+			Size:  count,
+		})
+		idx++
+	}
+	// 결정적 순서 — 라벨 오름차순
+	sort.Slice(items, func(i, j int) bool { return items[i].Label < items[j].Label })
+	for i := range items {
+		items[i].ID = fmt.Sprintf("c%d", i+1)
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": items,
+		"count": len(items),
+		"meta": map[string]any{
+			"note": "커뮤니티 클러스터링 파생은 후속 — 현재는 노드 유형 분포",
+		},
+	})
+}
+
+// SearchComplex는 조건이 복잡한 검색을 처리한다 (POST /search — R-SEA-5).
+// 본문 JSON: { q, buckets[], confidence, types[], tags[], limit }.
+// GET 검색과 동일한 파사드 파이프라인을 재사용한다.
+func (h *Handler) SearchComplex(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Q          string   `json:"q"`
+		Buckets    []string `json:"buckets"`
+		Confidence string   `json:"confidence"`
+		Types      []string `json:"types"`
+		Tags       []string `json:"tags"`
+		Limit      int      `json:"limit"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	// GET 검색과 동일 파사드 — 쿼리 파라미터로 변환해 재사용
+	params := url.Values{}
+	if req.Q != "" {
+		params.Set("q", req.Q)
+	} else {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "q 파라미터가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+	if req.Confidence != "" {
+		params.Set("confidence", req.Confidence)
+	}
+	if req.Limit > 0 && req.Limit <= 200 {
+		params.Set("limit", strconv.Itoa(req.Limit))
+	}
+	if len(req.Buckets) > 0 {
+		params.Set("buckets", strings.Join(req.Buckets, ","))
+	}
+
+	// GET Search 재사용 — 쿼리 파라미터를 주입한 요청으로 핸들러 호출
+	fakeReq := r.Clone(r.Context())
+	fakeReq.URL = &url.URL{Path: r.URL.Path, RawQuery: params.Encode()}
+	h.Search(w, fakeReq)
 }
