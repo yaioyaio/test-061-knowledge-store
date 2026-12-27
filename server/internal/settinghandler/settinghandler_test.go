@@ -363,3 +363,195 @@ func TestLlmBackendReachable(t *testing.T) {
 		t.Fatal("테스트가 4초를 넘김 — 타임아웃 미적용")
 	}
 }
+
+// T20-1: 엔드포인트 저장 검증 테스트 (지시 20).
+// 스킴 ftp·file → 400, 사용자정보 포함 URL → 400.
+func TestEndpointValidation(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 원래 값 저장·복원
+	var origProvider, origEndpoint string
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendProvider'").Scan(&origProvider)
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendEndpoint'").Scan(&origEndpoint)
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendProvider'", origProvider)
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", origEndpoint)
+	})
+
+	put := func(body string) int {
+		req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.Update(rec, req)
+		return rec.Code
+	}
+
+	// ftp 스킴 → 400
+	if code := put(`{"llmBackend":{"endpoint":"ftp://127.0.0.1:21"}}`); code != http.StatusBadRequest {
+		t.Errorf("ftp 스킴 저장 = %d, 기대 400", code)
+	}
+	// file 스킴 → 400
+	if code := put(`{"llmBackend":{"endpoint":"file:///etc/passwd"}}`); code != http.StatusBadRequest {
+		t.Errorf("file 스킴 저장 = %d, 기대 400", code)
+	}
+	// 사용자정보 포함 → 400
+	if code := put(`{"llmBackend":{"endpoint":"http://user:pass@127.0.0.1:11434"}}`); code != http.StatusBadRequest {
+		t.Errorf("사용자정보 저장 = %d, 기대 400", code)
+	}
+	// 호스트 없음 → 400
+	if code := put(`{"llmBackend":{"endpoint":"http://"}}`); code != http.StatusBadRequest {
+		t.Errorf("빈 호스트 저장 = %d, 기대 400", code)
+	}
+	// 정상 http 루프백 → 200 (로컬 LLM 전제 — 대역 제한 없음)
+	if code := put(`{"llmBackend":{"endpoint":"http://127.0.0.1:11434"}}`); code != http.StatusOK {
+		t.Errorf("루프백 저장 = %d, 기대 200", code)
+	}
+}
+
+// T20-2: 리다이렉트 미추종 테스트 (지시 20-2).
+// 302를 주는 서버 → reachable false이고 리다이렉트 대상 서버의 요청 수 0.
+func TestNoRedirectFollow(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	var origProvider, origEndpoint string
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendProvider'").Scan(&origProvider)
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendEndpoint'").Scan(&origEndpoint)
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendProvider'", origProvider)
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", origEndpoint)
+	})
+
+	// 대상 서버 — 요청이 도달하면 카운트
+	targetHits := 0
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		targetHits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	// 리다이렉트 서버 — 대상 서버로 302
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Redirect(w, &http.Request{}, target.URL, http.StatusFound)
+	}))
+	defer redir.Close()
+
+	pool.Exec(ctx, `UPDATE setting SET value = '"ollama"' WHERE key = 'llmBackendProvider'`)
+	pool.Exec(ctx, "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", fmt.Sprintf("%q", redir.URL))
+
+	req := httptest.NewRequest(http.MethodGet, "/settings/llm-backend", nil)
+	rec := httptest.NewRecorder()
+	h.LlmBackendStatus(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Reachable bool `json:"reachable"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Reachable {
+		t.Error("302 응답에 reachable = true, 기대 false")
+	}
+	if targetHits != 0 {
+		t.Errorf("리다이렉트 대상 요청 수 = %d, 기대 0", targetHits)
+	}
+}
+
+// T20-3: openai-compatible 연결 시험 테스트 (지시 20-3).
+// /v1/models 200 → reachable true. 상태 조회와 연결 시험 모두.
+func TestOpenAICompatibleProbe(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	var origProvider, origEndpoint string
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendProvider'").Scan(&origProvider)
+	pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendEndpoint'").Scan(&origEndpoint)
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendProvider'", origProvider)
+		pool.Exec(context.Background(), "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", origEndpoint)
+	})
+
+	// /v1/models와 /models 경로 모두 200을 주는 서버
+	var modelsHits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" || r.URL.Path == "/models" {
+			modelsHits++
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	pool.Exec(ctx, `UPDATE setting SET value = '"openai-compatible"' WHERE key = 'llmBackendProvider'`)
+	pool.Exec(ctx, "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", fmt.Sprintf("%q", srv.URL))
+
+	// 상태 조회
+	req := httptest.NewRequest(http.MethodGet, "/settings/llm-backend", nil)
+	rec := httptest.NewRecorder()
+	h.LlmBackendStatus(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var status struct {
+		Reachable bool `json:"reachable"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if !status.Reachable {
+		t.Error("openai-compatible 상태 조회 reachable = false, 기대 true")
+	}
+
+	// 연결 시험
+	req = httptest.NewRequest(http.MethodPost, "/settings/llm-backend/test", nil)
+	rec = httptest.NewRecorder()
+	h.LlmBackendTest(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("시험 상태 = %d, 기대 200", rec.Code)
+	}
+	var test struct {
+		Reachable bool `json:"reachable"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &test); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if !test.Reachable {
+		t.Error("openai-compatible 연결 시험 reachable = false, 기대 true")
+	}
+	if modelsHits < 2 {
+		t.Errorf("/v1/models 요청 수 = %d, 기대 2 이상 (상태+시험)", modelsHits)
+	}
+
+	// endpoint가 /v1로 끝나면 /models 사용
+	pool.Exec(ctx, "UPDATE setting SET value = $1 WHERE key = 'llmBackendEndpoint'", fmt.Sprintf("%q", srv.URL+"/v1"))
+	req = httptest.NewRequest(http.MethodGet, "/settings/llm-backend", nil)
+	rec = httptest.NewRecorder()
+	h.LlmBackendStatus(rec, req)
+	json.Unmarshal(rec.Body.Bytes(), &status)
+	if !status.Reachable {
+		t.Error("/v1 끝점 상태 조회 reachable = false, 기대 true (/models 경로)")
+	}
+}
+
+// T20-4: 저장 시점 검증 오류 메시지에 URL을 싣지 않는지 확인 (지시 20 금지).
+func TestEndpointErrorNoURL(t *testing.T) {
+	h, _ := setup(t)
+
+	body := `{"llmBackend":{"endpoint":"ftp://secret-host:21"}}`
+	req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.Update(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("상태 = %d, 기대 400", rec.Code)
+	}
+	// 본문에 실제 URL 값이 있으면 안 됨
+	if strings.Contains(rec.Body.String(), "secret-host") {
+		t.Error("오류 메시지에 endpoint URL 값이 포함됨")
+	}
+}

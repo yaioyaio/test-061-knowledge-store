@@ -174,3 +174,61 @@ func TestPurgeOK(t *testing.T) {
 		t.Errorf("정리 수 = %d, 음수일 수 없음", resp.Purged)
 	}
 }
+
+// T20-4: 알림 응답에 severity 키가 있고 level 키가 없는지 확인 (지시 20-4).
+func TestNotificationSeverityField(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 테스트 알림 생성
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+
+	ntfID := "ntf-T20SEVTEST0000000000000000"
+	pool.Exec(ctx, "DELETE FROM notification WHERE id = $1", ntfID)
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO notification (id, event_key, level, title, body, created_at)
+		 VALUES ($1, 'test-t20', 'info', 'T20 테스트', '본문', NOW())`,
+		ntfID); err != nil {
+		t.Fatalf("알림 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM notification WHERE id = $1", ntfID)
+	})
+
+	// 목록 조회
+	rec := do(t, h, "GET", "/notifications", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 응답 파싱
+	var resp struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+
+	// T20 생성된 알림 찾기
+	var found bool
+	for _, item := range resp.Items {
+		if item["id"] == ntfID {
+			found = true
+			// severity 키가 있어야 함
+			if _, ok := item["severity"]; !ok {
+				t.Error("응답에 severity 키가 없음")
+			}
+			// level 키가 있으면 안 됨
+			if _, ok := item["level"]; ok {
+				t.Error("응답에 level 키가 있음 — 제거됨에도 남아있음")
+			}
+			break
+		}
+	}
+	if !found {
+		t.Errorf("생성한 알림 %s이 목록에 없음", ntfID)
+	}
+}

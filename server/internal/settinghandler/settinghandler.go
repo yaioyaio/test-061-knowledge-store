@@ -6,7 +6,9 @@ package settinghandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -140,6 +142,17 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, p)
 			return
 		}
+		// 지시 20-1: 엔드포인트 저장 시 스킴·호스트·사용자정보 검증 — 위반 400
+		if path == "llmBackend.endpoint" {
+			if s, ok := value.(string); ok && s != "" {
+				if err := validateEndpoint(s); err != nil {
+					p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+					p.Detail = "엔드포인트 규칙 위반: " + err.Error()
+					problem.Write(w, p)
+					return
+				}
+			}
+		}
 		valJSON, err := json.Marshal(value)
 		if err != nil {
 			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
@@ -193,21 +206,9 @@ func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 	configured := provider != "none" && endpoint != ""
 	reachable := false
 
-	// 도달 확인 — 2초 타임아웃 (지시 17-B)
+	// 도달 확인 — probeLLMBackend 공용 (지시 20-2·3: 리다이렉트 미추종, provider별 경로)
 	if configured {
-		reqCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-
-		req, err := http.NewRequestWithContext(
-			reqCtx, http.MethodGet,
-			strings.TrimRight(endpoint, "/")+"/api/tags", nil)
-		if err == nil {
-			client := &http.Client{}
-			if res, err := client.Do(req); err == nil {
-				_ = res.Body.Close()
-				reachable = res.StatusCode == http.StatusOK
-			}
-		}
+		reachable = probeLLMBackend(r.Context(), provider, endpoint)
 		// 엔드포인트 URL을 로그에 싣지 않음 (보안)
 	}
 
@@ -222,7 +223,8 @@ func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 
 // LlmBackendTest는 LLM 백엔드 연결 테스트를 수행한다
 // (POST /settings/llm-backend/test — R-ING-2).
-// Ollama 관례: GET {endpoint}/api/tags 로 라이브 확인.
+// 상태 조회와 동일 규칙 (지시 20-3): ollama → /api/tags,
+// openai-compatible → /v1/models (또는 /v1이면 /models). 리다이렉트 미추종.
 func (h *Handler) LlmBackendTest(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.pool.Query(r.Context(),
 		"SELECT key, value FROM setting WHERE key IN ('llmBackendProvider','llmBackendEndpoint')")
@@ -253,20 +255,9 @@ func (h *Handler) LlmBackendTest(w http.ResponseWriter, r *http.Request) {
 		"reachable": false,
 	}
 
-	if provider == "ollama" && endpoint != "" {
-		reqCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
-
-		req, err := http.NewRequestWithContext(
-			reqCtx, http.MethodGet,
-			strings.TrimRight(endpoint, "/")+"/api/tags", nil)
-		if err == nil {
-			client := &http.Client{}
-			if res, err := client.Do(req); err == nil {
-				_ = res.Body.Close()
-				result["reachable"] = res.StatusCode == http.StatusOK
-			}
-		}
+	// 연결 시험도 같은 규칙 (지시 20-3: openai-compatible → /v1/models, 리다이렉트 미추종)
+	if provider != "none" && endpoint != "" {
+		result["reachable"] = probeLLMBackend(r.Context(), provider, endpoint)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -367,4 +358,75 @@ func validateSettingValue(path string, value any) bool {
 func numericValue(v any) (float64, bool) {
 	n, ok := v.(float64)
 	return n, ok
+}
+
+// ── LLM 엔드포인트 안전화 (지시 20) ────────────────────────────────────────
+
+// validateEndpoint는 저장·호출 양쪽에서 쓰는 엔드포인트 검증이다 (지시 20-1).
+// 규칙: 스킴 http·https만, 호스트 비어 있으면 거부, 사용자정보(user:pass@) 거부.
+// 로컬 LLM(Ollama)이 제품 전제라 루프백·사설 대역은 제한하지 않는다.
+// 위반 시 오류 반환 — 오류 메시지에 URL 값을 싣지 않는다 (지시 20 금지).
+func validateEndpoint(raw string) error {
+	if raw == "" {
+		return errors.New("endpoint: 빈 값")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return errors.New("endpoint: URL 파싱 실패")
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return errors.New("endpoint: 허용하지 않는 스킴 (http·https만)")
+	}
+	if u.Host == "" {
+		return errors.New("endpoint: 호스트가 비어 있음")
+	}
+	if u.User != nil {
+		return errors.New("endpoint: 사용자정보 허용 안 함")
+	}
+	return nil
+}
+
+// probeLLMBackend는 저장된 엔드포인트로 도달 확인 요청을 보낸다 (지시 20-2·3).
+// 리다이렉트를 추종하지 않는다 (3xx는 reachable=false).
+// provider별 확인 경로: ollama → /api/tags, openai-compatible → /v1/models.
+// 오류·위반 시 (false, nil)을 반환하고 URL을 로그에 싣지 않는다.
+func probeLLMBackend(ctx context.Context, provider, endpoint string) bool {
+	if err := validateEndpoint(endpoint); err != nil {
+		return false // 저장 시점에는 Update가 400, 호출 시점에는 unreachable
+	}
+
+	var probePath string
+	switch provider {
+	case "ollama":
+		probePath = "/api/tags"
+	case "openai-compatible":
+		probePath = "/v1/models"
+		if strings.HasSuffix(endpoint, "/v1") {
+			probePath = "/models"
+		}
+	default:
+		return false
+	}
+
+	reqCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet,
+		strings.TrimRight(endpoint, "/")+probePath, nil)
+	if err != nil {
+		return false
+	}
+
+	client := &http.Client{
+		// 지시 20-2: 리다이렉트 미추종 — CheckRedirect에서 마지막 응답을 그대로 반환
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	return res.StatusCode == http.StatusOK
 }

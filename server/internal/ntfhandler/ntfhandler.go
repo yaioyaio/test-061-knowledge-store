@@ -25,27 +25,37 @@ func New(store *ntfstore.Store, log *logging.Logger) *Handler {
 	return &Handler{store: store, log: log}
 }
 
-// notificationResponse는 알림 응답이다.
+// notificationResponse는 알림 응답이다 (명세 §4.9: severity·targetParams·expiresAt).
 type notificationResponse struct {
-	ID           string  `json:"id"`
-	Level        string  `json:"level"`
-	Title        string  `json:"title"`
-	Body         *string `json:"body,omitempty"`
-	TargetScreen *string `json:"targetScreen,omitempty"`
-	Read         bool    `json:"read"`
-	CreatedAt    string  `json:"createdAt"`
+	ID           string          `json:"id"`
+	Severity     string          `json:"severity"`
+	Title        string          `json:"title"`
+	Body         *string         `json:"body,omitempty"`
+	TargetScreen *string         `json:"targetScreen,omitempty"`
+	TargetParams json.RawMessage `json:"targetParams,omitempty"`
+	Read         bool            `json:"read"`
+	CreatedAt    string          `json:"createdAt"`
+	ExpiresAt    *string         `json:"expiresAt,omitempty"`
 }
 
 func toResponse(n *ntfstore.Notification) notificationResponse {
-	return notificationResponse{
+	resp := notificationResponse{
 		ID:           n.ID,
-		Level:        n.Level,
+		Severity:     n.Level, // 스토어가 이미 DB→API 표기로 변환 (R-NTF-2)
 		Title:        n.Title,
 		Body:         n.Body,
 		TargetScreen: n.TargetScreen,
 		Read:         n.ReadAt != nil,
 		CreatedAt:    n.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
+	if len(n.TargetParams) > 0 {
+		resp.TargetParams = json.RawMessage(n.TargetParams)
+	}
+	if n.ExpiresAt != nil {
+		s := n.ExpiresAt.Format("2006-01-02T15:04:05Z07:00")
+		resp.ExpiresAt = &s
+	}
+	return resp
 }
 
 // List는 알림 목록을 반환한다 (GET /notifications).
