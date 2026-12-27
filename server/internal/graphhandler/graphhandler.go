@@ -214,6 +214,80 @@ type NodeResponse struct {
 }
 
 // GetNode는 노드 상세를 반환한다 (GET /nodes/{gid}).
+// Explore는 그래프 탐색 데이터를 반환한다 (GET /graph/explore — 화면 08).
+// 버킷 목록의 노드를 전부 모아 반환. 엣지는 후속 (뷰 확장 시).
+func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
+	limit := 200
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	confidence := r.URL.Query().Get("confidence")
+	if confidence == "" {
+		confidence = "all"
+	}
+
+	// 버킷 목록 — 전체 또는 지정
+	buckets, err := h.bucketSvc.ListBuckets(r.Context())
+	if err != nil {
+		h.log.Error("버킷 목록 조회 실패 (그래프 탐색)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	if b := r.URL.Query().Get("buckets"); b != "" {
+		want := map[string]bool{}
+		for _, id := range strings.Split(b, ",") {
+			want[strings.TrimSpace(id)] = true
+		}
+		filtered := buckets[:0]
+		for _, bk := range buckets {
+			if want[bk.ID] {
+				filtered = append(filtered, bk)
+			}
+		}
+		buckets = filtered
+	}
+
+	nodes := []SearchItem{}
+	storesQueried := 0
+	for _, bk := range buckets {
+		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
+			"confidence": confidence,
+			"limit":      limit,
+		})
+		if err != nil {
+			// 스토어 오류는 로그만 — 부분 결과 반환 (검색과 동일 정책)
+			h.log.Error("그래프 탐색 스토어 조회 실패", err)
+			continue
+		}
+		storesQueried++
+		for _, item := range results {
+			nodes = append(nodes, SearchItem{
+				GID:           item.GID,
+				Label:         item.Label,
+				Type:          item.Type,
+				BucketID:      bk.ID,
+				BucketName:    bk.Name,
+				ConfidenceTag: item.ConfidenceTag,
+				Confidence:    item.Confidence,
+			})
+		}
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"nodes": nodes,
+		"edges": []any{}, // 엣지 뷰는 후속 — 현재 빈 배열
+		"meta": map[string]any{
+			"storesQueried": storesQueried,
+			"nodeCount":      len(nodes),
+		},
+	})
+}
+
+// GetNode는 노드 상세를 반환한다 (GET /graph/nodes/{gid}).
 func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 	if gid == "" {
