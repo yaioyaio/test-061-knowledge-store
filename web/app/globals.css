@@ -1,0 +1,10 @@
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+
+:where(html:not([data-theme])) {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}

@@ -179,7 +179,7 @@ knowledge-studio/
 **스캐폴딩:**
 - [x] 모노레포 구조 생성 (§2.1) — `server/`·`ingest/`·`query/`·`web/`·`db/migrations/` 생성
 - [x] `.gitignore` + 언어별 버전 고정 (§2.3) — `go.mod`(1.27.5)·`pyproject.toml`(3.12)·`rust-toolchain.toml`(1.99.1)·`packageManager`(pnpm 10.34.7)
-- [ ] 선행 산출물 10종 (§2.2) — 마이그레이션·OpenAPI·ULID·에러·세션 상수·로깅은 다음 커밋에서
+- [ ] 선행 산출물 10종 (§2.2) — 완료 6종(`.gitignore`·마이그레이션·ULID·에러·세션 상수·로깅), 미완 4종(`pnpm-lock`·스토어 확인·Astryx init·OpenAPI 스캐폴드)
 
 **인지된 리스크 인지:**
 - [x] 3 런타임 부담·Relate 버전 종속·잡 영속성 부재 (§3)를 인지하고 착수 후 처리 순서를 정했다
