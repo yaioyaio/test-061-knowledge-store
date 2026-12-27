@@ -77,6 +77,9 @@ export default function OverviewPage() {
           <Link href="/wiki">
             <Button label="위키" />
           </Link>
+          <Link href="/report">
+            <Button label="리포트" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>

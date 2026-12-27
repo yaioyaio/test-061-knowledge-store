@@ -185,6 +185,22 @@ export const graph = {
     ),
 };
 
+// ── 리포트 (API 명세 §4.4) ──────────────────────────────────────────
+
+/** 그래프 리포트 데이터 (GET /graph/report 응답). */
+export interface ReportResponse {
+  keyConcepts: string[];
+  subsystems: string[];
+  surprisingLinks: string[];
+  questions: string[];
+  meta: { bucketCount: number; wikiCount: number; note: string };
+}
+
+export const report = {
+  /** 그래프 리포트 데이터 (R-VIS-5). */
+  get: () => request<ReportResponse>('/graph/report'),
+};
+
 // ── 위키 (API 명세 §4.4) ────────────────────────────────────────────
 
 /** 위키 페이지 목록 항목 (GET /wiki/pages 응답의 items[]). */
