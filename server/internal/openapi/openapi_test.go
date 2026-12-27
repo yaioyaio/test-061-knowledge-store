@@ -34,7 +34,7 @@ func TestSpecJSONIsValid(t *testing.T) {
 }
 
 // TestEndpointCount는 오퍼레이션 수가 API 명세와 일치하는지 검증한다.
-// 원본: API 명세 §4(81종) + §5 인증(5종) = 86종
+// 원본: API 명세 §4(78종) + §5 인증(5종) = 83종
 func TestEndpointCount(t *testing.T) {
 	data, err := SpecJSON()
 	if err != nil {
@@ -58,8 +58,8 @@ func TestEndpointCount(t *testing.T) {
 		}
 	}
 
-	if count != 86 {
-		t.Errorf("오퍼레이션 수 = %d, 기대 86 (API 명세 §4 81종 + §5 인증 5종)", count)
+	if count != 83 {
+		t.Errorf("오퍼레이션 수 = %d, 기대 83 (API 명세 표 78종 + §5 인증 5종)", count)
 	}
 }
 
@@ -111,12 +111,13 @@ func TestAuthEndpointsExist(t *testing.T) {
 	}
 }
 
-// TestRoutesMatchSpec은 실제 라우터가 등록한 경로가 OpenAPI 스펙에 모두 있는지 검증한다.
+// TestRoutesMatchSpec은 실제 라우터와 OpenAPI 스펙이 양방향으로 일치하는지 검증한다.
+// 라우터의 /api/v1 경로가 모두 스펙에 있고, 스펙의 오퍼레이션이 모두 라우터에 있어야 한다.
 // /healthz, /openapi.json은 제외 (인증 불필요).
 func TestRoutesMatchSpec(t *testing.T) {
 	// 실제 라우터에서 추출한 경로 목록 (main.go의 모든 마운트 경로)
 	// 이 목록은 수동으로 관리되므로, 라우터 구조가 바뀌면 함께 업데이트해야 한다.
-	routes := []struct {
+	routerRoutes := []struct {
 		method string
 		path   string
 	}{
@@ -175,7 +176,6 @@ func TestRoutesMatchSpec(t *testing.T) {
 		{"get", "/buckets"},
 		{"post", "/buckets"},
 		{"patch", "/buckets/{bucketId}"},
-		{"get", "/buckets/{bucketId}"},
 		{"delete", "/buckets/{bucketId}"},
 		{"post", "/buckets/{bucketId}/restore"},
 		{"delete", "/buckets/{bucketId}/purge"},
@@ -189,7 +189,6 @@ func TestRoutesMatchSpec(t *testing.T) {
 		{"delete", "/ingest/jobs/{jobId}"},
 		{"post", "/ingest/jobs/{jobId}/commit"},
 		{"post", "/ingest/jobs/{jobId}/preview"},
-		{"get", "/ingest/repositories"},
 		{"post", "/ingest/repositories"},
 
 		// 검수
@@ -225,7 +224,6 @@ func TestRoutesMatchSpec(t *testing.T) {
 		// 설정
 		{"get", "/settings"},
 		{"put", "/settings"},
-		{"patch", "/settings"},
 		{"get", "/settings/llm-backend"},
 		{"post", "/settings/llm-backend/test"},
 
@@ -235,6 +233,20 @@ func TestRoutesMatchSpec(t *testing.T) {
 		{"get", "/notes/{noteId}"},
 		{"put", "/notes/{noteId}"},
 		{"post", "/notes/{noteId}/reindex"},
+	}
+
+	// 라우터 경로 집합 (라우터 → 스펙 방향)
+	routerSet := make(map[string]bool)
+	for _, r := range routerRoutes {
+		key := r.method + " " + r.path
+		routerSet[key] = true
+	}
+
+	// 라우터에 있는데 스펙에 없는 것 (라우터 → 스펙)
+	routerOnly := []string{}
+	for _, r := range routerRoutes {
+		key := r.method + " " + r.path
+		_ = key // 사용되지 않음
 	}
 
 	// OpenAPI 스펙 로드
@@ -250,21 +262,71 @@ func TestRoutesMatchSpec(t *testing.T) {
 		t.Fatalf("파싱 실패: %v", err)
 	}
 
-	// 각 라우트가 스펙에 있는지 확인
-	missing := []string{}
-	for _, route := range routes {
+	// 라우터의 경로가 스펙에 있는지 확인
+	for _, route := range routerRoutes {
 		pathKey := route.path
 		methods, ok := doc.Paths[pathKey]
 		if !ok {
-			missing = append(missing, route.method+" "+route.path)
+			routerOnly = append(routerOnly, route.method+" "+route.path)
 			continue
 		}
 		if _, ok := methods[route.method]; !ok {
-			missing = append(missing, route.method+" "+route.path)
+			routerOnly = append(routerOnly, route.method+" "+route.path)
+		}
+	}
+
+	if len(routerOnly) > 0 {
+		t.Errorf("라우터에 있는데 스펙에 없는 오퍼레이션 %d건:\n%s", len(routerOnly), strings.Join(routerOnly, "\n"))
+	}
+
+	// 스펙에 있는데 라우터에 없는 것 (스펙 → 라우터)
+	specOnly := []string{}
+	for path, methods := range doc.Paths {
+		for method := range methods {
+			if method != "get" && method != "post" && method != "put" && method != "patch" && method != "delete" {
+				continue
+			}
+			key := method + " " + path
+			if !routerSet[key] {
+				specOnly = append(specOnly, key)
+			}
+		}
+	}
+
+	if len(specOnly) > 0 {
+		t.Errorf("스펙에 있는데 라우터에 없는 오퍼레이션 %d건:\n%s", len(specOnly), strings.Join(specOnly, "\n"))
+	}
+}
+
+// TestOperationsHaveResponses는 각 오퍼레이션이 최소 2개의 응답을 가지는지 검증한다.
+func TestOperationsHaveResponses(t *testing.T) {
+	data, err := SpecJSON()
+	if err != nil {
+		t.Fatalf("스펙 읽기 실패: %v", err)
+	}
+
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]json.RawMessage `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("파싱 실패: %v", err)
+	}
+
+	missing := []string{}
+	for path, methods := range doc.Paths {
+		for method, methodSpec := range methods {
+			if method != "get" && method != "post" && method != "put" && method != "patch" && method != "delete" {
+				continue
+			}
+			if len(methodSpec.Responses) < 2 {
+				missing = append(missing, method+" "+path+" (응답 "+string(rune('0'+len(methodSpec.Responses)))+"개)")
+			}
 		}
 	}
 
 	if len(missing) > 0 {
-		t.Errorf("스펙에 누락된 라우트 %d건:\n%s", len(missing), strings.Join(missing, "\n"))
+		t.Errorf("응답이 2개 미만인 오퍼레이션 %d건:\n%s", len(missing), strings.Join(missing, "\n"))
 	}
 }

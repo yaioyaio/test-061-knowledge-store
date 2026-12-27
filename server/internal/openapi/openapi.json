@@ -11,19 +11,6 @@
     }
   ],
   "paths": {
-    "/auth/setup": {
-      "post": {
-        "summary": "계정 생성",
-        "tags": [
-          "auth"
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      }
-    },
     "/auth/login": {
       "post": {
         "summary": "로그인",
@@ -35,7 +22,14 @@
             "description": "성공"
           },
           "401": {
-            "description": "인증 실패"
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -49,19 +43,16 @@
         "responses": {
           "200": {
             "description": "성공"
-          }
-        }
-      }
-    },
-    "/auth/session": {
-      "get": {
-        "summary": "현재 세션",
-        "tags": [
-          "auth"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -75,46 +66,111 @@
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "summary": "현재 세션 조회",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/setup": {
+      "post": {
+        "summary": "계정 생성 (최초 1회)",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/workspace": {
-      "patch": {
-        "summary": "워크스페이스 수정",
+      "get": {
+        "summary": "워크스페이스 조회 (현재 1개)",
         "tags": [
           "workspace"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       },
-      "get": {
-        "summary": "워크스페이스 조회",
+      "patch": {
+        "summary": "워크스페이스 설정 변경",
         "tags": [
           "workspace"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/workspace/integration-mode": {
-      "put": {
-        "summary": "통합 모드 수정",
-        "tags": [
-          "workspace"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      },
       "get": {
         "summary": "통합 모드 조회",
         "tags": [
@@ -123,45 +179,1154 @@
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
-      }
-    },
-    "/workspace/stats": {
-      "get": {
-        "summary": "워크스페이스 통계",
+      },
+      "put": {
+        "summary": "통합 모드 변경",
         "tags": [
           "workspace"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/stats": {
+      "get": {
+        "summary": "통계 (버킷 수·노드 수·스토어 상태)",
+        "tags": [
+          "workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/buckets": {
+      "get": {
+        "summary": "버킷 목록 (순서 포함)",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "버킷 생성 → 새 스토어·프로세스 초기화",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/buckets/{bucketId}": {
+      "delete": {
+        "summary": "아카이브로 이동 (즉시 삭제 아님)",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "이름·순서·예외 변경 (스토어 재구축 없음)",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/buckets/{bucketId}/purge": {
+      "delete": {
+        "summary": "완전 삭제 (별도 확인 절차)",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/buckets/{bucketId}/restore": {
+      "post": {
+        "summary": "아카이브에서 복원",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/buckets/{bucketId}/stats": {
+      "get": {
+        "summary": "노드·엣지·스토어 통계",
+        "tags": [
+          "buckets"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "summary": "통합 검색 (파사드 fan-out + 병합)",
+        "tags": [
+          "search"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "조건이 복잡한 검색",
+        "tags": [
+          "search"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/suggest": {
+      "get": {
+        "summary": "자동완성",
+        "tags": [
+          "search"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/code/symbols/{gid}/calls": {
+      "get": {
+        "summary": "호출 체인",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/code/symbols/{gid}/impact": {
+      "get": {
+        "summary": "blast radius",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/graph/communities": {
+      "get": {
+        "summary": "커뮤니티(서브시스템) 목록",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/graph/explore": {
+      "get": {
+        "summary": "그래프 탐색 (노드·엣지 서브그래프)",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/graph/neighbors": {
+      "get": {
+        "summary": "인접 노드 (깊이 1~2)",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/graph/report": {
+      "get": {
+        "summary": "그래프 리포트 데이터",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/nodes/{gid}": {
+      "get": {
+        "summary": "노드 상세",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/nodes/{gid}/backlinks": {
+      "get": {
+        "summary": "역링크",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/nodes/{gid}/context": {
+      "get": {
+        "summary": "원문 맥락 (검수 컨텍스트)",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/nodes/{gid}/links": {
+      "get": {
+        "summary": "나가는 링크",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "수동 링크 생성",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/wiki/pages": {
+      "get": {
+        "summary": "위키 페이지 목록",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/pages/{slug}": {
+      "get": {
+        "summary": "위키 페이지 본문",
+        "tags": [
+          "graph"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/buckets/{bucketId}/ingest/documents": {
+      "post": {
+        "summary": "문서 업로드 (멀티파트)",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/buckets/{bucketId}/ingest/repos": {
+      "post": {
+        "summary": "저장소 연결 + 자동 인제스트",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/buckets/{bucketId}/ingest/status": {
+      "get": {
+        "summary": "인제스트 상태 목록",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bucketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/ingest/jobs/{jobId}": {
+      "delete": {
+        "summary": "잡 취소",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "get": {
+        "summary": "잡 상태",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/ingest/jobs/{jobId}/commit": {
+      "post": {
+        "summary": "미리보기 확정 → 적재",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/ingest/jobs/{jobId}/preview": {
+      "post": {
+        "summary": "시맨틱 추출 결과 미리보기",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/ingest/repositories": {
+      "post": {
+        "summary": "저장소 연결 해제",
+        "tags": [
+          "ingest"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/review/items/{gid}/approve": {
+      "post": {
+        "summary": "승인 → EXTRACTED 승격",
+        "tags": [
+          "review"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/review/items/{gid}/edit": {
+      "post": {
+        "summary": "신뢰도·유형 수정 후 승인",
+        "tags": [
+          "review"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/review/items/{gid}/reject": {
+      "post": {
+        "summary": "거부 → 큐 제외 (원본 보존)",
+        "tags": [
+          "review"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "gid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/review/queue": {
+      "get": {
+        "summary": "검수 대상 목록",
+        "tags": [
+          "review"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/review/queue/stats": {
+      "get": {
+        "summary": "큐 통계 (임계 초과 여부)",
+        "tags": [
+          "review"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/migration/physical": {
       "post": {
-        "summary": "물리적 통합",
+        "summary": "논리 → 물리 (버킷 병합)",
         "tags": [
           "migration"
         ],
         "responses": {
-          "202": {
-            "description": "수락됨"
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/migration/restore-logical": {
       "post": {
-        "summary": "논리적 복원",
+        "summary": "물리 → 논리 (스냅샷 복원)",
         "tags": [
           "migration"
         ],
         "responses": {
-          "202": {
-            "description": "수락됨"
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -175,16 +1340,41 @@
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/migration/{migrationId}": {
       "get": {
-        "summary": "마이그레이션 조회",
+        "summary": "진행 상태",
         "tags": [
           "migration"
         ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "name": "migrationId",
@@ -194,381 +1384,76 @@
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          },
-          "404": {
-            "description": "없음"
-          }
-        }
-      }
-    },
-    "/search": {
-      "post": {
-        "summary": "조건 검색",
-        "tags": [
-          "search"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      },
-      "get": {
-        "summary": "통합 검색",
-        "tags": [
-          "search"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/search/suggest": {
-      "get": {
-        "summary": "검색 자동완성",
-        "tags": [
-          "search"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/nodes/{gid}": {
-      "get": {
-        "summary": "노드 조회",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          },
-          "404": {
-            "description": "없음"
-          }
-        }
-      }
-    },
-    "/nodes/{gid}/context": {
-      "get": {
-        "summary": "노드 컨텍스트",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/nodes/{gid}/links": {
-      "post": {
-        "summary": "수동 링크 생성",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      },
-      "get": {
-        "summary": "노드 링크 조회",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/nodes/{gid}/backlinks": {
-      "get": {
-        "summary": "노드 백링크 조회",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/graph/neighbors": {
-      "get": {
-        "summary": "인접 노드",
-        "tags": [
-          "graph"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/graph/explore": {
-      "get": {
-        "summary": "그래프 탐색",
-        "tags": [
-          "graph"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/graph/report": {
-      "get": {
-        "summary": "그래프 리포트",
-        "tags": [
-          "graph"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/code/symbols/{gid}/calls": {
-      "get": {
-        "summary": "호출 체인",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/code/symbols/{gid}/impact": {
-      "get": {
-        "summary": "영향 범위",
-        "tags": [
-          "graph"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/graph/communities": {
-      "get": {
-        "summary": "커뮤니티 목록",
-        "tags": [
-          "graph"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/wiki/pages": {
-      "get": {
-        "summary": "위키 페이지 목록",
-        "tags": [
-          "wiki"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/wiki/pages/{slug}": {
-      "get": {
-        "summary": "위키 페이지 본문",
-        "tags": [
-          "wiki"
-        ],
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          },
-          "404": {
-            "description": "없음"
-          }
-        }
-      }
-    },
-    "/wiki/generate": {
-      "post": {
-        "summary": "위키 생성",
-        "tags": [
-          "wiki"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          },
-          "503": {
-            "description": "스토어 미연동"
-          }
-        }
+        ]
       }
     },
     "/stores": {
       "get": {
-        "summary": "스토어 목록",
+        "summary": "스토어 목록 + 프로세스 상태",
         "tags": [
-          "store"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/stores/{bucketId}": {
-      "get": {
-        "summary": "스토어 상세",
-        "tags": [
-          "store"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
+          "stores"
         ],
         "responses": {
           "200": {
             "description": "성공"
           },
-          "404": {
-            "description": "없음"
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/stores/rebuild": {
       "post": {
-        "summary": "스토어 재구축",
+        "summary": "그래프 재구축 (파생물)",
         "tags": [
-          "store"
+          "stores"
         ],
         "responses": {
-          "202": {
-            "description": "수락됨"
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/stores/{bucketId}/start": {
-      "post": {
-        "summary": "스토어 기동",
+    "/stores/{bucketId}": {
+      "get": {
+        "summary": "스토어 상세 (PID·메모리)",
         "tags": [
-          "store"
+          "stores"
         ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "name": "bucketId",
@@ -578,135 +1463,30 @@
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/stores/{bucketId}/stop": {
-      "post": {
-        "summary": "스토어 중지",
-        "tags": [
-          "store"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
+        ]
       }
     },
     "/stores/{bucketId}/restart": {
       "post": {
-        "summary": "스토어 재시작",
+        "summary": "재시작",
         "tags": [
-          "store"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/buckets": {
-      "post": {
-        "summary": "버킷 생성",
-        "tags": [
-          "bucket"
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      },
-      "get": {
-        "summary": "버킷 목록",
-        "tags": [
-          "bucket"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/buckets/{bucketId}": {
-      "delete": {
-        "summary": "버킷 보관",
-        "tags": [
-          "bucket"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "삭제됨"
-          }
-        }
-      },
-      "get": {
-        "summary": "버킷 조회",
-        "tags": [
-          "bucket"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
+          "stores"
         ],
         "responses": {
           "200": {
             "description": "성공"
           },
-          "404": {
-            "description": "없음"
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
-        }
-      },
-      "patch": {
-        "summary": "버킷 수정",
-        "tags": [
-          "bucket"
-        ],
+        },
         "parameters": [
           {
             "name": "bucketId",
@@ -716,490 +1496,365 @@
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
+        ]
       }
     },
-    "/buckets/{bucketId}/restore": {
+    "/stores/{bucketId}/start": {
       "post": {
-        "summary": "버킷 복원",
+        "summary": "기동",
         "tags": [
-          "bucket"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/buckets/{bucketId}/purge": {
-      "delete": {
-        "summary": "버킷 완전 삭제",
-        "tags": [
-          "bucket"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "삭제됨"
-          }
-        }
-      }
-    },
-    "/buckets/{bucketId}/ingest/status": {
-      "get": {
-        "summary": "버킷 인제스트 상태",
-        "tags": [
-          "ingest"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/buckets/{bucketId}/ingest/repos": {
-      "post": {
-        "summary": "저장소 연결",
-        "tags": [
-          "ingest"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      }
-    },
-    "/buckets/{bucketId}/ingest/documents": {
-      "post": {
-        "summary": "문서 업로드",
-        "tags": [
-          "ingest"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      }
-    },
-    "/buckets/{bucketId}/stats": {
-      "get": {
-        "summary": "버킷 통계",
-        "tags": [
-          "bucket"
-        ],
-        "parameters": [
-          {
-            "name": "bucketId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/ingest/jobs/{jobId}": {
-      "delete": {
-        "summary": "인제스트 잡 취소",
-        "tags": [
-          "ingest"
-        ],
-        "parameters": [
-          {
-            "name": "jobId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "삭제됨"
-          }
-        }
-      },
-      "get": {
-        "summary": "인제스트 잡 조회",
-        "tags": [
-          "ingest"
-        ],
-        "parameters": [
-          {
-            "name": "jobId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
+          "stores"
         ],
         "responses": {
           "200": {
             "description": "성공"
           },
-          "404": {
-            "description": "없음"
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
-        }
-      }
-    },
-    "/ingest/jobs/{jobId}/commit": {
-      "post": {
-        "summary": "인제스트 잡 커밋",
-        "tags": [
-          "ingest"
-        ],
+        },
         "parameters": [
           {
-            "name": "jobId",
+            "name": "bucketId",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
+        ]
+      }
+    },
+    "/stores/{bucketId}/stop": {
+      "post": {
+        "summary": "중지",
+        "tags": [
+          "stores"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
-        }
-      }
-    },
-    "/ingest/jobs/{jobId}/preview": {
-      "post": {
-        "summary": "인제스트 잡 미리보기",
-        "tags": [
-          "ingest"
-        ],
+        },
         "parameters": [
           {
-            "name": "jobId",
+            "name": "bucketId",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/ingest/repositories": {
-      "post": {
-        "summary": "저장소 연결",
-        "tags": [
-          "ingest"
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      },
-      "get": {
-        "summary": "저장소 목록",
-        "tags": [
-          "ingest"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/review/queue": {
-      "get": {
-        "summary": "검수 큐 목록",
-        "tags": [
-          "review"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/review/queue/stats": {
-      "get": {
-        "summary": "검수 큐 통계",
-        "tags": [
-          "review"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/review/items/{gid}/approve": {
-      "post": {
-        "summary": "검수 승인",
-        "tags": [
-          "review"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/review/items/{gid}/reject": {
-      "post": {
-        "summary": "검수 거부",
-        "tags": [
-          "review"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/review/items/{gid}/edit": {
-      "post": {
-        "summary": "검수 편집",
-        "tags": [
-          "review"
-        ],
-        "parameters": [
-          {
-            "name": "gid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
+        ]
       }
     },
     "/tags": {
-      "post": {
-        "summary": "태그 생성",
-        "tags": [
-          "tag"
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      },
       "get": {
-        "summary": "태그 목록",
+        "summary": "태그 목록 (사용 수 포함)",
         "tags": [
-          "tag"
+          "tags"
         ],
         "responses": {
           "200": {
             "description": "성공"
-          }
-        }
-      }
-    },
-    "/tags/{tagId}": {
-      "delete": {
-        "summary": "태그 삭제",
-        "tags": [
-          "tag"
-        ],
-        "parameters": [
-          {
-            "name": "tagId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
             }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "삭제됨"
           }
         }
       },
-      "patch": {
-        "summary": "태그 수정",
+      "post": {
+        "summary": "태그 정의",
         "tags": [
-          "tag"
-        ],
-        "parameters": [
-          {
-            "name": "tagId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
+          "tags"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/tags/bulk": {
       "post": {
-        "summary": "태그 일괄 처리",
+        "summary": "일괄 부여·해제",
         "tags": [
-          "tag"
+          "tags"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/tags/recalculate": {
       "post": {
-        "summary": "태그 재계산",
+        "summary": "자동 태그 재계산",
         "tags": [
-          "tag"
+          "tags"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
+      }
+    },
+    "/tags/{tagId}": {
+      "delete": {
+        "summary": "태그 삭제 (노드 부여는 해제)",
+        "tags": [
+          "tags"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "이름·색 변경",
+        "tags": [
+          "tags"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/notifications": {
       "get": {
         "summary": "알림 목록",
         "tags": [
-          "notification"
+          "notifications"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/purge": {
+      "delete": {
+        "summary": "보관 기간 경과분 정리",
+        "tags": [
+          "notifications"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read-all": {
+      "post": {
+        "summary": "전체 읽음",
+        "tags": [
+          "notifications"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/rebuild": {
+      "post": {
+        "summary": "알림 재구축 (파생물 재생성)",
+        "tags": [
+          "notifications"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/notifications/unread-count": {
       "get": {
-        "summary": "읽지 않은 알림 수",
+        "summary": "미읽음 수 (내비 배지)",
         "tags": [
-          "notification"
+          "notifications"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/notifications/{id}/read": {
       "post": {
-        "summary": "알림 읽음",
+        "summary": "읽음 처리",
         "tags": [
-          "notification"
+          "notifications"
         ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "name": "id",
@@ -1209,86 +1864,72 @@
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/notifications/read-all": {
-      "post": {
-        "summary": "전체 읽음",
-        "tags": [
-          "notification"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      }
-    },
-    "/notifications/rebuild": {
-      "post": {
-        "summary": "알림 재구축",
-        "tags": [
-          "notification"
-        ],
-        "responses": {
-          "202": {
-            "description": "수락됨"
-          }
-        }
-      }
-    },
-    "/notifications/purge": {
-      "delete": {
-        "summary": "알림 정리",
-        "tags": [
-          "notification"
-        ],
-        "responses": {
-          "204": {
-            "description": "삭제됨"
-          }
-        }
+        ]
       }
     },
     "/backups": {
-      "post": {
-        "summary": "백업 생성",
-        "tags": [
-          "backup"
-        ],
-        "responses": {
-          "202": {
-            "description": "수락됨"
-          }
-        }
-      },
       "get": {
         "summary": "백업 목록",
         "tags": [
-          "backup"
+          "settings"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "백업 생성",
+        "tags": [
+          "settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/backups/archives": {
       "get": {
-        "summary": "아카이브 조회",
+        "summary": "아카이브 조회 (복원 원본)",
         "tags": [
-          "backup"
+          "settings"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1297,8 +1938,23 @@
       "delete": {
         "summary": "백업 삭제",
         "tags": [
-          "backup"
+          "settings"
         ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "name": "backupId",
@@ -1308,20 +1964,30 @@
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "204": {
-            "description": "삭제됨"
-          }
-        }
+        ]
       }
     },
     "/backups/{backupId}/restore": {
       "post": {
-        "summary": "백업 복원",
+        "summary": "복원",
         "tags": [
-          "backup"
+          "settings"
         ],
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "name": "backupId",
@@ -1331,45 +1997,49 @@
               "type": "string"
             }
           }
-        ],
-        "responses": {
-          "202": {
-            "description": "수락됨"
-          }
-        }
+        ]
       }
     },
     "/settings": {
-      "patch": {
-        "summary": "설정 수정",
-        "tags": [
-          "settings"
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      },
       "get": {
-        "summary": "설정 조회",
+        "summary": "전체 설정 조회",
         "tags": [
           "settings"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       },
       "put": {
-        "summary": "설정 저장",
+        "summary": "설정 변경",
         "tags": [
           "settings"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1383,35 +2053,44 @@
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/settings/llm-backend/test": {
       "post": {
-        "summary": "LLM 백엔드 테스트",
+        "summary": "연결 테스트",
         "tags": [
           "settings"
         ],
         "responses": {
           "200": {
             "description": "성공"
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/notes": {
-      "post": {
-        "summary": "노트 생성",
-        "tags": [
-          "notes"
-        ],
-        "responses": {
-          "201": {
-            "description": "생성됨"
-          }
-        }
-      },
       "get": {
         "summary": "노트 목록",
         "tags": [
@@ -1419,33 +2098,88 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "노트 생성",
+        "tags": [
+          "notes"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "bodyMarkdown": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "생성됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
     "/notes/{noteId}": {
-      "put": {
-        "summary": "노트 저장",
-        "tags": [
-          "notes"
-        ],
-        "parameters": [
-          {
-            "name": "noteId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공"
-          }
-        }
-      },
       "get": {
         "summary": "노트 조회",
         "tags": [
@@ -1463,10 +2197,110 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "404": {
-            "description": "없음"
+            "description": "노트를 찾을 수 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "노트 저장",
+        "tags": [
+          "notes"
+        ],
+        "parameters": [
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "bodyMarkdown": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "노트를 찾을 수 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1489,7 +2323,88 @@
         ],
         "responses": {
           "202": {
-            "description": "수락됨"
+            "description": "재색인 잡 생성됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "노트를 찾을 수 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/generate": {
+      "post": {
+        "summary": "위키 생성",
+        "tags": [
+          "wiki"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bucketId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "스토어 미연동",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1531,5 +2446,55 @@
         ]
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "auth",
+      "description": "인증·세션 (API 명세 §5)"
+    },
+    {
+      "name": "workspace",
+      "description": "워크스페이스·통합 모드 (R-INT)"
+    },
+    {
+      "name": "buckets",
+      "description": "버킷 관리 (R-BKT, R-CONF)"
+    },
+    {
+      "name": "search",
+      "description": "통합 검색 파사드 (R-SEA)"
+    },
+    {
+      "name": "graph",
+      "description": "그래프·위키·코드 뷰어 (R-VIS)"
+    },
+    {
+      "name": "ingest",
+      "description": "인제스트 파이프라인 (R-ING)"
+    },
+    {
+      "name": "review",
+      "description": "검수 큐 (R-SEA-4, F6)"
+    },
+    {
+      "name": "migration",
+      "description": "통합 모드 마이그레이션 (R-MIG)"
+    },
+    {
+      "name": "stores",
+      "description": "스토어 오케스트레이션 (F5)"
+    },
+    {
+      "name": "tags",
+      "description": "태그 인덱스 (R-TAG)"
+    },
+    {
+      "name": "notifications",
+      "description": "알림 (R-NTF)"
+    },
+    {
+      "name": "settings",
+      "description": "설정·백업 (R-ING-2)"
+    }
+  ]
 }
