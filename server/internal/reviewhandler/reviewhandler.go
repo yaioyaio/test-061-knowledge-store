@@ -3,9 +3,11 @@
 package reviewhandler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -17,12 +19,20 @@ import (
 // Handler는 검수 큐 요청을 처리한다.
 type Handler struct {
 	store *reviewstore.Store
-	log   *logging.Logger
+	// graphStores는 노드 신뢰도 승격용 스토어 매니저다 (F6 — nil이면 메타데이터만).
+	graphStores GraphStore
+	log         *logging.Logger
 }
 
-// New는 검수 큐 핸들러를 생성한다.
-func New(store *reviewstore.Store, log *logging.Logger) *Handler {
-	return &Handler{store: store, log: log}
+// GraphStore는 검수 승격 시 노드 신뢰도를 갱신하는 인터페이스다.
+// 구현체: graphstore.StoreManager.
+type GraphStore interface {
+	Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error
+}
+
+// New는 검수 큐 핸들러를 생성한다. graphStores는 선택 (nil 허용).
+func New(store *reviewstore.Store, log *logging.Logger, graphStores GraphStore) *Handler {
+	return &Handler{store: store, graphStores: graphStores, log: log}
 }
 
 type itemResponse struct {
@@ -97,6 +107,17 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 노드 신뢰도 실제 승격 (F6) — 스토어가 있으면 Relate 노드 갱신
+	if h.graphStores != nil {
+		bucketID := bucketFromGID(gid)
+		if bucketID != "" {
+			if err := h.graphStores.Promote(r.Context(), bucketID, gid, tag, conf); err != nil {
+				h.log.Error("노드 신뢰도 승격 실패 (검수 승인)", err)
+				// 승격 실패가 큐 결정을 무효화하지는 않는다 — 재시도 가능 (멱등 SET)
+			}
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"gid":           gid,
 		"confidenceTag": tag,
@@ -167,10 +188,31 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
+	// 편집 신뢰도를 응답에 반영 (스토어 반환값은 판정 확정용)
+	conf = req.Confidence
+
+	// 노드 신뢰도 실제 갱신 (F6) — 편집값(태그·신뢰도)을 Relate 노드에 반영
+	if h.graphStores != nil {
+		bucketID := bucketFromGID(gid)
+		if bucketID != "" {
+			if err := h.graphStores.Promote(r.Context(), bucketID, gid, tag, req.Confidence); err != nil {
+				h.log.Error("노드 신뢰도 갱신 실패 (검수 편집)", err)
+			}
+		}
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"gid":           gid,
 		"confidenceTag": tag,
 		"confidence":    conf,
 	})
+}
+
+// bucketFromGID는 gid에서 버킷 ID를 추출한다 (R-ID-1: ws{N}:{bucket}:{node}).
+func bucketFromGID(gid string) string {
+	parts := strings.SplitN(gid, ":", 3)
+	if len(parts) != 3 {
+		return ""
+	}
+	return parts[1]
 }
