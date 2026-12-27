@@ -28,26 +28,12 @@ type Edge struct {
 // 커뮤니티 번호는 크기 내림차순, 동률이면 가장 작은 gid 순으로 재매김된다 (조건 b).
 type Cluster map[string]int
 
+// edgeKey는 간선을 나타내는 키다.
+type edgeKey struct{ a, b string }
+
 // Louvain은 Louvain 모듈러리티 최적화를 실행한다 (결정적).
-//
-// 입력:
-//   - nodes: 노드 ID 목록 (내부에서 gid 사전순 정렬됨)
-//   - edges: 무방향 간선 목록 (가중치 1, 중복 간선·자기 간선은 정리됨)
-//
-// 출력:
-//   - 노드 ID → 커뮤니티 번호 매핑
-//   - 커뮤니티 번호는 크기 내림차순, 동률이면 가장 작은 gid 순 (조건 b)
-//   - 고립 노드는 '미분류' 한 묶음으로 모음 (조건 c)
-//
-// 오류:
-//   - 노드 수 > MaxNodes: ErrTooManyNodes
-//
-// 결정성 (조건 a):
-//   - 노드를 gid 사전순으로 정렬해 순회
-//   - 난수를 쓰지 않음
-//   - 같은 입력이면 항상 같은 결과
+// 2단계 Louvain: 노드 이동(1단계) → 커뮤니티 집계 → 슈퍼노드에서 반복.
 func Louvain(nodes []string, edges []Edge) (Cluster, error) {
-	// 노드 수 상한 확인 (조건 d)
 	if len(nodes) > MaxNodes {
 		return nil, ErrTooManyNodes
 	}
@@ -57,32 +43,67 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 	copy(sortedNodes, nodes)
 	sort.Strings(sortedNodes)
 
-	// 노드 집합 (중복 제거)
+	// 노드 집합
 	nodeSet := make(map[string]bool)
 	for _, n := range sortedNodes {
 		nodeSet[n] = true
 	}
 
 	// 간선 정리: 중복 제거, 자기 간선 제거
-	type edgeKey struct{ a, b string }
 	edgeSet := make(map[edgeKey]bool)
 	for _, e := range edges {
-		// 자기 간선 제외
 		if e.Src == e.Dst {
 			continue
 		}
-		// 양방향 정규화 (작은 것이 앞)
 		a, b := e.Src, e.Dst
 		if a > b {
 			a, b = b, a
 		}
-		// 두 노드가 모두 존재하는지 확인
 		if !nodeSet[a] || !nodeSet[b] {
 			continue
 		}
 		edgeSet[edgeKey{a, b}] = true
 	}
 
+	m := float64(len(edgeSet))
+	if m == 0 {
+		result := make(Cluster)
+		for _, n := range sortedNodes {
+			result[n] = 1
+		}
+		return result, nil
+	}
+
+	// 초기 커뮤니티: 각 노드 자기 커뮤니티
+	community := make(map[string]int)
+	for i, n := range sortedNodes {
+		community[n] = i + 1
+	}
+
+	// Louvain 반복: 1단계(노드 이동) + 2단계(집계)
+	for iter := 0; iter < MaxIterations; iter++ {
+		// 1단계: 노드 이동
+		community = louvainMoveNodes(sortedNodes, community, edgeSet, m)
+
+		// 2단계: 커뮤니티 집계
+		newCommunity, aggregated := aggregateCommunities(community, edgeSet, m)
+		if !aggregated {
+			break // 집계가 더 이상 개선하지 않음
+		}
+
+		// 집계 후 커뮤니티가 더 이상 변화가 없으면 종료
+		if communitiesEqual(community, newCommunity) {
+			break
+		}
+		community = newCommunity
+	}
+
+	// 커뮤니티 재매김: 크기 내림차순, 동률이면 가장 작은 gid 순 (조건 b)
+	return remapCommunities(community), nil
+}
+
+// louvainMoveNodes는 Louvain 1단계(노드 이동)만 실행한다.
+func louvainMoveNodes(nodes []string, community map[string]int, edgeSet map[edgeKey]bool, m float64) map[string]int {
 	// 인접 리스트와 차수 계산
 	adj := make(map[string][]string)
 	degree := make(map[string]int)
@@ -93,30 +114,11 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 		degree[key.b]++
 	}
 
-	// 전체 간선 수 (양방향 세므로 2로 나눔)
-	m := float64(len(edgeSet))
-	if m == 0 {
-		// 간선이 없으면 모두 같은 커뮤니티 (고립 노드 한 묶음)
-		result := make(Cluster)
-		for _, n := range sortedNodes {
-			result[n] = 1
-		}
-		return result, nil
-	}
-
-	// Louvain 시작: 각 노드를 자기 커뮤니티로 초기화
-	community := make(map[string]int)
-	for i, n := range sortedNodes {
-		community[n] = i + 1 // 1부터 시작
-	}
-
 	// 커뮤니티별 통계
-	commTotalDegree := make(map[int]int)   // 커뮤니티 내 노드 차수 합
-	commInternalEdges := make(map[int]int) // 커뮤니티 내 간선 수
+	commTotalDegree := make(map[int]int)
+	commInternalEdges := make(map[int]int)
 
-	// 초기 통계 계산
-	for node := range community {
-		comm := community[node]
+	for node, comm := range community {
 		commTotalDegree[comm] += degree[node]
 	}
 	for key := range edgeSet {
@@ -127,16 +129,20 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 		}
 	}
 
-	// Louvain 반복 (조건 e: 반복 횟수 상한)
+	// 노드 이동 반복
 	for iter := 0; iter < MaxIterations; iter++ {
 		improved := false
 
-		// 노드를 gid 사전순으로 순회 (결정성)
+		// 노드를 사전순으로 순회 (결정성)
+		sortedNodes := make([]string, len(nodes))
+		copy(sortedNodes, nodes)
+		sort.Strings(sortedNodes)
+
 		for _, node := range sortedNodes {
 			currentComm := community[node]
 			nodeDegree := degree[node]
 			if nodeDegree == 0 {
-				continue // 고립 노드는 이동하지 않음
+				continue
 			}
 
 			// 이웃 노드별 커뮤니티 카운트
@@ -145,13 +151,10 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 				commEdges[community[neighbor]]++
 			}
 
-			// 모듈러리티 이득 계산
-			// ΔQ = [k_i/m - Γ_i * d_i/(2m²)] where Γ_i = 커뮤니티 내 간선 총합
-			// 현재 커뮤니티 유지 vs 다른 커뮤니티로 이동
 			bestComm := currentComm
 			bestGain := 0.0
 
-			// 커뮤니티 번호를 결정적 순서로 정렬 (결정성 보장)
+			// 커뮤니티 번호를 결정적 순서로 정렬
 			comms := make([]int, 0, len(commEdges))
 			for comm := range commEdges {
 				comms = append(comms, comm)
@@ -160,18 +163,13 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 
 			for _, comm := range comms {
 				k_i := commEdges[comm]
-				// 각 커뮤니티로 이동할 때의 이득
-				gammaI := float64(commInternalEdges[comm])
-				totalDegI := float64(commTotalDegree[comm])
+				totalDegI := commTotalDegree[comm]
 
-				// 현재 커뮤니티에서 이 노드를 제거한 후의 통계
 				if comm == currentComm {
-					gammaI -= float64(k_i) // 현재 커뮤니티로의 간선 제거
-					totalDegI -= float64(nodeDegree)
+					totalDegI -= nodeDegree
 				}
 
-				gain := (float64(k_i) / m) - ((totalDegI * float64(nodeDegree)) / (2 * m * m))
-				_ = gammaI // unused
+				gain := (float64(k_i) / m) - ((float64(totalDegI) * float64(nodeDegree)) / (2 * m * m))
 
 				if gain > bestGain {
 					bestGain = gain
@@ -179,13 +177,11 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 				}
 			}
 
-			// 현재 커뮤니티보다 이득이 큰 커뮤니티로 이동
+			// 이동
 			if bestComm != currentComm {
-				// 통계 업데이트
 				commTotalDegree[currentComm] -= nodeDegree
 				commTotalDegree[bestComm] += nodeDegree
 
-				// 커뮤니티 내 간선 수 업데이트
 				for _, neighbor := range adj[node] {
 					neighborComm := community[neighbor]
 					if neighborComm == currentComm {
@@ -200,19 +196,261 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 			}
 		}
 
-		// 더 이상 개선이 없으면 종료
 		if !improved {
 			break
 		}
 	}
 
-	// 커뮤니티 재매김: 크기 내림차순, 동률이면 가장 작은 gid 순 (조건 b)
+	return community
+}
+
+// aggregateCommunities는 커뮤니티를 슈퍼노드로 집계한다.
+// 모듈러리티가 개선될 때만 집계를 수행하고, 그렇지 않으면 원본을 반환한다.
+func aggregateCommunities(community map[string]int, edgeSet map[edgeKey]bool, m float64) (map[string]int, bool) {
+	// 커뮤니티별 노드 목록
+	commNodes := make(map[int][]string)
+	for node, comm := range community {
+		commNodes[comm] = append(commNodes[comm], node)
+	}
+
+	// 커뮤니티 수 확인 — 1개면 집계 불필요
+	if len(commNodes) <= 1 {
+		return community, false
+	}
+
+	// 현재 모듈러리티 계산
+	currentQ := computeQ(community, edgeSet, m)
+
+	// 커뮤니티 간 가중치 계산
+	commWeights := make(map[edgeKey]float64)
+
+	for key := range edgeSet {
+		commA := community[key.a]
+		commB := community[key.b]
+
+		if commA != commB {
+			wk := edgeKey{a: nodeName(commA), b: nodeName(commB)}
+			if commA > commB {
+				wk = edgeKey{a: nodeName(commB), b: nodeName(commA)}
+			}
+			commWeights[wk] += 1.0
+		}
+	}
+
+	// 슈퍼노드 그래프 구성
+	supNodes := make([]string, 0, len(commNodes))
+	for comm := range commNodes {
+		supNodes = append(supNodes, nodeName(comm))
+	}
+	sort.Strings(supNodes)
+
+	// 슈퍼노드에서 Louvain 1단계 실행
+	supCommunity := make(map[string]int)
+	for i, n := range supNodes {
+		supCommunity[n] = i + 1
+	}
+
+	// 가중치 있는 그래프로 1단계 실행
+	supCommunity = louvainMoveWeightedNodes(supNodes, supCommunity, commWeights, m)
+
+	// 원본 노드로 역변환
+	newCommunity := make(map[string]int)
+	for node, comm := range community {
+		supKey := nodeName(comm)
+		if newComm, ok := supCommunity[supKey]; ok {
+			newCommunity[node] = newComm
+		}
+	}
+
+	// 집계 후 모듈러리티 계산
+	newQ := computeQ(newCommunity, edgeSet, m)
+
+	// 모듈러리티가 개선되지 않으면 원본 반환
+	if newQ <= currentQ {
+		return community, false
+	}
+
+	return newCommunity, true
+}
+
+// computeQ는 커뮤니티 할당의 모듈러리티를 계산한다.
+func computeQ(community map[string]int, edgeSet map[edgeKey]bool, m float64) float64 {
+	if m == 0 {
+		return 0.0
+	}
+
+	commEdges := make(map[int]int)
+	commDegrees := make(map[int]int)
+
+	for key := range edgeSet {
+		commA := community[key.a]
+		commB := community[key.b]
+
+		commDegrees[commA]++
+		commDegrees[commB]++
+
+		if commA == commB {
+			commEdges[commA]++
+		}
+	}
+
+	q := 0.0
+	for comm := range commEdges {
+		lc := float64(commEdges[comm])
+		dc := float64(commDegrees[comm])
+		q += (lc / m) - (dc / (2 * m) * dc / (2 * m))
+	}
+
+	return q
+}
+
+// louvainMoveWeightedNodes는 가중치 있는 그래프에서 Louvain 1단계만 실행한다.
+func louvainMoveWeightedNodes(nodes []string, community map[string]int, weights map[edgeKey]float64, m float64) map[string]int {
+	// 인접 리스트 (가중치)
+	adj := make(map[string]map[string]float64)
+	degree := make(map[string]float64)
+
+	for wk, weight := range weights {
+		if adj[wk.a] == nil {
+			adj[wk.a] = make(map[string]float64)
+		}
+		if adj[wk.b] == nil {
+			adj[wk.b] = make(map[string]float64)
+		}
+		adj[wk.a][wk.b] = weight
+		adj[wk.b][wk.a] = weight
+		degree[wk.a] += weight
+		degree[wk.b] += weight
+	}
+
+	// 커뮤니티별 통계
+	commTotalDegree := make(map[int]float64)
+	commInternalWeight := make(map[int]float64)
+
+	for node, comm := range community {
+		commTotalDegree[comm] += degree[node]
+	}
+
+	for wk, weight := range weights {
+		commA := community[wk.a]
+		commB := community[wk.b]
+		if commA == commB {
+			commInternalWeight[commA] += weight
+		}
+	}
+
+	// 노드 이동 반복
+	for iter := 0; iter < MaxIterations; iter++ {
+		improved := false
+
+		// 노드를 결정적 순서로 정렬
+		sortedNodes := make([]string, len(nodes))
+		copy(sortedNodes, nodes)
+		sort.Strings(sortedNodes)
+
+		for _, node := range sortedNodes {
+			currentComm := community[node]
+			nodeDegree := degree[node]
+			if nodeDegree == 0 {
+				continue
+			}
+
+			// 이웃 노드별 커뮤니티 카운트 (가중치)
+			commEdges := make(map[int]float64)
+			if neighbors, ok := adj[node]; ok {
+				for neighbor, weight := range neighbors {
+					commEdges[community[neighbor]] += weight
+				}
+			}
+
+			bestComm := currentComm
+			bestGain := 0.0
+
+			// 커뮤니티 번호를 결정적 순서로 정렬
+			comms := make([]int, 0, len(commEdges))
+			for comm := range commEdges {
+				comms = append(comms, comm)
+			}
+			sort.Ints(comms)
+
+			for _, comm := range comms {
+				k_i := commEdges[comm]
+				totalDegI := commTotalDegree[comm]
+
+				if comm == currentComm {
+					totalDegI -= nodeDegree
+				}
+
+				gain := (k_i / m) - ((totalDegI * nodeDegree) / (2 * m * m))
+
+				if gain > bestGain {
+					bestGain = gain
+					bestComm = comm
+				}
+			}
+
+			// 이동
+			if bestComm != currentComm {
+				commTotalDegree[currentComm] -= nodeDegree
+				commTotalDegree[bestComm] += nodeDegree
+
+				if neighbors, ok := adj[node]; ok {
+					for neighbor, weight := range neighbors {
+						neighborComm := community[neighbor]
+						if neighborComm == currentComm {
+							commInternalWeight[currentComm] -= weight
+						} else if neighborComm == bestComm {
+							commInternalWeight[bestComm] += weight
+						}
+					}
+				}
+
+				community[node] = bestComm
+				improved = true
+			}
+		}
+
+		if !improved {
+			break
+		}
+	}
+
+	return community
+}
+
+// nodeName은 커뮤니티 번호를 노드 이름으로 변환한다.
+func nodeName(comm int) string {
+	// 제로패딩 — 결정적 순서 유지
+	const digits = 8
+	result := make([]byte, digits+5) // "comm-" + 숫자
+	copy(result, "comm-")
+	for i := digits - 1; i >= 0; i-- {
+		result[5+i] = byte('0' + comm%10)
+		comm /= 10
+	}
+	return string(result)
+}
+
+// communitiesEqual은 두 커뮤니티 할당이 같은지 확인한다.
+func communitiesEqual(a, b map[string]int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for node, commA := range a {
+		if commB, ok := b[node]; !ok || commA != commB {
+			return false
+		}
+	}
+	return true
+}
+
+// remapCommunities는 커뮤니티 번호를 재매김한다: 크기 내림차순, 동률이면 최소 gid 순.
+func remapCommunities(community map[string]int) Cluster {
 	commSizes := make(map[int]int)
 	for _, comm := range community {
 		commSizes[comm]++
 	}
 
-	// 커뮤니티별 최소 gid 찾기
 	commMinGID := make(map[int]string)
 	for node, comm := range community {
 		if minGID, exists := commMinGID[comm]; !exists || node < minGID {
@@ -220,7 +458,6 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 		}
 	}
 
-	// 커뮤니티 목록을 (크기 내림차순, 최소 gid 사전순)으로 정렬
 	type commInfo struct {
 		comm   int
 		size   int
@@ -232,36 +469,32 @@ func Louvain(nodes []string, edges []Edge) (Cluster, error) {
 	}
 	sort.Slice(commList, func(i, j int) bool {
 		if commList[i].size != commList[j].size {
-			return commList[i].size > commList[j].size // 크기 내림차순
+			return commList[i].size > commList[j].size
 		}
-		return commList[i].minGID < commList[j].minGID // 최소 gid 사전순
+		return commList[i].minGID < commList[j].minGID
 	})
 
-	// 새 커뮤니티 번호 할당
 	remap := make(map[int]int)
 	for i, info := range commList {
 		remap[info.comm] = i + 1
 	}
 
-	// 최종 결과 construction
 	result := make(Cluster)
 	for node, comm := range community {
 		result[node] = remap[comm]
 	}
 
-	return result, nil
+	return result
 }
 
 // Modularity는 클러스터링 결과의 모듈러리티를 계산한다.
 // Q = Σ_c [l_c/m - (d_c/(2m))²]
-// l_c: 커뮤니티 내 간선 수, d_c: 커뮤니티 노드 차수 합, m: 전체 간선 수
 func Modularity(nodes []string, edges []Edge, cluster Cluster) float64 {
 	if len(edges) == 0 {
 		return 0.0
 	}
 
-	// 간선 정리 (중복·자기 간선 제거)
-	type edgeKey struct{ a, b string }
+	// 간선 정리
 	edgeSet := make(map[edgeKey]bool)
 	for _, e := range edges {
 		if e.Src == e.Dst {
@@ -274,27 +507,23 @@ func Modularity(nodes []string, edges []Edge, cluster Cluster) float64 {
 		edgeSet[edgeKey{a, b}] = true
 	}
 
-	m := float64(len(edgeSet)) // 전체 간선 수
+	m := float64(len(edgeSet))
 
-	// 커뮤니티별 통계
-	commEdges := make(map[int]int)   // 커뮤니티 내 간선 수
-	commDegrees := make(map[int]int) // 커뮤니티 노드 차수 합
+	commEdges := make(map[int]int)
+	commDegrees := make(map[int]int)
 
 	for key := range edgeSet {
 		commA := cluster[key.a]
 		commB := cluster[key.b]
 
-		// 차수 합 계산 (양쪽 노드)
 		commDegrees[commA]++
 		commDegrees[commB]++
 
-		// 같은 커뮤니티 내 간선이면 카운트
 		if commA == commB {
 			commEdges[commA]++
 		}
 	}
 
-	// 모듈러리티 계산
 	q := 0.0
 	for comm := range commEdges {
 		lc := float64(commEdges[comm])
