@@ -19,10 +19,14 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/authhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authmw"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/backuphandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
@@ -98,6 +102,31 @@ func main() {
 			s.Post("/{bucketId}/start", store.Start)
 			s.Post("/{bucketId}/stop", store.Stop)
 			s.Post("/{bucketId}/restart", store.Restart)
+		})
+
+		// 알림 라우트 (API 명세 §4.9) — 후속
+		ntfStore := ntfstore.New(pool)
+		ntf := ntfhandler.New(ntfStore, log)
+
+		api.Route("/notifications", func(n chi.Router) {
+			n.Get("/", ntf.List)
+			n.Get("/unread-count", ntf.UnreadCount)
+			n.Post("/{id}/read", ntf.MarkRead)
+			n.Post("/read-all", ntf.MarkAllRead)
+			n.Post("/rebuild", ntf.Rebuild)
+			n.Delete("/purge", ntf.Purge)
+		})
+
+		// 백업 라우트 (API 명세 §4.10) — 후속
+		backupStore := backupstore.New(pool)
+		backup := backuphandler.New(backupStore, log)
+
+		api.Route("/backups", func(b chi.Router) {
+			b.Get("/", backup.List)
+			b.Post("/", backup.Create)
+			b.Get("/archives", backup.Archives)
+			b.Delete("/{backupId}", backup.Delete)
+			b.Post("/{backupId}/restore", backup.Restore)
 		})
 	})
 
