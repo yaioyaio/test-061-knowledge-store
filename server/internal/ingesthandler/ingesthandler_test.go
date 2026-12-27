@@ -631,20 +631,219 @@ func TestUploadDocumentInvalidExtension(t *testing.T) {
 	}
 }
 
-// TestUploadDocumentTooLarge는 파일 크기 초과가 413인지 확인한다.
-// 주의: 10MB 초과 파일 생성은 느리므로 상수 검증만 수행.
-// 실제 413 동작은 수동 스모크 테스트로 확인 (지시 10-7).
-func TestUploadDocumentTooLarge(t *testing.T) {
-	// 크기 검증 상수 확인
-	if MaxUploadFileSize != 10<<20 {
-		t.Errorf("MaxUploadFileSize = %d, 기대 %d", MaxUploadFileSize, 10<<20)
+// TestUploadDocumentFileTooLarge는 파일당 한도 초과가 413인지 확인한다 (지시 11-F).
+// 한도를 핸들러 필드로 주입해 작은 한도로 테스트한다 — 기본값(10MB)은 바꾸지 않는다.
+func TestUploadDocumentFileTooLarge(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	tmp := t.TempDir()
+	h.uploadRoot = tmp
+	h.maxFileSize = 100 // 100바이트 초과 파일 → 413 기대
+
+	// 200바이트 파일 — 한도(100) 초과
+	rec := multipartRequest(t, h, bktID, tmp, map[string][]byte{
+		"big.md": bytes.Repeat([]byte("x"), 200),
+	})
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("상태 = %d, 기대 413 (본문: %s)", rec.Code, rec.Body.String())
 	}
-	if MaxUploadFileCount != 20 {
-		t.Errorf("MaxUploadFileCount = %d, 기대 20", MaxUploadFileCount)
+	if got := problemType(t, rec); !strings.HasSuffix(got, "/upload-too-large") {
+		t.Errorf("problem type = %s, upload-too-large 기대", got)
 	}
 
-	// 실제 413은 수동 검증 — 이 테스트는 상수 확인만
-	t.Skip("크기 초과 테스트는 실제 10MB 파일 필요 — 수동 검증(스모크)으로 확인")
+	// 실패 시 잡 행이 생기지 않아야 함 (트랜잭션 롤백)
+	var count int
+	if err := pool.QueryRow(context.Background(),
+		"SELECT COUNT(*) FROM ingest_job WHERE bucket_id = $1 AND kind = 'document'", bktID).Scan(&count); err != nil {
+		t.Fatalf("잡 개수 조회 실패: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("잡 개수 = %d, 기대 0 (롤백)", count)
+	}
+}
+
+// TestUploadDocumentRequestTooLarge는 요청 전체 한도 초과가 413인지 확인한다 (지시 11-F).
+func TestUploadDocumentRequestTooLarge(t *testing.T) {
+	h, _ := setup(t)
+	bktID := seedBucket(t, h.pool)
+
+	tmp := t.TempDir()
+	h.uploadRoot = tmp
+	h.maxRequestSize = 500  // 요청 전체 500바이트 제한
+	h.maxFileSize = 1 << 20 // 파일당 한도는 넉넉히
+
+	// 800바이트 파일 — 요청 전체 한도(500) 초과 → MaxBytesError → 413
+	rec := multipartRequest(t, h, bktID, tmp, map[string][]byte{
+		"big.md": bytes.Repeat([]byte("y"), 800),
+	})
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("상태 = %d, 기대 413 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	if got := problemType(t, rec); !strings.HasSuffix(got, "/upload-too-large") {
+		t.Errorf("problem type = %s, upload-too-large 기대", got)
+	}
+}
+
+// TestUploadDocumentJobsArray는 파일 N개면 jobs[]에 N개가 담기는지 확인한다 (지시 11-E).
+func TestUploadDocumentJobsArray(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	tmp := t.TempDir()
+	rec := multipartRequest(t, h, bktID, tmp, map[string][]byte{
+		"a.md":       []byte("# 가\n"),
+		"b.txt":      []byte("# 나\n"),
+		"c.markdown": []byte("# 다\n"),
+	})
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		JobID string `json:"jobId"`
+		Count int    `json:"count"`
+		Jobs  []struct {
+			JobID string `json:"jobId"`
+			Name  string `json:"name"`
+		} `json:"jobs"`
+		Skipped []map[string]string `json:"skipped"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+
+	if resp.Count != 3 {
+		t.Errorf("count = %d, 기대 3", resp.Count)
+	}
+	if len(resp.Jobs) != 3 {
+		t.Fatalf("jobs[] = %d개, 기대 3개", len(resp.Jobs))
+	}
+	// 기존 필드 유지 — jobId는 첫 잡
+	if resp.JobID == "" {
+		t.Error("jobId 필드 없음 — 기존 필드 유지 필요")
+	}
+	if resp.Jobs[0].JobID != resp.JobID {
+		t.Errorf("jobId = %s, jobs[0].jobId = %s — 불일치", resp.JobID, resp.Jobs[0].JobID)
+	}
+	// 잡별 name이 저장된 파일명인지
+	names := map[string]bool{}
+	for _, j := range resp.Jobs {
+		names[j.Name] = true
+		if !strings.HasSuffix(j.JobID, "") || j.JobID == "" {
+			t.Errorf("jobs[].jobId 비어 있음")
+		}
+	}
+	for _, want := range []string{"a_md", "b_txt", "c_markdown"} {
+		if !names[want] {
+			t.Errorf("jobs[]에 %s 없음 (받은 것: %v)", want, names)
+		}
+	}
+
+	// DB에도 잡 3개
+	var count int
+	if err := pool.QueryRow(context.Background(),
+		"SELECT COUNT(*) FROM ingest_job WHERE bucket_id = $1 AND kind = 'document'", bktID).Scan(&count); err != nil {
+		t.Fatalf("잡 개수 조회 실패: %v", err)
+	}
+	if count != 3 {
+		t.Errorf("DB 잡 개수 = %d, 기대 3", count)
+	}
+}
+
+// TestUploadDocumentRollbackOnFailure는 뒤쪽 파일 저장 실패 시 앞쪽 잡 행·폴더가
+// 남지 않는지 확인한다 (지시 11-D). 앞 파일은 정상, 뒤 파일은 저장 단계 실패
+// (확장자는 통과하지만 내용이 바이너리 → validateUTF8Text 거부 → 저장 실패 → 롤백).
+func TestUploadDocumentRollbackOnFailure(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	tmp := t.TempDir()
+	h.uploadRoot = tmp
+
+	// 순서 제어를 위해 직접 multipart 구성
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for _, f := range []struct {
+		name    string
+		content []byte
+	}{
+		{"first.md", []byte("# 처음\n")},                                        // 정상 — 앞쪽
+		{"second.md", []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}}, // PNG 매직 바이트 — 저장 실패
+	} {
+		part, err := mw.CreateFormFile("files", f.name)
+		if err != nil {
+			t.Fatalf("폼 파일 생성 실패: %v", err)
+		}
+		if _, err := part.Write(f.content); err != nil {
+			t.Fatalf("폼 파일 쓰기 실패: %v", err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatalf("멀티파트 종료 실패: %v", err)
+	}
+
+	req := httptest.NewRequest("POST", "/buckets/"+bktID+"/ingest/documents", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("bucketId", bktID)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	h.UploadDocument(rec, req)
+
+	// 저장 실패 → 500 (내부 오류) — 트랜잭션 전체 롤백 기대
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("상태 = %d, 기대 500 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	// 잡 행 0건 — 앞 파일의 INSERT도 롤백되어야 함
+	var count int
+	if err := pool.QueryRow(context.Background(),
+		"SELECT COUNT(*) FROM ingest_job WHERE bucket_id = $1 AND kind = 'document'", bktID).Scan(&count); err != nil {
+		t.Fatalf("잡 개수 조회 실패: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("잡 개수 = %d, 기대 0 (트랜잭션 롤백)", count)
+	}
+
+	// 폴더 없음 — 이번 요청이 만든 폴더 전체 삭제
+	entries, err := os.ReadDir(tmp)
+	if err != nil {
+		t.Fatalf("업로드 루트 조회 실패: %v", err)
+	}
+	if len(entries) != 0 {
+		names := []string{}
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Errorf("업로드 루트에 남은 폴더: %v — 기대 빈 디렉터리 (폴더 전체 삭제)", names)
+	}
+}
+
+// TestUploadRootDefaultIsAbsolute는 기본 업로드 루트가 절대 경로인지 확인한다 (지시 11-B).
+func TestUploadRootDefaultIsAbsolute(t *testing.T) {
+	// 환경변수 없이 계산
+	t.Setenv("UPLOAD_ROOT", "")
+	root := DefaultUploadRoot()
+	if !filepath.IsAbs(root) {
+		t.Errorf("기본 업로드 루트 = %s, 기대 절대 경로", root)
+	}
+	if !strings.HasSuffix(root, "uploads") {
+		t.Errorf("기본 업로드 루트 = %s, 'uploads'로 끝나야 함", root)
+	}
+}
+
+// TestUploadRootEnvOverride는 UPLOAD_ROOT 환경변수가 절대 경로로 반영되는지 확인한다 (지시 11-B).
+func TestUploadRootEnvOverride(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("UPLOAD_ROOT", tmp)
+	root := DefaultUploadRoot()
+	if root != tmp {
+		t.Errorf("업로드 루트 = %s, 기대 %s (환경변수 그대로)", root, tmp)
+	}
 }
 
 // TestUploadDocumentJSONRejected는 JSON 본문이 400인지 확인한다.

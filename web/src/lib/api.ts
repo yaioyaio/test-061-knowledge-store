@@ -368,9 +368,9 @@ export const ingest = {
     request<void>(`/ingest/jobs/${jobId}`, { method: 'DELETE' }),
 
   /**
-   * 문서 업로드 (멀티파트, API 명세 §4.5 v0.10).
+   * 문서 업로드 (멀티파트, API 명세 §4.5 v0.11).
    * 필드 'files'로 파일들을 보낸다. 허용 확장자 .md .markdown .txt, 파일당 10MB, 요청당 20개.
-   * 202 응답의 skipped[]에 배제된 파일명과 사유가 담긴다.
+   * 파일 N개면 잡 N개 — jobs[]에 잡별 결과가 담긴다. 202 응답의 skipped[]에 배제된 파일명과 사유가 담긴다.
    */
   uploadDocuments: async (
     bucketId: string,
@@ -402,12 +402,15 @@ export const ingest = {
   },
 };
 
-/** 문서 업로드 응답 (202, API 명세 §4.5 v0.10). */
+/** 문서 업로드 응답 (202, API 명세 §4.5 v0.11). */
 export interface UploadResponse {
+  /** 첫 잡 ID — 기존 필드 유지. 전체는 jobs[] 참조. */
   jobId: string;
   status: string;
   kind?: string;
   count: number;
+  /** 잡별 결과 (v0.11) — 파일 N개면 잡 N개. */
+  jobs: { jobId: string; name: string }[];
   skipped: { name: string; reason: string }[];
 }
 
