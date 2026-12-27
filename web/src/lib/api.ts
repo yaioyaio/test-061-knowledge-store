@@ -1,0 +1,119 @@
+/**
+ * API 클라이언트 — 백엔드 /api/v1 호출 캡슐화.
+ * 규격: API 명세 v0.7 — 세션 쿠키 기반 인증 (credentials: 'include').
+ * 에러: RFC 9457 Problem JSON을 ApiError로 변환.
+ */
+
+const BASE = '/api/v1';
+
+/** RFC 9457 Problem Details (API 명세 §2.4). */
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+  requirement?: string;
+  traceId?: string;
+}
+
+/** API 호출 실패 시 발생 — Problem 본문을 담는다. */
+export class ApiError extends Error {
+  constructor(public readonly problem: Problem) {
+    super(problem.detail ?? problem.title);
+  }
+}
+
+/** 세션 상태 (GET /auth/session 응답). */
+export interface SessionStatus {
+  authenticated: boolean;
+  sessionId?: string;
+  expiresAt?: string;
+}
+
+/** 검색 결과 항목 (GET /search 응답의 items[]). */
+export interface SearchItem {
+  gid: string;
+  label: string;
+  type: string;
+  bucketId: string;
+  bucketName: string;
+  confidenceTag: string;
+  confidence: number;
+  score: number;
+  source?: string;
+  excerpt?: string;
+}
+
+/** 검색 응답 (GET /search). */
+export interface SearchResponse {
+  items: SearchItem[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  meta: {
+    storesQueried: number;
+    tookMs: number;
+    excludedAmbiguous: number;
+  };
+}
+
+/** 공통 fetch — Problem 에러 변환 포함. */
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    ...init,
+  });
+
+  if (!res.ok) {
+    let problem: Problem;
+    try {
+      problem = await res.json();
+    } catch {
+      problem = {
+        type: 'about:blank',
+        title: '요청 실패',
+        status: res.status,
+      };
+    }
+    throw new ApiError(problem);
+  }
+
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+// ── 인증 (API 명세 §5) ──────────────────────────────────────────────
+
+export const auth = {
+  /** 현재 세션 상태. 미인증도 200 — 에러 아님. */
+  session: () => request<SessionStatus>('/auth/session'),
+
+  /** 로그인. 성공 시 쿠키 설정. */
+  login: (password: string) =>
+    request<{ sessionId: string; expiresAt: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
+  /** 로그아웃. */
+  logout: () =>
+    request<void>('/auth/logout', { method: 'POST' }),
+
+  /** 최초 계정 생성. 이미 있으면 409. */
+  setup: (password: string, displayName: string) =>
+    request<{ displayName: string }>('/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify({ password, displayName }),
+    }),
+};
+
+// ── 검색 (API 명세 §4.3) ────────────────────────────────────────────
+
+export const search = {
+  /** 통합 검색 (파사드 fan-out). */
+  query: (q: string, limit = 50) =>
+    request<SearchResponse>(
+      `/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+    ),
+};
