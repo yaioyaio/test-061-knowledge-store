@@ -94,6 +94,7 @@ export default function GraphExplorerPage() {
                     <Badge label={node.type} />
                     <Badge label={node.confidenceTag} />
                     <Badge label={node.bucketName} />
+                    {node.communityId && <Badge label={node.communityId} />}
                   </Stack>
                   <Text color="secondary" size="xsm">
                     {node.gid}

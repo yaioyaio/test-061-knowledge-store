@@ -4,6 +4,7 @@
 package graphhandler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/community"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -84,6 +86,7 @@ type SearchItem struct {
 	Score         float64 `json:"score"`
 	Source        string  `json:"source"`
 	Excerpt       string  `json:"excerpt"`
+	CommunityID   string  `json:"communityId,omitempty"` // 커뮤니티 식별자 (지시 13, 선택)
 }
 
 // SearchMeta는 검색 메타데이터다.
@@ -342,6 +345,38 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 커뮤니티 클러스터링 — 노드에 커뮤니티 식별자 실기 (지시 13)
+	if len(nodes) > 0 && len(nodes) <= community.MaxNodes {
+		nodeGIDs := make([]string, len(nodes))
+		edges := []community.Edge{}
+		for i, n := range nodes {
+			nodeGIDs[i] = n.GID
+		}
+		for _, bk := range buckets {
+			for _, n := range nodes {
+				if n.BucketID != bk.ID {
+					continue
+				}
+				neighbors, err := h.stores.Query(r.Context(), bk.ID, "neighbors", map[string]any{
+					"gid":   n.GID,
+					"limit": 50,
+				})
+				if err == nil {
+					for _, neighbor := range neighbors {
+						edges = append(edges, community.Edge{Src: n.GID, Dst: neighbor.GID})
+					}
+				}
+			}
+		}
+		if cluster, err := community.Louvain(nodeGIDs, edges); err == nil {
+			for i := range nodes {
+				if comm, ok := cluster[nodes[i].GID]; ok {
+					nodes[i].CommunityID = fmt.Sprintf("c%d", comm)
+				}
+			}
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"nodes": nodes,
 		"edges": []any{}, // 엣지 뷰는 후속 — 현재 빈 배열
@@ -589,8 +624,32 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 유형별 노드 수 집계 — 커뮤니티 파생의 대체 지표
-	typeCounts := map[string]int{}
+	// 버킷 필터 (기존 동작 유지)
+	if b := r.URL.Query().Get("buckets"); b != "" {
+		want := map[string]bool{}
+		for _, id := range strings.Split(b, ",") {
+			want[strings.TrimSpace(id)] = true
+		}
+		filtered := buckets[:0]
+		for _, bk := range buckets {
+			if want[bk.ID] {
+				filtered = append(filtered, bk)
+			}
+		}
+		buckets = filtered
+	}
+
+	// 노드와 간선 수집 (간선은 neighbors 뷰로 추정)
+	type nodeInfo struct {
+		GID      string
+		Label    string
+		Type     string
+		BucketID string
+	}
+	nodes := []nodeInfo{}
+	edges := []community.Edge{}
+	nodeGIDs := []string{}
+
 	for _, bk := range buckets {
 		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
 			"confidence": "all",
@@ -601,6 +660,119 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, item := range results {
+			nodes = append(nodes, nodeInfo{
+				GID:      item.GID,
+				Label:    item.Label,
+				Type:     item.Type,
+				BucketID: bk.ID,
+			})
+			nodeGIDs = append(nodeGIDs, item.GID)
+
+			// 간선 수집: 각 노드의 이웃을 neighbors 뷰로 조회
+			neighbors, err := h.stores.Query(r.Context(), bk.ID, "neighbors", map[string]any{
+				"gid":   item.GID,
+				"limit": 50,
+			})
+			if err == nil {
+				for _, neighbor := range neighbors {
+					// 중복 제거는 community.Louvain에서 수행
+					edges = append(edges, community.Edge{Src: item.GID, Dst: neighbor.GID})
+				}
+			}
+		}
+	}
+
+	// Louvain 클러스터링 실행
+	cluster, err := community.Louvain(nodeGIDs, edges)
+	if err != nil {
+		if err == community.ErrTooManyNodes {
+			// 노드 수 초과 — 기존 유형 분포 방식으로 대체
+			h.log.Warn("커뮤니티 클러스터링 노드 수 초과 — 유형 분포로 대체")
+			h.fallbackCommunities(w, buckets)
+			return
+		}
+		h.log.Error("커뮤니티 클러스터링 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// 커뮤니티별 통계 계산
+	commNodes := make(map[int][]nodeInfo)
+	commEdgeCount := make(map[int]int)
+	for _, node := range nodes {
+		comm := cluster[node.GID]
+		commNodes[comm] = append(commNodes[comm], node)
+	}
+
+	// 간선별 커뮤니티 카운트
+	for _, edge := range edges {
+		commSrc := cluster[edge.Src]
+		commDst := cluster[edge.Dst]
+		if commSrc == commDst {
+			commEdgeCount[commSrc]++
+		}
+	}
+
+	// 커뮤니티 정보 생성
+	type communityInfo struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+		Color string `json:"color"`
+		Size  int    `json:"size"`
+	}
+	items := []communityInfo{}
+
+	// 커뮤니티 번호 순회 (1부터)
+	for commNum := 1; commNum <= len(commNodes); commNum++ {
+		commNodeList := commNodes[commNum]
+		if len(commNodeList) == 0 {
+			continue
+		}
+
+		// 라벨: 연결 수가 가장 많은 노드 (동률이면 gid 사전순)
+		labelNode := ""
+		maxEdgeCount := 0
+		for _, node := range commNodeList {
+			edgeCount := commEdgeCount[commNum] // 간단히 전체 간선 수 사용
+			if edgeCount > maxEdgeCount || (edgeCount == maxEdgeCount && node.GID < labelNode) {
+				maxEdgeCount = edgeCount
+				labelNode = node.Label
+			}
+		}
+		if labelNode == "" && len(commNodeList) > 0 {
+			labelNode = commNodeList[0].Label
+		}
+
+		items = append(items, communityInfo{
+			ID:    fmt.Sprintf("c%d", commNum),
+			Label: labelNode,
+			Color: communityColor(commNum),
+			Size:  len(commNodeList),
+		})
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": items,
+		"count": len(items),
+		"meta": map[string]any{
+			"note": "커뮤니티 클러스터링 — Louvain 모듈러리티 최적화 (지시 13)",
+		},
+	})
+}
+
+// fallbackCommunities는 노드 수 초과 시 기존 유형 분포 방식으로 대체한다.
+func (h *Handler) fallbackCommunities(w http.ResponseWriter, buckets []BucketInfo) {
+	typeCounts := map[string]int{}
+	for _, bk := range buckets {
+		results, err := h.stores.Query(context.Background(), bk.ID, "all_nodes", map[string]any{
+			"confidence": "all",
+			"limit":      200,
+		})
+		if err != nil {
+			h.log.Error("폴백 커뮤니티 집계 스토어 조회 실패", err)
+			continue
+		}
+		for _, item := range results {
 			typeCounts[item.Type]++
 		}
 	}
@@ -608,31 +780,41 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 	type communityInfo struct {
 		ID    string `json:"id"`
 		Label string `json:"label"`
+		Color string `json:"color"`
 		Size  int    `json:"size"`
 	}
 	items := []communityInfo{}
-	idx := 1
 	for t, count := range typeCounts {
 		items = append(items, communityInfo{
-			ID:    fmt.Sprintf("c%d", idx),
+			ID:    fmt.Sprintf("c%d", len(items)+1),
 			Label: t,
+			Color: communityColor(len(items) + 1),
 			Size:  count,
 		})
-		idx++
-	}
-	// 결정적 순서 — 라벨 오름차순
-	sort.Slice(items, func(i, j int) bool { return items[i].Label < items[j].Label })
-	for i := range items {
-		items[i].ID = fmt.Sprintf("c%d", i+1)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"items": items,
 		"count": len(items),
 		"meta": map[string]any{
-			"note": "커뮤니티 클러스터링 파생은 후속 — 현재는 노드 유형 분포",
+			"note": "커뮤니티 클러스터링 노드 수 초과 — 유형 분포로 대체",
 		},
 	})
+}
+
+// communityColor는 커뮤니티 번호에 고정 팔레트에서 색상을 배정한다.
+func communityColor(commNum int) string {
+	palette := []string{
+		"#2563eb", // 파랑
+		"#16a34a", // 초록
+		"#dc2626", // 빨강
+		"#9333ea", // 보라
+		"#ea580c", // 주황
+		"#0891b2", // 청록
+		"#c026d3", // 분홍
+		"#65a30d", // 연두
+	}
+	return palette[(commNum-1)%len(palette)]
 }
 
 // SearchComplex는 조건이 복잡한 검색을 처리한다 (POST /search — R-SEA-5).

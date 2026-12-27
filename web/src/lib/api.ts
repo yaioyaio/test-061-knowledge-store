@@ -166,6 +166,8 @@ export interface GraphNode {
   bucketName: string;
   confidenceTag: string;
   confidence: number;
+  /** 커뮤니티 식별자 (선택 — Louvain 클러스터링 결과, 지시 13). 없으면 생략. */
+  communityId?: string;
 }
 
 /** 그래프 탐색 응답. */
