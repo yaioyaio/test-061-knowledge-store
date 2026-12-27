@@ -7,7 +7,6 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
@@ -22,7 +21,6 @@ import {
   BucketItem,
   NoteListItem,
   NoteDetail,
-  ApiError,
 } from '@/src/lib/api';
 
 export default function NotesPage() {
@@ -38,7 +36,6 @@ export default function NotesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
     buckets

@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { ApiError } from '@/src/lib/api';
 
 export default function OnboardingPage() {
   const [password, setPassword] = useState('');
