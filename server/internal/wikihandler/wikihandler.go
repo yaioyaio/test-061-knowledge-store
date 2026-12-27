@@ -1,18 +1,23 @@
 // Package wikihandler는 위키 엔드포인트를 구현한다.
-// 규격: API 명세 §4.4 — 페이지 목록, 본문 조회.
-// 위키 페이지는 그래프 커뮤니티에서 생성되는 파생물 (R-VIS-3) — 생성 파이프라인은 후속.
+// 규격: API 명세 §4.4 — 페이지 목록, 본문 조회, 생성 파이프라인 (F9).
+// 위키 페이지는 그래프 커뮤니티에서 생성되는 파생물 (R-VIS-3).
 // 본문 한도 1MiB (D6).
 package wikihandler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 const maxBodyBytes = 1024 * 1024 // 1MiB (D6)
@@ -21,11 +26,18 @@ const maxBodyBytes = 1024 * 1024 // 1MiB (D6)
 type Handler struct {
 	pool *pgxpool.Pool
 	log  *logging.Logger
+	// graphStores는 위키 생성 시 그래프 노드 조회용 — nil이면 생성 불가.
+	graphStores GraphStore
 }
 
-// New는 위키 핸들러를 생성한다.
-func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
-	return &Handler{pool: pool, log: log}
+// GraphStore는 위키 생성용 노드 조회 인터페이스다. 구현체: graphstore.StoreManager.
+type GraphStore interface {
+	Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]graphstore.NodeResult, error)
+}
+
+// New는 위키 핸들러를 생성한다. graphStores는 선택 (nil 허용).
+func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
+	return &Handler{pool: pool, log: log, graphStores: graphStores}
 }
 
 type pageListItem struct {
@@ -94,4 +106,214 @@ func (h *Handler) GetPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(p)
+}
+
+// ── 위키 생성 파이프라인 (F9, R-VIS-3) ────────────────────────────────────
+
+// GenerateRequest는 위키 생성 요청이다.
+type GenerateRequest struct {
+	BucketID string `json:"bucketId"` // 생략 시 전체 버킷
+}
+
+// Generate는 그래프에서 마크다운 위키를 생성한다 (POST /wiki/generate — F9).
+// 커뮤니티 단위 페이지 + 개념 페이지 구조. 위키는 파생물(P1) — 동일 slug는 upsert.
+// 위키 내부 링크는 gid 참조로 해석된다 (R-ID-1).
+// 그래프 갱신 시 자동 재생성 대상이 된다.
+func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
+	var req GenerateRequest
+	// 본문이 없어도 전체 생성 허용
+	if r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+			return
+		}
+	}
+
+	if h.graphStores == nil {
+		p := problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable)
+		p.Detail = "그래프 스토어 미연동 — 위키를 생성할 수 없습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 대상 버킷 목록
+	bucketIDs := []string{}
+	if req.BucketID != "" {
+		var exists bool
+		if err := h.pool.QueryRow(r.Context(),
+			"SELECT EXISTS(SELECT 1 FROM bucket WHERE id = $1 AND state = 'active')",
+			req.BucketID).Scan(&exists); err != nil || !exists {
+			problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+			return
+		}
+		bucketIDs = append(bucketIDs, req.BucketID)
+	} else {
+		rows, err := h.pool.Query(r.Context(),
+			"SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order")
+		if err != nil {
+			h.log.Error("버킷 목록 조회 실패 (위키 생성)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err == nil {
+				bucketIDs = append(bucketIDs, id)
+			}
+		}
+	}
+
+	generated := 0
+	pages := []string{}
+
+	for _, bucketID := range bucketIDs {
+		results, err := h.graphStores.Query(r.Context(), bucketID, "all_nodes", map[string]any{
+			"confidence": "all",
+			"limit":      200,
+		})
+		if err != nil {
+			// 스토어 없음/빈 스토어는 건너뜀
+			h.log.Error("위키 생성 노드 조회 실패", err)
+			continue
+		}
+		if len(results) == 0 {
+			continue
+		}
+
+		// 커뮤니티 페이지 — 노드 유형별 1개
+		byType := map[string][]WikiNode{}
+		for _, n := range results {
+			wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+			byType[wn.Type] = append(byType[wn.Type], wn)
+		}
+		for nodeType, group := range byType {
+			slug := "wiki-" + slugify(bucketID) + "-" + slugify(nodeType)
+			title := nodeType + " (버킷)"
+			body := buildCommunityPage(bucketID, nodeType, group)
+			if err := h.upsertPage(r, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
+				h.log.Error("위키 페이지 upsert 실패", err)
+				continue
+			}
+			generated++
+			pages = append(pages, slug)
+		}
+
+		// 개념 페이지 — 상위 노드별 1개 (라벨 중복 제거, 최대 20개)
+		seen := map[string]bool{}
+		conceptCount := 0
+		for _, n := range results {
+			wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+			if seen[wn.Label] || conceptCount >= 20 {
+				continue
+			}
+			seen[wn.Label] = true
+			slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
+			body := buildConceptPage(bucketID, wn)
+			if err := h.upsertPage(r, slug, wn.Label, body, bucketID, wn.GID); err != nil {
+				h.log.Error("개념 페이지 upsert 실패", err)
+				continue
+			}
+			generated++
+			pages = append(pages, slug)
+			conceptCount++
+		}
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"generated": generated,
+		"pages":     pages,
+		"meta": map[string]any{
+			"note": "위키는 파생물(P1) — 직접 편집하지 않고 원본 노트에서 수정. 그래프 갱신 시 재생성 (R-VIS-3)",
+		},
+	})
+}
+
+// upsertPage는 위키 페이지를 생성 또는 갱신한다 (동일 slug).
+func (h *Handler) upsertPage(r *http.Request, slug, title, body, bucketID, communityID string) error {
+	// 기존 페이지 확인 — 있으면 갱신, 없으면 생성
+	var existingID string
+	err := h.pool.QueryRow(r.Context(),
+		"SELECT id FROM wiki_page WHERE slug = $1", slug).Scan(&existingID)
+
+	if err == nil {
+		_, err = h.pool.Exec(r.Context(),
+			`UPDATE wiki_page SET title = $2, body_markdown = $3,
+			 community_id = $4, generated_at = now()
+			 WHERE slug = $1`, slug, title, body, communityID)
+		return err
+	}
+
+	id := ulid.Prefix("wkp", ulid.New())
+	_, err = h.pool.Exec(r.Context(),
+		`INSERT INTO wiki_page (id, slug, bucket_id, community_id, title, body_markdown, generated_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, now())`,
+		id, slug, bucketID, communityID, title, body)
+	return err
+}
+
+// WikiNode는 위키 생성용 노드 요약이다.
+type WikiNode struct {
+	GID   string `json:"gid"`
+	Label string `json:"label"`
+	Type  string `json:"type"`
+}
+
+// slugify는 슬러그 가능 문자로 변환한다 (스키마 제약: [a-z0-9가-힣._/-]).
+func slugify(s string) string {
+	out := make([]rune, 0, len(s))
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9',
+			r >= '가' && r <= '힣', r == '.', r == '_', r == '-', r == '/':
+			out = append(out, r)
+		default:
+			out = append(out, '-')
+		}
+	}
+	result := strings.Trim(string(out), "-")
+	if result == "" {
+		result = "page"
+	}
+	return result
+}
+
+// buildCommunityPage는 커뮤니티(유형) 페이지 본문을 생성한다.
+func buildCommunityPage(bucketID, nodeType string, group []WikiNode) string {
+	var sb strings.Builder
+	sb.WriteString("# ")
+	sb.WriteString(nodeType)
+	sb.WriteString("\n\n이 커뮤니티는 버킷 `")
+	sb.WriteString(bucketID)
+	sb.WriteString("`의 `")
+	sb.WriteString(nodeType)
+	sb.WriteString("` 노드 ")
+	sb.WriteString(strconv.Itoa(len(group)))
+	sb.WriteString("건으로 구성된다.\n\n## 구성원\n\n")
+	for _, n := range group {
+		sb.WriteString("- [")
+		sb.WriteString(n.Label)
+		sb.WriteString("](")
+		sb.WriteString(slugify(n.GID))
+		sb.WriteString(") — `")
+		sb.WriteString(n.GID)
+		sb.WriteString("`\n")
+	}
+	sb.WriteString("\n> 위키는 파생물입니다 — 원본 노트에서 수정하세요 (P1, R-VIS-3).\n")
+	return sb.String()
+}
+
+// buildConceptPage는 개념 페이지 본문을 생성한다.
+func buildConceptPage(bucketID string, n WikiNode) string {
+	var sb strings.Builder
+	sb.WriteString("# ")
+	sb.WriteString(n.Label)
+	sb.WriteString("\n\n- **유형:** `")
+	sb.WriteString(n.Type)
+	sb.WriteString("`\n- **gid:** `")
+	sb.WriteString(n.GID)
+	sb.WriteString("`\n- **버킷:** `")
+	sb.WriteString(bucketID)
+	sb.WriteString("`\n\n> 위키는 파생물입니다 — 원본 노트에서 수정하세요 (P1, R-VIS-3).\n")
+	return sb.String()
 }
