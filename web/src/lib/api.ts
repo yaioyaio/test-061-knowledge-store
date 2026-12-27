@@ -175,6 +175,19 @@ export interface GraphExploreResponse {
   meta: { storesQueried: number; nodeCount: number };
 }
 
+/** 노드 상세 (GET /nodes/{gid} 응답 — 데이터 브라우저 화면 24). */
+export interface NodeDetail {
+  gid: string;
+  label: string;
+  type: string;
+  bucketId: string;
+  bucketName: string;
+  confidenceTag: string;
+  confidence: number;
+  source: string;
+  excerpt: string;
+}
+
 export const graph = {
   /** 그래프 탐색 — 버킷 노드 전체. */
   explore: (buckets?: string[], limit = 200, confidence = 'all') =>
@@ -183,6 +196,10 @@ export const graph = {
         buckets && buckets.length > 0 ? `&buckets=${buckets.join(',')}` : ''
       }`,
     ),
+
+  /** 노드 상세 조회 (데이터 브라우저 — 화면 24). */
+  getNode: (gid: string) =>
+    request<NodeDetail>(`/nodes/${encodeURIComponent(gid)}`),
 };
 
 // ── 리포트 (API 명세 §4.4) ──────────────────────────────────────────
