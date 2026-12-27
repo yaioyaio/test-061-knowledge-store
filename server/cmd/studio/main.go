@@ -135,6 +135,9 @@ func main() {
 		report := reporthandler.New(pool, log)
 
 		api.Get("/graph/report", report.Report)
+		// 코드 심볼 라우트 (API 명세 §4.4 — R-VIS-4)
+		api.Get("/code/symbols/{gid}/calls", graph.SymbolCalls)
+		api.Get("/code/symbols/{gid}/impact", graph.SymbolImpact)
 		api.Get("/graph/communities", graph.Communities)
 
 		// 위키 라우트 (API 명세 §4.4) — 페이지 목록·본문 조회
