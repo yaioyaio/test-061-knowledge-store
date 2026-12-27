@@ -344,10 +344,23 @@ export interface BucketItem {
   createdAt: string;
 }
 
+/** 버킷 통계 (GET /buckets/{id}/stats 응답 — 화면 02·03 대시보드). */
+export interface BucketStats {
+  bucketId: string;
+  name: string;
+  state: string;
+  ingest: { jobCount: number; queuedCount: number; runningCount: number };
+  review: { pendingCount: number };
+  meta: { note: string };
+}
+
 export const buckets = {
   /** 버킷 목록 (활성, 순서 포함). */
   list: () =>
     request<{ items: BucketItem[]; count: number }>('/buckets'),
+
+  /** 버킷 통계 (화면 02·03 대시보드). */
+  stats: (id: string) => request<BucketStats>(`/buckets/${id}/stats`),
 
   /** 버킷 생성. */
   create: (name: string, ingestMode = 'manual') =>

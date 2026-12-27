@@ -308,6 +308,56 @@ func (h *Handler) IssueToken(bucketID string) string {
 	return h.issuePurgeToken(bucketID)
 }
 
+// Stats는 버킷 통계를 반환한다 (GET /buckets/{bucketId}/stats — 화면 02·03).
+// 현재는 메타데이터 기반 최소 구현 — 그래프 통계(노드·엣지 수)는 스토어 연동 후속.
+func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
+	bucketID := chi.URLParam(r, "bucketId")
+
+	// 버킷 존재 확인
+	var name, state string
+	err := h.pool.QueryRow(r.Context(),
+		"SELECT name, state::text FROM bucket WHERE id = $1", bucketID).
+		Scan(&name, &state)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+		return
+	}
+
+	// 인제스트 잡 통계
+	var jobCount, queuedCount, runningCount int
+	_ = h.pool.QueryRow(r.Context(),
+		`SELECT count(*),
+		        count(*) FILTER (WHERE state = 'queued'),
+		        count(*) FILTER (WHERE state = 'running')
+		 FROM ingest_job WHERE bucket_id = $1`, bucketID).
+		Scan(&jobCount, &queuedCount, &runningCount)
+
+	// 검수 큐 통계
+	var reviewCount int
+	_ = h.pool.QueryRow(r.Context(),
+		`SELECT count(*) FROM review_item ri
+		 JOIN bucket b ON b.id = ri.bucket_id
+		 WHERE b.id = $1 AND ri.state = 'pending'`, bucketID).
+		Scan(&reviewCount)
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"bucketId": bucketID,
+		"name":     name,
+		"state":    state,
+		"ingest": map[string]any{
+			"jobCount":     jobCount,
+			"queuedCount":  queuedCount,
+			"runningCount": runningCount,
+		},
+		"review": map[string]any{
+			"pendingCount": reviewCount,
+		},
+		"meta": map[string]any{
+			"note": "그래프 통계(노드·엣지 수)는 스토어 연동 후속",
+		},
+	})
+}
+
 // newBucketID는 버킷 ID를 생성한다 — 스키마 제약: bkt- + 크록포드 26자.
 // 크록포드는 서버 측 ULID 생성기가 없어 결정적 대체: 타임스탬프 기반 무작위.
 // (형식 제약만 채우면 되고 ULID 정렬성은 버킷 순서와 무관 — sort_order 사용)

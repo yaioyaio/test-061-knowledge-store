@@ -1,0 +1,137 @@
+'use client';
+
+/**
+ * 버킷 대시보드 화면 (화면 02·03) — 버킷 선택 + 통계 표시.
+ * 규격: 목업 SCREEN-02-CODE-BUCKET·SCREEN-03-KNOWLEDGE-BUCKET, API 명세 §4.2.
+ * 버킷별 인제스트·검수 큐 통계, 그래프 통계는 후속.
+ */
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Badge,
+  Button,
+  Heading,
+  Stack,
+  Text,
+} from '@astryxdesign/core';
+import {
+  buckets,
+  BucketItem,
+  BucketStats,
+  ApiError,
+} from '@/src/lib/api';
+
+export default function BucketDashboardPage() {
+  const [bucketList, setBucketList] = useState<BucketItem[]>([]);
+  const [selectedBucket, setSelectedBucket] = useState<string>('');
+  const [stats, setStats] = useState<BucketStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    buckets
+      .list()
+      .then((res) => {
+        setBucketList(res.items);
+        if (res.items.length > 0) {
+          setSelectedBucket(res.items[0].id);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setError('버킷 목록을 불러오지 못했습니다.');
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  useEffect(() => {
+    if (!selectedBucket) return;
+    setStatsLoading(true);
+    buckets
+      .stats(selectedBucket)
+      .then(setStats)
+      .catch(() => setError('버킷 통계를 불러오지 못했습니다.'))
+      .finally(() => setStatsLoading(false));
+  }, [selectedBucket]);
+
+  if (loading) {
+    return (
+      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+        <Text color="secondary">불러오는 중…</Text>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      <Heading level={1}>버킷 대시보드</Heading>
+
+      {error && (
+        <Text color="accent" role="alert">
+          {error}
+        </Text>
+      )}
+
+      {bucketList.length === 0 ? (
+        <Text color="secondary">
+          활성 버킷이 없습니다. 버킷 관리에서 먼저 생성하세요.
+        </Text>
+      ) : (
+        <>
+          {/* 버킷 선택 */}
+          <Stack gap={2} style={{ maxWidth: '32rem' }}>
+            <Text weight="semibold">버킷</Text>
+            <Stack direction="horizontal" gap={2}>
+              {bucketList.map((bucket) => (
+                <Button
+                  key={bucket.id}
+                  label={bucket.name}
+                  isDisabled={selectedBucket === bucket.id}
+                  clickAction={() => setSelectedBucket(bucket.id)}
+                />
+              ))}
+            </Stack>
+          </Stack>
+
+          {/* 통계 */}
+          {statsLoading ? (
+            <Text color="secondary">통계 불러오는 중…</Text>
+          ) : stats ? (
+            <>
+              <Stack gap={2}>
+                <Heading level={2}>{stats.name}</Heading>
+                <Stack direction="horizontal" gap={2} hAlign="end">
+                  <Badge label={stats.state} />
+                  <Badge label={`버킷 ID ${stats.bucketId.slice(0, 20)}…`} />
+                </Stack>
+              </Stack>
+
+              <Stack gap={2}>
+                <Heading level={3}>인제스트</Heading>
+                <Text>
+                  전체 {stats.ingest.jobCount}건 · 대기 {stats.ingest.queuedCount}건 ·
+                  실행 중 {stats.ingest.runningCount}건
+                </Text>
+              </Stack>
+
+              <Stack gap={2}>
+                <Heading level={3}>검수 큐</Heading>
+                <Text>대기 {stats.review.pendingCount}건</Text>
+              </Stack>
+
+              <Text color="secondary" size="xsm">
+                {stats.meta.note}
+              </Text>
+            </>
+          ) : null}
+        </>
+      )}
+    </Stack>
+  );
+}
