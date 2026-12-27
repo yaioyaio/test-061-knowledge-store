@@ -52,9 +52,14 @@ export default function OverviewPage() {
 
       <Stack gap={2}>
         <Heading level={2}>바로가기</Heading>
-        <Link href="/search">
-          <Button label="통합 검색" />
-        </Link>
+        <Stack direction="horizontal" gap={2}>
+          <Link href="/search">
+            <Button label="통합 검색" />
+          </Link>
+          <Link href="/notifications">
+            <Button label="알림" />
+          </Link>
+        </Stack>
       </Stack>
 
       <Button

@@ -117,3 +117,40 @@ export const search = {
       `/search?q=${encodeURIComponent(q)}&limit=${limit}`,
     ),
 };
+
+// ── 알림 (API 명세 §4.9) ────────────────────────────────────────────
+
+/** 알림 항목 (GET /notifications 응답의 items[]). */
+export interface NotificationItem {
+  id: string;
+  level: string;
+  title: string;
+  body?: string;
+  targetScreen?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+/** 알림 목록 응답. */
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  count: number;
+}
+
+export const notifications = {
+  /** 알림 목록. */
+  list: (limit = 50) =>
+    request<NotificationListResponse>(`/notifications?limit=${limit}`),
+
+  /** 미읽음 수 (내비 배지용). */
+  unreadCount: () =>
+    request<{ count: number }>('/notifications/unread-count'),
+
+  /** 읽음 처리. */
+  markRead: (id: string) =>
+    request<void>(`/notifications/${id}/read`, { method: 'POST' }),
+
+  /** 전체 읽음. */
+  markAllRead: () =>
+    request<void>('/notifications/read-all', { method: 'POST' }),
+};
