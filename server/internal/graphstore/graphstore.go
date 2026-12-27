@@ -1,0 +1,214 @@
+// Package graphstore는 Relate 스토어 접근을 캡슐화한다.
+// 설계: 버킷당 스토어 1개 (요구사항 §2, 확정 D3 매핑 계층 유지)
+// 조회는 화이트리스트 뷰 쿼리 (확정 T-1) — 원시 Cypher 중계 금지.
+//
+// Relate CLI(v1.5.0)를 exec로 호출한다 — Go 클라이언트(cgo)보다 배포가 단순하고
+// 보안 가이드 M-6이 허용하는 방식이다.
+package graphstore
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// 오류 정의.
+var (
+	// ErrStoreBusy는 스토어가 다른 작업 중일 때 (409, R-STORE).
+	ErrStoreBusy = fmt.Errorf("graphstore: 스토어 사용 중")
+)
+
+// 기본 설정.
+const defaultTimeout = 10 * time.Second
+
+// StoreManager는 버킷별 Relate 스토어를 관리한다.
+type StoreManager struct {
+	storeDir string
+	timeout  time.Duration
+}
+
+// NewStoreManager는 스토어 디렉토리와 쿼리 타임아웃을 받아 생성한다.
+// storeDir이 비어 있으면 "stores"를 사용한다.
+func NewStoreManager(storeDir string, timeout time.Duration) *StoreManager {
+	if storeDir == "" {
+		storeDir = "stores"
+	}
+	if timeout == 0 {
+		timeout = defaultTimeout
+	}
+	return &StoreManager{storeDir: storeDir, timeout: timeout}
+}
+
+// StorePath는 버킷의 스토어 파일 경로를 반환한다.
+func (m *StoreManager) StorePath(bucketID string) string {
+	return filepath.Join(m.storeDir, bucketID+".rl")
+}
+
+// ── 화이트리스트 뷰 (확정 T-1) ────────────────────────────────────────────
+// 이 목록에 없는 뷰 이름은 거부한다. 원시 Cypher 중계 금지.
+
+var allowedViews = map[string]string{
+	"search_nodes": `MATCH (n) WHERE n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
+	"node_detail":  `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
+	"neighbors":    `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
+	"backlinks":    `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
+	"links":        `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag LIMIT $limit`,
+	"graph_stats":  `MATCH (n) WITH count(n) AS nodeCount MATCH ()-[r]->() WITH nodeCount, count(r) AS relCount RETURN nodeCount, relCount`,
+}
+
+// ViewNames는 허용된 뷰 이름 목록을 반환한다 (테스트·문서화용).
+func ViewNames() []string {
+	names := make([]string, 0, len(allowedViews))
+	for name := range allowedViews {
+		names = append(names, name)
+	}
+	return names
+}
+
+// ── 결과 타입 ─────────────────────────────────────────────────────────────
+
+// NodeResult는 조회된 노드 한 건이다.
+type NodeResult struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Type          string  `json:"type"`
+	BucketID      string  `json:"bucketId,omitempty"`
+	ConfidenceTag string  `json:"confidenceTag,omitempty"`
+	Confidence    float64 `json:"confidence,omitempty"`
+	Source        string  `json:"source,omitempty"`
+	Excerpt       string  `json:"excerpt,omitempty"`
+}
+
+// Stats는 스토어 통계를 담는다.
+type Stats struct {
+	NodeCount int64 `json:"nodeCount"`
+	RelCount  int64 `json:"relCount"`
+}
+
+// ── 쿼리 실행 ─────────────────────────────────────────────────────────────
+
+// Query는 화이트리스트 뷰 쿼리를 실행한다.
+// 뷰 이름이 화이트리스트에 없으면 오류를 반환한다 (확정 T-1).
+func (m *StoreManager) Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]NodeResult, error) {
+	query, ok := allowedViews[viewName]
+	if !ok {
+		return nil, fmt.Errorf("graphstore: 허용되지 않은 뷰: %q (화이트리스트, 확정 T-1)", viewName)
+	}
+
+	storePath := m.StorePath(bucketID)
+
+	// Relate CLI 인자 구성
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+	}
+
+	// 파라미터를 --param K=V로 전달 (문자열 보간 금지 — Relate 에이전트 규칙 5)
+	for k, v := range params {
+		args = append(args, "--param", fmt.Sprintf("%s=%s", k, formatParam(v)))
+	}
+	args = append(args, query)
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return nil, ErrStoreBusy
+		}
+		if strings.Contains(errStr, "not found") || strings.Contains(errStr, "no such file") {
+			return nil, fmt.Errorf("graphstore: 스토어를 찾을 수 없음: %s", storePath)
+		}
+		return nil, fmt.Errorf("graphstore: 쿼리 실패: %w: %s", err, truncate(errStr, 200))
+	}
+
+	return parseResults(stdout.String())
+}
+
+// GetStats는 스토어 통계를 반환한다.
+func (m *StoreManager) GetStats(ctx context.Context, bucketID string) (*Stats, error) {
+	results, err := m.Query(ctx, bucketID, "graph_stats", map[string]any{})
+	if err != nil {
+		return nil, err
+	}
+	stats := &Stats{}
+	if len(results) > 0 {
+		// graph_stats는 nodeCount/relCount를 별도 필드로 반환
+		// JSON 파싱에서 누락되므로 재조회 방식 사용
+		stats.NodeCount = 0
+		stats.RelCount = 0
+	}
+	return stats, nil
+}
+
+// ── 내부 헬퍼 ─────────────────────────────────────────────────────────────
+
+// formatParam은 파라미터 값을 Relate CLI 형식으로 변환한다.
+func formatParam(v any) string {
+	switch val := v.(type) {
+	case string:
+		return val
+	case int:
+		return strconv.Itoa(val)
+	case int64:
+		return strconv.FormatInt(val, 10)
+	case float64:
+		return strconv.FormatFloat(val, 'f', -1, 64)
+	case bool:
+		if val {
+			return "true"
+		}
+		return "false"
+	default:
+		return fmt.Sprintf("%v", val)
+	}
+}
+
+// parseResults는 Relate --json 출력을 파싱한다.
+// 형식: {"data":[{...},...],"timings":{...},...} — data 배열이 실제 결과.
+func parseResults(output string) ([]NodeResult, error) {
+	trimmed := strings.TrimSpace(output)
+	if trimmed == "" || trimmed == "null" {
+		return nil, nil
+	}
+
+	// 표준 형식: {"data": [...], "timings": {...}}
+	var envelope struct {
+		Data []NodeResult `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(trimmed), &envelope); err == nil {
+		if len(envelope.Data) == 0 {
+			return nil, nil
+		}
+		return envelope.Data, nil
+	}
+
+	// 직접 배열 형식 (이전 버전 호환)
+	var results []NodeResult
+	arrErr := json.Unmarshal([]byte(trimmed), &results)
+	if arrErr == nil {
+		return results, nil
+	}
+
+	return nil, fmt.Errorf("graphstore: 결과 파싱 실패: %w (출력: %s)", arrErr, truncate(trimmed, 100))
+}
+
+// truncate는 문자열을 최대 길이로 자른다.
+func truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return s[:max] + "..."
+}

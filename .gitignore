@@ -104,3 +104,7 @@ htmlcov/
 *.local.json
 .env.local
 .env.*.localserver/studio
+
+# 서버 실행 잔여물
+server/studio
+server/stores/

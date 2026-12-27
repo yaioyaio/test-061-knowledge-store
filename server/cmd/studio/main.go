@@ -18,6 +18,9 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/authhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -68,6 +71,16 @@ func main() {
 		// OpenAPI 문서 (인증 세션 필요 — §6.2)
 		// 인증 미들웨어는 3단계에서 추가 예정. 지금은 스캐폴딩 확인용 공개.
 		api.Get("/openapi.json", openapi.Handler)
+
+		// 소비 계층 라우트 (API 명세 §4.3~4.4) — 착수 4단계
+		bucketStore := bucketstore.New(pool)
+		graphStores := graphstore.NewStoreManager("stores", 0)
+		bucketSvc := newBucketServiceAdapter(bucketStore)
+		graph := graphhandler.New(graphStores, log, bucketSvc)
+
+		api.Get("/search", graph.Search)
+		api.Get("/nodes/{gid}", graph.GetNode)
+		api.Get("/graph/neighbors", graph.GetNeighbors)
 	})
 
 	// 헬스체크 (인증 불필요)
@@ -145,3 +158,33 @@ func requestLogging(log *logging.Logger) func(http.Handler) http.Handler {
 // problem.New을 초기화할 때 사용 — 컴파일 시 미사용 경고 방지.
 var _ = problem.New
 var _ = fmt.Sprintf
+// bucketServiceAdapter는 bucketstore.Store를 graphhandler.BucketService로 어댑팅한다.
+type bucketServiceAdapter struct {
+	store *bucketstore.Store
+}
+
+func newBucketServiceAdapter(store *bucketstore.Store) *bucketServiceAdapter {
+	return &bucketServiceAdapter{store: store}
+}
+
+func (a *bucketServiceAdapter) ListBuckets(ctx interface{ Done() <-chan struct{} }) ([]graphhandler.BucketInfo, error) {
+	// 컨텍스트 변환 — interface{Done()} → context.Context
+	ctx2, ok := ctx.(context.Context)
+	if !ok {
+		ctx2 = context.Background()
+	}
+	buckets, err := a.store.ListActive(ctx2)
+	if err != nil {
+		return nil, err
+	}
+	infos := make([]graphhandler.BucketInfo, 0, len(buckets))
+	for _, b := range buckets {
+		infos = append(infos, graphhandler.BucketInfo{ID: b.ID, Name: b.Name})
+	}
+	return infos, nil
+}
+
+func (a *bucketServiceAdapter) BucketName(bucketID string) string {
+	// 이름 조회는 검색 결과 병합 시 사용 — 현재는 ID 그대로
+	return bucketID
+}
