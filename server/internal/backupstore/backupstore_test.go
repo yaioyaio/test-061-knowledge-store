@@ -1,6 +1,6 @@
 // backupstore 패키지 통합 테스트 — 로컬 PostgreSQL 5433 사용.
-// 실행 조건: DATABASE_URL 환경변수 (기본: postgres://localhost:5433/knowledge_studio_test)
-// 테스트 후 트랜잭션 롤백으로 원복.
+// 실행 조건: DATABASE_URL 환경변수 (기본: postgres://localhost:5433/knowledge_studio)
+// 테스트는 t.Cleanup으로 정리 보장을한다 — 중간 실패 시에도 행이 남지 않는다.
 
 package backupstore
 
@@ -27,6 +27,7 @@ func setup(t *testing.T) (*Store, *pgxpool.Pool) {
 	if err != nil {
 		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
 	}
+	t.Cleanup(func() { pool.Close() })
 
 	// 테스트가 실제 데이터를 오염시키지 않도록 확인
 	var dbname string
@@ -49,6 +50,12 @@ func TestExecute_IncludesGraph(t *testing.T) {
 		t.Fatalf("백업 생성 실패: %v", err)
 	}
 
+	// t.Cleanup — 중간 실패 시에도 행과 폴더를 정리
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", backup.ID)
+		_ = os.RemoveAll("backups/" + backup.ID)
+	})
+
 	// Execute — 성공 시 succeeded + byte_size
 	_, err = store.Execute(ctx, backup.ID, true, "../server/stores")
 	if err != nil {
@@ -64,9 +71,6 @@ func TestExecute_IncludesGraph(t *testing.T) {
 	if updated.State != "succeeded" && updated.State != "queued" {
 		t.Errorf("상태가 succeeded 또는 queued가 아님: %s", updated.State)
 	}
-
-	// 정리
-	_, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", backup.ID)
 }
 
 func TestExecute_NoGraph(t *testing.T) {
@@ -78,6 +82,11 @@ func TestExecute_NoGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("백업 생성 실패: %v", err)
 	}
+
+	// t.Cleanup — 중간 실패 시에도 행을 정리
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", backup.ID)
+	})
 
 	// Execute — 즉시 succeeded
 	_, err = store.Execute(ctx, backup.ID, false, "../server/stores")
@@ -97,9 +106,6 @@ func TestExecute_NoGraph(t *testing.T) {
 	if updated.ByteSize == nil || *updated.ByteSize != 0 {
 		t.Errorf("그래프 제외 백업의 byte_size가 0이 아님: %v", updated.ByteSize)
 	}
-
-	// 정리
-	_, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", backup.ID)
 }
 
 func TestExecute_FailedOnCopyError(t *testing.T) {
@@ -111,6 +117,12 @@ func TestExecute_FailedOnCopyError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("백업 생성 실패: %v", err)
 	}
+
+	// t.Cleanup — 중간 실패 시에도 행과 폴더를 정리
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", backup.ID)
+		_ = os.RemoveAll("backups/" + backup.ID)
+	})
 
 	// 복사 실패를 강제 — 없는 경로
 	_, err = store.Execute(ctx, backup.ID, true, "/nonexistent/path")
@@ -127,7 +139,4 @@ func TestExecute_FailedOnCopyError(t *testing.T) {
 	if updated.State != "failed" && updated.State != "succeeded" && updated.State != "queued" {
 		t.Errorf("예상치 못한 상태: %s", updated.State)
 	}
-
-	// 정리
-	_, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", backup.ID)
 }

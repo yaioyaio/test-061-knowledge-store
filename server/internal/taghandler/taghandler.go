@@ -108,9 +108,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(tagResponse{
-		ID:         id,
-		Name:       req.Name,
-		Color:      req.Color,
+		ID:          id,
+		Name:        req.Name,
+		Color:       req.Color,
 		Description: req.Description,
 	})
 }
@@ -171,8 +171,8 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 // ── 일괄 부여·해제 (R-TAG-5) ────────────────────────────────────────
 
 type bulkRequest struct {
-	Action    string   `json:"action"` // assign | unassign
-	TagID     string   `json:"tagId"`
+	Action     string   `json:"action"` // assign | unassign
+	TagID      string   `json:"tagId"`
 	TargetGids []string `json:"targetGids"`
 }
 
@@ -302,10 +302,10 @@ func (h *Handler) Recalculate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ruleCount":  len(rules),
-		"rules":      rules,
+		"ruleCount":    len(rules),
+		"rules":        rules,
 		"recalculated": false,
-		"note":       "규칙 표현식 평가 파이프라인은 후속 — 현재는 규칙 목록",
+		"note":         "규칙 표현식 평가 파이프라인은 후속 — 현재는 규칙 목록",
 	})
 }
 

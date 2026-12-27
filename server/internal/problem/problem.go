@@ -25,22 +25,22 @@ type Problem struct {
 // ErrorCode는 문서화된 에러 코드 상수다 (API 명세 §2.4 표).
 // 새 코드 추가 시 API 명세를 먼저 개정한다 (코딩 규칙 §1.1).
 const (
-	CodeValidationFailed          = "validation-failed"
-	CodeInvalidGID                = "invalid-gid"
-	CodeSessionExpired            = "session-expired"
-	CodeSingleUserLocked          = "single-user-locked"
-	CodeBucketNotFound            = "bucket-not-found"
-	CodeBucketArchived            = "bucket-archived"
-	CodeNodeNotFound              = "node-not-found"
-	CodeStoreBusy                 = "store-busy"
-	CodeBucketNotEmpty            = "bucket-not-empty"
-	CodeMigrationInProgress       = "migration-in-progress"
-	CodeUploadTooLarge            = "upload-too-large"
+	CodeValidationFailed             = "validation-failed"
+	CodeInvalidGID                   = "invalid-gid"
+	CodeSessionExpired               = "session-expired"
+	CodeSingleUserLocked             = "single-user-locked"
+	CodeBucketNotFound               = "bucket-not-found"
+	CodeBucketArchived               = "bucket-archived"
+	CodeNodeNotFound                 = "node-not-found"
+	CodeStoreBusy                    = "store-busy"
+	CodeBucketNotEmpty               = "bucket-not-empty"
+	CodeMigrationInProgress          = "migration-in-progress"
+	CodeUploadTooLarge               = "upload-too-large"
 	CodePhysicalIntegrationForbidden = "physical-integration-forbidden"
-	CodeRateLimited               = "rate-limited"
-	CodeInternalError             = "internal-error"
-	CodeStoreUnavailable          = "store-unavailable"
-	CodeLLMBackendUnavailable     = "llm-backend-unavailable"
+	CodeRateLimited                  = "rate-limited"
+	CodeInternalError                = "internal-error"
+	CodeStoreUnavailable             = "store-unavailable"
+	CodeLLMBackendUnavailable        = "llm-backend-unavailable"
 )
 
 // baseURL은 type 필드의 접두사다 (API 명세 §2.4 예시 기준).
