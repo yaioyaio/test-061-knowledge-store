@@ -56,6 +56,9 @@ export default function OverviewPage() {
           <Link href="/search">
             <Button label="통합 검색" />
           </Link>
+          <Link href="/review">
+            <Button label="검수 큐" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>
