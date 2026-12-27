@@ -151,6 +151,7 @@ func main() {
 		api.Route("/stores", func(s chi.Router) {
 			s.Get("/", store.List)
 			s.Get("/{bucketId}", store.Get)
+			s.Post("/rebuild", store.Rebuild)
 			s.Post("/{bucketId}/start", store.Start)
 			s.Post("/{bucketId}/stop", store.Stop)
 			s.Post("/{bucketId}/restart", store.Restart)
@@ -169,14 +170,20 @@ func main() {
 			bk.Delete("/{bucketId}/purge", bucketHandler.Purge)
 			// 버킷별 인제스트 상태 (화면 05)
 			bk.Get("/{bucketId}/ingest/status", ingestHandler.BucketStatus)
+			// 버킷별 저장소 연결·문서 업로드 (§4.5)
+			bk.Post("/{bucketId}/ingest/repos", ingestHandler.ConnectRepo)
+			bk.Post("/{bucketId}/ingest/documents", ingestHandler.UploadDocument)
 			// 버킷 통계 (화면 02·03 대시보드)
 			bk.Get("/{bucketId}/stats", bucketHandler.Stats)
 		})
 
-		// 인제스트 라우트 (API 명세 §4.5) — 상태 조회/취소만 (실행은 워커)
+		// 인제스트 라우트 (API 명세 §4.5) — 상태 조회/취소 + 미리보기/커밋 (실행은 워커)
 		api.Route("/ingest", func(ig chi.Router) {
 			ig.Get("/jobs/{jobId}", ingestHandler.GetJob)
 			ig.Delete("/jobs/{jobId}", ingestHandler.CancelJob)
+			ig.Post("/jobs/{jobId}/preview", ingestHandler.PreviewJob)
+			ig.Post("/jobs/{jobId}/commit", ingestHandler.CommitJob)
+			ig.Post("/repositories", ingestHandler.DisconnectRepo)
 		})
 
 		// 알림 라우트 (API 명세 §4.9) — 후속
