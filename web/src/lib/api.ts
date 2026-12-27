@@ -564,6 +564,13 @@ export interface BackupItem {
   createdAt: string;
 }
 
+/** 아카이브된 버킷 항목 (GET /backups/archives 응답). */
+export interface ArchiveItem {
+  bucketId: string;
+  name: string;
+  archivedAt: string;
+}
+
 export const backups = {
   /** 백업 목록. */
   list: () =>
@@ -583,6 +590,10 @@ export const backups = {
   /** 삭제. */
   remove: (id: string) =>
     request<void>(`/backups/${id}`, { method: 'DELETE' }),
+
+  /** 아카이브 조회 (복원 원본). */
+  archives: () =>
+    request<{ items: ArchiveItem[]; count: number }>('/backups/archives'),
 };
 
 // ── 설정 (API 명세 §4.10) ──────────────────────────────────────────
