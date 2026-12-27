@@ -19,27 +19,26 @@ export default function ReviewQueuePage() {
   const router = useRouter();
 
   useEffect(() => {
-    load();
-  }, []);
-
-  async function load() {
-    try {
-      const [listRes, statsRes] = await Promise.all([
-        review.list(),
-        review.stats(),
-      ]);
-      setItems(listRes.items);
-      setStats(statsRes);
-    } catch (err) {
-      if (err instanceof ApiError && err.problem.status === 401) {
-        router.replace('/login');
-      } else {
-        setError('검수 큐를 불러오지 못했습니다.');
+    async function load() {
+      try {
+        const [listRes, statsRes] = await Promise.all([
+          review.list(),
+          review.stats(),
+        ]);
+        setItems(listRes.items);
+        setStats(statsRes);
+      } catch (err) {
+        if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setError('검수 큐를 불러오지 못했습니다.');
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
     }
-  }
+    void load();
+  }, [router]);
 
   async function handleApprove(gid: string) {
     try {

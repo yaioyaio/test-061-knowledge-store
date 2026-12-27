@@ -25,26 +25,23 @@ export default function GraphExplorerPage() {
   const router = useRouter();
 
   useEffect(() => {
-    load();
-  }, [confidence]);
-
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await graph.explore(undefined, 200, confidence);
-      setNodes(res.nodes);
-      setMeta(res.meta);
-    } catch (err) {
-      if (err instanceof ApiError && err.problem.status === 401) {
-        router.replace('/login');
-      } else {
-        setError('그래프를 불러오지 못했습니다.');
+    async function load() {
+      try {
+        const res = await graph.explore(undefined, 200, confidence);
+        setNodes(res.nodes);
+        setMeta(res.meta);
+      } catch (err) {
+        if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setError('그래프를 불러오지 못했습니다.');
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
     }
-  }
+    void load();
+  }, [confidence, router]);
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
@@ -63,7 +60,13 @@ export default function GraphExplorerPage() {
             key={opt.value}
             label={opt.label}
             isDisabled={confidence === opt.value}
-            clickAction={() => setConfidence(opt.value)}
+            clickAction={() => {
+              if (opt.value !== confidence) {
+                setLoading(true);
+                setError(null);
+                setConfidence(opt.value);
+              }
+            }}
           />
         ))}
       </Stack>
