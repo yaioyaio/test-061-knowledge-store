@@ -1,0 +1,147 @@
+// Package main은 지식 스튜디오 API 서버 엔트리포인트다.
+// 규격: 기술 스택 v0.4 — Go + Chi (확정 T-5)
+// 라우트: API 명세 §4 (72종) + §5 인증 (5종) = 77종
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/authhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
+	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+)
+
+// 버전은 빌드 시 ldflags로 삽입한다.
+var version = "dev"
+
+func main() {
+	log := logging.New()
+	log.Info("서버 시작")
+
+	// DB 연결 풀
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, databaseURL())
+	if err != nil {
+		log.Error("DB 연결 실패", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	if err := pool.Ping(ctx); err != nil {
+		log.Error("DB Ping 실패", err)
+		os.Exit(1)
+	}
+	log.Info("DB 연결 확인")
+
+	// 라우터 구성
+	r := chi.NewRouter()
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.RequestID)
+	r.Use(requestLogging(log))
+
+	// 공개 라우트 (인증 불필요)
+	r.Route("/api/v1", func(api chi.Router) {
+		// 인증 라우트 (API 명세 §5)
+		authStore := authstore.New(pool)
+		auth := authhandler.New(authStore, log)
+
+		api.Route("/auth", func(a chi.Router) {
+			a.Post("/setup", auth.Setup)      // 최초 1회
+			a.Post("/login", auth.Login)      // 로그인
+			a.Post("/logout", auth.Logout)    // 로그아웃
+			a.Get("/session", auth.CurrentSession) // 현재 세션
+			a.Post("/password", auth.ChangePassword) // 비밀번호 변경
+		})
+
+		// OpenAPI 문서 (인증 세션 필요 — §6.2)
+		// 인증 미들웨어는 3단계에서 추가 예정. 지금은 스캐폴딩 확인용 공개.
+		api.Get("/openapi.json", openapi.Handler)
+	})
+
+	// 헬스체크 (인증 불필요)
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+
+	// 서버 시작 — PORT 환경변수로 재정의 가능 (로컬 개발 포트 충돌 회피)
+	addr := ":8080"
+	if port := os.Getenv("PORT"); port != "" {
+		addr = ":" + port
+	}
+	srv := &http.Server{
+		Addr:         addr,
+		Handler:      r,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
+
+	// 우아한 종료
+	done := make(chan os.Signal, 1)
+	signal.Notify(done, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		log.Info("서버 리스닝")
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Error("서버 종료", err)
+			os.Exit(1)
+		}
+	}()
+
+	<-done
+	log.Info("종료 신호 수신")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Error("우아한 종료 실패", err)
+	}
+	log.Info("서버 종료 완료")
+}
+
+// databaseURL은 환경변수에서 DB 연결 문자열을 읽는다.
+// 기본값: 로컬 개발 DB (포트 5433).
+func databaseURL() string {
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		return url
+	}
+	return "postgres://yaio@127.0.0.1:5433/knowledge_studio?sslmode=disable"
+}
+
+// requestLogging은 요청당 로그 1줄을 남기는 미들웨어다.
+// 코딩 규칙 §1.5: 요청 상관 필드 (traceId·req·status·elapsedMs).
+func requestLogging(log *logging.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+
+			next.ServeHTTP(ww, r)
+
+			requestLog := log.WithRequest(
+				middleware.GetReqID(r.Context()),
+				r.Method+" "+r.URL.Path,
+				ww.Status(),
+				time.Since(start),
+			)
+			requestLog.Info("요청 완료")
+		})
+	}
+}
+
+// problem.New을 초기화할 때 사용 — 컴파일 시 미사용 경고 방지.
+var _ = problem.New
+var _ = fmt.Sprintf
