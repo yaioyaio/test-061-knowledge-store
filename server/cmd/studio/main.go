@@ -24,6 +24,8 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 )
 
 // 버전은 빌드 시 ldflags로 삽입한다.
@@ -81,6 +83,18 @@ func main() {
 		api.Get("/search", graph.Search)
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/graph/neighbors", graph.GetNeighbors)
+
+		// 스토어 관리 라우트 (API 명세 §4.8) — 착수 6단계
+		storeSvc := storesvc.New(pool, "stores", "relate")
+		store := storehandler.New(storeSvc, log)
+
+		api.Route("/stores", func(s chi.Router) {
+			s.Get("/", store.List)
+			s.Get("/{bucketId}", store.Get)
+			s.Post("/{bucketId}/start", store.Start)
+			s.Post("/{bucketId}/stop", store.Stop)
+			s.Post("/{bucketId}/restart", store.Restart)
+		})
 	})
 
 	// 헬스체크 (인증 불필요)
