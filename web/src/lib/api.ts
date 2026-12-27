@@ -155,6 +155,36 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 인제스트 (API 명세 §4.5) ────────────────────────────────────────
+
+/** 인제스트 잡 항목. */
+export interface IngestJob {
+  id: string;
+  bucketId: string;
+  kind: string;
+  state: string;
+  sourceRef?: string;
+  errorDetail?: string;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export const ingest = {
+  /** 버킷별 인제스트 상태 목록 (화면 05). */
+  bucketStatus: (bucketId: string, limit = 50) =>
+    request<{ items: IngestJob[]; count: number }>(
+      `/buckets/${bucketId}/ingest/status?limit=${limit}`,
+    ),
+
+  /** 잡 상태 조회. */
+  getJob: (jobId: string) => request<IngestJob>(`/ingest/jobs/${jobId}`),
+
+  /** 잡 취소 (queued만 가능). */
+  cancelJob: (jobId: string) =>
+    request<void>(`/ingest/jobs/${jobId}`, { method: 'DELETE' }),
+};
+
 // ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
 
 /** 스토어 상태 항목 (GET /stores 응답의 items[]). */
