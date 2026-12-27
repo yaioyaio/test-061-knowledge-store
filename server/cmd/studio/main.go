@@ -40,6 +40,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/wikihandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/workspacehandler"
 )
 
 // 버전은 빌드 시 ldflags로 삽입한다.
@@ -86,6 +87,16 @@ func main() {
 			a.Post("/logout", auth.Logout)           // 로그아웃
 			a.Get("/session", auth.CurrentSession)   // 현재 세션
 			a.Post("/password", auth.ChangePassword) // 비밀번호 변경
+		})
+
+		// 워크스페이스 라우트 (API 명세 §4.1)
+		ws := workspacehandler.New(pool, log)
+
+		api.Route("/workspace", func(wsp chi.Router) {
+			wsp.Get("/", ws.Get)
+			wsp.Get("/integration-mode", ws.GetIntegrationMode)
+			wsp.Put("/integration-mode", ws.UpdateIntegrationMode)
+			wsp.Get("/stats", ws.Stats)
 		})
 
 		// OpenAPI 문서 (인증 세션 필요 — §6.2)
@@ -180,6 +191,8 @@ func main() {
 		api.Route("/tags", func(tg chi.Router) {
 			tg.Get("/", tagHandler.List)
 			tg.Post("/", tagHandler.Create)
+			tg.Post("/bulk", tagHandler.Bulk)
+			tg.Post("/recalculate", tagHandler.Recalculate)
 			tg.Patch("/{tagId}", tagHandler.Update)
 			tg.Delete("/{tagId}", tagHandler.Delete)
 		})
