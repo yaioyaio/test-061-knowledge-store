@@ -106,6 +106,27 @@ export const auth = {
       method: 'POST',
       body: JSON.stringify({ password, displayName }),
     }),
+
+  /** 비밀번호 변경 (R-AUTH-6). 성공 시 세션 만료 — 재로그인 필요. */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+};
+
+// ── 워크스페이스 (API 명세 §4.1) ──────────────────────────────────────
+
+/** 워크스페이스 통계 (GET /workspace/stats 응답). */
+export interface WorkspaceStats {
+  buckets: { total: number; active: number };
+  stores: { total: number; running: number; available: number };
+  graph: { nodeCount: number; edgeCount: number };
+}
+
+export const workspace = {
+  /** 워크스페이스 통계. */
+  stats: () => request<WorkspaceStats>('/workspace/stats'),
 };
 
 // ── 검색 (API 명세 §4.3) ────────────────────────────────────────────
@@ -179,6 +200,21 @@ export interface GraphExploreResponse {
   meta: { storesQueried: number; nodeCount: number };
 }
 
+/** 커뮤니티 항목 (GET /graph/communities 응답의 items[]). */
+export interface CommunityItem {
+  id: string;
+  label: string;
+  color: string;
+  size: number;
+}
+
+/** 커뮤니티 목록 응답. */
+export interface CommunitiesResponse {
+  items: CommunityItem[];
+  count: number;
+  meta: { note: string };
+}
+
 /** 노드 상세 (GET /nodes/{gid} 응답 — 데이터 브라우저 화면 24). */
 export interface NodeDetail {
   gid: string;
@@ -199,6 +235,12 @@ export const graph = {
       `/graph/explore?limit=${limit}&confidence=${confidence}${
         buckets && buckets.length > 0 ? `&buckets=${buckets.join(',')}` : ''
       }`,
+    ),
+
+  /** 커뮤니티 목록 (GET /graph/communities — R-VIS-2). */
+  communities: (buckets?: string[]) =>
+    request<CommunitiesResponse>(
+      `/graph/communities${buckets && buckets.length > 0 ? `?buckets=${buckets.join(',')}` : ''}`,
     ),
 
   /** 노드 상세 조회 (데이터 브라우저 — 화면 24). */
