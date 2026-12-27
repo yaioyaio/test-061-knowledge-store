@@ -16,7 +16,7 @@ import {
   Text,
   TextInput,
 } from '@astryxdesign/core';
-import { settings, Settings, ApiError } from '@/src/lib/api';
+import { settings, auth, Settings, ApiError } from '@/src/lib/api';
 
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -24,6 +24,14 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 비밀번호 변경 상태 (화면 15 계정 카드 — SDD §2.14)
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState(false);
+
   const router = useRouter();
 
   useEffect(() => {
@@ -57,6 +65,39 @@ export default function SettingsPage() {
       setError('저장에 실패했습니다.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  // 비밀번호 변경 (R-AUTH-6 — 성공 시 세션 만료, 재로그인 필요)
+  async function handleChangePassword() {
+    if (!currentPw || !newPw) {
+      setPwError('모든 필드를 입력하세요.');
+      return;
+    }
+    if (newPw.length < 8) {
+      setPwError('새 비밀번호는 8자 이상이어야 합니다.');
+      return;
+    }
+    setPwSaving(true);
+    setPwError(null);
+    setPwSuccess(false);
+    try {
+      await auth.changePassword(currentPw, newPw);
+      // 성공: 입력 칸 비우고, 성공 메시지 표시, 잠시 후 로그인으로
+      setCurrentPw('');
+      setNewPw('');
+      setPwSuccess(true);
+      setTimeout(() => router.push('/login'), 1500);
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 401) {
+        setPwError('현재 비밀번호가 올바르지 않습니다.');
+      } else {
+        setPwError('비밀번호 변경에 실패했습니다.');
+      }
+      // 실패 시에도 새 비밀번호 칸 비우기 (보안)
+      setNewPw('');
+    } finally {
+      setPwSaving(false);
     }
   }
 
@@ -163,6 +204,30 @@ export default function SettingsPage() {
         isDisabled={saving}
         clickAction={handleSave}
       />
+
+      {/* 계정 카드 — 비밀번호 변경 (화면 15, SDD §2.14, R-AUTH-6) */}
+      <Stack gap={3}>
+        <Heading level={2}>계정</Heading>
+        {pwError && <Text color="accent" role="alert">{pwError}</Text>}
+        {pwSuccess && <Text>비밀번호가 변경되었습니다. 잠시 후 로그인 화면으로 이동합니다.</Text>}
+        <TextInput
+          label="현재 비밀번호"
+          type="password"
+          value={currentPw}
+          onChange={setCurrentPw}
+        />
+        <TextInput
+          label="새 비밀번호 (8자 이상)"
+          type="password"
+          value={newPw}
+          onChange={setNewPw}
+        />
+        <Button
+          label={pwSaving ? '변경 중…' : '비밀번호 변경'}
+          isDisabled={pwSaving || !currentPw || !newPw}
+          clickAction={handleChangePassword}
+        />
+      </Stack>
     </Stack>
   );
 }

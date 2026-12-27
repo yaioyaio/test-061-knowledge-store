@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
-import { graph, GraphNode, ApiError } from '@/src/lib/api';
+import { graph, GraphNode, CommunityItem, ApiError } from '@/src/lib/api';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체' },
@@ -18,6 +18,7 @@ const CONFIDENCE_OPTIONS = [
 
 export default function GraphExplorerPage() {
   const [nodes, setNodes] = useState<GraphNode[]>([]);
+  const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [meta, setMeta] = useState<{ storesQueried: number; nodeCount: number } | null>(null);
   const [confidence, setConfidence] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -30,6 +31,9 @@ export default function GraphExplorerPage() {
         const res = await graph.explore(undefined, 200, confidence);
         setNodes(res.nodes);
         setMeta(res.meta);
+        // 커뮤니티 목록 로드 (화면 08 범례 — SDD §2.5)
+        const commRes = await graph.communities();
+        setCommunities(commRes.items);
       } catch (err) {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
@@ -79,6 +83,29 @@ export default function GraphExplorerPage() {
             <Text color="secondary">
               노드 {meta.nodeCount}개 · 스토어 {meta.storesQueried}개 조회
             </Text>
+          )}
+
+          {/* 커뮤니티 범례 (화면 08 — SDD §2.5 커뮤니티 색상·크기 범례) */}
+          {communities.length > 0 && (
+            <Stack gap={1}>
+              <Heading level={3}>커뮤니티</Heading>
+              <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
+                {communities.map((c) => (
+                  <Stack key={c.id} direction="horizontal" gap={1}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: '12px',
+                        height: '12px',
+                        borderRadius: 'var(--radius-full)',
+                        backgroundColor: c.color,
+                      }}
+                    />
+                    <Text size="xsm">{c.label} ({c.size})</Text>
+                  </Stack>
+                ))}
+              </Stack>
+            </Stack>
           )}
 
           {nodes.length === 0 ? (

@@ -87,9 +87,10 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 type createRequest struct {
-	Name       string `json:"name"`
-	IngestMode string `json:"ingestMode"`
-	SortOrder  *int   `json:"sortOrder"`
+	Name                 string `json:"name"`
+	IngestMode           string `json:"ingestMode"`
+	SortOrder            *int   `json:"sortOrder"`
+	IntegrationException *bool  `json:"integrationException"`
 }
 
 // Create는 버킷을 생성한다 (POST /buckets — R-BKT-3).
@@ -189,6 +190,17 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			"UPDATE bucket SET sort_order = $1, updated_at = now() WHERE id = $2 AND state = 'active'",
 			*req.SortOrder, bucketID); err != nil {
 			h.log.Error("버킷 순서 수정 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		updated = true
+	}
+	// 지시 21: integrationException 수정 — 키가 있으면 저장, 없으면 기존 값 유지
+	if req.IntegrationException != nil {
+		if _, err := h.pool.Exec(r.Context(),
+			"UPDATE bucket SET integration_exception = $1, updated_at = now() WHERE id = $2 AND state = 'active'",
+			*req.IntegrationException, bucketID); err != nil {
+			h.log.Error("버킷 통합 예외 수정 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
 		}

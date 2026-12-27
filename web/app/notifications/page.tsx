@@ -17,15 +17,17 @@ import {
 
 export default function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    notifications
-      .list()
-      .then((res) => {
-        setItems(res.items);
+    // 목록 + 미읽음 수 동시 로드 (R-NAV-5)
+    Promise.all([notifications.list(), notifications.unreadCount()])
+      .then(([listRes, countRes]) => {
+        setItems(listRes.items);
+        setUnreadCount(countRes.count);
       })
       .catch((err) => {
         if (err instanceof ApiError && err.problem.status === 401) {
@@ -43,6 +45,7 @@ export default function NotificationsPage() {
       setItems((prev) =>
         prev.map((item) => (item.id === id ? { ...item, read: true } : item)),
       );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch {
       // 읽음 처리 실패는 조용히 무시 (재시도 가능)
     }
@@ -52,6 +55,7 @@ export default function NotificationsPage() {
     try {
       await notifications.markAllRead();
       setItems((prev) => prev.map((item) => ({ ...item, read: true })));
+      setUnreadCount(0);
     } catch {
       // 전체 읽음 실패는 조용히 무시
     }
@@ -74,8 +78,6 @@ export default function NotificationsPage() {
       </Stack>
     );
   }
-
-  const unreadCount = items.filter((item) => !item.read).length;
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>

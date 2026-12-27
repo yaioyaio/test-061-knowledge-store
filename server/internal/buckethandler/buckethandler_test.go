@@ -295,3 +295,102 @@ func TestPurgeTokenRequired(t *testing.T) {
 	}
 	problemType(t, rec)
 }
+
+// T21-1: integrationException 수정 테스트 (지시 21).
+// true로 바꾸면 GET 재조회 시 true.
+func TestUpdateIntegrationException(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+
+	bktID := "bkt-T21NTX00000000000000000000"
+	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bktID)
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, sort_order, state, integration_exception, archived_at) VALUES ($1, $2, 'T21 테스트', 921, 'active', false, NULL)",
+		bktID, wsID); err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	// integrationException을 true로 수정
+	body := `{"integrationException":true}`
+	rec := do(t, h, "PATCH", "/buckets/"+bktID, "bucketId", bktID, body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 응답 확인
+	var resp bucketResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if !resp.IntegrationException {
+		t.Error("integrationException = false, 기대 true")
+	}
+
+	// GET 재조회 확인
+	rec = do(t, h, "GET", "/buckets", "", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("목록 상태 = %d, 기대 200", rec.Code)
+	}
+	var listResp struct {
+		Items []bucketResponse `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	for _, item := range listResp.Items {
+		if item.ID == bktID {
+			if !item.IntegrationException {
+				t.Error("재조회 integrationException = false, 기대 true")
+			}
+			return
+		}
+	}
+	t.Errorf("버킷 %s이 목록에 없음", bktID)
+}
+
+// T21-2: integrationException 키 생략 시 기존 값 유지 테스트 (지시 21).
+func TestUpdateIntegrationExceptionPreserved(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+
+	bktID := "bkt-T21NTX20000000000000000000"
+	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bktID)
+	// 처음부터 true로 시작
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, sort_order, state, integration_exception, archived_at) VALUES ($1, $2, 'T21 테스트2', 922, 'active', true, NULL)",
+		bktID, wsID); err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	// 이름만 수정 — integrationException 키 생략
+	body := `{"name":"이름만 변경"}`
+	rec := do(t, h, "PATCH", "/buckets/"+bktID, "bucketId", bktID, body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 응답에서 integrationException이 여전히 true인지 확인
+	var resp bucketResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if !resp.IntegrationException {
+		t.Error("이름만 수정 후 integrationException = false, 기대 true (기존 값 유지)")
+	}
+}
