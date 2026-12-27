@@ -1,0 +1,119 @@
+'use client';
+
+/**
+ * 리포트 화면 (화면 10) — 그래프 리포트 대시보드.
+ * 규격: 목업 SCREEN-10-GRAPH-REPORT, API 명세 §4.4.
+ * 핵심 개념·서브시스템·놀라운 연결·추천 질문 (R-VIS-5, 부록 C N18 선택).
+ */
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Badge, Heading, Stack, Text } from '@astryxdesign/core';
+import { report, ReportResponse, ApiError } from '@/src/lib/api';
+
+export default function ReportPage() {
+  const [data, setData] = useState<ReportResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    report
+      .get()
+      .then(setData)
+      .catch((err) => {
+        if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setError('리포트를 불러오지 못했습니다.');
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  if (loading) {
+    return (
+      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+        <Text color="secondary">불러오는 중…</Text>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      <Heading level={1}>그래프 리포트</Heading>
+
+      {error && (
+        <Text color="accent" role="alert">
+          {error}
+        </Text>
+      )}
+
+      {data && (
+        <>
+          <Stack gap={2}>
+            <Heading level={2}>메타</Heading>
+            <Text color="secondary">
+              활성 버킷 {data.meta.bucketCount}개 · 위키 페이지 {data.meta.wikiCount}개
+            </Text>
+            <Text color="secondary" size="xsm">
+              {data.meta.note}
+            </Text>
+          </Stack>
+
+          <Stack gap={2}>
+            <Heading level={2}>핵심 개념</Heading>
+            {data.keyConcepts.length === 0 ? (
+              <Text color="secondary">데이터 없음</Text>
+            ) : (
+              <Stack direction="horizontal" gap={2}>
+                {data.keyConcepts.map((concept, idx) => (
+                  <Badge key={idx} label={concept} />
+                ))}
+              </Stack>
+            )}
+          </Stack>
+
+          <Stack gap={2}>
+            <Heading level={2}>서브시스템</Heading>
+            {data.subsystems.length === 0 ? (
+              <Text color="secondary">데이터 없음</Text>
+            ) : (
+              <Stack direction="horizontal" gap={2}>
+                {data.subsystems.map((sys, idx) => (
+                  <Badge key={idx} label={sys} />
+                ))}
+              </Stack>
+            )}
+          </Stack>
+
+          <Stack gap={2}>
+            <Heading level={2}>놀라운 연결</Heading>
+            {data.surprisingLinks.length === 0 ? (
+              <Text color="secondary">데이터 없음</Text>
+            ) : (
+              <Stack gap={1}>
+                {data.surprisingLinks.map((link, idx) => (
+                  <Text key={idx}>{link}</Text>
+                ))}
+              </Stack>
+            )}
+          </Stack>
+
+          <Stack gap={2}>
+            <Heading level={2}>추천 질문</Heading>
+            {data.questions.length === 0 ? (
+              <Text color="secondary">데이터 없음</Text>
+            ) : (
+              <Stack gap={1}>
+                {data.questions.map((q, idx) => (
+                  <Text key={idx}>{q}</Text>
+                ))}
+              </Stack>
+            )}
+          </Stack>
+        </>
+      )}
+    </Stack>
+  );
+}

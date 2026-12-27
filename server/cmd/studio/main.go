@@ -31,6 +31,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reporthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
@@ -99,6 +100,11 @@ func main() {
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/graph/neighbors", graph.GetNeighbors)
 		api.Get("/graph/explore", graph.Explore)
+
+		// 리포트 라우트 (API 명세 §4.4) — 그래프 리포트 데이터
+		report := reporthandler.New(pool, log)
+
+		api.Get("/graph/report", report.Report)
 
 		// 위키 라우트 (API 명세 §4.4) — 페이지 목록·본문 조회
 		wiki := wikihandler.New(pool, log)
