@@ -59,6 +59,12 @@ export default function OverviewPage() {
           <Link href="/notifications">
             <Button label="알림" />
           </Link>
+          <Link href="/backups">
+            <Button label="백업" />
+          </Link>
+          <Link href="/settings">
+            <Button label="설정" />
+          </Link>
         </Stack>
       </Stack>
 
