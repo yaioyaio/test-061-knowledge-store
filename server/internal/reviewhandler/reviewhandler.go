@@ -120,3 +120,57 @@ func (h *Handler) Reject(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+type editRequest struct {
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Note          string  `json:"note"`
+}
+
+// Edit은 수정 후 승인한다 (POST /review/items/{gid}/edit — F6).
+// 승격 태그는 판정 이력에 반영되고 즉시 승인된다.
+// 신뢰도·유형의 노드 계층 수정은 Relate 스토어 연동 후속 — 현재는 메타데이터만.
+func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+
+	var req editRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+	if req.ConfidenceTag == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "confidenceTag가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+	if req.Confidence < 0 || req.Confidence > 1 {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "신뢰도는 0~1 범위입니다."
+		problem.Write(w, p)
+		return
+	}
+
+	tag, conf, err := h.store.EditApprove(r.Context(), gid, req.ConfidenceTag, req.Note)
+	if err != nil {
+		if err == reviewstore.ErrNotFound {
+			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
+			return
+		}
+		if err == reviewstore.ErrInvalidTag {
+			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			p.Detail = "confidenceTag는 EXTRACTED|INFERRED|AMBIGUOUS 중 하나여야 합니다."
+			problem.Write(w, p)
+			return
+		}
+		h.log.Error("검수 편집 승인 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"gid":           gid,
+		"confidenceTag": tag,
+		"confidence":    conf,
+	})
+}

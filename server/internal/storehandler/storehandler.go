@@ -132,6 +132,22 @@ func (h *Handler) Restart(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(toResponse(st))
 }
 
+// Rebuild는 그래프를 재구축한다 (POST /stores/rebuild — P1).
+// 원본 마크다운은 건드리지 않는다 — 파생물만 다시 생성.
+// 재구축은 인제스트 워커에 위임되므로 잡을 생성하고 202를 반환한다.
+func (h *Handler) Rebuild(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.Rebuild(r.Context()); err != nil {
+		h.log.Error("스토어 재구축 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"status": "queued",
+		"note":   "재구축은 인제스트 워커가 수행 — 원본 마크다운(P1)은 보존",
+	})
+}
+
 // writeStoreError는 스토어 오류를 HTTP 응답으로 변환한다.
 func (h *Handler) writeStoreError(w http.ResponseWriter, err error) {
 	switch err {

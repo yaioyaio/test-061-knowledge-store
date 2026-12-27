@@ -27,6 +27,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/migrationhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/notehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
@@ -97,6 +98,17 @@ func main() {
 			wsp.Get("/integration-mode", ws.GetIntegrationMode)
 			wsp.Put("/integration-mode", ws.UpdateIntegrationMode)
 			wsp.Get("/stats", ws.Stats)
+			wsp.Patch("/", ws.Update)
+		})
+
+		// 마이그레이션 라우트 (API 명세 §4.7)
+		mig := migrationhandler.New(pool, log)
+
+		api.Route("/migration", func(mg chi.Router) {
+			mg.Post("/physical", mig.Physical)
+			mg.Post("/restore-logical", mig.RestoreLogical)
+			mg.Get("/snapshots", mig.Snapshots)
+			mg.Get("/{migrationId}", mig.Get)
 		})
 
 		// OpenAPI 문서 (인증 세션 필요 — §6.2)
@@ -109,6 +121,7 @@ func main() {
 		graph := graphhandler.New(graphStores, log, bucketSvc)
 
 		api.Get("/search", graph.Search)
+		api.Post("/search", graph.SearchComplex)
 		api.Get("/search/suggest", graph.Suggest)
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/nodes/{gid}/context", graph.GetContext)
@@ -122,6 +135,7 @@ func main() {
 		report := reporthandler.New(pool, log)
 
 		api.Get("/graph/report", report.Report)
+		api.Get("/graph/communities", graph.Communities)
 
 		// 위키 라우트 (API 명세 §4.4) — 페이지 목록·본문 조회
 		wiki := wikihandler.New(pool, log)
@@ -138,6 +152,7 @@ func main() {
 		api.Route("/stores", func(s chi.Router) {
 			s.Get("/", store.List)
 			s.Get("/{bucketId}", store.Get)
+			s.Post("/rebuild", store.Rebuild)
 			s.Post("/{bucketId}/start", store.Start)
 			s.Post("/{bucketId}/stop", store.Stop)
 			s.Post("/{bucketId}/restart", store.Restart)
@@ -156,14 +171,20 @@ func main() {
 			bk.Delete("/{bucketId}/purge", bucketHandler.Purge)
 			// 버킷별 인제스트 상태 (화면 05)
 			bk.Get("/{bucketId}/ingest/status", ingestHandler.BucketStatus)
+			// 버킷별 저장소 연결·문서 업로드 (§4.5)
+			bk.Post("/{bucketId}/ingest/repos", ingestHandler.ConnectRepo)
+			bk.Post("/{bucketId}/ingest/documents", ingestHandler.UploadDocument)
 			// 버킷 통계 (화면 02·03 대시보드)
 			bk.Get("/{bucketId}/stats", bucketHandler.Stats)
 		})
 
-		// 인제스트 라우트 (API 명세 §4.5) — 상태 조회/취소만 (실행은 워커)
+		// 인제스트 라우트 (API 명세 §4.5) — 상태 조회/취소 + 미리보기/커밋 (실행은 워커)
 		api.Route("/ingest", func(ig chi.Router) {
 			ig.Get("/jobs/{jobId}", ingestHandler.GetJob)
 			ig.Delete("/jobs/{jobId}", ingestHandler.CancelJob)
+			ig.Post("/jobs/{jobId}/preview", ingestHandler.PreviewJob)
+			ig.Post("/jobs/{jobId}/commit", ingestHandler.CommitJob)
+			ig.Post("/repositories", ingestHandler.DisconnectRepo)
 		})
 
 		// 알림 라우트 (API 명세 §4.9) — 후속
@@ -188,6 +209,7 @@ func main() {
 			rv.Get("/queue/stats", review.Stats)
 			rv.Post("/items/{gid}/approve", review.Approve)
 			rv.Post("/items/{gid}/reject", review.Reject)
+			rv.Post("/items/{gid}/edit", review.Edit)
 		})
 
 		// 태그 라우트 (API 명세 §4.9)

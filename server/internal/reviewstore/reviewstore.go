@@ -14,6 +14,9 @@ import (
 // ErrNotFound는 큐에 해당 항목이 없을 때 반환한다.
 var ErrNotFound = errors.New("reviewstore: 검수 항목 없음")
 
+// ErrInvalidTag는 유효하지 않은 승격 태그일 때 반환한다.
+var ErrInvalidTag = errors.New("reviewstore: 유효하지 않은 승격 태그")
+
 // Item은 검수 큐 항목이다.
 type Item struct {
 	ID                 string
@@ -39,7 +42,7 @@ func New(pool *pgxpool.Pool) *Store {
 // List는 대기 중인 검수 항목을 반환한다.
 func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, error) {
 	query := `SELECT id, bucket_id, target_gid, target_kind,
-	                   confidence_at_submit, promoted_tag, state, created_at::text
+	                 confidence_at_submit, COALESCE(promoted_tag::text, ''), state, created_at::text
 	        FROM review_item
 	        WHERE state = 'pending'`
 	args := []any{}
@@ -142,6 +145,43 @@ func (s *Store) Reject(ctx context.Context, gid string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// EditApprove는 수정 후 승인한다 (POST /review/items/{gid}/edit — F6).
+// 요청: { confidenceTag, confidence, note? }.
+// confidenceTag는 승격 태그(promoted_tag)로 반영 — 유효 값: EXTRACTED|INFERRED|AMBIGUOUS.
+// 신뢰도·유형의 노드 계층 수정은 Relate 스토어 연동 후속 — 여기서는 판정 이력만 기록.
+func (s *Store) EditApprove(ctx context.Context, gid string, tag string, note string) (string, float64, error) {
+	switch tag {
+	case "EXTRACTED", "INFERRED", "AMBIGUOUS":
+	default:
+		return "", 0, ErrInvalidTag
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// 승격 태그 수정 + 승인 결정 (원자적)
+	res, err := tx.Exec(ctx,
+		`UPDATE review_item
+		 SET promoted_tag = $2::confidence_tag, state = 'approved', decided_at = now(),
+		     decided_by_note = $3
+		 WHERE target_gid = $1 AND state = 'pending'`,
+		gid, tag, note)
+	if err != nil {
+		return "", 0, err
+	}
+	if res.RowsAffected() == 0 {
+		return "", 0, ErrNotFound
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", 0, err
+	}
+	return tag, 1.0, nil
 }
 
 // itoa는 작은 양의 정수를 문자열로 변환한다 (쿼리 조립용).
