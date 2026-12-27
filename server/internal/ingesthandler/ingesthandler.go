@@ -54,6 +54,13 @@ type Handler struct {
 	maxFileSize    int64 // 파일당 최대 크기 (기본 MaxUploadFileSize)
 	maxRequestSize int64 // 요청 전체 최대 크기 (기본 MaxUploadRequestSize)
 	maxFileCount   int   // 요청당 최대 파일 개수 (기본 MaxUploadFileCount)
+
+	wikiTrigger WikiTrigger // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+}
+
+// WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
+type WikiTrigger interface {
+	Request(bucketID string)
 }
 
 // New는 인제스트 핸들러를 생성한다.
@@ -66,6 +73,11 @@ func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 		maxRequestSize: MaxUploadRequestSize,
 		maxFileCount:   MaxUploadFileCount,
 	}
+}
+
+// SetWikiTrigger는 위키 트리거를 주입한다 (지시 12-B).
+func (h *Handler) SetWikiTrigger(t WikiTrigger) {
+	h.wikiTrigger = t
 }
 
 // DefaultUploadRoot는 업로드 루트를 반환한다 — 지시 11-B.
@@ -627,6 +639,15 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		p.Detail = "미리보기 준비(preview_ready) 상태에서만 커밋할 수 있습니다."
 		problem.Write(w, p)
 		return
+	}
+
+	// 위키 자동 재생성 트리거 (지시 12-B) — 인제스트 커밋은 그래프 변경 경로
+	// 단, 버킷 ID를 알아야 하므로 조인 필요
+	var bucketID string
+	err = h.pool.QueryRow(r.Context(),
+		"SELECT bucket_id FROM ingest_job WHERE id = $1", jobID).Scan(&bucketID)
+	if err == nil && bucketID != "" && h.wikiTrigger != nil {
+		h.wikiTrigger.Request(bucketID)
 	}
 
 	w.WriteHeader(http.StatusNoContent)

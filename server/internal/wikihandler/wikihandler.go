@@ -7,6 +7,7 @@ package wikihandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -118,7 +119,8 @@ type GenerateRequest struct {
 // Generate는 그래프에서 마크다운 위키를 생성한다 (POST /wiki/generate — F9).
 // 커뮤니티 단위 페이지 + 개념 페이지 구조. 위키는 파생물(P1) — 동일 slug는 upsert.
 // 위키 내부 링크는 gid 참조로 해석된다 (R-ID-1).
-// 그래프 갱신 시 자동 재생성 대상이 된다.
+// 그래프 갱신 시 자동 재생성 대상이 된다 (지시 12-B).
+// 생성 로직은 GenerateForBucket 서비스 함수로 분리 — 수동 생성과 자동 재생성이 같은 경로를 쓴다.
 func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 	var req GenerateRequest
 	// 본문이 없어도 전체 생성 허용
@@ -168,56 +170,14 @@ func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 	pages := []string{}
 
 	for _, bucketID := range bucketIDs {
-		results, err := h.graphStores.Query(r.Context(), bucketID, "all_nodes", map[string]any{
-			"confidence": "all",
-			"limit":      200,
-		})
+		count, slugs, err := h.GenerateForBucket(r.Context(), bucketID)
 		if err != nil {
 			// 스토어 없음/빈 스토어는 건너뜀
 			h.log.Error("위키 생성 노드 조회 실패", err)
 			continue
 		}
-		if len(results) == 0 {
-			continue
-		}
-
-		// 커뮤니티 페이지 — 노드 유형별 1개
-		byType := map[string][]WikiNode{}
-		for _, n := range results {
-			wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
-			byType[wn.Type] = append(byType[wn.Type], wn)
-		}
-		for nodeType, group := range byType {
-			slug := "wiki-" + slugify(bucketID) + "-" + slugify(nodeType)
-			title := nodeType + " (버킷)"
-			body := buildCommunityPage(bucketID, nodeType, group)
-			if err := h.upsertPage(r, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
-				h.log.Error("위키 페이지 upsert 실패", err)
-				continue
-			}
-			generated++
-			pages = append(pages, slug)
-		}
-
-		// 개념 페이지 — 상위 노드별 1개 (라벨 중복 제거, 최대 20개)
-		seen := map[string]bool{}
-		conceptCount := 0
-		for _, n := range results {
-			wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
-			if seen[wn.Label] || conceptCount >= 20 {
-				continue
-			}
-			seen[wn.Label] = true
-			slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
-			body := buildConceptPage(bucketID, wn)
-			if err := h.upsertPage(r, slug, wn.Label, body, bucketID, wn.GID); err != nil {
-				h.log.Error("개념 페이지 upsert 실패", err)
-				continue
-			}
-			generated++
-			pages = append(pages, slug)
-			conceptCount++
-		}
+		generated += count
+		pages = append(pages, slugs...)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -229,15 +189,78 @@ func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GenerateForBucket은 특정 버킷의 위키를 생성하거나 갱신한다 (지시 12-B).
+// 커뮤니티 페이지 + 개념 페이지를 생성하고, 생성된 페이지 수와 슬러그 목록을 반환한다.
+// 수동 생성(Generate)과 자동 재생성 트리거가 모두 이 함수를 호출한다.
+func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, []string, error) {
+	if h.graphStores == nil {
+		return 0, nil, errors.New("그래프 스토어 미연동")
+	}
+
+	results, err := h.graphStores.Query(ctx, bucketID, "all_nodes", map[string]any{
+		"confidence": "all",
+		"limit":      200,
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	if len(results) == 0 {
+		return 0, []string{}, nil
+	}
+
+	generated := 0
+	pages := []string{}
+
+	// 커뮤니티 페이지 — 노드 유형별 1개
+	byType := map[string][]WikiNode{}
+	for _, n := range results {
+		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+		byType[wn.Type] = append(byType[wn.Type], wn)
+	}
+	for nodeType, group := range byType {
+		slug := "wiki-" + slugify(bucketID) + "-" + slugify(nodeType)
+		title := nodeType + " (버킷)"
+		body := buildCommunityPage(bucketID, nodeType, group)
+		if err := h.upsertPage(ctx, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
+			h.log.Error("위키 페이지 upsert 실패", err)
+			continue
+		}
+		generated++
+		pages = append(pages, slug)
+	}
+
+	// 개념 페이지 — 상위 노드별 1개 (라벨 중복 제거, 최대 20개)
+	seen := map[string]bool{}
+	conceptCount := 0
+	for _, n := range results {
+		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+		if seen[wn.Label] || conceptCount >= 20 {
+			continue
+		}
+		seen[wn.Label] = true
+		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
+		body := buildConceptPage(bucketID, wn)
+		if err := h.upsertPage(ctx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
+			h.log.Error("개념 페이지 upsert 실패", err)
+			continue
+		}
+		generated++
+		pages = append(pages, slug)
+		conceptCount++
+	}
+
+	return generated, pages, nil
+}
+
 // upsertPage는 위키 페이지를 생성 또는 갱신한다 (동일 slug).
-func (h *Handler) upsertPage(r *http.Request, slug, title, body, bucketID, communityID string) error {
+func (h *Handler) upsertPage(ctx context.Context, slug, title, body, bucketID, communityID string) error {
 	// 기존 페이지 확인 — 있으면 갱신, 없으면 생성
 	var existingID string
-	err := h.pool.QueryRow(r.Context(),
+	err := h.pool.QueryRow(ctx,
 		"SELECT id FROM wiki_page WHERE slug = $1", slug).Scan(&existingID)
 
 	if err == nil {
-		_, err = h.pool.Exec(r.Context(),
+		_, err = h.pool.Exec(ctx,
 			`UPDATE wiki_page SET title = $2, body_markdown = $3,
 			 community_id = $4, generated_at = now()
 			 WHERE slug = $1`, slug, title, body, communityID)
@@ -245,7 +268,7 @@ func (h *Handler) upsertPage(r *http.Request, slug, title, body, bucketID, commu
 	}
 
 	id := ulid.Prefix("wkp", ulid.New())
-	_, err = h.pool.Exec(r.Context(),
+	_, err = h.pool.Exec(ctx,
 		`INSERT INTO wiki_page (id, slug, bucket_id, community_id, title, body_markdown, generated_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, now())`,
 		id, slug, bucketID, communityID, title, body)

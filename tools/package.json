@@ -8,7 +8,8 @@
     "build-docs": "node BUILD-DOCS.js",
     "build-mockup": "node BUILD-MOCKUP-HTML.js",
     "verify-layout": "node VERIFY-CONSUMER-LAYOUT.js",
-    "check-links": "node CHECK-LINKS.js"
+    "check-links": "node CHECK-LINKS.js",
+    "check-doc-versions": "node CHECK-DOC-VERSIONS.js"
   },
   "dependencies": {
     "marked": "^18.4.4"
