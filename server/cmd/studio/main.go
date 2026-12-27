@@ -201,6 +201,7 @@ func main() {
 			rv.Get("/queue/stats", review.Stats)
 			rv.Post("/items/{gid}/approve", review.Approve)
 			rv.Post("/items/{gid}/reject", review.Reject)
+			rv.Post("/items/{gid}/edit", review.Edit)
 		})
 
 		// 태그 라우트 (API 명세 §4.9)
