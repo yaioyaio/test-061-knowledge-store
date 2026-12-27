@@ -50,6 +50,43 @@ func (m *StoreManager) StorePath(bucketID string) string {
 	return filepath.Join(m.storeDir, bucketID+".rl")
 }
 
+// Promote는 노드의 신뢰도 태그를 승격한다 (검수 승인 — F6, 화면 22).
+// 고정 쿼리: 화이트리스트 원칙 유지 (확정 T-1) — 임의 Cypher 불가.
+// 승격 규칙: 승인 시 confidenceTag = 'EXTRACTED', confidence = 1.0 (스펙 §4.6).
+func (m *StoreManager) Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error {
+	storePath := m.StorePath(bucketID)
+	query := `MATCH (n) WHERE n.gid = $gid SET n.confidenceTag = $tag, n.confidence = $confidence`
+
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", fmt.Sprintf("gid=%s", formatParam(gid)),
+		"--param", fmt.Sprintf("tag=%s", formatParam(tag)),
+		"--param", fmt.Sprintf("confidence=%g", confidence),
+		query,
+	}
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		if strings.Contains(errStr, "not found") || strings.Contains(errStr, "no such file") {
+			return nil // 스토어 없음 = 이미 삭제된 노드 — 검수 큐 메타데이터만 승격으로 처리
+		}
+		return fmt.Errorf("graphstore: 승격 실패: %w: %s", err, truncate(errStr, 200))
+	}
+	return nil
+}
+
 // ── 화이트리스트 뷰 (확정 T-1) ────────────────────────────────────────────
 // 이 목록에 없는 뷰 이름은 거부한다. 원시 Cypher 중계 금지.
 

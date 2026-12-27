@@ -205,7 +205,7 @@ func main() {
 
 		// 검수 큐 라우트 (API 명세 §4.6)
 		reviewStore := reviewstore.New(pool)
-		review := reviewhandler.New(reviewStore, log)
+		review := reviewhandler.New(reviewStore, log, graphStores)
 
 		api.Route("/review", func(rv chi.Router) {
 			rv.Get("/queue", review.List)
