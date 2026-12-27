@@ -80,6 +80,9 @@ export default function OverviewPage() {
           <Link href="/report">
             <Button label="리포트" />
           </Link>
+          <Link href="/dashboard">
+            <Button label="버킷 대시보드" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>
