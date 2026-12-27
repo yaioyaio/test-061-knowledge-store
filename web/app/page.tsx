@@ -74,6 +74,9 @@ export default function OverviewPage() {
           <Link href="/graph">
             <Button label="그래프" />
           </Link>
+          <Link href="/wiki">
+            <Button label="위키" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>
