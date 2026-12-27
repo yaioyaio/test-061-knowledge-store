@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from studio_ingest.llm import LlmClient
 from studio_ingest.logging import Logger
 from studio_ingest.ulid import new as new_ulid
 
@@ -71,7 +72,7 @@ class IngestWorker:
     책임:
     1. 잡 조회/생성 (PG)
     2. 소스 수집 (저장소 클론 또는 파일 읽기)
-    3. 시맨틱 추출 (LLM 백엔드 — 현재는 스텁)
+    3. 시맨틱 추출 (LLM 백엔드 — R-ING-2, 로컬 Ollama 우선)
     4. 검수 큐 적재 (review_item)
     5. 상태 전이 기록 (ingest_job)
     """
@@ -229,16 +230,96 @@ class IngestWorker:
             self.log.error("미리보기 저장 실패", err=e, jobId=job_id)
 
     def _extract(self, job: IngestJob) -> list[SemanticNode]:
-        """시맨틱 추출 — 현재는 스텁.
+        """시맨틱 추출 — 설정의 LLM 백엔드로 노드 후보를 추출한다 (R-ING-2).
 
-        실제 구현 (착수 후속):
-        - 저장소: git 클론 → 파일 파싱 → LLM 시맨틱 추출
-        - 문서: 텍스트 추출 → LLM 시맨틱 추출
-        - 현재: 소스 참조만 있는 빈 결과
+        동작:
+        - 설정(llmBackendProvider/llmBackendEndpoint)에서 클라이언트 생성
+        - 문서/노트: 본문 텍스트를 읽어 LLM 추출
+        - 저장소: R-ING-1 — 구조 그래프화는 자동, 문서는 선별 추출 (여기서는
+          소스 참조만 기록 — 저장소 파일 파싱은 후속)
+        - 추출 실패는 잡 실패가 아니라 빈 결과 + skipped (R-ING-1 규칙)
         """
-        # 스텁: 빈 결과 — 실제 LLM 연동은 착수 후속 단계
-        # R-ING-1: 배제 목록(skipped)은 여기서 반영
-        return []
+        provider, endpoint = self._load_llm_setting()
+        client = LlmClient(provider, endpoint)
+
+        if not client.enabled:
+            self.log.info(
+                "LLM 비활성 — 메타데이터만 수집",
+                jobId=job.id,
+                provider=provider,
+            )
+            return []
+
+        if job.kind == JobKind.REPOSITORY:
+            # R-ING-1: 코드 구조는 자동 그래프화 경로 — 시맨틱 추출 대상 아님
+            return []
+
+        # 문서/노트: 소스 참조가 파일 경로면 읽어서 추출
+        text = self._read_source_text(job)
+        if not text:
+            return []
+
+        result = client.extract(text, job.source_ref)
+
+        if result.error:
+            self.log.error(
+                "시맨틱 추출 실패 — 빈 결과로 계속",
+                jobId=job.id,
+                err=result.error,
+            )
+
+        for reason in result.skipped:
+            self.log.info("추출 배제", jobId=job.id, reason=reason)
+
+        nodes: list[SemanticNode] = []
+        for en in result.nodes:
+            nodes.append(
+                SemanticNode(
+                    gid=f"ing:{new_ulid()}",
+                    label=en.label,
+                    node_type=en.node_type,
+                    confidence_tag=en.confidence_tag,
+                    confidence=en.confidence,
+                    source=en.source,
+                    excerpt=en.excerpt,
+                )
+            )
+        return nodes
+
+    def _load_llm_setting(self) -> tuple[str, str]:
+        """설정 테이블에서 LLM 백엔드 설정을 읽는다. 없으면 비활성."""
+        import psycopg
+
+        try:
+            with psycopg.connect(self.dsn) as conn:
+                rows = dict(
+                    conn.execute(
+                        "SELECT key, value FROM setting "
+                        "WHERE key IN ('llmBackendProvider', 'llmBackendEndpoint')"
+                    ).fetchall()
+                )
+        except Exception as e:
+            self.log.error("LLM 설정 조회 실패", err=e)
+            return "none", ""
+
+        # psycopg가 jsonb를 이미 파이썬 값으로 디코딩한다 (문자열은 그대로 str)
+        provider = str(rows.get("llmBackendProvider") or "none")
+        endpoint = str(rows.get("llmBackendEndpoint") or "")
+        return provider, endpoint
+
+    def _read_source_text(self, job: IngestJob) -> str:
+        """소스 참조에서 본문 텍스트를 읽는다. 경로가 아니면 빈 문자열."""
+        import os
+
+        ref = job.source_ref
+        if not ref or not os.path.isfile(ref):
+            return ""
+        try:
+            with open(ref, encoding="utf-8") as f:
+                return f.read(20000)  # 추출 컨텍스트 한도
+        except OSError as e:
+            self.log.error("소스 읽기 실패", err=e, jobId=job.id)
+            return ""
 
     def _enqueue_review_items(self, job: IngestJob, preview: dict[str, Any]) -> None:
         """검수 큐에 적재한다 — review_item 테이블."""
