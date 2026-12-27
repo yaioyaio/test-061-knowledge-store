@@ -13,7 +13,7 @@ const repoRoot = join(__dirname, "..");
 // AGENTS.md 2절 표에서 파싱할 대상 문서 목록
 const docVersions = [
   { file: "docs/KNOWLEDGE-STUDIO-REQUIREMENTS.md", expected: "1.2" },
-  { file: "docs/KNOWLEDGE-STUDIO-API-SPEC.md", expected: "0.13" },
+  { file: "docs/KNOWLEDGE-STUDIO-API-SPEC.md", expected: "0.14" },
   { file: "docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md", expected: "0.5" },
   { file: "docs/KNOWLEDGE-STUDIO-TECH-STACK.md", expected: "0.5" },
   { file: "docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md", expected: "0.3" },

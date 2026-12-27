@@ -16,10 +16,11 @@ import {
   Text,
   TextInput,
 } from '@astryxdesign/core';
-import { buckets, BucketItem, ApiError } from '@/src/lib/api';
+import { buckets, backups, BucketItem, ArchiveItem, ApiError } from '@/src/lib/api';
 
 export default function BucketManagePage() {
   const [items, setItems] = useState<BucketItem[]>([]);
+  const [archives, setArchives] = useState<ArchiveItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -32,8 +33,12 @@ export default function BucketManagePage() {
 
   async function load() {
     try {
-      const res = await buckets.list();
-      setItems(res.items);
+      const [bucketRes, archiveRes] = await Promise.all([
+        buckets.list(),
+        backups.archives(),
+      ]);
+      setItems(bucketRes.items);
+      setArchives(archiveRes.items);
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
@@ -138,7 +143,29 @@ export default function BucketManagePage() {
         </Stack>
       )}
 
-      {/* 아카이브 영역 — 현재 목록에는 활성만 표시. 복원은 별도 조회 후속. */}
+      {/* 아카이브된 버킷 */}
+      {archives.length > 0 && (
+        <Stack gap={3}>
+          <Heading level={2}>아카이브된 버킷</Heading>
+          {archives.map((item) => (
+            <Stack key={item.bucketId} gap={2}>
+              <Stack direction="horizontal" gap={2} hAlign="end">
+                <Text weight="medium">{item.name}</Text>
+                <Badge label="아카이브" />
+              </Stack>
+              <Text color="secondary" size="xsm">
+                {item.bucketId} · {item.archivedAt}
+              </Text>
+              <Button
+                label="복원"
+                clickAction={() => handleRestore(item.bucketId)}
+              />
+            </Stack>
+          ))}
+        </Stack>
+      )}
+
+      {/* 안내 */}
       <Stack gap={2}>
         <Text color="secondary" size="xsm">
           삭제는 아카이브로 이동합니다. 마크다운 원본은 자동 삭제되지 않습니다 (Q1).
