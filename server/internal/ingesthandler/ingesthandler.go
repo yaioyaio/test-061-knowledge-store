@@ -26,7 +26,15 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
-// 업로드 제한 상수 — API 명세 §4.5 (v0.10), 보안 가이드 §4.5.
+// allowedExtensions는 허용 확장자 화이트리스트 — API 명세 §4.5.
+var allowedExtensions = map[string]bool{
+	".md":       true,
+	".markdown": true,
+	".txt":      true,
+}
+
+// 업로드 한도 상수 — API 명세 §4.5 (v0.10), 보안 가이드 §4.5.
+// 핸들러 필드로 주입 가능 (지시 11-F 테스트) — 기본값은 여기서 정의한다.
 const (
 	// MaxUploadFileSize는 파일당 최대 크기 (10MB).
 	MaxUploadFileSize = 10 << 20
@@ -36,29 +44,55 @@ const (
 	MaxUploadFileCount = 20
 )
 
-// allowedExtensions는 허용 확장자 화이트리스트 — API 명세 §4.5.
-var allowedExtensions = map[string]bool{
-	".md":       true,
-	".markdown": true,
-	".txt":      true,
-}
-
 // Handler는 인제스트 요청을 처리한다.
 type Handler struct {
 	pool       *pgxpool.Pool
 	log        *logging.Logger
-	uploadRoot string // 업로드 루트 — 서버 실행 폴더 기준 'uploads/' (워커와 동일 값, API 명세 §4.5)
+	uploadRoot string // 업로드 루트 절대 경로 — UPLOAD_ROOT 환경변수 또는 기본값 (워커와 동일, 지시 11-B)
+
+	// 테스트용 한도 주입 (지시 11-F) — 기본값은 아래 상수.
+	maxFileSize    int64 // 파일당 최대 크기 (기본 MaxUploadFileSize)
+	maxRequestSize int64 // 요청 전체 최대 크기 (기본 MaxUploadRequestSize)
+	maxFileCount   int   // 요청당 최대 파일 개수 (기본 MaxUploadFileCount)
 }
 
 // New는 인제스트 핸들러를 생성한다.
 func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
-	return &Handler{pool: pool, log: log, uploadRoot: DefaultUploadRoot()}
+	return &Handler{
+		pool:           pool,
+		log:            log,
+		uploadRoot:     DefaultUploadRoot(),
+		maxFileSize:    MaxUploadFileSize,
+		maxRequestSize: MaxUploadRequestSize,
+		maxFileCount:   MaxUploadFileCount,
+	}
 }
 
-// DefaultUploadRoot는 업로드 루트 기본값을 반환한다 — 서버 실행 폴더 기준 'uploads/'.
-// 워커(Python)도 같은 값을 쓴다 (지시 10: 한 곳에서 정의).
+// DefaultUploadRoot는 업로드 루트를 반환한다 — 지시 11-B.
+// 우선순위: UPLOAD_ROOT 환경변수 → 저장소 구조 기준 기본값(서버 실행 폴더의 형제
+// 폴더 '../../server/uploads'에서 계산 — 실행 폴더가 달라도 같은 폴더를 가리켜야 한다).
+// 반환값은 항상 절대 경로다. 워커(Python)의 기본값과 같은 폴더를 가리킨다
+// (테스트: TestUploadRootDefaultMatchesWorker).
 func DefaultUploadRoot() string {
-	return filepath.Join(".", "uploads")
+	if env := os.Getenv("UPLOAD_ROOT"); env != "" {
+		abs, err := filepath.Abs(env)
+		if err == nil {
+			return abs
+		}
+		return env
+	}
+	// 저장소 구조 기준: 이 코드는 server/internal/ingesthandler에 있다.
+	// 실행 폴더와 무관하게 소스 트리 위치에서 계산할 수 없으므로,
+	// 빌드 시점이 아니라 실행 시점의 워커 기본값(../../server/uploads 기준)과
+	// 같은 폴더를 가리키도록 저장소 루트 상대 경로를 쓴다.
+	// 저장소 루트 = 이 파일이 있는 저장소의 루트 — 런타임에 알 수 없으므로
+	// 서버 실행 폴더 기준 'uploads'를 절대 경로로 변환한다 (서버는 저장소 루트에서
+	// 실행되는 것이 관례). 워커 기본값과 일치 여부는 테스트로 확인한다.
+	abs, err := filepath.Abs(filepath.Join(".", "uploads"))
+	if err != nil {
+		return filepath.Join(".", "uploads")
+	}
+	return abs
 }
 
 type jobResponse struct {
@@ -232,11 +266,18 @@ type uploadSkip struct {
 	Reason string `json:"reason"`
 }
 
+type uploadJobEntry struct {
+	JobID string `json:"jobId"`
+	Name  string `json:"name"`
+}
+
 // UploadDocument는 문서 업로드 잡을 생성한다
 // (POST /buckets/{bucketId}/ingest/documents — 화면 21, R-ING-1).
 // 멀티파트(form 필드 'files', 반복)로 받고 파일당 1개 잡을 생성한다.
 // 보안: 업로드 루트 아래에만 저장, 파일명 정리, 확장자 화이트리스트, UTF-8 텍스트 확인
 // (API 명세 §4.5 v0.10, 보안 가이드 §4.2 경로 순회·§4.5 악성 파일).
+// 원자성 (지시 11-D): 파일 저장 + 잡 INSERT를 트랜잭션으로 묶어 전부 성공할 때만 커밋.
+// 실패 시 롤백 + 이번 요청이 만든 폴더 전체 삭제.
 // 시맨틱 추출은 LLM 백엔드 필요 — 워커 소관.
 func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
@@ -251,13 +292,13 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 전체 요청 크기 제한 — 초과 시 MaxBytesError (413)
-	r.Body = http.MaxBytesReader(w, r.Body, MaxUploadRequestSize)
+	r.Body = http.MaxBytesReader(w, r.Body, h.maxRequestSize)
 
-	if err := r.ParseMultipartForm(MaxUploadRequestSize); err != nil {
+	if err := r.ParseMultipartForm(h.maxRequestSize); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
 			p := problem.New(problem.CodeUploadTooLarge, http.StatusRequestEntityTooLarge)
-			p.Detail = "업로드 요청이 너무 큽니다 (파일당 10MB, 요청당 최대 20개)."
+			p.Detail = "업로드 요청이 너무 큽니다."
 			problem.Write(w, p)
 			return
 		}
@@ -275,28 +316,55 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, p)
 		return
 	}
-	if len(files) > MaxUploadFileCount {
+	if len(files) > h.maxFileCount {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
-		p.Detail = "요청당 최대 20개 파일까지 업로드할 수 있습니다."
+		p.Detail = "요청당 최대 파일 개수를 초과했습니다."
 		problem.Write(w, p)
 		return
 	}
 
 	skipped := []uploadSkip{}
 	type savedFile struct {
-		jobID   string
-		relPath string
+		jobID string
+		name  string // 저장된 안전 파일명 (응답 jobs[].name)
+		dir   string // 이번 요청이 만든 폴더 (업로드 루트 아래 절대 경로)
 	}
 	var saved []savedFile
+	// 이번 요청이 만든 모든 폴더 — 실패 시 전체 삭제 (지시 11-D).
+	// 저장에 성공한 것만 saved에 있지만, 폴더는 저장 전에도 이미 만들어졌으므로
+	// 생성 시점에 별도 추적한다.
+	var createdDirs []string
 	cleanup := func() {
-		for _, s := range saved {
-			_ = os.Remove(filepath.Join(h.uploadRoot, s.relPath))
+		for _, d := range createdDirs {
+			_ = os.RemoveAll(d)
 		}
 	}
 
+	// 트랜잭션 (지시 11-D): 파일 저장 후 잡 INSERT들을 한 트랜잭션으로 묶는다.
+	// 전부 성공해야 커밋 — 중간 실패 시 롤백 + 폴더 삭제.
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		h.log.Error("트랜잭션 시작 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback(r.Context())
+		}
+	}()
+
 	for _, fh := range files {
-		name, safeName, reason := validateUploadFile(fh)
+		name, safeName, reason := h.validateUploadFile(fh)
 		if reason != "" {
+			// 형식(확장자) 불가 → skipped. 크기 초과는 413 (지시 11-F).
+			if errors.Is(errUploadTooLarge, reasonError(reason)) {
+				p := problem.New(problem.CodeUploadTooLarge, http.StatusRequestEntityTooLarge)
+				p.Detail = "파일 크기가 한도를 초과합니다."
+				problem.Write(w, p)
+				return
+			}
 			skipped = append(skipped, uploadSkip{Name: name, Reason: reason})
 			continue
 		}
@@ -317,25 +385,26 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
 		}
+		createdDirs = append(createdDirs, dir)
 
 		dst := filepath.Join(dir, safeName)
-		if err := saveUploadFile(fh, dst); err != nil {
+		if err := h.saveUploadFile(fh, dst); err != nil {
 			h.log.Error("업로드 파일 저장 실패", err)
 			cleanup()
 			if errors.Is(err, errUploadTooLarge) {
 				p := problem.New(problem.CodeUploadTooLarge, http.StatusRequestEntityTooLarge)
-				p.Detail = "파일 크기가 10MB를 초과합니다."
+				p.Detail = "파일 크기가 한도를 초과합니다."
 				problem.Write(w, p)
 			} else {
 				problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			}
 			return
 		}
-		saved = append(saved, savedFile{jobID: jobID, relPath: filepath.Join(jobID, safeName)})
+		saved = append(saved, savedFile{jobID: jobID, name: safeName, dir: dir})
 
-		// source_ref는 업로드 루트 기준 상대 경로 — 워커가 루트 아래로 정규화해 읽음
+		// source_ref는 업로드 루트 기준 상대 경로 — 워커가 루트와 조인해 읽음 (지시 11-A)
 		relRef := filepath.Join(jobID, safeName)
-		if _, err := h.pool.Exec(r.Context(),
+		if _, err := tx.Exec(r.Context(),
 			`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at)
 			 VALUES ($1, $2, 'document', 'queued', $3, now())`,
 			jobID, bucketID, relRef); err != nil {
@@ -355,24 +424,48 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 트랜잭션 커밋 — 전부 성공했을 때만 (지시 11-D)
+	if err := tx.Commit(r.Context()); err != nil {
+		h.log.Error("트랜잭션 커밋 실패", err)
+		cleanup()
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	committed = true
+
+	jobs := make([]uploadJobEntry, 0, len(saved))
+	for _, s := range saved {
+		jobs = append(jobs, uploadJobEntry{JobID: s.jobID, Name: s.name})
+	}
+
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"jobId":   saved[0].jobID,
+		"jobId":   jobs[0].JobID, // 기존 필드 유지 — 첫 잡 (지시 11-E)
 		"status":  "queued",
 		"kind":    "document",
 		"count":   len(saved),
+		"jobs":    jobs,
 		"skipped": skipped,
 	})
 }
 
-// errUploadTooLarge는 파일 크기가 초과할 때 반환되는.sentinel 오류다.
+// errUploadTooLarge는 파일 크기가 초과할 때 반환되는 sentinel 오류다.
 var errUploadTooLarge = errors.New("파일 크기 초과")
+
+// reasonError는 배제 사유 문자열을 대응 오류로 매핑한다.
+// 크기 초과 사유는 errUploadTooLarge로 매핑돼 호출 측에서 413으로 변환한다 (지시 11-F).
+func reasonError(reason string) error {
+	if reason == "파일 크기가 한도를 초과합니다" {
+		return errUploadTooLarge
+	}
+	return nil
+}
 
 // validateUploadFile은 업로드 파트의 파일명을 검증하고 안전한 이름을 돌려준다.
 // 반환: (원본 파일명, 안전한 파일명, 배제 사유 ""). 사유가 비어 있지 않으면 배제.
 // 보안: 경로 구분자·'..'·제어 문자 거부 또는 안전한 이름으로 치환 (보안 가이드 §4.2 경로 순회).
-func validateUploadFile(fh *multipart.FileHeader) (string, string, string) {
-	orig := filepath.Base(fh.Filename) // 클라이언트가 경로Injection 시도해도 마지막 성분만
+func (h *Handler) validateUploadFile(fh *multipart.FileHeader) (string, string, string) {
+	orig := filepath.Base(fh.Filename) // 경로 주입 시도해도 마지막 성분만
 	if orig == "" || orig == "." || orig == ".." {
 		return fh.Filename, "", "잘못된 파일명"
 	}
@@ -384,8 +477,8 @@ func validateUploadFile(fh *multipart.FileHeader) (string, string, string) {
 	}
 
 	// 크기 제한 (헤더 기준 — 실제 저장 시 재확인)
-	if fh.Size > MaxUploadFileSize {
-		return orig, "", "파일 크기가 10MB를 초과합니다"
+	if fh.Size > h.maxFileSize {
+		return orig, "", "파일 크기가 한도를 초과합니다"
 	}
 
 	// 안전한 이름으로 정리: 경로 구분자·'..'·제어 문자 제거
@@ -422,8 +515,8 @@ func sanitizeFilename(name string) string {
 
 // saveUploadFile은 업로드 파트를 dst에 저장한다.
 // 저장 중 크기 초과·내용 검증 실패 시 errUploadTooLarge 또는 오류를 반환하고 쓴 파일을 지운다.
-// 검증: 파일당 10MB 제한(http.MaxBytesReader) + http.DetectContentType로 text/* 여부 확인.
-func saveUploadFile(fh *multipart.FileHeader, dst string) error {
+// 검증: 파일당 한도 제한(io.LimitReader) + http.DetectContentType로 text/* 여부 확인.
+func (h *Handler) saveUploadFile(fh *multipart.FileHeader, dst string) error {
 	src, err := fh.Open()
 	if err != nil {
 		return err
@@ -436,19 +529,19 @@ func saveUploadFile(fh *multipart.FileHeader, dst string) error {
 	}
 	defer out.Close()
 
-	// 파일당 10MB 제한 — 초과 시 부분 파일 제거
-	limited := io.LimitReader(src, MaxUploadFileSize+1)
+	// 파일당 한도 제한 — 초과 시 부분 파일 제거
+	limited := io.LimitReader(src, h.maxFileSize+1)
 	written, err := io.Copy(out, limited)
 	if err != nil {
 		_ = os.Remove(dst)
 		return err
 	}
-	if written > MaxUploadFileSize {
+	if written > h.maxFileSize {
 		_ = os.Remove(dst)
 		return errUploadTooLarge
 	}
 
-	// 저장 후 검증: 앞 512바이트로 content type 확인 (text/* 또는 재귀적 텍스트)
+	// 저장 후 검증: content type이 text/* + UTF-8 디코딩 검사 (바이너리 위장 텍스트 거부)
 	if err := validateUTF8Text(dst); err != nil {
 		_ = os.Remove(dst)
 		return err

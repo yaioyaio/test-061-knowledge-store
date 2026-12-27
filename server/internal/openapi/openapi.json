@@ -919,18 +919,35 @@
         },
         "responses": {
           "202": {
-            "description": "업로드 접수 — 잡 생성",
+            "description": "업로드 접수 — 파일마다 잡 생성",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "jobId": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "첫 잡 ID (기존 필드 유지)"
                     },
                     "status": {
                       "type": "string",
                       "example": "queued"
+                    },
+                    "jobs": {
+                      "type": "array",
+                      "description": "잡별 결과 (v0.11)",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "jobId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "저장된 파일명"
+                          }
+                        }
+                      }
                     },
                     "skipped": {
                       "type": "array",
