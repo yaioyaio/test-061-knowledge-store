@@ -1,0 +1,297 @@
+// buckethandler 통합 테스트 — 로컬 PG 5433 + httptest.
+// 기대값은 API 명세 §4.2 기준: 목록·생성·수정·아카이브·복원·완전삭제·통계.
+// 상태 열거형: bucket_state = ('active','archived','purged'), ingest_mode = ('auto','semi_auto','manual').
+// 테스트가 만든 행만 정리한다 (t.Cleanup) — 개발 DB의 기존 행은 건드리지 않는다.
+
+package buckethandler
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
+)
+
+const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
+
+func setup(t *testing.T) (*Handler, *pgxpool.Pool) {
+	t.Helper()
+
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = testDatabaseURL
+	}
+
+	pool, err := pgxpool.New(context.Background(), dbURL)
+	if err != nil {
+		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+	}
+	t.Cleanup(func() { pool.Close() })
+
+	return New(pool, logging.New(), nil), pool
+}
+
+func do(t *testing.T, h *Handler, method, path, paramKey, paramValue, body string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+
+	rctx := chi.NewRouteContext()
+	if paramKey != "" {
+		rctx.URLParams.Add(paramKey, paramValue)
+	}
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	handled := true
+	switch {
+	case method == "GET" && path == "/buckets":
+		h.List(rec, req)
+	case method == "POST" && path == "/buckets":
+		h.Create(rec, req)
+	case method == "PATCH" && strings.Contains(path, "/buckets/"):
+		h.Update(rec, req)
+	case method == "DELETE" && strings.Contains(path, "/buckets/") && !strings.Contains(path, "/purge"):
+		h.Archive(rec, req)
+	case method == "POST" && strings.Contains(path, "/restore"):
+		h.Restore(rec, req)
+	case method == "DELETE" && strings.Contains(path, "/purge"):
+		h.Purge(rec, req)
+	case method == "GET" && strings.Contains(path, "/stats"):
+		h.Stats(rec, req)
+	default:
+		handled = false
+	}
+	if !handled {
+		t.Fatalf("테스트 라우팅 실패: %s %s", method, path)
+	}
+	return rec
+}
+
+func problemType(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %q, 기대 application/problem+json", ct)
+	}
+	var p struct {
+		Type   string `json:"type"`
+		Status int    `json:"status"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+		t.Fatalf("problem 파싱 실패: %v (본문: %s)", err, rec.Body.String())
+	}
+	if p.Status != rec.Code {
+		t.Errorf("problem status = %d, HTTP 코드 = %d — 불일치", p.Status, rec.Code)
+	}
+	return p.Type
+}
+
+// TestListOK는 버킷 목록이 구조화된 응답을 반환하는지 확인한다.
+func TestListOK(t *testing.T) {
+	h, _ := setup(t)
+
+	rec := do(t, h, "GET", "/buckets", "", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Items []map[string]any `json:"items"`
+		Count int              `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Count != len(resp.Items) {
+		t.Errorf("count = %d, items 길이 = %d — 불일치", resp.Count, len(resp.Items))
+	}
+}
+
+// TestCreateOK는 버킷 생성이 201 + 필드 포함인지 확인한다.
+// 열거형: state='active', ingest_mode='manual' (기본값).
+func TestCreateOK(t *testing.T) {
+	h, pool := setup(t)
+
+	body := `{"name":"버킷핸들러테스트A"}`
+	rec := do(t, h, "POST", "/buckets", "", "", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("상태 = %d, 기대 201 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		ID    string `json:"id"`
+		Name  string `json:"name"`
+		State string `json:"state"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.State != "active" {
+		t.Errorf("상태 = %s, 기대 active", resp.State)
+	}
+
+	// DB 재조회: 열거형 확인
+	var state string
+	err := pool.QueryRow(context.Background(),
+		"SELECT state::text FROM bucket WHERE id = $1", resp.ID).Scan(&state)
+	if err != nil {
+		t.Fatalf("재조회 실패: %v", err)
+	}
+	if state != "active" {
+		t.Errorf("DB 상태 = %s, 기대 active", state)
+	}
+
+	// 정리
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", resp.ID)
+	})
+}
+
+// TestCreateEmptyName은 이름이 없으면 400인지 확인한다.
+func TestCreateEmptyName(t *testing.T) {
+	h, _ := setup(t)
+
+	body := `{"name":""}`
+	rec := do(t, h, "POST", "/buckets", "", "", body)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("상태 = %d, 기대 400", rec.Code)
+	}
+	if got := problemType(t, rec); !strings.HasSuffix(got, "/validation-failed") {
+		t.Errorf("problem type = %s, validation-failed 기대", got)
+	}
+}
+
+// TestArchiveOK는 버킷 아카이브가 상태 전이인지 확인한다.
+// 열거형: state='archived'.
+func TestArchiveOK(t *testing.T) {
+	h, pool := setup(t)
+
+	// 테스트 버킷 생성
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order, state) VALUES ($1, $2, '아카이브테스트', 991, 'active')",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	rec := do(t, h, "DELETE", "/buckets/"+bktID, "bucketId", bktID, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 재조회: 상태 확인
+	var state string
+	err = pool.QueryRow(context.Background(),
+		"SELECT state::text FROM bucket WHERE id = $1", bktID).Scan(&state)
+	if err != nil {
+		t.Fatalf("재조회 실패: %v", err)
+	}
+	if state != "archived" {
+		t.Errorf("상태 = %s, 기대 archived", state)
+	}
+}
+
+// TestArchiveNotFound는 없는 버킷 아카이브가 404인지 확인한다.
+func TestArchiveNotFound(t *testing.T) {
+	h, _ := setup(t)
+
+	rec := do(t, h, "DELETE", "/buckets/bkt-NOTFOUND00000000000000000", "bucketId", "bkt-NOTFOUND00000000000000000", "")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("상태 = %d, 기대 404", rec.Code)
+	}
+	problemType(t, rec)
+}
+
+// TestStatsOK는 버킷 통계가 구조화된 응답을 반환하는지 확인한다.
+func TestStatsOK(t *testing.T) {
+	h, pool := setup(t)
+
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, '통계테스트', 992)",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	rec := do(t, h, "GET", "/buckets/"+bktID+"/stats", "bucketId", bktID, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	for _, field := range []string{"bucketId", "name", "state", "ingest", "review", "graph"} {
+		if _, ok := resp[field]; !ok {
+			t.Errorf("응답에 %s 필드 없음", field)
+		}
+	}
+}
+
+// TestStatsNotFound는 없는 버킷 통계가 404인지 확인한다.
+func TestStatsNotFound(t *testing.T) {
+	h, _ := setup(t)
+
+	rec := do(t, h, "GET", "/buckets/bkt-NOTFOUNDSTATS0000000000/stats", "bucketId", "bkt-NOTFOUNDSTATS0000000000", "")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("상태 = %d, 기대 404", rec.Code)
+	}
+	problemType(t, rec)
+}
+
+// TestPurgeTokenRequired는 확인 토큰 없으면 400인지 확인한다.
+func TestPurgeTokenRequired(t *testing.T) {
+	h, pool := setup(t)
+
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order, state, archived_at) VALUES ($1, $2, '토큰테스트', 993, 'archived', now())",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	body := `{"confirmToken":""}`
+	rec := do(t, h, "DELETE", "/buckets/"+bktID+"/purge", "bucketId", bktID, body)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("상태 = %d, 기대 400", rec.Code)
+	}
+	problemType(t, rec)
+}
