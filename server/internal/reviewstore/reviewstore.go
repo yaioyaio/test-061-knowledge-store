@@ -23,7 +23,7 @@ type Item struct {
 	BucketID           string
 	TargetGID          string
 	TargetKind         string
-	ConfidenceAtSubmit float64
+	ConfidenceAtSubmit *float64 // 스키마상 NULL 가능 (제출 시점 스냅샷 없음)
 	PromotedTag        string
 	State              string
 	CreatedAt          string

@@ -36,13 +36,13 @@ func New(store *reviewstore.Store, log *logging.Logger, graphStores GraphStore) 
 }
 
 type itemResponse struct {
-	ID                 string  `json:"id"`
-	BucketID           string  `json:"bucketId"`
-	TargetGID          string  `json:"targetGid"`
-	TargetKind         string  `json:"targetKind"`
-	ConfidenceAtSubmit float64 `json:"confidenceAtSubmit"`
-	PromotedTag        string  `json:"promotedTag"`
-	CreatedAt          string  `json:"createdAt"`
+	ID                 string   `json:"id"`
+	BucketID           string   `json:"bucketId"`
+	TargetGID          string   `json:"targetGid"`
+	TargetKind         string   `json:"targetKind"`
+	ConfidenceAtSubmit *float64 `json:"confidenceAtSubmit"` // 스키마상 NULL 가능
+	PromotedTag        string   `json:"promotedTag"`
+	CreatedAt          string   `json:"createdAt"`
 }
 
 // List는 검수 대상 목록을 반환한다 (GET /review/queue).
