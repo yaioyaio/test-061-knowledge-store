@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect width="1280" height="800" fill="#eef1f5"/>
+  <!-- 상단 바 -->
+  <rect width="1280" height="48" fill="#111827"/>
+  <text x="20" y="30" fill="#ffffff" font-size="15" font-weight="700">지식 스튜디오</text>
+  <text x="130" y="30" fill="#9ca3af" font-size="13">로그인 — 서버형 단일 사용자 (API §5)</text>
+  <!-- 로그인 카드 -->
+  <rect x="440" y="140" width="400" height="480" rx="14" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="640" y="204" fill="#111827" font-size="22" font-weight="700" text-anchor="middle">지식 스튜디오</text>
+  <text x="640" y="232" fill="#6b7280" font-size="13" text-anchor="middle">로컬 서버에 로그인합니다</text>
+  <!-- 구분선 -->
+  <line x1="480" y1="256" x2="800" y2="256" stroke="#e5e7eb"/>
+  <!-- 비밀번호 입력 -->
+  <text x="480" y="292" fill="#6b7280" font-size="12">비밀번호</text>
+  <rect x="480" y="304" width="320" height="40" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="496" y="329" fill="#111827" font-size="13" font-family="monospace">••••••••••</text>
+  <!-- 로그인 버튼 -->
+  <rect x="480" y="368" width="320" height="40" rx="6" fill="#2563eb"/>
+  <text x="640" y="393" fill="#ffffff" font-size="14" font-weight="600" text-anchor="middle">로그인</text>
+  <!-- 오류 상태 안내 (기본은 숨김 상태 예시) -->
+  <rect x="480" y="424" width="320" height="36" rx="6" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="640" y="447" fill="#b91c1c" font-size="11" text-anchor="middle">로그인 실패 — 비밀번호 확인 (RFC 9457 문제 응답)</text>
+  <!-- 정책 안내 -->
+  <text x="480" y="496" fill="#6b7280" font-size="11">· 서버 세션 쿠키 (HttpOnly · Secure · SameSite=Strict)</text>
+  <text x="480" y="516" fill="#6b7280" font-size="11">· 미활동 30분 만료 — 설정에서 조정 (설정 · 세션)</text>
+  <text x="480" y="536" fill="#6b7280" font-size="11">· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)</text>
+  <text x="480" y="556" fill="#9ca3af" font-size="11">· 원격 대역 차단은 리버스 프록시 전제, 앱은 LAN 한정 (R-APP-4)</text>
+  <text x="480" y="576" fill="#9ca3af" font-size="11">· 미설정 상태면 이 화면이 계정 생성 폼으로 전환됩니다 (R-AUTH-5)</text>
+  <!-- 인증 흐름 안내 카드 아래 -->
+  <text x="640" y="600" fill="#9ca3af" font-size="11" text-anchor="middle">세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)</text>
+  <!-- 첫 실행 안내 -->
+  <rect x="480" y="640" width="320" height="36" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="640" y="663" fill="#1d4ed8" font-size="11" text-anchor="middle">첫 실행이면 로그인 후 온보딩(26) 5단계 마법사(계정 포함)가 표시됩니다</text>
+  <!-- 하단 상태바 -->
+  <rect y="768" width="1280" height="32" fill="#ffffff"/>
+<a href="../KNOWLEDGE-STUDIO-REQUIREMENTS.html#5.12-인증-세션-단일-사용자-누락-보완-2026-12-26" target="_blank" data-doc-link="30"><text x="1192.9" y="788" fill="#1d4ed8" font-size="11" text-anchor="end">근거 문서 ↗</text></a>
+  <line x1="0" y1="768" x2="1280" y2="768" stroke="#d1d5db"/>
+  <text x="20" y="788" fill="#6b7280" font-size="11">로그인 (N19) · 서버형 단일 사용자 (API §5) · R-AUTH-1~7 · 세션 만료 30분</text>
+</svg>

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지식 스튜디오 요구사항 v0.9</title>
+<meta name="description" content="지식 스튜디오 요구사항 v0.9 — 지식 스튜디오 문서">
+<style>
+  :root {
+    --fg: #111827; --fg-dim: #6b7280; --fg-faint: #9ca3af;
+    --bg: #f7f8fa; --surface: #ffffff; --line: #e5e7eb; --line-strong: #d1d5db;
+    --accent: #2563eb; --accent-soft: #eff6ff;
+    --code-bg: #f6f8fa; --code-fg: #24292f;
+    --warn-bg: #fffbeb; --warn-line: #fbbf24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e5e7eb; --fg-dim: #9ca3af; --fg-faint: #6b7280;
+      --bg: #0f1115; --surface: #171a21; --line: #262b36; --line-strong: #343b49;
+      --accent: #60a5fa; --accent-soft: #1e293b;
+      --code-bg: #1e222b; --code-fg: #d7dde6;
+      --warn-bg: #2a2313; --warn-line: #92600a;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: var(--bg); color: var(--fg);
+    line-height: 1.7; font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- 상단 바 ---- */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+  }
+  .topbar a.home {
+    font-size: 12px; color: var(--accent); text-decoration: none;
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .topbar a.home:hover { background: var(--accent-soft); }
+  .topbar .doc-label { font-size: 12px; color: var(--fg-faint); font-weight: 600; white-space: nowrap; }
+  .topbar .title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .spacer { flex: 1; }
+  .topbar button#tocToggle {
+    font: inherit; font-size: 12px; cursor: pointer;
+    background: var(--surface); color: var(--fg-dim);
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+  }
+  .topbar button#tocToggle:hover { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---- 레이아웃 ---- */
+  .layout { display: flex; align-items: flex-start; gap: 28px; max-width: 1400px; margin: 0 auto; padding: 24px 20px 96px; }
+
+  /* ---- 목차 ---- */
+  nav#toc {
+    position: sticky; top: 60px; flex: 0 0 268px;
+    max-height: calc(100vh - 88px); overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 6px 14px 14px;
+  }
+  nav#toc .toc-head { font-size: 11px; font-weight: 700; color: var(--fg-faint); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+  nav#toc ul { list-style: none; }
+  nav#toc li { margin: 0; }
+  nav#toc a {
+    display: block; text-decoration: none; color: var(--fg-dim);
+    font-size: 12.5px; line-height: 1.5; padding: 4px 10px 4px 8px;
+    border-left: 2px solid transparent; border-radius: 0 6px 6px 0;
+  }
+  nav#toc a:hover { color: var(--accent); background: var(--accent-soft); }
+  nav#toc a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+  nav#toc a.d1 { font-weight: 700; color: var(--fg); margin-top: 6px; }
+  nav#toc a.d2 { padding-left: 16px; }
+  nav#toc a.d3 { padding-left: 28px; font-size: 12px; }
+  nav#toc a.d4 { padding-left: 40px; font-size: 11.5px; color: var(--fg-faint); }
+  nav#toc.hidden { display: none; }
+
+  /* ---- 본문 ---- */
+  main {
+    flex: 1 1 auto; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 36px 44px 56px;
+  }
+  @media (max-width: 1000px) {
+    .layout { display: block; padding: 16px 12px 72px; }
+    nav#toc { position: static; max-height: none; width: 100%; flex: none; margin-bottom: 16px; }
+    main { padding: 24px 18px 40px; }
+  }
+
+  /* ---- 타이포 ---- */
+  main h1 { font-size: 27px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; padding-bottom: 12px; border-bottom: 2px solid var(--line-strong); margin-bottom: 20px; }
+  main h2 { font-size: 21px; font-weight: 700; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
+  main h3 { font-size: 17px; font-weight: 700; margin: 28px 0 10px; scroll-margin-top: 72px; }
+  main h4 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; color: var(--fg-dim); scroll-margin-top: 72px; }
+  main h1:first-child { margin-top: -8px; }
+  main p { margin: 12px 0; }
+  main a { color: var(--accent); }
+  main ul, main ol { margin: 12px 0 12px 22px; }
+  main li { margin: 5px 0; }
+  main li > ul, main li > ol { margin: 5px 0 5px 20px; }
+  main hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+  main strong { font-weight: 700; }
+
+  /* 인용 */
+  main blockquote {
+    margin: 16px 0; padding: 12px 16px;
+    background: var(--warn-bg); border-left: 3px solid var(--warn-line);
+    border-radius: 0 8px 8px 0; color: var(--fg);
+    font-size: 14px;
+  }
+  main blockquote p { margin: 6px 0; }
+  main blockquote p:first-child { margin-top: 0; }
+  main blockquote p:last-child { margin-bottom: 0; }
+
+  /* 인라인 코드 */
+  main code {
+    font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12.8px; background: var(--code-bg); color: var(--code-fg);
+    padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line);
+    word-break: break-word;
+  }
+  main pre { margin: 16px 0; }
+  main pre code {
+    display: block; padding: 14px 16px; overflow-x: auto;
+    line-height: 1.6; border-radius: 10px; word-break: normal;
+  }
+
+  /* 표 */
+  .tbl-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  main table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  main thead th {
+    background: var(--accent-soft); color: var(--fg);
+    font-weight: 700; text-align: left; white-space: nowrap;
+    padding: 9px 12px; border-bottom: 1px solid var(--line-strong);
+  }
+  main tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  main tbody tr:last-child td { border-bottom: 0; }
+  main tbody tr:hover td { background: var(--accent-soft); }
+  /* 표 셀의 코드는 줄바꿈을 허용한다.
+     nowrap을 주면 USES·DECIDES·… 처럼 공백 없는 긴 열거형이 한 줄로 뻗쳐
+     표 전체가 가로로 넘친다. 표는 .tbl-wrap의 가로 스크롤로 감싼다. */
+  main td code { white-space: normal; overflow-wrap: anywhere; }
+  /* 표 밖 인라인 코드는 식별자가 중간에 끊기지 않게 유지한다. */
+  main p code, main li code, main h2 code, main h3 code { white-space: nowrap; }
+
+  /* 체크리스트 */
+  main li input[type="checkbox"] { margin-right: 6px; }
+
+  /* ---- 인쇄 ---- */
+  @media print {
+    body { background: #fff; }
+    .topbar, nav#toc { display: none !important; }
+    .layout { display: block; padding: 0; max-width: none; }
+    main { border: 0; padding: 0; }
+    main pre, .tbl-wrap { break-inside: avoid; }
+    main h2, main h3 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="home" href="MOCKUPS/INDEX.html">&larr; 갤러리</a>
+  <a class="home" href="INDEX.html">&larr; 문서 허브</a>
+  <span class="doc-label">REQUIREMENTS</span>
+  <span class="title">지식 스튜디오 요구사항 v0.9</span>
+  <span class="spacer"></span>
+  <button id="tocToggle" type="button" aria-label="목차 토글">목차 숨기기</button>
+</div>
+<div class="layout">
+  <nav id="toc" aria-label="문서 목차">
+    <div class="toc-head">목차</div>
+    <ul>
+        <li><a class="d1" href="#지식-스튜디오-knowledge-studio-요구사항-문서">지식 스튜디오(Knowledge Studio) 요구사항 문서</a></li>
+        <li><a class="d2" href="#1.-개요">1. 개요</a></li>
+        <li><a class="d3" href="#1.1-제품-정의">1.1 제품 정의</a></li>
+        <li><a class="d3" href="#1.2-목표">1.2 목표</a></li>
+        <li><a class="d3" href="#1.3-비목표-non-goals-현재-범위">1.3 비목표 (Non-Goals, 현재 범위)</a></li>
+        <li><a class="d2" href="#2.-기반-기술-및-포지셔닝">2. 기반 기술 및 포지셔닝</a></li>
+        <li><a class="d3" href="#2.1-기반-도구의-제약-설계-반영-대상">2.1 기반 도구의 제약 (설계 반영 대상)</a></li>
+        <li><a class="d2" href="#3.-개념-모델">3. 개념 모델</a></li>
+        <li><a class="d3" href="#3.1-계층-구조">3.1 계층 구조</a></li>
+        <li><a class="d3" href="#3.2-저장-프로세스-매핑">3.2 저장·프로세스 매핑</a></li>
+        <li><a class="d3" href="#3.3-지식-유형별-대응">3.3 지식 유형별 대응</a></li>
+        <li><a class="d2" href="#4.-핵심-원칙-확정">4. 핵심 원칙 (확정)</a></li>
+        <li><a class="d2" href="#5.-기능-요구사항">5. 기능 요구사항</a></li>
+        <li><a class="d3" href="#5.1-통합-모드-사용자-선택형-핵심-차별화">5.1 통합 모드 (사용자 선택형) ★핵심 차별화</a></li>
+        <li><a class="d3" href="#5.2-배포-형상-서버형-단일-사용자-api-명세-v0.7-스택-개정-반영">5.2 배포 형상 (서버형 단일 사용자 — API 명세 v0.7 스택 개정 반영)</a></li>
+        <li><a class="d3" href="#5.3-인제스트-파이프라인">5.3 인제스트 파이프라인</a></li>
+        <li><a class="d3" href="#5.4-검색-응답-계층">5.4 검색·응답 계층</a></li>
+        <li><a class="d3" href="#5.5-데이터-모델-초안">5.5 데이터 모델 초안</a></li>
+        <li><a class="d3" href="#5.6-버킷-관리-및-삭제-정책-q1-확정">5.6 버킷 관리 및 삭제 정책 (Q1 확정)</a></li>
+        <li><a class="d3" href="#5.7-지식-열람-탐색-소비-계층-누락-보완-2026-12-25">5.7 지식 열람·탐색 (소비 계층) ★누락 보완 — 2026-12-25</a></li>
+        <li><a class="d3" href="#5.8-분류-태그-버킷과-별축">5.8 분류·태그 (버킷과 별축)</a></li>
+        <li><a class="d3" href="#5.9-알림">5.9 알림</a></li>
+        <li><a class="d3" href="#5.10-모바일-앱-범위와-전제조건-q2-근거">5.10 모바일 앱 범위와 전제조건 (Q2 근거)</a></li>
+        <li><a class="d3" href="#5.11-전역-내비게이션-좌측-내비게이션-규격">5.11 전역 내비게이션 (좌측 내비게이션 규격)</a></li>
+        <li><a class="d3" href="#5.12-인증-세션-단일-사용자-누락-보완-2026-12-26">5.12 인증 · 세션 (단일 사용자) ★누락 보완 — 2026-12-26</a></li>
+        <li><a class="d2" href="#6.-보류-항목-및-리스크-멀티유서-싱크">6. 보류 항목 및 리스크 (멀티유서·싱크)</a></li>
+        <li><a class="d3" href="#6.1-보류-결정">6.1 보류 결정</a></li>
+        <li><a class="d3" href="#6.2-보류로-인한-리스크-멀티유서-착수-시-재평가">6.2 보류로 인한 리스크 (멀티유서 착수 시 재평가)</a></li>
+        <li><a class="d3" href="#6.3-현재-설계에-미치는-영향">6.3 현재 설계에 미치는 영향</a></li>
+        <li><a class="d2" href="#7.-실행-로드맵">7. 실행 로드맵</a></li>
+        <li><a class="d2" href="#8.-용어-정의">8. 용어 정의</a></li>
+        <li><a class="d2" href="#부록-a.-근거-조사-요약">부록 A. 근거 조사 요약</a></li>
+        <li><a class="d2" href="#부록-c.-화면-기능-누락건-구현-대비-점검-2026-12-25">부록 C. 화면/기능 누락건 (구현 대비 점검, 2026-12-25)</a></li>
+        <li><a class="d3" href="#c.1-화면-누락건">C.1 화면 누락건</a></li>
+        <li><a class="d3" href="#c.3-소비-계층-화면-누락건-2차-점검-사용자-지적-반영">C.3 소비 계층 화면 누락건 (2차 점검 — 사용자 지적 반영)</a></li>
+        <li><a class="d3" href="#c.2-기능-누락건-비화면-구현-전제조건">C.2 기능 누락건 (비화면 — 구현 전제조건)</a></li>
+        <li><a class="d3" href="#c.4-인증-설정-누락건-3차-점검-사용자-지적-반영-2026-12-26">C.4 인증·설정 누락건 (3차 점검 — 사용자 지적 반영, 2026-12-26)</a></li>
+        <li><a class="d3" href="#c.5-버킷-대시보드-누락건-4차-점검-사용자-지적-반영-2026-12-26">C.5 버킷 대시보드 누락건 (4차 점검 — 사용자 지적 반영, 2026-12-26)</a></li>
+        <li><a class="d3" href="#c.6-계정-관리-누락건-5차-점검-사용자-지적-반영-2026-12-26">C.6 계정 관리 누락건 (5차 점검 — 사용자 지적 반영, 2026-12-26)</a></li>
+        <li><a class="d2" href="#부록-d.-결정-항목-q1-q5-2026-12-25-사용자-확정-권장안-모두-반영">부록 D. 결정 항목 (Q1~Q5 — 2026-12-25 사용자 확정: 권장안 모두 반영)</a></li>
+        <li><a class="d2" href="#부록-b.-변경-이력">부록 B. 변경 이력</a></li>
+    </ul>
+  </nav>
+  <main>
+<h1 id="지식-스튜디오-knowledge-studio-요구사항-문서">지식 스튜디오(Knowledge Studio) 요구사항 문서</h1>
+<ul>
+<li>문서 버전: 1.2</li>
+<li>작성일: 2026-12-26</li>
+<li>상태: 설계 단계 (구현 착수 전)</li>
+<li>목적: 범용성을 확보한 지식/개발소스 관리 시스템 &quot;지식 스튜디오&quot;의 요구사항 정의</li>
+</ul>
+<hr>
+<h2 id="1.-개요">1. 개요</h2>
+<h3 id="1.1-제품-정의">1.1 제품 정의</h3>
+<p>지식 스튜디오는 코드·문서·노트 등 모든 지식을 자산화하여,
+그래프 + 벡터 하이브리드 검색으로 조회·연결·재사용하는 <strong>지식 관리 스튜디오</strong> 제품이다.
+웹과 앱(모바일/데스크톱)으로 제공하며, 사용자는 하나의 스튜디오 안에서
+워크스페이스 &gt; 버킷(프로젝트/업무/개인 등) 구조로 지식을 관리한다.</p>
+<h3 id="1.2-목표">1.2 목표</h3>
+<ol>
+<li><strong>모든 지식의 자산화</strong> — 코드, 문서, 노트, 결정사항(ADR), 암묵지를 하나의 체계로 흡수</li>
+<li><strong>범용성 확보</strong> — 다양한 입력 형식·지식 유형·사용 패턴을 지원하는 아키텍처</li>
+<li><strong>구조 + 의미 검색</strong> — 그래프(관계) 질의와 벡터(의미) 질의와 하이브리드 검색</li>
+<li><strong>에이전트 친화</strong> — AI 에이전트(Claude Code, Cursor 등)가 MCP/CLI로 지식을 쿼리</li>
+<li><strong>지식의 열람 가능성</strong> — 자산화된 지식을 그래프·위키·코드 그래프로 직접 본다 (§5.7)</li>
+</ol>
+<h3 id="1.3-비목표-non-goals-현재-범위">1.3 비목표 (Non-Goals, 현재 범위)</h3>
+<ul>
+<li>조직 단위 멀티유저 지식 허브 (보류 — §6 참조)</li>
+<li>원격 통합·로컬-서버 동기화 (보류 — §6 참조)</li>
+<li>무한 스케일 (전 지식을 단일 스토어에 적재하는 것은 설계 목표에서 제외)</li>
+<li>모바일 앱 (MVP 범위는 웹 — 앱은 별도 단계, Q2 확정 2026-12-25)</li>
+</ul>
+<hr>
+<h2 id="2.-기반-기술-및-포지셔닝">2. 기반 기술 및 포지셔닝</h2>
+<p>기존 오픈소스 도구 3개를 각 계층의 기반으로 사용한다. 세 도구는 경쟁 관계가 아니라
+서로 다른 층위를 담당한다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>도구</th><th>포지션</th><th>담당 계층</th><th>핵심 능력</th></tr></thead><tbody><tr><td><strong>Graphify</strong> (Graphify-Labs)</td><td>코드→그래프 추출기 + 스킬</td><td>인제스트/분석</td><td>tree-sitter AST 로컬 파싱(~40개 언어), 문서/PDF/이미지/영상 시맨틱 추출, 엣지 신뢰도 태그, Leiden 클러스터링, 위키 출력</td></tr><tr><td><strong>Gortex</strong> (zzet)</td><td>실시간 코드 그래프 데몬</td><td>코드 인텔리전스</td><td>파일 저장 시 실시간 갱신, 멀티레포·워크트리, 크로스레포 계약 매칭, 영향 범위 분석, 심볼 단위 메모리</td></tr><tr><td><strong>Relate</strong> (relatedb, Neo4j 제작)</td><td>임베디드 그래프 저장소/쿼리 엔진</td><td>저장·통합 쿼리</td><td>단일 바이너리 Cypher 25, 벡터 인덱스+하이브리드 검색, 마크다운 모드(Obsidian 호환), MCP/Bolt/HTTP 서빙</td></tr></tbody></table></div>
+<blockquote>
+<p>핵심 원리: <strong>Graphify/Gortex 는 지식을 만드는 기계, Relate 는 지식을 담는 그릇.</strong></p>
+</blockquote>
+<h3 id="2.1-기반-도구의-제약-설계-반영-대상">2.1 기반 도구의 제약 (설계 반영 대상)</h3>
+<p><strong>Relate</strong></p>
+<ul>
+<li>라이브 그래프 전체가 RAM 상주 (페이징/스풀링 없음) → 코퍼스 전량 적재 불가, 선별 적재 필수</li>
+<li>스토어당 그래프 1개, 크로스그래프 쿼리 없음 → 버킷=스토어 분할 + 앱 레벨 파사드로 해결</li>
+<li>단일 프로세스 엔진, 동시 쓰기 충돌, RBAC/인증 없음 → 로컬 퍼스트 단일 사용자로 설계 (§5.2)</li>
+</ul>
+<p><strong>Graphify</strong></p>
+<ul>
+<li>미지원 형식 존재 (Oracle PL/SQL, GDScript, 목록 외 확장자 등) → <code>.graphifyrc</code> 매핑 또는 수동 노트화</li>
+<li>문서/PDF/이미지 시맨틱 추출은 LLM 백엔드 필요 (로컬 Ollama 허용 가능)</li>
+<li>프레임워크 와이어링은 파일 단위 추론이라 완전하지 않음</li>
+<li>시크릿 파일(.env, .pem 등) 자동 스킵 (안전장치로 활용)</li>
+</ul>
+<p><strong>Gortex</strong></p>
+<ul>
+<li>코드 심볼 그래프 특화. 일반 지식의 저장소는 아님</li>
+<li>그래프 포맷이 Graphify/Relate와 달라 병합 시 변환 ETL 필요</li>
+</ul>
+<hr>
+<h2 id="3.-개념-모델">3. 개념 모델</h2>
+<h3 id="3.1-계층-구조">3.1 계층 구조</h3>
+<pre><code>워크스페이스 (최상위 단위 — 사용자별 또는 팀별, 현재는 사용자별)
+ ├── 버킷: 코드/프로젝트   (자동 인제스트, 구조 그래프 중심)
+ ├── 버킷: 지식/문서        (반자동 인제스트, 그래프+벡터 하이브리드)
+ ├── 버킷: 개인 노트        (마크다운 원본, 벡터 검색 중심)
+ └── 버킷: … 사용자가 추가/분리 가능
+</code></pre>
+<p><strong>요구사항 (R-CONF):</strong> 버킷은 하드코딩 3개가 아니라 **워크스페이스 안의 가변 컬렉션(메타데이터/레이블)**으로 구현한다.
+UI에서는 폴더처럼 보이나 내부에서는 속성이며, 버킷 재배치는 데이터 마이그레이션이 아닌 속성 업데이트여야 한다.</p>
+<h3 id="3.2-저장-프로세스-매핑">3.2 저장·프로세스 매핑</h3>
+<p><strong>버킷 = 스토어 = 프로세스 (1:1:1)</strong> — Relate의 &quot;스토어당 1그래프&quot; 제약을 제품 구조에 내장한다.</p>
+<pre><code>워크스페이스 = 독립된 지식 스튜디오 인스턴스
+   ├─ 버킷 &quot;코드&quot;   → 코드 그래프 스토어 (Gortex 실시간 또는 Graphify 스냅샷)
+   ├─ 버킷 &quot;지식&quot;    → 지식 그래프 스토어 (문서 시맨틱 추출 + 링크 관계)
+   ├─ 버킷 &quot;개인&quot;    → 개인 노트 스토어 (마크다운 원본)
+   └─ 통합 검색 계층 (워크스페이스 수준 파사드)
+        · 각 버킷 스토어를 순차/병렬 쿼리
+        · 결과를 가중치(신뢰도, 최신성, 버킷 우선순위)로 재정렬
+        · 에이전트/LLM에 컨텍스트로 전달
+</code></pre>
+<p><strong>요구사항 (R-STORE):</strong> 프로젝트(버킷)당 Relate 스토어는 정확히 1개다. (사용자 확정 규칙)</p>
+<h3 id="3.3-지식-유형별-대응">3.3 지식 유형별 대응</h3>
+<div class="tbl-wrap"><table><thead><tr><th>지식 유형</th><th>인제스트 방식</th><th>저장 전략</th><th>비고</th></tr></thead><tbody><tr><td>코드 (~40개 언어)</td><td>자동 (AST)</td><td>구조 그래프</td><td>미지원 언어는 매핑 또는 수동 노트화</td></tr><tr><td>마크다운/노트</td><td>네이티브</td><td>마크다운 원본 + Relate 인덱스</td><td>가장 강한 시나리오</td></tr><tr><td>PDF/논문/Office</td><td>시맨틱 패스 (LLM)</td><td>그래프 + 벡터</td><td>추출 품질 = 모델 품질, 검수 필요</td></tr><tr><td>영상/음성</td><td>로컬 전사 후 그래프화</td><td>그래프 + 벡터</td><td>전사 정확도 의존</td></tr><tr><td>이미지/다이어그램</td><td>비전 모델 (선택)</td><td>그래프</td><td>재현성 낮음, 선택 사항</td></tr><tr><td>조직 프로세스/암묵지</td><td>사람이 노트로 기록 (수동 파이프라인)</td><td>그래프 + 벡터</td><td>자동화 불가 — 문서화 규율로 해결</td></tr><tr><td>대규모 코퍼스 (100만+ 노드)</td><td>도메인 분할 + 핵심만 그래프화</td><td>선별 적재</td><td>전량 적재 불가</td></tr></tbody></table></div>
+<hr>
+<h2 id="4.-핵심-원칙-확정">4. 핵심 원칙 (확정)</h2>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>원칙</th><th>내용</th></tr></thead><tbody><tr><td>P1</td><td>마크다운이 원본, 그래프는 파생물</td><td>원본은 마크다운 노트 + 원본 파일. 그래프는 언제든 재구축 가능한 인덱스(캐시). 도구 종속 회피</td></tr><tr><td>P2</td><td>버킷 = 스토어 = 프로세스 1:1:1</td><td>Relate 제약을 아키텍처에 내장. 버킷 간 데이터 격리 자동 보장</td></tr><tr><td>P3</td><td>프로젝트당 스토어 1개</td><td>사용자 확정 규칙. 스키마 수준 고정 금지(§3.1)</td></tr><tr><td>P4</td><td>통합 모드는 사용자 선택, 기본값 논리적</td><td>물리적 통합은 파괴적 작업이므로 명시적 선택 시에만 (§5.1)</td></tr><tr><td>P5</td><td>전역 gid로 링크 생존성 보장</td><td>모든 노드/엣지에 애플리케이션 수준 불변 ID. 양쪽 통합 모드의 공통 전제</td></tr><tr><td>P6</td><td>로컬 퍼스트 단일 사용자</td><td>스토어는 사용자 기기에 위치. 멀티유서·싱크는 별도 단계</td></tr><tr><td>P7</td><td>신뢰도 태그를 스키마에 내장</td><td>EXTRACTED/INFERRED/AMBIGUOUS + confidence 점수를 노드/엣지 속성으로 이식</td></tr></tbody></table></div>
+<hr>
+<h2 id="5.-기능-요구사항">5. 기능 요구사항</h2>
+<h3 id="5.1-통합-모드-사용자-선택형-핵심-차별화">5.1 통합 모드 (사용자 선택형) ★핵심 차별화</h3>
+<p>논리적/물리적 통합의 차이는 저장 구조가 아니라 <strong>검색 계층의 쿼리 전략과 적재 정책</strong>이다.
+스토어 물리 구조는 두 모드에서 동일하고, 사용자에게 통합 모드 선택을 제공한다.</p>
+<pre><code>        사용자 선택: 통합 모드
+              │
+    ┌─────────┴─────────┐
+    ▼                   ▼
+[논리적 통합]        [물리적 통합]   ← 기본값: 논리적
+스토어 분리 유지     대상 버킷을 단일 스토어로 병합
+검색 시 N개 스토어    검색 시 1개 스토어
+fan-out → 병합       직접 쿼리
+    │                   │
+    └─────────┬─────────┘
+              ▼
+       동일한 검색 결과 파사드 (UX 동일)
+</code></pre>
+<div class="tbl-wrap"><table><thead><tr><th>항목</th><th>논리적 통합 (기본값)</th><th>물리적 통합 (사용자 선택)</th></tr></thead><tbody><tr><td>스토어 구조</td><td>버킷별 1 스토어 유지</td><td>선택된 버킷들을 대상 스토어로 병합</td></tr><tr><td>검색</td><td>파사드 fan-out + 결과 병합</td><td>단일 스토어 직접 쿼리</td></tr><tr><td>검색 지연</td><td>스토어 수 × 쿼리 시간 (병렬화)</td><td>단일 쿼리 (가장 빠름)</td></tr><tr><td>크로스 버킷 링크</td><td>전역 gid 참조로 해석</td><td>스토어 내 내부 관계로 자연화</td></tr><tr><td>데이터 중복</td><td>없음 (참조만)</td><td>대상 스토장에 복사본 생성</td></tr><tr><td>원본 보존</td><td>자동 (원본 버킷 불변)</td><td>병합 시점 스냅샷 필요</td></tr><tr><td>모드 전환 비용</td><td>낮음 (설정 변경)</td><td>중간 (마이그레이션; 역전환은 백업 복원)</td></tr><tr><td>적합 패턴</td><td>버킷 경계 명확, 재배치 잦음</td><td>특정 묶음을 &quot;하나의 큰 그래프&quot;로 분석</td></tr></tbody></table></div>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-INT-1</strong> 통합 모드 토글은 워크스페이스 단위 + 버킷 단위 예외(특정 버킷은 항상 별도 유지)를 1차 범위로 지원한다.</li>
+<li><strong>R-INT-2</strong> 기본값은 논리적 통합이다. 물리적 통합은 사용자가 명시적으로 선택할 때만 발동한다.</li>
+<li><strong>R-INT-3</strong> 물리적 통합 시 원본 버킷 스토어는 삭제하지 않고 읽기 전용 아카이브로 보존한다 (복구 경로 + 실수 방지).</li>
+<li><strong>R-INT-4</strong> 모드 전환 중 검색 일관성: 전환 완료 전까지 파사드는 두 모드 결과를 병합하지 않고 &quot;전환 중&quot; 상태를 표시한다.</li>
+</ul>
+<p><strong>전제 요구사항 (신규 설계):</strong></p>
+<ul>
+<li><strong>R-ID-1 (전역 안정 ID)</strong> 모든 노드/엣지에 애플리케이션 수준 불변 <code>gid</code> 속성을 부여한다
+(형식 예: <code>ws1:bucket2:node42</code>). Relate 내부 요소 ID는 스토어 간 이식·병합 시 변하므로
+gid가 링크 생존성의 근거다. 논리적 통합의 크로스 버킷 링크 해석과 물리적 통합의
+관계 재바인딩이 이 하나를 공유한다.</li>
+<li><strong>R-MIG-1 (마이그레이션기)</strong> 논리→물리: 대상 버킷의 노드/엣지를 대상 스토어로 복사
+(gid 보존, 관계 재바인딩, 병합 시점 스냅샷 생성). 물리→논리: 스냅샷에서 원본 버킷 스토어 복원.</li>
+</ul>
+<h3 id="5.2-배포-형상-서버형-단일-사용자-api-명세-v0.7-스택-개정-반영">5.2 배포 형상 (서버형 단일 사용자 — API 명세 v0.7 스택 개정 반영)</h3>
+<pre><code>지식 스튜디오 = 서버형 단일 사용자 제품
+  · 프런트엔드: Next.js (브라우저 / 모바일 앱에서 접속)
+  · API 서버: 경량 멀티 언어 — Go(API)·Python(인제스트)·Rust(고성능 쿼리), 단일 사용자 세션 인증
+  · 데이터: PostgreSQL (메타데이터) + Relate 스토어 ×N (그래프)
+  · 모바일 앱: 같은 네트워크의 로컬 서버 접근 (LAN 한정)
+</code></pre>
+<p><strong>2026-12-26 개정</strong> — 이전 판은 &quot;로컬 퍼스트 단일 사용자 · 서버 없음&quot;이었다.
+서버형 스택 확정(API 명세 §1.2)으로 서버형 단일 사용자로 전환한다.
+<strong>2026-12-27 스택 개정</strong> — 백엔드를 스프링 부트에서 경량 멀티 언어(Go·Python·Rust)로
+전환했다(API 명세 v0.7 §1.2). 전환의 핵심은 배포 위치가 아니라 전제 유지다 — 여전히
+단일 사용자이고, 스토어는 사용자 기기(로컬 서버)에 위치하며, 데이터는 전부 로컬에
+남는다(P6 원칙 유지). 멀티유서·원격 싱크는 그대로 보류 범위(§6)다.</p>
+<p>이유: 세 도구의 철학(100% 로컬, 단일 프로세스)과 일치하며, 제약 회피가 아니라
+제약과의 정렬이다. 서버형을 택해도 모든 것이 사용자 기기에 유지되므로
+개인정보·기밀 코드 처리 신뢰는 달라지지 않는다.</p>
+<h3 id="5.3-인제스트-파이프라인">5.3 인제스트 파이프라인</h3>
+<div class="tbl-wrap"><table><thead><tr><th>버킷</th><th>인제스트 방식</th><th>사용자 인터페이스</th><th>백엔드</th></tr></thead><tbody><tr><td>코드/프로젝트</td><td>저장소 연결 → 자동 인제스트 + 변경 감시</td><td>&quot;저장소 추가&quot; 버튼 + 인제스트 진행 상태</td><td>Gortex(실시간) 또는 Graphify(스냅샷)</td></tr><tr><td>지식/문서</td><td>파일 드래그&amp;드롭, URL 붙여넣기 → 시맨틱 추출</td><td>업로드 위젯 + 추출 결과 미리보기</td><td>Graphify 시맨틱 패스 또는 자체 LLM 파이프라인</td></tr><tr><td>개인 노트</td><td>마크다운 편집기 내장 또는 외부 노트 앱 동기화</td><td>편집기 + 태그/링크</td><td>마크다운 원본 + Relate 인덱싱</td></tr></tbody></table></div>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-ING-1</strong> 온보딩 필터로 품질 게이트: 코드 전체는 구조 그래프화(자동·무료),
+문서는 선별적 시맨틱 추출(LLM 비용 관문), 빌드 출력·반복 문서는 배제.</li>
+<li><strong>R-ING-2</strong> 시맨틱 추출의 LLM 백엔드는 로컬(Ollama) 허용을 기본-option으로 제공한다 (데이터 레지던시).</li>
+</ul>
+<h3 id="5.4-검색-응답-계층">5.4 검색·응답 계층</h3>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-SEA-1</strong> 통합 검색 파사드: 워크스페이스 수준에서 구조(그래프) + 의미(벡터) 하이브리드 검색.</li>
+<li><strong>R-SEA-2</strong> 검색 결과 재정렬: 신뢰도·최신성·버킷 우선순위 가중치 적용.</li>
+<li><strong>R-SEA-3</strong> 에이전트 인터페이스는 MCP로 통일 (relate serve --mcp). 에이전트 지침에
+&quot;구조 질문 → 그래프 쿼리, 의미 질문 → 하이브리드, 코드 실시간 질문 → Gortex&quot; 규칙 명시.</li>
+<li><strong>R-SEA-4</strong> 신뢰도 낮은(AMBIGUOUS) 노드는 기본 쿼리에서 제외하고 검수 큐로 분리.
+에이전트 지침에 &quot;신뢰도 낮은 노드는 근거를 먼저 제시&quot; 명시.</li>
+<li><strong>R-SEA-5</strong> 검색 범위는 전역 우선이며, 버킷 내 검색은 통합 검색 화면의 버킷 필터로 제공한다 (Q4 확정). 독립 고급 검색 화면은 MVP 범위 밖 (부록 C N13).</li>
+</ul>
+<h3 id="5.5-데이터-모델-초안">5.5 데이터 모델 초안</h3>
+<p>노드 타입(10개 내외로 제한):</p>
+<pre><code>Concept, Decision, Symbol, Document, Person, System, Note, Task, Topic, Resource
+</code></pre>
+<p>관계 타입 초안:</p>
+<pre><code>USES, DECIDES, DOCUMENTS, ABOUT, OWNED_BY, IMPLEMENTS, CALLS, IMPORTS,
+REFERENCES, SIMILAR_TO
+</code></pre>
+<p>모든 노드/엣지에 <code>gid</code>(불변), <code>confidence</code>(신뢰도), <code>source</code>(출처), <code>created_at</code> 속성 필수.</p>
+<h3 id="5.6-버킷-관리-및-삭제-정책-q1-확정">5.6 버킷 관리 및 삭제 정책 (Q1 확정)</h3>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-BKT-1</strong> 버킷 추가·이름변경·순서 변경은 메타데이터 속성 변경이며, 스토어 재구축을 수반하지 않는다.</li>
+<li><strong>R-BKT-2</strong> 버킷 삭제 시 스토어를 즉시 삭제하지 않고 읽기 전용 아카이브로 이동한다. 완전 삭제는 별도 확인 절차 후 가능하며, 마크다운 원본(P1)은 항상 보존한다.</li>
+<li><strong>R-BKT-3</strong> 새 버킷 생성 시 새 스토어 = 새 프로세스(1:1:1)가 초기화된다.</li>
+<li><strong>R-BKT-4</strong> 아카이브는 백업/복원 화면에서 조회·복원 원트로 사용한다 (물리 통합 아카이브 원칙 R-INT-3과 동일한 정책).</li>
+</ul>
+<p>화면: 버킷 관리(N3, <a href="MOCKUPS/SCREEN-12-BUCKET-MANAGE.html"><code>MOCKUPS/SCREEN-12-BUCKET-MANAGE.html</code></a>), 백업/복원(N9, <a href="MOCKUPS/SCREEN-14-BACKUP-RESTORE.html"><code>MOCKUPS/SCREEN-14-BACKUP-RESTORE.html</code></a>)</p>
+<h3 id="5.7-지식-열람-탐색-소비-계층-누락-보완-2026-12-25">5.7 지식 열람·탐색 (소비 계층) ★누락 보완 — 2026-12-25</h3>
+<p>그래프·데이터는 이 제품의 최종 산출물이므로, 생성(인제스트) 측뿐 아니라
+열람(소비) 측 화면이 요구사항에 명시적으로 정의되어야 한다. 기존 화면(재부여 전 번호
+01<del>19 — 현행 번호로는 개요 01</del>알림 16 내비 화면 + 진입 경로 중 일부)은 생성·관리·
+검색에 집중하고 열람 측이 비어 있었다(부록 C.3 참조).</p>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-VIS-1</strong> 그래프 탐색기: 워크스페이스 그래프를 대화형(포스-다이렉티드)으로 표시한다.
+커뮤니티(서브시스템) 단위 색상, 노드 클릭 선택, 2홉 경로 하이라이트, 버킷·신뢰도 필터를 제공한다.
+표시 대상은 기본 쿼리 정책(R-SEA-4)을 따라 AMBIGUOUS를 제외한다. 내보내기는 정적 <code>graph.html</code> 형식을 따른다.</li>
+<li><strong>R-VIS-2</strong> 데이터 브라우저: 노드·엣지 원자 데이터를 테이블로 열람하고 gid·라벨·유형·버킷·신뢰도·출처를 표시한다.
+선택한 스토어에 대해 읽기 전용 Cypher 콘솔을 제공하며, 쓰기는 Relate 안전 모드(Relate safe mode) 제약을 따른다.</li>
+<li><strong>R-VIS-3</strong> 위키 뷰 (LLM Wiki): 그래프에서 마크다운 위키를 생성한다. 커뮤니티 단위 페이지 + 개념 페이지 구조이며,
+위키는 파생물(P1)로 직접 편집하지 않고 원본 노트에서 수정한다. 위키 내부 링크는 gid 참조로 해석한다(R-ID-1).
+그래프 갱신 시 자동 재생성된다.</li>
+<li><strong>R-VIS-4</strong> 코드 그래프 뷰: 코드 버킷에 한해 심볼 단위 호출자/피호출/영향 범위(blast radius)/경로를 표시한다.
+각 홉의 해소 방식(결정적 해소 tree-sitter·LSP / 추론 계약 매칭)과 신뢰도를 구분 표시한다.
+크로스레포 계약은 계약 ID로 연결한다. 코드 버킷은 실시간 인덱스 갱신을 보장한다.</li>
+<li><strong>R-VIS-5</strong> 그래프 리포트: 핵심 개념·서브시스템·놀라운 연결·추천 질문 대시보드를 제공한다 (부록 C N18, 선택).</li>
+</ul>
+<p>화면: 그래프 탐색기(N14, <a href="MOCKUPS/SCREEN-08-GRAPH-EXPLORER.html"><code>MOCKUPS/SCREEN-08-GRAPH-EXPLORER.html</code></a>), 데이터 브라우저(N15, <a href="MOCKUPS/SCREEN-24-DATA-BROWSER.html"><code>MOCKUPS/SCREEN-24-DATA-BROWSER.html</code></a>),
+위키 뷰(N16, <a href="MOCKUPS/SCREEN-09-WIKI-VIEW.html"><code>MOCKUPS/SCREEN-09-WIKI-VIEW.html</code></a>), 코드 그래프 뷰(N17, <a href="MOCKUPS/SCREEN-28-CODE-GRAPH.html"><code>MOCKUPS/SCREEN-28-CODE-GRAPH.html</code></a>),
+그래프 리포트(N18, <a href="MOCKUPS/SCREEN-10-GRAPH-REPORT.html"><code>MOCKUPS/SCREEN-10-GRAPH-REPORT.html</code></a>)</p>
+<h3 id="5.8-분류-태그-버킷과-별축">5.8 분류·태그 (버킷과 별축)</h3>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-TAG-1</strong> 태그는 버킷과 별개인 분류 축이다. 버킷은 격리 단위(스토어 분할에 영향), 태그는 조회·그룹 단위로만 쓰이며
+격리에 영향을 주지 않는다. 한 노드에 복수 태그를 부여할 수 있다.</li>
+<li><strong>R-TAG-2</strong> 태그는 수동 부여와 자동 부여(인제스트·검수 파이프라인 규칙)를 모두 갖는다. 자동 태그는 규칙 변경 시 재계산된다.</li>
+<li><strong>R-TAG-3</strong> 태그 정의는 버킷 삭제(아카이브)와 무관하게 보존된다 (R-BKT-2와 동일 정책).</li>
+<li><strong>R-TAG-4</strong> 태그는 통합 검색 필터(R-SEA-5), 그래프 필터(R-VIS-1), 위키 페이지 그룹(R-VIS-3)에서 공통 축으로 사용된다.</li>
+<li><strong>R-TAG-5</strong> 태그 일괄 부여·해제는 대상 수를 먼저 표시하고 확인 후 실행하며, 되돌릴 수 있다.</li>
+</ul>
+<p>화면: 태그 관리(N12, <a href="MOCKUPS/SCREEN-11-TAG-MANAGE.html"><code>MOCKUPS/SCREEN-11-TAG-MANAGE.html</code></a>)</p>
+<h3 id="5.9-알림">5.9 알림</h3>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-NTF-1</strong> 알림은 로컬 이벤트 기반이며 인제스트 완료, 검수 큐 임계 초과, 마이그레이션 결과, 백업 결과,
+스토어 프로세스 이상을 다룬다. 원격 발송(이메일·푸시)은 보류 범위(§6)다.</li>
+<li><strong>R-NTF-2</strong> &quot;필요 조치&quot; 등급은 사용자 개시가 없으면 기능이 저하되는 항목에만 배정한다.
+완료형 알림(인제스트·백업·위키 갱신)은 정보성으로만 표시하고 배지를 붙이지 않는다.</li>
+<li><strong>R-NTF-3</strong> 알림은 파생물이다. 누락되어도 원본 데이터와 그래프는 정상이며 재구축 시 복원된다 (P1).</li>
+<li><strong>R-NTF-4</strong> 알림 클릭 시 해당 화면으로 이동하며, 이력 보관 기간은 설정에서 조정한다 (기본 30일).</li>
+</ul>
+<p>화면: 알림(N11, <a href="MOCKUPS/SCREEN-16-NOTIFICATIONS.html"><code>MOCKUPS/SCREEN-16-NOTIFICATIONS.html</code></a>)</p>
+<h3 id="5.10-모바일-앱-범위와-전제조건-q2-근거">5.10 모바일 앱 범위와 전제조건 (Q2 근거)</h3>
+<p>앱은 별도 단계로 확정했으므로(Q2), <strong>왜 뒤인지</strong>와 <strong>착수 조건</strong>을 문서에 남긴다.</p>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-APP-1</strong> 앱은 소비 중심이다. 통합 검색, 노드 상세, 역링크, 위키 열람, 그래프 읽기 전용, 알림 확인을 제공한다.</li>
+<li><strong>R-APP-2</strong> 웹 전용: 검수 큐 판정(원문 대조), 인제스트 실행, 마이그레이션, 스토어 제어, 설정, 수동 링크 생성.
+판정 기준은 &quot;원문 대조·다중 필드 입력이 필요한 작업은 웹&quot;이다.</li>
+<li><strong>R-APP-3</strong> 앱은 웹 검색 파사드(F2) 위에 얹는 클라이언트이며 별도 데이터 계층을 만들지 않는다.
+따라서 앱 착수 시점은 파사드(로드맵 ③) 완료 이후다 — 이것이 Q2의 근거다.</li>
+<li><strong>R-APP-4</strong> 스토어는 단일 프로세스 제약(§2.1)으로 모바일이 직접 접근할 수 없으므로 로컬 서비스(MCP/HTTP)를 경유하고,
+웹과 동일한 경로를 사용한다. 원격 동기화는 보류(§6)이므로 앱 접근은 동일 기기 또는 LAN 한정으로 설계한다.</li>
+</ul>
+<p>화면: 모바일 앱(N10, <a href="MOCKUPS/SCREEN-29-MOBILE-APP.html"><code>MOCKUPS/SCREEN-29-MOBILE-APP.html</code></a>)</p>
+<h3 id="5.11-전역-내비게이션-좌측-내비게이션-규격">5.11 전역 내비게이션 (좌측 내비게이션 규격)</h3>
+<p>목업 검토 중 화면마다 좌측 영역이 제각각이었던 것을 단일 기준으로 정리한다.
+상세 모델은 <code>MOCKUPS/NAV-MODEL.md</code>.</p>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-NAV-1</strong> 웹 화면은 좌측 220px 전역 내비를 항상 표시한다. 내비는 버킷 목록(격리 단위 전환)과
+작업·관리 항목으로 구성하며, 화면을 이동해도 유지된다. 버킷은 격리 단위(P2)이고 이동으로
+격리 대상이 바뀌지 않으므로 내비도 함께 유지되는 것이 일관적이다.</li>
+<li><strong>R-NAV-2</strong> 내비 항목은 화면 번호가 아니라 기능 단위로 두고, 첫 사용자 흐름 순서로
+그룹을 짓는다 (2026-12-26 개정):
+버킷(개요·코드/프로젝트·지식/문서·개인 노트), 넣기(인제스트·검수 큐),
+찾기(통합 검색·그래프·위키·리포트·태그), 관리(버킷 관리·스토어·백업/복원·설정), 알림.
+인제스트와 검수 큐를 &quot;넣기&quot; 그룹으로 묶어 상단에 둔다 — 첫 사용자가 할 일은 지식을
+투입하는 것이지 설정을 만지는 것이 아니다. 기존 판은 인제스트를 &quot;관리&quot;에 두어
+첫 일감이 내비 최하단에 묻혔고, 검수 큐가 인제스트보다 위에 있어 후속 작업이
+선행 작업보다 앞서는 순서 역전이 있었다. 알림은 그룹 구분 없이 내비 최하단에 둔다.</li>
+<li><strong>R-NAV-3</strong> 내비 다음 단(2단)은 그 화면의 컨텍스트(필터·트리·목록)가 담당한다.
+예: 그래프 탐색기의 필터 패널, 데이터 브라우저의 트리, 위키의 페이지 트리.</li>
+<li><strong>R-NAV-3-1</strong> 내비 항목이 아닌 화면은 상위 화면의 버튼·클릭으로 도달한다 (2026-12-26 추가).
+내비 항목은 16개로 제한하고, 화면 30종 전부에 내비 항목을 만들지 않는다.
+내비 항목 16개가 직접 가리키는 화면이 16종이고, 진입 경로로 도달하는 화면 8종을
+더해 내비가 있는 24종을 이룬다. (2026-12-26 재부여로 버킷 대시보드가 전용 화면이 되어
+직접 가리키는 화면이 14→16종이 됐다) 상세는 <code>MOCKUPS/NAV-MODEL.md</code>.
+진입 버튼: 설정(15) → 통합 모드 설정(18)·마이그레이션(19), 인제스트 상태(05) →
+저장소 연결(20)·문서 업로드(21), 노드 상세(17) → 수동 링크 생성(23),
+그래프(08) → 데이터 브라우저(24)·코드 그래프(28).
+클릭: 통합 검색(07)·검수 큐(06) 결과 → 노드 상세(17), 검수 큐 행 → 노드 맥락(22),
+노드 상세 링크 → 역링크(27).
+이벤트: 전환 배너(25)는 모드 전환 시, 온보딩(26)은 첫 실행 시 자동 표시된다.</li>
+<li><strong>R-NAV-4</strong> 내비를 생략하는 화면은 열거된 예외만이다.
+전환 배너(25, 상태 오버레이), 온보딩(26, 첫 실행 1회), 역링크 뷰(27, 개체 상세 전폭),
+코드 그래프 뷰(28, 개체 상세 전폭), 모바일 앱(29, §5.10 하단 탭으로 대체),
+로그인(30, §5.12 인증 전 자동 표시) — 6종이다.
+그 외 화면에 내비 누락을 두려면 이 절을 먼저 갱신한다.
+소비 계층 화면인 그래프 탐색기(08)·데이터 브라우저(24)·위키 뷰(09)는 예외가 아니다.
+세 화면에 내비가 없으면 그 화면에서 다른 곳으로 갈 수 없다 (2026-12-26 정정).</li>
+<li><strong>R-NAV-5</strong> 선택 항목은 배경 <code>#eff6ff</code> + 좌측 3px 파란 막대 + 텍스트 <code>#1d4ed8</code>로 표시한다.
+검수 큐·알림은 미처리 건수를 배지로 함께 표시한다 (R-NTF-2의 &quot;필요 조치&quot;와 연결).</li>
+</ul>
+<p>화면: 내비 모델 <code>MOCKUPS/NAV-MODEL.md</code> — 내비 적용 24종, 예외 6종</p>
+<h3 id="5.12-인증-세션-단일-사용자-누락-보완-2026-12-26">5.12 인증 · 세션 (단일 사용자) ★누락 보완 — 2026-12-26</h3>
+<p>§5.2 서버형 개정으로 API 서버가 생기자 인증이 필요해졌다. API 명세 §5·DB 스키마 §4(app_user·app_session DDL)에
+구현 규격이 이미 있으나 요구사항에 절이 없어 문서 간 근거가 비어 있었다 (부록 C.4 참조).</p>
+<p><strong>요구사항:</strong></p>
+<ul>
+<li><strong>R-AUTH-1</strong> 인증은 서버 세션 쿠키(<code>HttpOnly</code>·<code>Secure</code>·<code>SameSite=Strict</code>) 기반이다.
+비밀번호는 사용자당 1개이며, 로그인 실패는 RFC 9457 문제 응답으로 반환한다.</li>
+<li><strong>R-AUTH-2</strong> 세션은 미활동 30분 후 만료하며, 만료 시간과 알림 이력 보관 기간은
+설정 화면에서 조정한다 (<code>sessionTimeoutMinutes</code>, <code>notificationsRetentionDays</code>).</li>
+<li><strong>R-AUTH-3</strong> 세션 토큰 원문은 저장하지 않는다 — 토큰 해시만 <code>app_session</code>에 보관한다
+(유출 시 재발급이면 끝, 로그·덤프에 원문 잔존 방지).</li>
+<li><strong>R-AUTH-4</strong> 앱·원격 접근 제약을 서버 측에서도 강제한다 — 로컬 네트워크 대역 외 차단은
+리버스 프록시 전제이며, 앱은 동일 기기 또는 LAN 한정으로 설계한다 (R-APP-4와 연결).</li>
+<li><strong>R-AUTH-5</strong> 계정은 온보딩 마법사 1단계에서 생성한다 (2026-12-26 추가). 첫 실행 시
+로그인 화면에서 비밀번호를 설정하고(미설정 상태의 로그인 화면은 계정 생성 폼으로
+전환된다), 온보딩 1단계 &quot;계정&quot;에서 비밀번호 확인과 표시 이름만 남는다. 비밀번호 해시는
+<code>app_user</code> 테이블(행 1개)에 저장하며 토큰과 동일하게 해시만 보관한다 (R-AUTH-3과 같은 원칙).</li>
+<li><strong>R-AUTH-6</strong> 비밀번호 변경은 설정 화면 세션 섹션에서 한다 (2026-12-26 추가). 현재
+비밀번호 확인 후 새 비밀번호로 교체하며, 변경 시 다른 활성 세션은 모두 만료시킨다
+(<code>POST /api/v1/auth/password</code>). 단일 사용자라도 유출 대응 경로를 화면에 둔다.</li>
+<li><strong>R-AUTH-7</strong> 로그아웃은 설정 화면 세션 섹션의 버튼으로 제공한다 (2026-12-26 추가).
+세션 쿠키를 삭제하고 로그인 화면으로 돌아간다 (<code>POST /api/v1/auth/logout</code>). 내비 항목
+16개(§5.11 R-NAV-2)에는 포함하지 않는다 — 계정 동작은 설정에 모은다.</li>
+</ul>
+<p>화면: 로그인(N19, <a href="MOCKUPS/SCREEN-30-LOGIN.html"><code>MOCKUPS/SCREEN-30-LOGIN.html</code></a>) — 내비 예외(§5.11 R-NAV-4), 인증 전 자동 표시.
+계정 생성은 온보딩(N1, <a href="MOCKUPS/SCREEN-26-ONBOARDING.html"><code>MOCKUPS/SCREEN-26-ONBOARDING.html</code></a>) 1단계, 비밀번호 변경·로그아웃은 설정(N4, 화면 15) 세션 섹션.</p>
+<hr>
+<h2 id="6.-보류-항목-및-리스크-멀티유서-싱크">6. 보류 항목 및 리스크 (멀티유서·싱크)</h2>
+<h3 id="6.1-보류-결정">6.1 보류 결정</h3>
+<ul>
+<li><strong>멀티유저</strong>: 원격 통합 + 로컬-싱크가 필요한 큰 작업이므로 현재 범위에서 제외 (사용자 확정)</li>
+<li><strong>원격 통합·싱크 메커니즘</strong>: 보류. 단, 마크다운 원본 원칙은 미래 호환성 보장으로 유지</li>
+</ul>
+<h3 id="6.2-보류로-인한-리스크-멀티유서-착수-시-재평가">6.2 보류로 인한 리스크 (멀티유서 착수 시 재평가)</h3>
+<ol>
+<li><strong>스토어 프로세스 모델의 한계</strong>: 사용자당 버킷당 프로세스이므로
+멀티유서 전환 시 프로세스 수 = 사용자 수 × 버킷 수가 되어 현실적이지 않음.
+전환 시점에 스토어 재설계(다중 사용자 모델 또는 별도 DB) 필수.</li>
+<li><strong>싱크의 단방향성 문제</strong>: 로컬 우선이면 로컬→서버 복제는 쉽지만 서버→로컬 반영은
+충돌 해결 로직 필요. 마크다운 원본 원칙 유지 + 그래프는 재구축 가능하므로 동기화
+대상에서 제외하는 전략이 유효.</li>
+<li><strong>물리적 통합의 사용자별 특성</strong>: 나중에 팀 공유가 필요하면 물리적 통합본을
+서버로 올리는 별도 파이프라인 필요.</li>
+</ol>
+<h3 id="6.3-현재-설계에-미치는-영향">6.3 현재 설계에 미치는 영향</h3>
+<p>없음. 리스크는 멀티유서 착수 시점에 재평가한다.</p>
+<hr>
+<h2 id="7.-실행-로드맵">7. 실행 로드맵</h2>
+<div class="tbl-wrap"><table><thead><tr><th>단계</th><th>내용</th><th>산출물</th></tr></thead><tbody><tr><td>1. 데이터 모델 확정</td><td>버킷 스키마 + 전역 gid 체계 + 링크 스토어 설계 + 검색 파사드 인터페이스 (선행 필수)</td><td>스키마 정의서</td></tr><tr><td>2. 핵심 루프 프로토타입</td><td>마크다운 노트 1버킷 → Relate 인덱싱 → 검색 → 웹에서 보기</td><td>동작 프로토타입</td></tr><tr><td>3. 통합 모드 파사드</td><td>논리 모드 fan-out 검색 구현 후 물리 모드 마이그레이션기 추가</td><td>검색 파사드</td></tr><tr><td>4. 코드 버킷 추가</td><td>Graphify 또는 Gortex 중 하나로 시작 (사용자에게 코드 분석 필요 여부로 결정)</td><td>코드 인제스트</td></tr><tr><td>5. LLM 시맨틱 추출 추가</td><td>비용이 가장 크므로 사용자 피드백으로 품질 검증 후 확대</td><td>문서 인제스트</td></tr><tr><td>6. 동기화/협업</td><td>보류 — 멀티유서 착수 시 스토어 모델 재설계 필요 (§6.2-1)</td><td>—</td></tr></tbody></table></div>
+<p>과설계 금지 원칙: Phase 0(평가) 전에 파이프라인 코드를 쓰지 않는다.
+실제 질의 20~30개를 수집해 도구별 답 품질로 판단한다.</p>
+<p>보강 화면 배치(부록 C 참조): 온보딩·설정·문서 업로드·버킷 관리(N1<del>N4)는 핵심 루프(②)
+착수 시 함께 구현하고, 검수 컨텍스트·역링크·수동 링크·스토어 관리·백업(N5</del>N9)은
+통합 파사드(③)<del>인제스트 확장(④⑤) 시점에 배치한다. 비화면 기능(F1</del>F10) 중
+F1(ETL+gid)과 F2(검색 파사드)가 가장 먼저 착수해야 할 병목이다.</p>
+<p>소비 계층 화면 배치(§5.7, 부록 C.3): 그래프 탐색기(N14)와 데이터 브라우저(N15)는 핵심
+루프(②)에서 함께 본다 — 그래프가 실제로 만들어지는지 확인하는 최소 수단이므로 ②의
+검증 기준으로 필수다. 위키 뷰(N16)는 위키 생성기(F9)와 함께 ⑤ 이후, 코드 그래프 뷰(N17)는
+코드 버킷(④) 시점에 배치한다. 비화면 F8(뷰어 렌더러)는 N14와 동일 시점(②).</p>
+<hr>
+<h2 id="8.-용어-정의">8. 용어 정의</h2>
+<div class="tbl-wrap"><table><thead><tr><th>용어</th><th>정의</th></tr></thead><tbody><tr><td>워크스페이스</td><td>지식 스튜디오의 최상위 단위. 현재는 사용자별 1개</td></tr><tr><td>버킷</td><td>워크스페이스 내 지식 컬렉션. 메타데이터(레이블)로 구현, UI에선 폴더처럼. 코드/지식/개인 등 가변</td></tr><tr><td>스토어</td><td>Relate 인스턴스 1개 = 버킷 1개 = 프로세스 1개</td></tr><tr><td>gid</td><td>전역 불변 식별자. 링크 생존성의 근거 (형식: <code>ws:bucket:node</code>)</td></tr><tr><td>논리적 통합</td><td>스토어 분리 유지, 검색 시 파사드 fan-out + 병합</td></tr><tr><td>물리적 통합</td><td>선택된 버킷들을 단일 스토어로 병합, 단일 쿼리</td></tr><tr><td>인제스트</td><td>지식을 그래프/벡터로 변환해 스토어에 적재하는 과정</td></tr><tr><td>시맨틱 추출</td><td>LLM이 문서·이미지 등에서 개념/관계 노드·엣지를 추출하는 과정</td></tr></tbody></table></div>
+<hr>
+<h2 id="부록-a.-근거-조사-요약">부록 A. 근거 조사 요약</h2>
+<ul>
+<li>Relate 한계: 공식 문서 <code>docs/limitations.md</code> (단일 프로세스, RAM 상주, 스토어당 1그래프, RBAC 없음 등) 확인</li>
+<li>Graphify 파이프라인: 공식 문서 <code>docs/how-it-works.md</code> (3-pass 구조, 신뢰도 태그, 토큰 벤치마크) 및 지원 입력 문서 확인</li>
+<li>Gortex: 공식 README (실시간 코드 그래프, 멀티레포 계약, 로컬 우선) 확인</li>
+<li>조사일: 2026-12-25</li>
+</ul>
+<h2 id="부록-c.-화면-기능-누락건-구현-대비-점검-2026-12-25">부록 C. 화면/기능 누락건 (구현 대비 점검, 2026-12-25)</h2>
+<h3 id="c.1-화면-누락건">C.1 화면 누락건</h3>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>화면</th><th>구분</th><th>반영 상태</th></tr></thead><tbody><tr><td>N1</td><td>온보딩 / 첫 실행</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-26-ONBOARDING.html"><code>MOCKUPS/SCREEN-26-ONBOARDING.html</code></a></td></tr><tr><td>N2</td><td>문서 업로드 + 시맨틱 추출 미리보기</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-21-DOC-UPLOAD.html"><code>MOCKUPS/SCREEN-21-DOC-UPLOAD.html</code></a></td></tr><tr><td>N3</td><td>버킷 관리</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-12-BUCKET-MANAGE.html"><code>MOCKUPS/SCREEN-12-BUCKET-MANAGE.html</code></a></td></tr><tr><td>N4</td><td>설정</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-15-SETTINGS.html"><code>MOCKUPS/SCREEN-15-SETTINGS.html</code></a></td></tr><tr><td>N5</td><td>노드 맥락 뷰 (검수 컨텍스트)</td><td>권장</td><td>목업 작성: <a href="MOCKUPS/SCREEN-22-NODE-CONTEXT.html"><code>MOCKUPS/SCREEN-22-NODE-CONTEXT.html</code></a></td></tr><tr><td>N6</td><td>역링크 / 백링크 뷰</td><td>권장</td><td>목업 작성: <a href="MOCKUPS/SCREEN-27-BACKLINKS.html"><code>MOCKUPS/SCREEN-27-BACKLINKS.html</code></a></td></tr><tr><td>N7</td><td>수동 링크 생성</td><td>권장</td><td>목업 작성: <a href="MOCKUPS/SCREEN-23-LINK-CREATE.html"><code>MOCKUPS/SCREEN-23-LINK-CREATE.html</code></a></td></tr><tr><td>N8</td><td>스토어 관리</td><td>권장</td><td>목업 작성: <a href="MOCKUPS/SCREEN-13-STORE-MANAGE.html"><code>MOCKUPS/SCREEN-13-STORE-MANAGE.html</code></a></td></tr><tr><td>N9</td><td>백업 / 복원</td><td>권장</td><td>목업 작성: <a href="MOCKUPS/SCREEN-14-BACKUP-RESTORE.html"><code>MOCKUPS/SCREEN-14-BACKUP-RESTORE.html</code></a></td></tr><tr><td>N10</td><td>모바일 앱 화면</td><td>선택</td><td>목업 작성: <a href="MOCKUPS/SCREEN-29-MOBILE-APP.html"><code>MOCKUPS/SCREEN-29-MOBILE-APP.html</code></a> — 앱 범위·착수 조건 명문화 (§5.10)</td></tr><tr><td>N11</td><td>알림</td><td>선택</td><td>목업 작성: <a href="MOCKUPS/SCREEN-16-NOTIFICATIONS.html"><code>MOCKUPS/SCREEN-16-NOTIFICATIONS.html</code></a> — §5.9 R-NTF-1~4</td></tr><tr><td>N12</td><td>태그 관리</td><td>선택</td><td>목업 작성: <a href="MOCKUPS/SCREEN-11-TAG-MANAGE.html"><code>MOCKUPS/SCREEN-11-TAG-MANAGE.html</code></a> — §5.8 R-TAG-1~5</td></tr><tr><td>N13</td><td>고급 검색</td><td>선택</td><td>독립 화면 불필요 — 검색 필터로 제공 (Q4 확정)</td></tr></tbody></table></div>
+<h3 id="c.3-소비-계층-화면-누락건-2차-점검-사용자-지적-반영">C.3 소비 계층 화면 누락건 (2차 점검 — 사용자 지적 반영)</h3>
+<p>1차 점검(N1~N13)은 생성·관리·검색(생성 측) 화면만 다루고, <strong>그래프·데이터 열람(소비 측)
+화면을 빠뜨렸다.</strong> 이는 제품의 존재 목적(그래프 지식 열람, LLM Wiki)에 직접 어긋나는 누락이다.
+Graphify의 대표 산출물(<code>graph.html</code> 대화형 그래프, <code>GRAPH_REPORT.md</code>)과 최초 요청 명시 항목
+(LLM Wiki)이 모두 소비 측 화면이었는데 요구사항에 정의되지 않았다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>화면</th><th>구분</th><th>반영 상태</th></tr></thead><tbody><tr><td>N14</td><td>그래프 탐색기 (대화형 그래프 뷰어)</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-08-GRAPH-EXPLORER.html"><code>MOCKUPS/SCREEN-08-GRAPH-EXPLORER.html</code></a></td></tr><tr><td>N15</td><td>데이터 브라우저 (노드·엣지 테이블 + Cypher 콘솔)</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-24-DATA-BROWSER.html"><code>MOCKUPS/SCREEN-24-DATA-BROWSER.html</code></a></td></tr><tr><td>N16</td><td>위키 뷰 (LLM Wiki)</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-09-WIKI-VIEW.html"><code>MOCKUPS/SCREEN-09-WIKI-VIEW.html</code></a></td></tr><tr><td>N17</td><td>코드 그래프 뷰 (호출·영향 범위·경로)</td><td>필수</td><td>목업 작성: <a href="MOCKUPS/SCREEN-28-CODE-GRAPH.html"><code>MOCKUPS/SCREEN-28-CODE-GRAPH.html</code></a></td></tr><tr><td>N18</td><td>그래프 리포트 대시보드</td><td>권장</td><td>목업 작성: <a href="MOCKUPS/SCREEN-10-GRAPH-REPORT.html"><code>MOCKUPS/SCREEN-10-GRAPH-REPORT.html</code></a></td></tr></tbody></table></div>
+<p><strong>판정 분리</strong>: 시각적 그래프 <em>에디터</em>(드래그로 노드·엣지 생성/삭제)는 1차 점검에서 의도적으로
+유보했으나, 이는 옳은 판단이다 — 원본은 마크다운(P1)이고 그래프는 파생물이므로 시각적 편집은
+원본 원칙과 충돌한다. 단, 이는 그래프 <em>뷰어</em>(열람·탐색)를 제외한다는 뜻이 아니며,
+1차 점검은 뷰어까지 함께 빼뜨린 것이 오류였다. 뷰어는 필수, 에디터는 보류로 명확히 분리한다.</p>
+<h3 id="c.2-기능-누락건-비화면-구현-전제조건">C.2 기능 누락건 (비화면 — 구현 전제조건)</h3>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>기능</th><th>비고</th></tr></thead><tbody><tr><td>F1</td><td>인제스트 ETL 변환기 (Graphify <code>graph.json</code> / Gortex → Relate 노드·엣지 + gid 부여)</td><td>선행 필수 — 가장 큰 병목</td></tr><tr><td>F2</td><td>검색 파사드 엔진 (fan-out 쿼링 + 결과 스키마 병합 + 재정렬 가중치)</td><td>선행 필수</td></tr><tr><td>F3</td><td>링크 스토어 (gid 참조 링크 저장·해석·역인덱스)</td><td>R-ID-1 전제</td></tr><tr><td>F4</td><td>마이그레이션기 (논리→물리 복사 + 스냅샷 + gid 무결성 검증)</td><td>R-MIG-1</td></tr><tr><td>F5</td><td>스토어 오케스트레이션 (버킷당 Relate 프로세스 기동·상태 감시·재시작)</td><td>화면 N8 대응</td></tr><tr><td>F6</td><td>검수 워크플로 로직 (승인→EXTRACTED 승격, 거부→큐 제외·원본 보존)</td><td>R-SEA-4, 화면 N5/N10 대응</td></tr><tr><td>F7</td><td>MCP 서버 연결 (<code>relate serve --mcp</code> + 에이전트 라우팅 지침)</td><td>R-SEA-3</td></tr><tr><td>F8</td><td>그래프 뷰어 렌더러 (포스 레이아웃 + 커뮤니티 색상 + 경로 하이라이트, 정적 <code>graph.html</code> 내보내기)</td><td>R-VIS-1, N14 대응</td></tr><tr><td>F9</td><td>위키 생성기 (그래프 → 마크다운 위키 변환, 커뮤니티/개념 페이지, 위키 링크 gid 해석)</td><td>R-VIS-3, N16 대응</td></tr><tr><td>F10</td><td>코드 그래프 뷰어 (호출 체인·blast radius·계약 매칭 표시)</td><td>R-VIS-4, N17 대응</td></tr><tr><td>F11</td><td>태그 인덱스 (수동·자동 태그 부여, 재계산, 일괄 부여/해제)</td><td>R-TAG, N12 대응</td></tr><tr><td>F12</td><td>알림 파이프라인 (로컬 이벤트 → 등급 판정 → 인앱/데스크톱 표시)</td><td>R-NTF, N11 대응</td></tr></tbody></table></div>
+<h3 id="c.4-인증-설정-누락건-3차-점검-사용자-지적-반영-2026-12-26">C.4 인증·설정 누락건 (3차 점검 — 사용자 지적 반영, 2026-12-26)</h3>
+<p>내비-목업-문서 대조 점검에서 발견한 누락이다. 1·2차 점검(C.1~C.3)은 기능 화면을
+다뤘지만 서버형 배포(API 명세 v0.6)가 만든 인증 계면과 설정 항목의 화면 반영을
+놓쳤다. 세 항목 모두 근거는 문서 3종(요구사항·API 명세·DB 스키마)에 이미 있고
+화면만 비어 있었다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>누락</th><th>근거</th><th>반영 상태</th></tr></thead><tbody><tr><td>N19</td><td>로그인 화면 (인증 전 자동 표시)</td><td>API §5 인증·세션, DB <code>app_session</code></td><td>목업 작성: <a href="MOCKUPS/SCREEN-30-LOGIN.html"><code>MOCKUPS/SCREEN-30-LOGIN.html</code></a> — 요구사항 §5.12(R-AUTH-1~4) 신설, 내비 예외 6종(R-NAV-4)</td></tr><tr><td>N20</td><td>설정 화면의 알림 이력 보관 기간</td><td>R-NTF-4, API <code>settings.notifications.retentionDays</code>, DB 시드</td><td>화면 15 섹션 4에 알림 열 추가</td></tr><tr><td>N21</td><td>설정 화면의 세션 만료 시간</td><td>API §5 &quot;미활동 30분(설정 가능)&quot;, DB 시드 <code>sessionTimeoutMinutes</code></td><td>화면 15 섹션 4에 세션 열 추가</td></tr></tbody></table></div>
+<p>동시에 요구사항 §5.2(로컬 퍼스트·서버 없음)를 API 명세 §1.3(서버형 단일 사용자)에
+맞춰 개정했다 — 문서 간 SSOT 불일치 해소. P4 원칙 표의 한자 혼입(&quot;thao tác&quot;)도 함께 수정했다.</p>
+<h3 id="c.5-버킷-대시보드-누락건-4차-점검-사용자-지적-반영-2026-12-26">C.5 버킷 대시보드 누락건 (4차 점검 — 사용자 지적 반영, 2026-12-26)</h3>
+<p>내비 메뉴 전수 대조에서 &quot;코드 / 프로젝트&quot;·&quot;지식 / 문서&quot; 항목에 전용 화면이
+없다는 지적을 받았다. 이전 판은 세 버킷 항목이 모두 개요 화면(01)을 가리키는
+목업 한계가 있었는데, 버킷 선택의 대상이 되는 버킷별 화면이 없어 내비 항목
+두 개가 사실상 기능 없는 항목으로 보였다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>누락</th><th>근거</th><th>반영 상태</th></tr></thead><tbody><tr><td>N22</td><td>코드 / 프로젝트 버킷 대시보드</td><td>내비 버킷 항목(§5.11), R-BKT-1 격리</td><td>목업 작성: <a href="MOCKUPS/SCREEN-02-CODE-BUCKET.html"><code>MOCKUPS/SCREEN-02-CODE-BUCKET.html</code></a> — 통계·연결 소스·품질 게이트 안내</td></tr><tr><td>N23</td><td>지식 / 문서 버킷 대시보드</td><td>동일</td><td>목업 작성: <a href="MOCKUPS/SCREEN-03-KNOWLEDGE-BUCKET.html"><code>MOCKUPS/SCREEN-03-KNOWLEDGE-BUCKET.html</code></a> — 통계·최근 문서·선별 추출 안내</td></tr></tbody></table></div>
+<p>내비 모델(<code>MOCKUPS/NAV-MODEL.md</code>)의 내비 항목 표에서 두 항목의 대상 화면을
+SCREEN-29·30으로 개정했다(재부여 전 번호 — 현재는 화면 02·03). 기존 내비 화면
+21종의 앵커 대상도 함께 교체했다(<code>tools/RETARGET-NAV-BUCKET-LINKS.js</code>).
+개요(01)는 워크스페이스 홈으로 유지된다.</p>
+<h3 id="c.6-계정-관리-누락건-5차-점검-사용자-지적-반영-2026-12-26">C.6 계정 관리 누락건 (5차 점검 — 사용자 지적 반영, 2026-12-26)</h3>
+<p>회원·인증 관련 내용이 로그인 화면 외에 다른 메뉴나 기능이 없다는 지적을
+받았다. 전 문서 스캔 결과 인증 자체(R-AUTH-1~4)는 규격화돼 있었지만 계정
+수명주기의 공백 3건이 있었다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>누락</th><th>근거</th><th>반영 상태</th></tr></thead><tbody><tr><td>N24</td><td>비밀번호 최초 설정 경로 없음</td><td>화면 30에는 비밀번호 입력만 있고 그 비밀번호가 어디서 만들어지는지 문서에 없었음 (<code>app_user</code> 테이블도 없었음)</td><td>반영: 요구사항 R-AUTH-5 신설, 온보딩 1단계 &quot;계정&quot; 추가(화면 26), API <code>POST /auth/setup</code>, DB <code>app_user</code> 테이블 신설</td></tr><tr><td>N25</td><td>비밀번호 변경 기능 없음</td><td>설정 화면 세션 섹션에 만료 시간만 있고 변경 경로가 없었음</td><td>반영: R-AUTH-6 신설, 설정 세션 섹션에 변경 행 추가(화면 15), API <code>POST /auth/password</code></td></tr><tr><td>N26</td><td>로그아웃 버튼 화면상 부재</td><td>API에는 <code>POST /auth/logout</code>이 있으나 어떤 화면에도 버튼이 없었음</td><td>반영: R-AUTH-7 신설, 설정 세션 섹션에 로그아웃 버튼 추가(화면 15) — 내비 항목 16개에는 포함하지 않음</td></tr></tbody></table></div>
+<p>멀티유저·회원 관리는 §6 보류 범위가 그대로다 — 위 3건은 모두 단일 사용자
+제품에서 성립하는 계정 수명주기 공백이며 회원 관리 기능 추가가 아니다.</p>
+<h2 id="부록-d.-결정-항목-q1-q5-2026-12-25-사용자-확정-권장안-모두-반영">부록 D. 결정 항목 (Q1~Q5 — 2026-12-25 사용자 확정: 권장안 모두 반영)</h2>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>쟁점</th><th>결정 (권장안 반영)</th><th>반영 위치</th></tr></thead><tbody><tr><td>Q1</td><td>버킷 삭제 시 데이터 처리</td><td>아카이브 보존 — 즉시 삭제 없음, 완전 삭제는 별도 확인</td><td>§5.6 R-BKT-2, 화면 12/14</td></tr><tr><td>Q2</td><td>앱(모바일) 범위</td><td>MVP는 웹, 앱은 별도 단계</td><td>§1.3 비목표, 부록 C N10</td></tr><tr><td>Q3</td><td>설정 화면 범위</td><td>웹 설정 화면 필수 (온보딩 포함)</td><td>화면 26/15</td></tr><tr><td>Q4</td><td>검색 범위</td><td>전역 우선, 버킷 내 검색은 검색 화면 필터로 제공</td><td>§5.4 R-SEA-5, 부록 C N13</td></tr><tr><td>Q5</td><td>링크 생성 주체</td><td>자동 추출 + 수동 생성 모두</td><td>화면 23, 부록 C N7</td></tr></tbody></table></div>
+<h2 id="부록-b.-변경-이력">부록 B. 변경 이력</h2>
+<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-25</td><td>최초 작성 — 대화 내용 정리 (포지셔닝, 개념 모델, 원칙, 기능 요구사항, 로드맵)</td></tr><tr><td>0.2</td><td>2026-12-25</td><td>누락건 점검 반영 — 부록 C(화면 N1<del>N13 / 기능 F1</del>F7), 부록 D(미결정 Q1<del>Q5) 추가, 보강 화면 SCREEN-11</del>19 매핑, 로드맵에 보강 화면 배치 기준 추가</td></tr><tr><td>0.3</td><td>2026-12-25</td><td>Q1<del>Q5 권장안 모두 확정 반영 — 부록 D를 결정 항목으로 전환, §5.6 버킷 관리·삭제 정책(R-BKT-1</del>4) 추가, R-SEA-5 추가, §1.3에 앱 범위 명시, 부록 C 상태 갱신</td></tr><tr><td>0.4</td><td>2026-12-25</td><td>소비 계층 누락 보완(사용자 지적) — §5.7 지식 열람·탐색(R-VIS-1<del>5) 신설, 부록 C.3 신설(N14</del>N18), 기능 F8~F10 추가, 로드맵에 소비 계층 배치 기준 추가, 뷰어 필수·에디터 보류 판정 명확화</td></tr><tr><td>0.5</td><td>2026-12-25</td><td>잔여 항목 반영 — §5.8 분류·태그(R-TAG-1<del>5), §5.9 알림(R-NTF-1</del>4), §5.10 모바일 앱 범위·전제조건(R-APP-1<del>4) 신설, 화면 24</del>27 작성(N18 리포트·N11 알림·N12 태그·N10 앱), 기능 F11~F12 추가, 부록 C 전체 상태 완료 전환</td></tr><tr><td>0.6</td><td>2026-12-26</td><td>전역 내비게이션 규격 신설 — §5.11(R-NAV-1~5), <code>MOCKUPS/NAV-MODEL.md</code> 추가. 좌측 영역 불일치(사이드바 있음/없음/빈 띠)를 단일 기준으로 통일, 내비 적용 19종</td></tr><tr><td>0.7</td><td>2026-12-26</td><td>내비 그룹 재편과 진입 경로 보정 — R-NAV-2를 생산→소비→관리 순서로 개정(인제스트·검수 큐를 &quot;넣기&quot; 그룹으로 상단 이동), R-NAV-3-1 신설(내비 항목이 아닌 화면의 상위 화면 진입 버튼), R-NAV-4 예외를 5종으로 확정하고 소비 계층 3종(그래프·데이터·위키)의 내비 적용을 명시. 목업 내비 항목 16개·내비 적용 22종으로 재배치</td></tr><tr><td>0.8</td><td>2026-12-26</td><td>내비-목업-문서 대조 점검 반영(사용자 지적) — §5.2를 서버형 단일 사용자로 개정(API 명세 §1.3과 SSOT 일치), §5.12 인증·세션(R-AUTH-1~4) 신설, 부록 C.4(N19 로그인·N20 알림 보관 기간·N21 세션 만료) 추가. 화면 28(로그인) 작성, 화면 14에 알림·세션 섹션 추가, R-NAV-4 예외를 6종으로 확장. 목업 내비 항목에 클릭 링크 부여(328건, 활성 항목 제외 — ADD-NAV-LINKS.js). P4 한자 혼입(&quot;thao tác&quot;) 수정</td></tr><tr><td>0.9</td><td>2026-12-26</td><td>내비 행 전체 클릭 + 버킷 대시보드 신설(사용자 지적) — 내비 항목 링크에 행 전체 히트 영역 부여(328개, EXPAND-NAV-HITAREA.js). 버킷별 전용 화면 2종 작성: 화면 29(코드/프로젝트 대시보드, N22)·화면 30(지식/문서 대시보드, N23), 부록 C.5 신설. 내비 항목 표에서 버킷 두 항목의 대상을 SCREEN-29·30으로 개정하고 기존 내비 화면 21종의 앵커 대상 교체. 내비 행 클릭은 문서화, 내비 화면 24종/예외 6종/전체 30종</td></tr><tr><td>1.0</td><td>2026-12-26</td><td>화면 번호 재부여(사용자 확정) — 내비 표시 순서와 화면 번호를 일치시켰다. 내비 항목 16개가 번호 01<del>16(개요 01·코드 버킷 02·지식 버킷 03·개인 노트 04·인제스트 05·검수 큐 06·통합 검색 07·그래프 08·위키 09·리포트 10·태그 11·버킷 관리 12·스토어 13·백업/복원 14·설정 15·알림 16), 진입 경로 8종이 17</del>24, 예외 6종이 25<del>30. 버킷 대시보드는 29·30에서 02·03으로. 매핑은 <code>tools/RENUMBER-SCREENS-MAP.json</code>, 실행은 <code>tools/RENUMBER-SCREENS.js</code>. 이전 번호를 인용하는 이력 행(0.5</del>0.9)은 원본 번호를 유지한다</td></tr><tr><td>1.1</td><td>2026-12-26</td><td>계정 관리 공백 보완(사용자 지적) — 회원·인증 내용이 로그인 외 부재 지적. R-AUTH-5(온보딩 1단계 계정 생성)·R-AUTH-6(설정 세션 섹션 비밀번호 변경)·R-AUTH-7(설정 세션 섹션 로그아웃 버튼) 신설, 부록 C.6(N24~N26) 추가. 온보딩 4단계 → 5단계(계정·워크스페이스·스토어·LLM·버킷), 설정 세션 섹션에 변경·로그아웃 행 추가. 멀티유저 보류(§6)는 그대로</td></tr><tr><td>1.2</td><td>2026-12-27</td><td>백엔드 스택 개정 반영(사용자 확정) — §5.2 배포 형상의 API 서버를 &quot;Spring Boot&quot;에서 경량 멀티 언어(Go API·Python 인제스트·Rust 고성능 쿼리)로 갱신(API 명세 v0.7 §1.2). 배포 위치·단일 사용자·로컬 데이터 전제는 유지. 상위 문서 참조(API 명세 v0.6→v0.7) 갱신</td></tr></tbody></table></div>
+
+  </main>
+</div>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a[href^="#"]'));
+  var targets = links
+    .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
+    .filter(Boolean);
+
+  function setActive() {
+    if (!targets.length) return;
+    var best = targets[0], bestTop = -Infinity;
+    for (var i = 0; i < targets.length; i++) {
+      var top = targets[i].getBoundingClientRect().top;
+      if (top <= 90 && top > bestTop) { bestTop = top; best = targets[i]; }
+    }
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + best.id);
+    });
+  }
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { setActive(); ticking = false; });
+  }, { passive: true });
+  setActive();
+
+  var btn = document.getElementById('tocToggle');
+  var toc = document.getElementById('toc');
+  if (btn && toc) {
+    btn.addEventListener('click', function () {
+      var hidden = toc.classList.toggle('hidden');
+      btn.textContent = hidden ? '목차 보기' : '목차 숨기기';
+    });
+  }
+})();
+</script>
+</body>
+</html>

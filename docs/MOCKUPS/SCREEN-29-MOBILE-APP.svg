@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect width="1280" height="800" fill="#eef1f5"/>
+  <!-- 상단 바 -->
+  <rect width="1280" height="48" fill="#111827"/>
+  <text x="20" y="30" fill="#ffffff" font-size="15" font-weight="700">지식 스튜디오</text>
+  <text x="130" y="30" fill="#9ca3af" font-size="13">모바일 앱 화면 설계</text>
+  <rect x="1088" y="12" width="172" height="24" rx="12" fill="#1f2937" stroke="#374151"/>
+  <text x="1174" y="28" fill="#93c5fd" font-size="12" text-anchor="middle">통합 모드: 논리적 (기본)</text>
+  <!-- 본문 -->
+  <text x="60" y="92" fill="#111827" font-size="20" font-weight="700">모바일 앱 화면 (N10)</text>
+  <text x="60" y="116" fill="#6b7280" font-size="13">앱은 별도 단계(Q2 확정) — 웹과 동일 데이터, 읽기·검색 중심 · 쓰기·설정은 웹에서</text>
+  <!-- 폰 1: 통합 검색 -->
+  <rect x="60" y="148" width="270" height="540" rx="28" fill="#111827"/>
+  <rect x="68" y="156" width="254" height="524" rx="22" fill="#ffffff"/>
+  <rect x="160" y="164" width="70" height="16" rx="8" fill="#111827"/>
+  <text x="88" y="212" fill="#111827" font-size="15" font-weight="700">통합 검색</text>
+  <rect x="84" y="224" width="222" height="32" rx="8" fill="#f3f4f6"/>
+  <text x="98" y="244" fill="#9ca3af" font-size="11">스토어 분할 규칙…</text>
+  <rect x="84" y="266" width="90" height="22" rx="11" fill="#111827"/>
+  <text x="129" y="281" fill="#ffffff" font-size="10" text-anchor="middle">전체 버킷</text>
+  <rect x="180" y="266" width="126" height="22" rx="11" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="243" y="281" fill="#374151" font-size="10" text-anchor="middle">신뢰도 전체 ▾</text>
+  <rect x="84" y="300" width="222" height="64" rx="8" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="98" y="322" fill="#111827" font-size="12" font-weight="600">스토어 분할 규칙</text>
+  <rect x="98" y="330" width="72" height="16" rx="8" fill="#ecfdf5"/>
+  <text x="134" y="342" fill="#047857" font-size="9" text-anchor="middle">EXTRACTED</text>
+  <text x="178" y="342" fill="#9ca3af" font-size="9">개인 노트 · 결정</text>
+  <rect x="84" y="372" width="222" height="64" rx="8" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="98" y="394" fill="#111827" font-size="12" font-weight="600">통합 모드 파사드</text>
+  <rect x="98" y="402" width="66" height="16" rx="8" fill="#fffbeb"/>
+  <text x="131" y="414" fill="#b45309" font-size="9" text-anchor="middle">INFERRED</text>
+  <text x="172" y="414" fill="#9ca3af" font-size="9">지식 · 개념</text>
+  <rect x="84" y="444" width="222" height="52" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="98" y="466" fill="#6b7280" font-size="11">검수 큐 12건 — 기본 결과 제외됨</text>
+  <text x="98" y="484" fill="#b91c1c" font-size="10">검수는 웹에서 (R-SEA-4)</text>
+  <rect x="68" y="612" width="254" height="68" rx="0 0 22 22" fill="#f9fafb"/>
+  <text x="110" y="640" fill="#2563eb" font-size="10" text-anchor="middle">검색</text>
+  <text x="180" y="640" fill="#9ca3af" font-size="10" text-anchor="middle">그래프</text>
+  <text x="250" y="640" fill="#9ca3af" font-size="10" text-anchor="middle">노트</text>
+  <text x="296" y="640" fill="#9ca3af" font-size="10" text-anchor="middle">설정</text>
+  <text x="195" y="700" fill="#9ca3af" font-size="10" text-anchor="middle">① 통합 검색</text>
+  <!-- 폰 2: 노드 상세 -->
+  <rect x="360" y="148" width="270" height="540" rx="28" fill="#111827"/>
+  <rect x="368" y="156" width="254" height="524" rx="22" fill="#ffffff"/>
+  <rect x="460" y="164" width="70" height="16" rx="8" fill="#111827"/>
+  <text x="388" y="212" fill="#2563eb" font-size="11">‹ 검색 결과</text>
+  <text x="388" y="240" fill="#111827" font-size="15" font-weight="700">스토어 분할 규칙</text>
+  <rect x="388" y="252" width="72" height="16" rx="8" fill="#ecfdf5"/>
+  <text x="424" y="264" fill="#047857" font-size="9" text-anchor="middle">EXTRACTED</text>
+  <text x="470" y="264" fill="#9ca3af" font-size="9">신뢰도 1.0</text>
+  <text x="388" y="292" fill="#6b7280" font-size="10" font-family="monospace">ws-local:personal:node-0042</text>
+  <rect x="388" y="304" width="222" height="88" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="402" y="326" fill="#374151" font-size="11">프로젝트당 Relate 스토어는 정확히</text>
+  <text x="402" y="344" fill="#374151" font-size="11">1개. 버킷 = 스토어 = 프로세스.</text>
+  <text x="402" y="366" fill="#9ca3af" font-size="10">아키텍처 결정록.md L12</text>
+  <text x="402" y="384" fill="#2563eb" font-size="10">위키 페이지 열기 ›</text>
+  <text x="388" y="416" fill="#6b7280" font-size="10" font-weight="700">연결 (6)</text>
+  <rect x="388" y="424" width="222" height="40" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="402" y="442" fill="#111827" font-size="11">버킷 = 스토어 = 프로세스</text>
+  <text x="402" y="456" fill="#9ca3af" font-size="9">DECIDES · 지식 버킷</text>
+  <rect x="388" y="470" width="222" height="40" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="402" y="488" fill="#111827" font-size="11">전역 gid 체계</text>
+  <text x="402" y="502" fill="#9ca3af" font-size="9">REFERENCES · 지식 버킷</text>
+  <rect x="388" y="516" width="222" height="34" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="499" y="538" fill="#374151" font-size="11" text-anchor="middle">그래프에서 보기</text>
+  <rect x="368" y="612" width="254" height="68" fill="#f9fafb"/>
+  <text x="410" y="640" fill="#9ca3af" font-size="10" text-anchor="middle">검색</text>
+  <text x="480" y="640" fill="#9ca3af" font-size="10" text-anchor="middle">그래프</text>
+  <text x="550" y="640" fill="#2563eb" font-size="10" text-anchor="middle">노트</text>
+  <text x="596" y="640" fill="#9ca3af" font-size="10" text-anchor="middle">설정</text>
+  <text x="495" y="700" fill="#9ca3af" font-size="10" text-anchor="middle">② 노드 상세 + 위키</text>
+  <!-- 우측: 정책 -->
+  <rect x="680" y="148" width="540" height="272" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="704" y="180" fill="#111827" font-size="15" font-weight="700">앱 범위 (Q2 확정 반영)</text>
+  <text x="704" y="210" fill="#111827" font-size="12" font-weight="600">앱에서 하는 것</text>
+  <text x="704" y="232" fill="#374151" font-size="12">· 통합 검색 (전역 파사드 동일) · 버킷 필터</text>
+  <text x="704" y="252" fill="#374151" font-size="12">· 노드 상세 · 역링크 조회 · 위키 페이지 열람</text>
+  <text x="704" y="272" fill="#374151" font-size="12">· 그래프 읽기 전용 열람 · 알림 확인</text>
+  <text x="704" y="300" fill="#111827" font-size="12" font-weight="600">웹에서만 하는 것</text>
+  <text x="704" y="322" fill="#374151" font-size="12">· 검수 큐 판정 — 원문 대조가 필요해 넓은 화면이 요구됨</text>
+  <text x="704" y="342" fill="#374151" font-size="12">· 인제스트 실행 · 마이그레이션 · 스토어 제어 · 설정</text>
+  <text x="704" y="362" fill="#374151" font-size="12">· 수동 링크 생성 — 다중 필드 입력이 필요</text>
+  <text x="704" y="392" fill="#9ca3af" font-size="11">판정 기준: "원문 대조·다중 필드 입력이 필요한 작업은 웹" — 앱은 소비 중심</text>
+  <!-- 우측: 기술 전제 -->
+  <rect x="680" y="436" width="540" height="252" rx="10" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="704" y="468" fill="#b45309" font-size="15" font-weight="700">앱 구현 전제조건 — 미해결 사항 명시</text>
+  <text x="704" y="498" fill="#92400e" font-size="12" font-weight="600">1. 스토어 접근 경로</text>
+  <text x="704" y="518" fill="#92400e" font-size="11">Relate는 단일 프로세스 제약(§2.1) — 모바일이 스토어에 직접 붙을 수 없음.</text>
+  <text x="704" y="536" fill="#92400e" font-size="11">앱은 로컬 서비스(MCP/HTTP)를 경유해야 하며, 이 경로는 웹과 동일해야 함.</text>
+  <text x="704" y="564" fill="#92400e" font-size="12" font-weight="600">2. 오프라인 · 원격 동기화</text>
+  <text x="704" y="584" fill="#92400e" font-size="11">로컬 퍼스트 단일 사용자 범위에서는 폰이 같은 기기의 스토어에 접근하는 형태가</text>
+  <text x="704" y="602" fill="#92400e" font-size="11">아님. 원격 동기화는 보류 항목(§6)이므로 앱은 동일 기기 또는 LAN 한정.</text>
+  <text x="704" y="630" fill="#92400e" font-size="12" font-weight="600">3. 결론</text>
+  <text x="704" y="650" fill="#92400e" font-size="11">앱은 웹 파사드(F2) 위에 얹는 클라이언트 — 별도 데이터 계층을 만들지 않음.</text>
+  <text x="704" y="670" fill="#92400e" font-size="11">따라서 앱 착수 시점은 파사드(③) 완료 이후가 맞음 (Q2의 근거).</text>
+  <!-- 하단 상태바 -->
+  <rect y="768" width="1280" height="32" fill="#ffffff"/>
+<a href="../KNOWLEDGE-STUDIO-REQUIREMENTS.html#5.10-모바일-앱-범위와-전제조건-q2-근거" target="_blank" data-doc-link="29"><text x="1192.9" y="788" fill="#1d4ed8" font-size="11" text-anchor="end">근거 문서 ↗</text></a>
+  <line x1="0" y1="768" x2="1280" y2="768" stroke="#d1d5db"/>
+  <text x="20" y="788" fill="#6b7280" font-size="11">모바일 앱 (N10) · 읽기·검색 중심 · 착수 시점: 파사드 완료 이후 (Q2 근거 명문화)</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect width="1280" height="800" fill="#eef1f5"/>
+  <!-- 상단 바 -->
+  <rect width="1280" height="48" fill="#111827"/>
+  <text x="20" y="30" fill="#ffffff" font-size="15" font-weight="700">지식 스튜디오</text>
+  <text x="130" y="30" fill="#9ca3af" font-size="13">첫 실행 — 워크스페이스 설정</text>
+  <!-- 마법사 카드 -->
+  <rect x="190" y="96" width="900" height="620" rx="14" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="230" y="150" fill="#111827" font-size="22" font-weight="700">지식 스튜디오 시작하기</text>
+  <text x="230" y="178" fill="#6b7280" font-size="13">계정 생성부터 첫 버킷 추가까지 5단계</text>
+  <!-- 단계 표시 — 1 계정(완료) · 2 워크스페이스(완료) · 3 스토어 초기화(완료) · 4 LLM 백엔드(진행) · 5 첫 버킷 추가 -->
+  <circle cx="250" cy="236" r="16" fill="#10b981"/>
+  <path d="M243 236 l5 5 l9 -10" stroke="#ffffff" stroke-width="2.5" fill="none"/>
+  <text x="250" y="272" fill="#047857" font-size="12" text-anchor="middle" font-weight="600">계정</text>
+  <line x1="266" y1="236" x2="394" y2="236" stroke="#10b981" stroke-width="2"/>
+  <circle cx="410" cy="236" r="16" fill="#10b981"/>
+  <path d="M403 236 l5 5 l9 -10" stroke="#ffffff" stroke-width="2.5" fill="none"/>
+  <text x="410" y="272" fill="#047857" font-size="12" text-anchor="middle" font-weight="600">워크스페이스</text>
+  <line x1="426" y1="236" x2="554" y2="236" stroke="#10b981" stroke-width="2"/>
+  <circle cx="570" cy="236" r="16" fill="#10b981"/>
+  <path d="M563 236 l5 5 l9 -10" stroke="#ffffff" stroke-width="2.5" fill="none"/>
+  <text x="570" y="272" fill="#047857" font-size="12" text-anchor="middle" font-weight="600">스토어 초기화</text>
+  <line x1="586" y1="236" x2="714" y2="236" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="730" cy="236" r="16" fill="#2563eb"/>
+  <text x="730" y="241" fill="#ffffff" font-size="13" text-anchor="middle" font-weight="700">4</text>
+  <text x="730" y="272" fill="#1d4ed8" font-size="12" text-anchor="middle" font-weight="700">LLM 백엔드</text>
+  <line x1="746" y1="236" x2="874" y2="236" stroke="#d1d5db" stroke-width="2"/>
+  <circle cx="890" cy="236" r="16" fill="#ffffff" stroke="#9ca3af" stroke-width="2"/>
+  <text x="890" y="241" fill="#9ca3af" font-size="13" text-anchor="middle">5</text>
+  <text x="890" y="272" fill="#9ca3af" font-size="12" text-anchor="middle">첫 버킷 추가</text>
+  <line x1="230" y1="300" x2="1050" y2="300" stroke="#e5e7eb"/>
+  <!-- 4단계 폼 (LLM 백엔드) -->
+  <text x="230" y="336" fill="#111827" font-size="16" font-weight="700">LLM 백엔드 설정</text>
+  <text x="230" y="360" fill="#6b7280" font-size="12">문서·이미지 시맨틱 추출에만 사용됩니다. 코드 파싱은 로컬 AST(tree-sitter)로 처리되며 외부로 전송되지 않습니다 (R-ING-2).</text>
+  <!-- 옵션 1 -->
+  <rect x="230" y="384" width="820" height="64" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="258" cy="416" r="9" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="258" cy="416" r="5" fill="#2563eb"/>
+  <text x="282" y="410" fill="#111827" font-size="14" font-weight="700">로컬 Ollama</text>
+  <rect x="400" y="396" width="150" height="20" rx="10" fill="#dbeafe"/>
+  <text x="475" y="410" fill="#1d4ed8" font-size="10" text-anchor="middle">권장 — 데이터 외부 전송 없음</text>
+  <text x="282" y="432" fill="#6b7280" font-size="12">로컬 Ollama 인스턴스에 연결 — 로컬 퍼스트 원칙(P6)에 부합</text>
+  <!-- 옵션 2 -->
+  <rect x="230" y="460" width="820" height="56" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <circle cx="258" cy="488" r="9" fill="#ffffff" stroke="#9ca3af" stroke-width="2"/>
+  <text x="282" y="482" fill="#374151" font-size="14" font-weight="600">API 키 (Anthropic / OpenAI / Gemini 등)</text>
+  <text x="282" y="502" fill="#9ca3af" font-size="12">클라우드 모델 사용 — 시맨틱 추출 품질은 높으나 데이터가 외부로 전송됨</text>
+  <!-- 옵션 3 -->
+  <rect x="230" y="528" width="820" height="56" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <circle cx="258" cy="556" r="9" fill="#ffffff" stroke="#9ca3af" stroke-width="2"/>
+  <text x="282" y="550" fill="#374151" font-size="14" font-weight="600">사용 안 함 (코드만)</text>
+  <text x="282" y="570" fill="#9ca3af" font-size="12">시맨틱 추출 비활성 — 코드 구조 그래프와 마크다운 인덱싱만 동작</text>
+  <!-- 모델명 + 버튼 -->
+  <text x="230" y="618" fill="#6b7280" font-size="12">모델</text>
+  <rect x="270" y="600" width="280" height="34" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="284" y="622" fill="#111827" font-size="13" font-family="monospace">qwen2.5:14b</text>
+  <rect x="700" y="600" width="100" height="34" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="750" y="622" fill="#374151" font-size="13" text-anchor="middle">연결 테스트</text>
+  <rect x="812" y="600" width="100" height="34" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="862" y="622" fill="#374151" font-size="13" text-anchor="middle">건너뛰기</text>
+  <rect x="924" y="600" width="126" height="34" rx="6" fill="#2563eb"/>
+  <text x="987" y="622" fill="#ffffff" font-size="13" text-anchor="middle">다음 — 첫 버킷</text>
+  <text x="230" y="676" fill="#9ca3af" font-size="11">설정은 이 후 [설정] 화면(N4)에서 언제든 변경할 수 있습니다.</text>
+  <text x="230" y="694" fill="#9ca3af" font-size="11">1단계 계정: 비밀번호는 로그인 화면에서 설정되고 여기서는 확인·표시 이름만 남깁니다 (R-AUTH-5).</text>
+  <!-- 하단 상태바 -->
+  <rect y="768" width="1280" height="32" fill="#ffffff"/>
+<a href="../KNOWLEDGE-STUDIO-REQUIREMENTS.html#c.6-계정-관리-누락건-5차-점검-사용자-지적-반영-2026-12-26" target="_blank" data-doc-link="26"><text x="1192.9" y="788" fill="#1d4ed8" font-size="11" text-anchor="end">근거 문서 ↗</text></a>
+  <line x1="0" y1="768" x2="1280" y2="768" stroke="#d1d5db"/>
+  <text x="20" y="788" fill="#6b7280" font-size="11">온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5</text>
+</svg>

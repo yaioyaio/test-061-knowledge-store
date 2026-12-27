@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지식 스튜디오 코딩 규칙</title>
+<meta name="description" content="지식 스튜디오 코딩 규칙 — 지식 스튜디오 문서">
+<style>
+  :root {
+    --fg: #111827; --fg-dim: #6b7280; --fg-faint: #9ca3af;
+    --bg: #f7f8fa; --surface: #ffffff; --line: #e5e7eb; --line-strong: #d1d5db;
+    --accent: #2563eb; --accent-soft: #eff6ff;
+    --code-bg: #f6f8fa; --code-fg: #24292f;
+    --warn-bg: #fffbeb; --warn-line: #fbbf24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e5e7eb; --fg-dim: #9ca3af; --fg-faint: #6b7280;
+      --bg: #0f1115; --surface: #171a21; --line: #262b36; --line-strong: #343b49;
+      --accent: #60a5fa; --accent-soft: #1e293b;
+      --code-bg: #1e222b; --code-fg: #d7dde6;
+      --warn-bg: #2a2313; --warn-line: #92600a;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: var(--bg); color: var(--fg);
+    line-height: 1.7; font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- 상단 바 ---- */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+  }
+  .topbar a.home {
+    font-size: 12px; color: var(--accent); text-decoration: none;
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .topbar a.home:hover { background: var(--accent-soft); }
+  .topbar .doc-label { font-size: 12px; color: var(--fg-faint); font-weight: 600; white-space: nowrap; }
+  .topbar .title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .spacer { flex: 1; }
+  .topbar button#tocToggle {
+    font: inherit; font-size: 12px; cursor: pointer;
+    background: var(--surface); color: var(--fg-dim);
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+  }
+  .topbar button#tocToggle:hover { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---- 레이아웃 ---- */
+  .layout { display: flex; align-items: flex-start; gap: 28px; max-width: 1400px; margin: 0 auto; padding: 24px 20px 96px; }
+
+  /* ---- 목차 ---- */
+  nav#toc {
+    position: sticky; top: 60px; flex: 0 0 268px;
+    max-height: calc(100vh - 88px); overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 6px 14px 14px;
+  }
+  nav#toc .toc-head { font-size: 11px; font-weight: 700; color: var(--fg-faint); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+  nav#toc ul { list-style: none; }
+  nav#toc li { margin: 0; }
+  nav#toc a {
+    display: block; text-decoration: none; color: var(--fg-dim);
+    font-size: 12.5px; line-height: 1.5; padding: 4px 10px 4px 8px;
+    border-left: 2px solid transparent; border-radius: 0 6px 6px 0;
+  }
+  nav#toc a:hover { color: var(--accent); background: var(--accent-soft); }
+  nav#toc a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+  nav#toc a.d1 { font-weight: 700; color: var(--fg); margin-top: 6px; }
+  nav#toc a.d2 { padding-left: 16px; }
+  nav#toc a.d3 { padding-left: 28px; font-size: 12px; }
+  nav#toc a.d4 { padding-left: 40px; font-size: 11.5px; color: var(--fg-faint); }
+  nav#toc.hidden { display: none; }
+
+  /* ---- 본문 ---- */
+  main {
+    flex: 1 1 auto; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 36px 44px 56px;
+  }
+  @media (max-width: 1000px) {
+    .layout { display: block; padding: 16px 12px 72px; }
+    nav#toc { position: static; max-height: none; width: 100%; flex: none; margin-bottom: 16px; }
+    main { padding: 24px 18px 40px; }
+  }
+
+  /* ---- 타이포 ---- */
+  main h1 { font-size: 27px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; padding-bottom: 12px; border-bottom: 2px solid var(--line-strong); margin-bottom: 20px; }
+  main h2 { font-size: 21px; font-weight: 700; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
+  main h3 { font-size: 17px; font-weight: 700; margin: 28px 0 10px; scroll-margin-top: 72px; }
+  main h4 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; color: var(--fg-dim); scroll-margin-top: 72px; }
+  main h1:first-child { margin-top: -8px; }
+  main p { margin: 12px 0; }
+  main a { color: var(--accent); }
+  main ul, main ol { margin: 12px 0 12px 22px; }
+  main li { margin: 5px 0; }
+  main li > ul, main li > ol { margin: 5px 0 5px 20px; }
+  main hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+  main strong { font-weight: 700; }
+
+  /* 인용 */
+  main blockquote {
+    margin: 16px 0; padding: 12px 16px;
+    background: var(--warn-bg); border-left: 3px solid var(--warn-line);
+    border-radius: 0 8px 8px 0; color: var(--fg);
+    font-size: 14px;
+  }
+  main blockquote p { margin: 6px 0; }
+  main blockquote p:first-child { margin-top: 0; }
+  main blockquote p:last-child { margin-bottom: 0; }
+
+  /* 인라인 코드 */
+  main code {
+    font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12.8px; background: var(--code-bg); color: var(--code-fg);
+    padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line);
+    word-break: break-word;
+  }
+  main pre { margin: 16px 0; }
+  main pre code {
+    display: block; padding: 14px 16px; overflow-x: auto;
+    line-height: 1.6; border-radius: 10px; word-break: normal;
+  }
+
+  /* 표 */
+  .tbl-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  main table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  main thead th {
+    background: var(--accent-soft); color: var(--fg);
+    font-weight: 700; text-align: left; white-space: nowrap;
+    padding: 9px 12px; border-bottom: 1px solid var(--line-strong);
+  }
+  main tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  main tbody tr:last-child td { border-bottom: 0; }
+  main tbody tr:hover td { background: var(--accent-soft); }
+  /* 표 셀의 코드는 줄바꿈을 허용한다.
+     nowrap을 주면 USES·DECIDES·… 처럼 공백 없는 긴 열거형이 한 줄로 뻗쳐
+     표 전체가 가로로 넘친다. 표는 .tbl-wrap의 가로 스크롤로 감싼다. */
+  main td code { white-space: normal; overflow-wrap: anywhere; }
+  /* 표 밖 인라인 코드는 식별자가 중간에 끊기지 않게 유지한다. */
+  main p code, main li code, main h2 code, main h3 code { white-space: nowrap; }
+
+  /* 체크리스트 */
+  main li input[type="checkbox"] { margin-right: 6px; }
+
+  /* ---- 인쇄 ---- */
+  @media print {
+    body { background: #fff; }
+    .topbar, nav#toc { display: none !important; }
+    .layout { display: block; padding: 0; max-width: none; }
+    main { border: 0; padding: 0; }
+    main pre, .tbl-wrap { break-inside: avoid; }
+    main h2, main h3 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="home" href="MOCKUPS/INDEX.html">&larr; 갤러리</a>
+  <a class="home" href="INDEX.html">&larr; 문서 허브</a>
+  <span class="doc-label">CODING</span>
+  <span class="title">지식 스튜디오 코딩 규칙</span>
+  <span class="spacer"></span>
+  <button id="tocToggle" type="button" aria-label="목차 토글">목차 숨기기</button>
+</div>
+<div class="layout">
+  <nav id="toc" aria-label="문서 목차">
+    <div class="toc-head">목차</div>
+    <ul>
+        <li><a class="d1" href="#지식-스튜디오-코딩-규칙-coding-standards">지식 스튜디오 코딩 규칙 (Coding Standards)</a></li>
+        <li><a class="d2" href="#1.-언어-공통-규칙-어떤-언어든-위반-금지">1. 언어 공통 규칙 (어떤 언어든 위반 금지)</a></li>
+        <li><a class="d3" href="#1.1-계약-우선-contract-first">1.1 계약 우선 (Contract-First)</a></li>
+        <li><a class="d3" href="#1.2-보안-보안-가이드-v0.4가-ssot-여기서는-발췌">1.2 보안 (보안 가이드 v0.4가 SSOT, 여기서는 발췌)</a></li>
+        <li><a class="d3" href="#1.3-에러-처리">1.3 에러 처리</a></li>
+        <li><a class="d3" href="#1.4-주석-이름">1.4 주석·이름</a></li>
+        <li><a class="d2" href="#2.-go-규칙-api-서버">2. Go 규칙 (API 서버)</a></li>
+        <li><a class="d2" href="#3.-python-규칙-인제스트-워커">3. Python 규칙 (인제스트 워커)</a></li>
+        <li><a class="d2" href="#4.-rust-규칙-고성능-쿼리-t-7-병목-확인-후-도입">4. Rust 규칙 (고성능 쿼리 — T-7: 병목 확인 후 도입)</a></li>
+        <li><a class="d2" href="#5.-next.js-규칙-프런트엔드-공식-문서-준수">5. Next.js 규칙 (프런트엔드) ★ 공식 문서 준수</a></li>
+        <li><a class="d3" href="#5.1-구조">5.1 구조</a></li>
+        <li><a class="d3" href="#5.2-데이터-캐시-최신-트렌드-cache-components">5.2 데이터·캐시 (최신 트렌드 — Cache Components)</a></li>
+        <li><a class="d3" href="#5.3-라우팅-내비게이션">5.3 라우팅·내비게이션</a></li>
+        <li><a class="d3" href="#5.4-타입-빌드">5.4 타입·빌드</a></li>
+        <li><a class="d3" href="#5.5-보안-연동">5.5 보안 연동</a></li>
+        <li><a class="d3" href="#5.6-패키지-관리-pnpm-워크스페이스">5.6 패키지 관리 (pnpm 워크스페이스)</a></li>
+        <li><a class="d3" href="#5.7-디자인-시스템-astryx-ui-ux-작업-전용">5.7 디자인 시스템 (Astryx) ★ UI/UX 작업 전용</a></li>
+        <li><a class="d2" href="#6.-테스트-규칙">6. 테스트 규칙</a></li>
+        <li><a class="d2" href="#7.-커밋-리뷰-규칙">7. 커밋·리뷰 규칙</a></li>
+        <li><a class="d2" href="#8.-구현-검증-방법-구현-내용-문서-대조">8. 구현 검증 방법 (구현 내용 ↔ 문서 대조)</a></li>
+        <li><a class="d2" href="#부록.-변경-이력">부록. 변경 이력</a></li>
+    </ul>
+  </nav>
+  <main>
+<h1 id="지식-스튜디오-코딩-규칙-coding-standards">지식 스튜디오 코딩 규칙 (Coding Standards)</h1>
+<ul>
+<li>문서 버전: 0.3</li>
+<li>작성일: 2026-12-27</li>
+<li>상위 문서: 요구사항 v1.2 · API 명세 v0.7 · 기술 스택 v0.2 · 착수 전 가이드 v0.2</li>
+<li>성격: <strong>구현 규칙 SSOT</strong> — 모든 언어의 코드 작성 규칙과 검증 방법을 담는다. 모순 시 이 문서가 우선하고, 이 문서에 없는 규칙은 언어별 관례를 따른다.</li>
+<li>규칙 표기: <strong>MUST</strong>(위반 시 빌드/리뷰 거부) · <strong>SHOULD</strong>(예외 시 PR 설명 필수) · <strong>MAY</strong>(선택).</li>
+</ul>
+<h2 id="1.-언어-공통-규칙-어떤-언어든-위반-금지">1. 언어 공통 규칙 (어떤 언어든 위반 금지)</h2>
+<h3 id="1.1-계약-우선-contract-first">1.1 계약 우선 (Contract-First)</h3>
+<ul>
+<li><strong>MUST</strong> 엔드포인트·스키마·ULID·에러 형식은 문서(API 명세·DB 스키마)에서 먼저 확정하고 코드를 쓴다. 문서 없는 엔드포인트 추가 금지.</li>
+<li><strong>MUST</strong> 세 언어가 공유하는 규격은 단일 정의를 원본으로 한다:<ul>
+<li>ULID — API 명세 §2.2 (접두사 + 26자 Crockford base32)</li>
+<li>에러 — RFC 9457 Problem Details, 공통 직렬화 함수를 언어별로 1개씩 두고 복붙 금지</li>
+<li>시간 — UTC 저장(<code>TIMESTAMPTZ</code>), 표기는 ISO 8601 (API §2.6)</li>
+<li>페이지네이션 — 커서 기반, <code>limit</code> 기본 50 최대 200 (API §2.3)</li>
+</ul>
+</li>
+<li><strong>MUST</strong> 프런트 타입은 OpenAPI JSON에서 생성한다(<code>openapi-typescript</code>). 수동 타입 정의 금지 — drift의 근원.</li>
+<li><strong>SHOULD</strong> 계약 변경은 코드 커밋보다 먼저 문서 커밋으로 반영한다(문서→코드 순서).</li>
+</ul>
+<h3 id="1.2-보안-보안-가이드-v0.4가-ssot-여기서는-발췌">1.2 보안 (보안 가이드 v0.4가 SSOT, 여기서는 발췌)</h3>
+<ul>
+<li><strong>MUST</strong> SQL은 prepared statement 전용, 문자열 결합 금지 (Go <code>pgx</code> 파라미터 바인딩 / Rust <code>sqlx</code> 매크로).</li>
+<li><strong>MUST</strong> 해시 비교는 상수 시간 함수 (Go <code>crypto/subtle</code> · Python <code>hmac.compare_digest</code>).</li>
+<li><strong>MUST</strong> 서브프로세스는 인자 배열 호출, 쉘 경유(<code>sh -c</code>) 금지.</li>
+<li><strong>MUST</strong> 파일 경로는 화이트리스트 루트 아래 정규화, 심링크 거부.</li>
+<li><strong>MUST</strong> 시크릿은 로그·에러 응답·설정 GET 응답에서 마스킹.</li>
+<li><strong>MUST</strong> 모든 백엔드 프로세스는 <code>127.0.0.1</code> 바인딩.</li>
+</ul>
+<h3 id="1.3-에러-처리">1.3 에러 처리</h3>
+<ul>
+<li><strong>MUST</strong> 에러는 삼키지 않는다 — 빈 catch/<code>_ =</code>/<code>pass</code> 금지 (정적 분석으로 차단).</li>
+<li><strong>MUST</strong> 사용자에게 보이는 에러는 전부 RFC 9457 형식. 내부 스택 트레이스는 응답에 싣지 않는다(로그에만).</li>
+<li><strong>SHOULD</strong> 경계에서 한 번 검증 — 외부 입력(HTTP·파일·IPC)은 진입 시 스키마 검증, 내부 계층은 재검증하지 않는다.</li>
+</ul>
+<h3 id="1.4-주석-이름">1.4 주석·이름</h3>
+<ul>
+<li><strong>MUST</strong> 코드는 자기 설명을 우선하고, 주석은 &quot;왜(Why)&quot;만 쓴다. 무엇을 하는가 설명은 금지.</li>
+<li><strong>MUST</strong> 공개 API(핸들러·서비스 메서드·공용 유틸)에는 문서 주석을 단다.</li>
+<li><strong>SHOULD</strong> 이름은 도메인 용어를 쓴다 — 버킷은 <code>bucket</code>, 검수 큐는 <code>review</code>, 약어 남발 금지.</li>
+</ul>
+<h2 id="2.-go-규칙-api-서버">2. Go 규칙 (API 서버)</h2>
+<ul>
+<li><strong>MUST</strong> 프레임워크는 <strong>Chi</strong> (확정 T-5). 미들웨어는 표준 <code>net/http</code> 호환 체인으로 조립.</li>
+<li><strong>MUST</strong> 레이어드: <code>handler</code>(HTTP) → <code>service</code>(도메인) → <code>store</code>(pgx). 계층 건너 호출 금지, handler에서 SQL 금지.</li>
+<li><strong>MUST</strong> 에러는 <code>fmt.Errorf(&quot;...: %w&quot;, err)</code>로 래핑해 컨텍스트를 보존하고, 삼킴 금지.</li>
+<li><strong>MUST</strong> context는 첫 인자로 전달 (<code>ctx context.Context</code>).goroutine에 context 없는 작업 금지.</li>
+<li><strong>SHOULD</strong> 인터페이스는 소비자 측에서 정의 — <code>store</code> 인터페이스를 <code>service</code>가 선언.</li>
+<li><strong>SHOULD</strong> <code>go vet</code> + <code>staticcheck</code> + <code>golangci-lint</code>를 CI 게이트로.</li>
+<li>릴리스 빌드는 정적 링크 단일 바이너리: <code>CGO_ENABLED=0 go build</code>.</li>
+</ul>
+<h2 id="3.-python-규칙-인제스트-워커">3. Python 규칙 (인제스트 워커)</h2>
+<ul>
+<li><strong>MUST</strong> 실행 형상은 <strong>잡 구동형 워커</strong> (확정 T-6) — 상시 서버 아님. 잡 상태 보고는 DB 또는 stdout.</li>
+<li><strong>MUST</strong> 타입 힌트 전수 작성 + <code>mypy --strict</code> CI 게이트.</li>
+<li><strong>MUST</strong> 입력 검증은 Pydantic 모델 전용. 원시 dict 통과 금지.</li>
+<li><strong>MUST</strong> <code>eval</code>/<code>exec</code>/<code>pickle</code>/<code>yaml.load</code>(non-safe) 사용 금지 (<code>bandit</code>으로 차단).</li>
+<li><strong>SHOULD</strong> 포매터·린터는 <code>ruff</code>(포매터+린터 통합) 단일 도구.</li>
+<li><strong>SHOULD</strong> 인제스트 대상은 <code>ingestExcludedPatterns</code> + 시크릿 패턴 자동 스킵 (보안 가이드 §4.4).</li>
+</ul>
+<h2 id="4.-rust-규칙-고성능-쿼리-t-7-병목-확인-후-도입">4. Rust 규칙 (고성능 쿼리 — T-7: 병목 확인 후 도입)</h2>
+<ul>
+<li><strong>MUST</strong> 도입 시점에 도달하기 전에는 코드를 쓰지 않는다 — 착수 전 가이드 §1.1 T-7 확정 참조.</li>
+<li><strong>MUST</strong> 도입 시 <code>sqlx</code> 매크로(<code>query!</code>/<code>query_as!</code>) 전용 — 런타임 문자열 SQL 금지.</li>
+<li><strong>MUST</strong> 라이브러리 경로에서 <code>unwrap()</code>/<code>expect()</code> 금지 (clippy <code>unwrap_used</code> deny). 에러는 <code>Response</code>로 변환.</li>
+<li><strong>MUST</strong> <code>unsafe</code>는 최소화 + 사유 주석 + 2인 리뷰(에이전트 환경에서는 사용자 보고).</li>
+<li><strong>SHOULD</strong> 에러 타입은 <code>thiserror</code>, 런타임은 tokio 단일화.</li>
+</ul>
+<h2 id="5.-next.js-규칙-프런트엔드-공식-문서-준수">5. Next.js 규칙 (프런트엔드) ★ 공식 문서 준수</h2>
+<blockquote>
+<p>근거: nextjs.org 공식 문서(llms-full.txt, 2026-12 기준)의 최신 권고. 이 절이 공식 문서와 다르면 <strong>공식 문서가 우선</strong>하고 이 문서를 개정한다.</p>
+</blockquote>
+<h3 id="5.1-구조">5.1 구조</h3>
+<ul>
+<li><strong>MUST</strong> App Router 전용 — Pages Router 신규 파일 금지 (레거시 아키텍처).</li>
+<li><strong>MUST</strong> 서버 컴포넌트(RSC) 기본 — 클라이언트 컴포넌트는 상태·효과·이벤트가 필요할 때만 <code>&quot;use client&quot;</code>. <code>&quot;use client&quot;</code>는 리프(가장 아래)에 가깝게 두고 트리를 통째로 클라이언트화하지 않는다.</li>
+<li><strong>MUST</strong> API는 브라우저가 직접 부르지 않고 서버 컴포넌트/서버 액션에서 <code>fetch</code> (기술 스택 §7.1).</li>
+<li><strong>MUST</strong> 라우트 그룹·세그먼트 이름은 화면 번호 체계를 따른다(화면 01~30 ↔ 라우트 매핑은 SDD 시나리오 기준).</li>
+<li><strong>MUST</strong> 파일 규칙 파일(<code>page.tsx</code>/<code>layout.tsx</code>/<code>loading.tsx</code>/<code>error.tsx</code>/<code>not-found.tsx</code>)은 관례대로만 — 임의 이름 변형 금지.</li>
+</ul>
+<h3 id="5.2-데이터-캐시-최신-트렌드-cache-components">5.2 데이터·캐시 (최신 트렌드 — Cache Components)</h3>
+<ul>
+<li><strong>MUST</strong> 검색·그래프 응답은 캐시하지 않는다(<code>cache: &#39;no-store&#39;</code>) — 인제스트 즉시 바뀌는 데이터 (기존 확정 유지).</li>
+<li><strong>MUST</strong> 통계·설정만 재검증 대상 — 최신 API는 <code>cacheLife()</code>(캐시 수명) + <code>cacheTag()</code>(태그) + <code>updateTag()</code>(온요구 무효화) 조합. 구식 <code>revalidatePath</code> 남용 금지.</li>
+<li><strong>MUST</strong> 정적 셸 + 동적 스트리밍은 <code>loading.tsx</code>(Suspense 경계)로 구성 — Partial Prerendering 방향.</li>
+<li><strong>SHOULD</strong> 데이터 페칭 중복은 <code>fetch</code> 메모이제이션에 맡기고, non-fetch는 React <code>cache()</code> 사용.</li>
+</ul>
+<h3 id="5.3-라우팅-내비게이션">5.3 라우팅·내비게이션</h3>
+<ul>
+<li><strong>MUST</strong> 내부 이동은 <code>&lt;Link&gt;</code> — <code>&lt;a&gt;</code>로 앱 내부 URL 이동 금지.</li>
+<li><strong>MUST</strong> 미들웨어 자리는 공식 명칭 <strong>Proxy</strong>(<code>proxy.ts</code>, 구 middleware) — 신규 코드는 Proxy로 작성.</li>
+<li><strong>MUST</strong> URL 데이터(<code>params</code>/<code>searchParams</code>)는 최신 시그니처(Promise 기반)를 따른다.</li>
+<li><strong>SHOULD</strong> 모달성 화면(예: 버킷 선택)은 가로채기 라우트(Intercepting Routes)로 URL 공유성을 유지.</li>
+</ul>
+<h3 id="5.4-타입-빌드">5.4 타입·빌드</h3>
+<ul>
+<li><strong>MUST</strong> TypeScript strict — <code>ignoreBuildErrors: true</code> 금지 (공식 문서가 &quot;dangerous&quot;로 명기).</li>
+<li><strong>MUST</strong> 타입은 생성물(<code>schema.d.ts</code>)만 신뢰 — 수동 재정의 금지.</li>
+<li><strong>SHOULD</strong> 번들러는 Turbopack 기본값 유지. 수동 webpack 설정은 공식이 &quot;semver 미보장&quot;이라 회피.</li>
+<li><strong>SHOULD</strong> 이미지는 <code>next/image</code>, 폰트는 <code>next/font</code> — 원시 <code>&lt;img&gt;</code>/<code>@font-face</code> 금지.</li>
+</ul>
+<h3 id="5.5-보안-연동">5.5 보안 연동</h3>
+<ul>
+<li><strong>MUST</strong> 세션 쿠키는 서버 측에서만 판정 — 라우트 접근 제어는 Proxy/서버 컴포넌트에서, 클라이언트 컴포넌트에서 판정하지 않는다.</li>
+<li><strong>MUST</strong> 환경 변수는 <code>NEXT_PUBLIC_</code> 접두사 노출 규칙 준수 — 시크릿은 접두사 없이 서버 전용.</li>
+</ul>
+<h3 id="5.6-패키지-관리-pnpm-워크스페이스">5.6 패키지 관리 (pnpm 워크스페이스)</h3>
+<ul>
+<li><strong>MUST</strong> 의존성 설치는 pnpm만 사용 — npm/yarn 혼용 금지. 전역 콘텐츠-addressable 스토어를 공유한다(기술 스택 §2.1.2).</li>
+<li><strong>MUST</strong> 워크스페이스 선언은 모노레포 루트 <code>pnpm-workspace.yaml</code>이 소유 — 패키지별 개별 설정 금지.</li>
+<li><strong>MUST</strong> lockfile은 모노레포 루트 단일 <code>pnpm-lock.yaml</code> 커밋 — 패키지별 분산·삭제 금지. 설치 후 lockfile 변경이 없으면 커밋에 포함.</li>
+<li><strong>MUST</strong> 프로젝트별 <code>.npmrc</code>를 두지 않는다 — 레지스트리·토큰은 전역 설정이 소유. 저장소에 토큰을 커밋하지 않는다.</li>
+<li><strong>MUST</strong> <code>packageManager</code> 필드로 pnpm 버전을 고정(현재 10.34.7) — 전역 스토어 v10과 짝.</li>
+<li><strong>SHOULD</strong> 설치 전 감사는 <code>pnpm audit</code>, 전 언어 감사 규칙은 보안 가이드 §4.5가 기준.</li>
+</ul>
+<h3 id="5.7-디자인-시스템-astryx-ui-ux-작업-전용">5.7 디자인 시스템 (Astryx) ★ UI/UX 작업 전용</h3>
+<blockquote>
+<p>근거: <a href="https://github.com/meta/astryx">github.com/meta/astryx</a> (Meta, MIT, Beta). UI/UX 작업은 이 시스템을 적용한다 (사용자 확정 2026-12-27). 상세는 기술 스택 §2.1.1.</p>
+</blockquote>
+<ul>
+<li><strong>MUST</strong> UI 컴포넌트는 Astryx 컴포넌트(<code>@astryxdesign/core</code>)를 우선 사용 — 같은 역할을 자체 구현하지 않는다. 목업의 내비·배지·카드 규격은 Astryx 컴포넌트로 매핑한다.</li>
+<li><strong>MUST</strong> 초기화는 <code>pnpm exec astryx init</code>으로 한다 — 이 명령이 Astryx 가이드를 <code>AGENTS.md</code>/<code>CLAUDE.md</code>에 써 넣으므로, 프로젝트 지침 파일에 이 가이드가 포함되도록 유지한다.</li>
+<li><strong>MUST</strong> 테마는 CSS 커스텀 프로퍼티 오버라이드로 커스터마이즈 — 컴포넌트 포크·래핑 금지. 브랜드가 필요하면 테마 패키지(<code>@astryxdesign/theme-*</code>)에서 시작한다.</li>
+<li><strong>MUST</strong> 스타일 오버라이드는 <code>className</code>(Tailwind·CSS 모듈·일반 CSS)로 한다 — StyleX를 직접 쓰지 않는다(소비자에게 안 보이는 것이 전제).</li>
+<li><strong>MUST</strong> 접근성은 Astryx 내장 값에 의존 — 수동 ARIA 재구현으로 접근성 속성을 덮어쓰지 않는다.</li>
+<li><strong>MUST</strong> 차트 컴포넌트(<code>@astryxdesign/vega</code>·<code>charts</code>)는 <code>@canary</code>뿐이라 이 프로젝트 범위에서 제외한다.</li>
+<li><strong>SHOULD</strong> 컴포넌트 동작이 불명확하면 <code>astryx docs &lt;주제&gt;</code>로 확인하고, 더 깊으면 <code>swizzle</code>로 소스를 프로젝트로 eject해 소유한다.</li>
+<li><strong>SHOULD</strong> Astryx가 Beta이므로 버전은 lockfile로 고정 — 마이너 업데이트는 변경 로그 확인 후 반영.</li>
+</ul>
+<h2 id="6.-테스트-규칙">6. 테스트 규칙</h2>
+<p>상세 전략은 착수 전 가이드 §4가 기준이고, 여기서는 작성 규칙을 고정한다.</p>
+<ul>
+<li><strong>MUST</strong> 테스트 없는 기능 커밋 금지 — 버그 수정은 재현 테스트 먼저.</li>
+<li><strong>MUST</strong> 테스트 이름은 행위를 서술 (<code>TestSessionExpiresAfter30MinIdle</code> 등) — <code>Test1</code> 금지.</li>
+<li><strong>MUST</strong> 테스트는 격리 — 외부 공유 상태 금지, 각 테스트는 독립 실행·역순 실행 가능해야 함.</li>
+<li><strong>SHOULD</strong> 단위(순수 함수·유틸) → 통합(PG·세션 수명주기) → 계약(OpenAPI ↔ 응답) → E2E(스모크 1경로) 순서로 비용을 둔다.</li>
+<li><strong>SHOULD</strong> 픽스처는 목업 값(검수 큐 12건 등)을 <strong>테스트 픽스처로만</strong> 사용 — 프로덕션 코드에 상수 하드코딩 금지.</li>
+</ul>
+<h2 id="7.-커밋-리뷰-규칙">7. 커밋·리뷰 규칙</h2>
+<ul>
+<li><strong>MUST</strong> 커밋 1개 = 의도 1개 — 포맷팅과 로직 변경 혼합 금지.</li>
+<li><strong>MUST</strong> 커밋 메시지는 명령형 제목 + 본문에 &quot;왜&quot;. 이슈 참조는 문서 ID(R-xxx, D-x, T-x, B-x)로.</li>
+<li><strong>MUST</strong> 문서 개정과 코드 개정이 같은 계약이면 같은 커밋 체인에서 함께 (문서→코드 순서).</li>
+<li><strong>SHOULD</strong> PR 체크리스트: 보안 가이드 §6 체크리스트 해당 항목 + 이 문서 위반 0건.</li>
+</ul>
+<h2 id="8.-구현-검증-방법-구현-내용-문서-대조">8. 구현 검증 방법 (구현 내용 ↔ 문서 대조)</h2>
+<p>문서 SSOT 체인(요구사항→API→DB→내비→목업)을 코드에도 적용한다. 각 구현 단계의 완료 기준:</p>
+<div class="tbl-wrap"><table><thead><tr><th>계층</th><th>검증 방법</th><th>통과 기준</th></tr></thead><tbody><tr><td>스키마</td><td><code>golang-migrate</code> 적용 후 DB 스키마 v0.4의 제약 대조 스크립트 재실행</td><td>제약 49건 + 개정분 전부 일치</td></tr><tr><td>엔드포인트</td><td>OpenAPI 스캐폴드 ↔ 실제 핸들러 계약 테스트(스냅샷)</td><td>73종 엔드포인트의 경로·메서드·응답 형식 일치</td></tr><tr><td>화면</td><td>SDD 시나리오의 행동 단위를 API 호출로 대조</td><td>시나리오의 각 동작이 실제 엔드포인트 시퀀스로 재현</td></tr><tr><td>목업 대조</td><td>화면 요소 ↔ 렌더 결과 구조 대조(기존 목업 검증 관례 재사용)</td><td>카드·배지·내비 규격 일치</td></tr><tr><td>보안</td><td>보안 가이드 §6 체크리스트 항목별 테스트</td><td>세션 3속성·해시 저장·상수 시간 비교 등 전부 테스트로 증명</td></tr><tr><td>문서 무손실</td><td>기존 <code>node tools/BUILD-DOCS.js</code></td><td>8/8 변환 + 링크 그래프 0건</td></tr></tbody></table></div>
+<p><strong>증명 원칙:</strong> 검증하지 않은 것을 &quot;통과&quot;라고 보고하지 않는다 — 구조 검증과 시각(런타임) 검증의 범위를 매번 명시한다(기존 프로젝트 관례 유지).</p>
+<h2 id="부록.-변경-이력">부록. 변경 이력</h2>
+<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-27</td><td>최초 작성 — 언어 공통(계약 우선·보안·에러·주석) + Go(Chi·레이어드) + Python(워커·mypy strict·bandit) + Rust(sqlx·unwrap 금지, T-7 조건부) + Next.js(공식 문서 준수: App Router·RSC 기본·Cache Components·Proxy·strict TS) 규칙을 MUST/SHOULD/MAY로 명문화. 테스트 규칙 5건, 커밋·리뷰 규칙 4건, 구현 검증 방법 6계층 대조표</td></tr><tr><td>0.2</td><td>2026-12-27</td><td><strong>pnpm 스토어 규칙 반영 (사용자 확정 2026-12-27)</strong> — §5.6 패키지 관리(pnpm 워크스페이스) 신설: 전역 콘텐츠-addressable 스토어 공유, 루트 단일 lockfile 커밋, 프로젝트 <code>.npmrc</code> 금지, <code>packageManager</code> 버전 고정(10.34.7), 전역 스토어 v10 대응. 상세는 기술 스택 v0.3 §2.1.1</td></tr><tr><td>0.3</td><td>2026-12-27</td><td><strong>디자인 시스템 Astryx 반영 (사용자 확정 2026-12-27)</strong> — §5.7 디자인 시스템(Astryx) 신설: UI/UX 작업은 <code>@astryxdesign/core</code> 우선 사용, 초기화 <code>astryx init</code>(AGENTS.md 가이드 저장), 테마는 CSS 커스텀 프로퍼티 오버라이드(포크·래핑 금지), 스타일 오버라이드는 <code>className</code>, 접근성 내장 의존, 차트 컴포넌트(canary) 제외, Beta 버전 고정. 기술 스택 §2.1.1 참조</td></tr></tbody></table></div>
+
+  </main>
+</div>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a[href^="#"]'));
+  var targets = links
+    .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
+    .filter(Boolean);
+
+  function setActive() {
+    if (!targets.length) return;
+    var best = targets[0], bestTop = -Infinity;
+    for (var i = 0; i < targets.length; i++) {
+      var top = targets[i].getBoundingClientRect().top;
+      if (top <= 90 && top > bestTop) { bestTop = top; best = targets[i]; }
+    }
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + best.id);
+    });
+  }
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { setActive(); ticking = false; });
+  }, { passive: true });
+  setActive();
+
+  var btn = document.getElementById('tocToggle');
+  var toc = document.getElementById('toc');
+  if (btn && toc) {
+    btn.addEventListener('click', function () {
+      var hidden = toc.classList.toggle('hidden');
+      btn.textContent = hidden ? '목차 보기' : '목차 숨기기';
+    });
+  }
+})();
+</script>
+</body>
+</html>

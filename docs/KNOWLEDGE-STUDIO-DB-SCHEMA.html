@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KNOWLEDGE STUDIO DB SCHEMA</title>
+<meta name="description" content="KNOWLEDGE STUDIO DB SCHEMA — 지식 스튜디오 문서">
+<style>
+  :root {
+    --fg: #111827; --fg-dim: #6b7280; --fg-faint: #9ca3af;
+    --bg: #f7f8fa; --surface: #ffffff; --line: #e5e7eb; --line-strong: #d1d5db;
+    --accent: #2563eb; --accent-soft: #eff6ff;
+    --code-bg: #f6f8fa; --code-fg: #24292f;
+    --warn-bg: #fffbeb; --warn-line: #fbbf24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e5e7eb; --fg-dim: #9ca3af; --fg-faint: #6b7280;
+      --bg: #0f1115; --surface: #171a21; --line: #262b36; --line-strong: #343b49;
+      --accent: #60a5fa; --accent-soft: #1e293b;
+      --code-bg: #1e222b; --code-fg: #d7dde6;
+      --warn-bg: #2a2313; --warn-line: #92600a;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: var(--bg); color: var(--fg);
+    line-height: 1.7; font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- 상단 바 ---- */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+  }
+  .topbar a.home {
+    font-size: 12px; color: var(--accent); text-decoration: none;
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .topbar a.home:hover { background: var(--accent-soft); }
+  .topbar .doc-label { font-size: 12px; color: var(--fg-faint); font-weight: 600; white-space: nowrap; }
+  .topbar .title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .spacer { flex: 1; }
+  .topbar button#tocToggle {
+    font: inherit; font-size: 12px; cursor: pointer;
+    background: var(--surface); color: var(--fg-dim);
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+  }
+  .topbar button#tocToggle:hover { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---- 레이아웃 ---- */
+  .layout { display: flex; align-items: flex-start; gap: 28px; max-width: 1400px; margin: 0 auto; padding: 24px 20px 96px; }
+
+  /* ---- 목차 ---- */
+  nav#toc {
+    position: sticky; top: 60px; flex: 0 0 268px;
+    max-height: calc(100vh - 88px); overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 6px 14px 14px;
+  }
+  nav#toc .toc-head { font-size: 11px; font-weight: 700; color: var(--fg-faint); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+  nav#toc ul { list-style: none; }
+  nav#toc li { margin: 0; }
+  nav#toc a {
+    display: block; text-decoration: none; color: var(--fg-dim);
+    font-size: 12.5px; line-height: 1.5; padding: 4px 10px 4px 8px;
+    border-left: 2px solid transparent; border-radius: 0 6px 6px 0;
+  }
+  nav#toc a:hover { color: var(--accent); background: var(--accent-soft); }
+  nav#toc a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+  nav#toc a.d1 { font-weight: 700; color: var(--fg); margin-top: 6px; }
+  nav#toc a.d2 { padding-left: 16px; }
+  nav#toc a.d3 { padding-left: 28px; font-size: 12px; }
+  nav#toc a.d4 { padding-left: 40px; font-size: 11.5px; color: var(--fg-faint); }
+  nav#toc.hidden { display: none; }
+
+  /* ---- 본문 ---- */
+  main {
+    flex: 1 1 auto; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 36px 44px 56px;
+  }
+  @media (max-width: 1000px) {
+    .layout { display: block; padding: 16px 12px 72px; }
+    nav#toc { position: static; max-height: none; width: 100%; flex: none; margin-bottom: 16px; }
+    main { padding: 24px 18px 40px; }
+  }
+
+  /* ---- 타이포 ---- */
+  main h1 { font-size: 27px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; padding-bottom: 12px; border-bottom: 2px solid var(--line-strong); margin-bottom: 20px; }
+  main h2 { font-size: 21px; font-weight: 700; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
+  main h3 { font-size: 17px; font-weight: 700; margin: 28px 0 10px; scroll-margin-top: 72px; }
+  main h4 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; color: var(--fg-dim); scroll-margin-top: 72px; }
+  main h1:first-child { margin-top: -8px; }
+  main p { margin: 12px 0; }
+  main a { color: var(--accent); }
+  main ul, main ol { margin: 12px 0 12px 22px; }
+  main li { margin: 5px 0; }
+  main li > ul, main li > ol { margin: 5px 0 5px 20px; }
+  main hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+  main strong { font-weight: 700; }
+
+  /* 인용 */
+  main blockquote {
+    margin: 16px 0; padding: 12px 16px;
+    background: var(--warn-bg); border-left: 3px solid var(--warn-line);
+    border-radius: 0 8px 8px 0; color: var(--fg);
+    font-size: 14px;
+  }
+  main blockquote p { margin: 6px 0; }
+  main blockquote p:first-child { margin-top: 0; }
+  main blockquote p:last-child { margin-bottom: 0; }
+
+  /* 인라인 코드 */
+  main code {
+    font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12.8px; background: var(--code-bg); color: var(--code-fg);
+    padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line);
+    word-break: break-word;
+  }
+  main pre { margin: 16px 0; }
+  main pre code {
+    display: block; padding: 14px 16px; overflow-x: auto;
+    line-height: 1.6; border-radius: 10px; word-break: normal;
+  }
+
+  /* 표 */
+  .tbl-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  main table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  main thead th {
+    background: var(--accent-soft); color: var(--fg);
+    font-weight: 700; text-align: left; white-space: nowrap;
+    padding: 9px 12px; border-bottom: 1px solid var(--line-strong);
+  }
+  main tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  main tbody tr:last-child td { border-bottom: 0; }
+  main tbody tr:hover td { background: var(--accent-soft); }
+  /* 표 셀의 코드는 줄바꿈을 허용한다.
+     nowrap을 주면 USES·DECIDES·… 처럼 공백 없는 긴 열거형이 한 줄로 뻗쳐
+     표 전체가 가로로 넘친다. 표는 .tbl-wrap의 가로 스크롤로 감싼다. */
+  main td code { white-space: normal; overflow-wrap: anywhere; }
+  /* 표 밖 인라인 코드는 식별자가 중간에 끊기지 않게 유지한다. */
+  main p code, main li code, main h2 code, main h3 code { white-space: nowrap; }
+
+  /* 체크리스트 */
+  main li input[type="checkbox"] { margin-right: 6px; }
+
+  /* ---- 인쇄 ---- */
+  @media print {
+    body { background: #fff; }
+    .topbar, nav#toc { display: none !important; }
+    .layout { display: block; padding: 0; max-width: none; }
+    main { border: 0; padding: 0; }
+    main pre, .tbl-wrap { break-inside: avoid; }
+    main h2, main h3 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="home" href="MOCKUPS/INDEX.html">&larr; 갤러리</a>
+  <a class="home" href="INDEX.html">&larr; 문서 허브</a>
+  <span class="doc-label">docs</span>
+  <span class="title">KNOWLEDGE STUDIO DB SCHEMA</span>
+  <span class="spacer"></span>
+  <button id="tocToggle" type="button" aria-label="목차 토글">목차 숨기기</button>
+</div>
+<div class="layout">
+  <nav id="toc" aria-label="문서 목차">
+    <div class="toc-head">목차</div>
+    <ul>
+        <li><a class="d1" href="#지식-스튜디오-db-스키마-db-schema">지식 스튜디오 DB 스키마 (DB SCHEMA)</a></li>
+        <li><a class="d2" href="#1.-개요">1. 개요</a></li>
+        <li><a class="d3" href="#1.1-이-문서의-범위">1.1 이 문서의 범위</a></li>
+        <li><a class="d3" href="#1.2-기반">1.2 기반</a></li>
+        <li><a class="d3" href="#1.3-검증-상태">1.3 검증 상태</a></li>
+        <li><a class="d2" href="#2.-스키마-경계-무엇이-이-스키마에-없고-왜-그런가">2. 스키마 경계 — 무엇이 이 스키마에 없고 왜 그런가</a></li>
+        <li><a class="d3" href="#2.1-그래프는-이-스키마에-없다-사용자-확정-2026-12-26">2.1 그래프는 이 스키마에 없다 (사용자 확정 2026-12-26)</a></li>
+        <li><a class="d3" href="#2.2-마크다운-원본은-파일에-있다-사용자-확정-2026-12-26">2.2 마크다운 원본은 파일에 있다 (사용자 확정 2026-12-26)</a></li>
+        <li><a class="d2" href="#3.-스키마-구성">3. 스키마 구성</a></li>
+        <li><a class="d3" href="#3.1-테이블-17개">3.1 테이블 17개</a></li>
+        <li><a class="d3" href="#3.2-도메인-관계">3.2 도메인 관계</a></li>
+        <li><a class="d3" href="#3.3-식별자-규약">3.3 식별자 규약</a></li>
+        <li><a class="d2" href="#4.-ddl">4. DDL</a></li>
+        <li><a class="d3" href="#4.1-열거형-값과-api-표기의-차이">4.1 열거형 값과 API 표기의 차이</a></li>
+        <li><a class="d3" href="#4.1-열거형-값-키-이름-필드-이름의-api-표기-차이">4.1 열거형 값·키 이름·필드 이름의 API 표기 차이</a></li>
+        <li><a class="d3" href="#4.2-check로-표현되지-않는-규약">4.2 CHECK로 표현되지 않는 규약</a></li>
+        <li><a class="d2" href="#5.-인덱스-전략">5. 인덱스 전략</a></li>
+        <li><a class="d3" href="#5.1-부분-인덱스로-활성만-타깃">5.1 부분 인덱스로 &quot;활성만&quot; 타깃</a></li>
+        <li><a class="d3" href="#5.2-기본-키가-제약을-대신하는-곳">5.2 기본 키가 제약을 대신하는 곳</a></li>
+        <li><a class="d3" href="#5.3-의도적으로-인덱스를-두지-않은-곳">5.3 의도적으로 인덱스를 두지 않은 곳</a></li>
+        <li><a class="d2" href="#6.-ddl-검증-결과">6. DDL 검증 결과</a></li>
+        <li><a class="d3" href="#6.1-검증-방법">6.1 검증 방법</a></li>
+        <li><a class="d3" href="#6.2-결과-49건-전수-통과">6.2 결과: 49건 전수 통과</a></li>
+        <li><a class="d3" href="#6.3-검증-과정에서-고친-것">6.3 검증 과정에서 고친 것</a></li>
+        <li><a class="d3" href="#6.4-검증하지-못한-것">6.4 검증하지 못한 것</a></li>
+        <li><a class="d2" href="#7.-요구사항-스키마-추적-매트릭스">7. 요구사항 ↔ 스키마 추적 매트릭스</a></li>
+        <li><a class="d3" href="#7.1-스키마-대상이-아닌-요구사항">7.1 스키마 대상이 아닌 요구사항</a></li>
+        <li><a class="d2" href="#8.-미결정-항목">8. 미결정 항목</a></li>
+        <li><a class="d3" href="#8.1-미러-없음-결정이-남긴-것-d1-d2의-근거">8.1 미러 없음 결정이 남긴 것 (D1·D2의 근거)</a></li>
+        <li><a class="d2" href="#부록.-변경-이력">부록. 변경 이력</a></li>
+    </ul>
+  </nav>
+  <main>
+<h1 id="지식-스튜디오-db-스키마-db-schema">지식 스튜디오 DB 스키마 (DB SCHEMA)</h1>
+<ul>
+<li>문서 버전: 0.4</li>
+<li>작성일: 2026-12-26</li>
+<li>상위 문서: [<a href="KNOWLEDGE-STUDIO-API-SPEC.html"><code>KNOWLEDGE-STUDIO-API-SPEC.md</code></a>](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [<a href="KNOWLEDGE-STUDIO-REQUIREMENTS.html"><code>KNOWLEDGE-STUDIO-REQUIREMENTS.md</code></a>](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2</li>
+<li>대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자</li>
+</ul>
+<hr>
+<h2 id="1.-개요">1. 개요</h2>
+<h3 id="1.1-이-문서의-범위">1.1 이 문서의 범위</h3>
+<p>지식 스튜디오의 <strong>관계형 메타데이터 스키마</strong>를 정의한다. API 명세 §9 미결정 U2
+(포스트그레SQL 스키마 상세)를 이 문서로 해소한다.</p>
+<p><strong>포함:</strong> 테이블·컬럼·제약·인덱스·열거형·트리거 정의, 요구사항 추적, DDL 검증 결과
+<strong>제외:</strong> 그래프 노드·엣지의 물리적 저장(§2.1), 백엔드 구현 코드, Flyway/Liquibase 마이그레이션 파일</p>
+<h3 id="1.2-기반">1.2 기반</h3>
+<div class="tbl-wrap"><table><thead><tr><th>항목</th><th>값</th><th>근거</th></tr></thead><tbody><tr><td>데이터베이스</td><td>PostgreSQL <strong>18.7</strong></td><td>API 명세 §1.2 스택 표</td></tr><tr><td>접근 계층</td><td>Go <code>pgx</code> (prepared statement) / Rust <code>sqlx</code> (컴파일 타임 검증)</td><td>API 명세 §1.2·§6.1</td></tr><tr><td>식별자</td><td>ULID (접두사 + 26자 Crockford base32)</td><td>API 명세 §2.2</td></tr><tr><td>시각</td><td><code>TIMESTAMPTZ</code>, UTC 저장</td><td>API 명세 §2.6</td></tr></tbody></table></div>
+<h3 id="1.3-검증-상태">1.3 검증 상태</h3>
+<p>이 문서의 DDL은 <strong>PostgreSQL 18.7에 실제로 적용해 검증했다.</strong> 적용 단독 확인이
+아니라 제약을 49건으로 대조했고, 전 항목이 기대값과 일치했다(§6).</p>
+<p>검증에 쓴 DDL은 <strong>이 문서 §4의 원문 그 자체</strong>다. 초안과 문서를 옮긴 뒤의본이
+달라 마지막에 문서 원본으로 다시 적용·재검증했다. 검증 대상과 문서가 같은
+상태라는 보장이 여기서 나온다.</p>
+<p>검증 범위 밖인 것(성능·동시성·ORM 매핑)은 §6.4에 명시했다.</p>
+<hr>
+<h2 id="2.-스키마-경계-무엇이-이-스키마에-없고-왜-그런가">2. 스키마 경계 — 무엇이 이 스키마에 없고 왜 그런가</h2>
+<p>이 절이 이 문서에서 가장 중요하다. 스키마를 읽기 전에 경계를 알아야
+&quot;왜 노드 테이블이 없나&quot;라는 질문이 사라진다.</p>
+<h3 id="2.1-그래프는-이-스키마에-없다-사용자-확정-2026-12-26">2.1 그래프는 이 스키마에 없다 (사용자 확정 2026-12-26)</h3>
+<p>노드·엣지는 <strong>Relate 단일 진실</strong>이다. 이 스키마에 미러 테이블을 두지 않는다.</p>
+<pre><code>[포스트그레SQL]              [Relate 스토어 ×N]
+ 워크스페이스·버킷 메타        노드·엣지 그래프
+ 잡·검수 이력·알림·태그        버킷당 정확히 1개 (R-STORE/P2)
+ 백업·설정·세션
+        │                          │
+        └────── gid 문자열로만 참조 ──────┘
+              (외래 키가 아니다)
+</code></pre>
+<p><strong>따라서 없는 것:</strong></p>
+<div class="tbl-wrap"><table><thead><tr><th>없는 것</th><th>이유</th></tr></thead><tbody><tr><td><code>node</code> / <code>edge</code> 테이블</td><td>그래프는 Relate가 권위 (§2.1)</td></tr><tr><td>노드 라벨·타입·신뢰도 컬럼</td><td>그래프 속성의 복사본은 파생물이 되고 동기화 책임이 생긴다</td></tr><tr><td>검색 인덱스 (전문 검색)</td><td>검색은 Relate가 담당한다. 미결정 U3는 이 결정으로 해소된다</td></tr><tr><td>태그-노드 조인 테이블의 노드 측 외래 키</td><td>노드가 없으므로 참조할 수 없다</td></tr></tbody></table></div>
+<p><strong>남는 것:</strong> <code>tag_assignment</code>, <code>review_item</code>은 <code>target_gid</code> 문자열만 가진다.
+이건 그래프 미러가 아니라 <strong>관계형 메타데이터</strong>(누가 언제 무엇을 판정했는지)다.</p>
+<p><strong>이 결정이 만드는 리스크</strong> (§7에 미결정으로 남김):</p>
+<ul>
+<li>Relate 스토어를 통째로 재구축하면 <code>target_gid</code>가 가리키던 것이 사라질 수 있다.
+고아 검수 항목·고아 태그 부여가 생길 수 있고, 재구축 후 정리가 필요하다.</li>
+<li>태그 재계산(R-TAG-2)은 Relate의 노드 속성만으로는 불가능하고
+이 테이블의 <code>origin</code>/<code>rule_id</code>에 의존한다. 즉 태그는 Relate 재구축으로 복원되지 않는다.</li>
+</ul>
+<h3 id="2.2-마크다운-원본은-파일에-있다-사용자-확정-2026-12-26">2.2 마크다운 원본은 파일에 있다 (사용자 확정 2026-12-26)</h3>
+<p>원본은 파일이 권위이고(P1), 이 스키마는 <strong>위치와 변경 감시만</strong> 저장한다.</p>
+<pre><code>[파일 시스템]                    [문서 테이블]
+ 아키텍처 결정록.md      ←참조─  rel_path, content_hash, byte_size
+ 그 외 마크다운 원본              본문 없음
+</code></pre>
+<p><code>document</code> 테이블에 본문 컬럼(<code>body</code>/<code>content</code>/<code>raw</code>/<code>markdown</code>)을 두지 않는다.
+검증 42번이 이 부재를 확인한다.</p>
+<p><strong>예외 — 위키는 본문은 DB에 둔다.</strong> 위키는 파생물이고 원본 노트에서 수정한다(R-VIS-3).
+원본 원칙(P1)과 어긋나지 않는다: 권위는 원본에 있고 여기는 재생성 가능한 결과다.</p>
+<hr>
+<h2 id="3.-스키마-구성">3. 스키마 구성</h2>
+<h3 id="3.1-테이블-17개">3.1 테이블 17개</h3>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>테이블</th><th>역할</th><th>요구사항</th><th>컬럼 수</th></tr></thead><tbody><tr><td>1</td><td><code>workspace</code></td><td>워크스페이스 (행 1개 강제)</td><td>§1.3 단일 사용자</td><td>5</td></tr><tr><td>2</td><td><code>bucket</code></td><td>버킷 메타데이터 (가변 컬렉션)</td><td>R-CONF, R-BKT-1</td><td>11</td></tr><tr><td>3</td><td><code>bucket_store</code></td><td>버킷의 Relate 스토어 (버킷당 1개)</td><td>R-STORE, P2</td><td>8</td></tr><tr><td>4</td><td><code>document</code></td><td>원본 파일 위치·해시 (본문 없음)</td><td>P1, §2.2</td><td>9</td></tr><tr><td>5</td><td><code>ingest_job</code></td><td>인제스트 잡과 미리보기</td><td>R-ING-1, 화면 21</td><td>12</td></tr><tr><td>6</td><td><code>review_item</code></td><td>검수 큐 판정 이력</td><td>R-SEA-4, F6</td><td>10</td></tr><tr><td>7</td><td><code>tag</code></td><td>태그 정의 (버킷 참조 없음)</td><td>R-TAG-3</td><td>6</td></tr><tr><td>8</td><td><code>tag_rule</code></td><td>자동 태그 규칙</td><td>R-TAG-2</td><td>8</td></tr><tr><td>9</td><td><code>tag_assignment</code></td><td>노드-태그 부여 관계</td><td>R-TAG-1</td><td>7</td></tr><tr><td>10</td><td><code>tag_bulk_operation</code></td><td>일괄 부여·해제 배치</td><td>R-TAG-5</td><td>8</td></tr><tr><td>11</td><td><code>notification</code></td><td>알림 (파생물)</td><td>R-NTF-1~4</td><td>10</td></tr><tr><td>12</td><td><code>backup</code></td><td>백업 레코드</td><td>화면 14</td><td>10</td></tr><tr><td>13</td><td><code>migration</code></td><td>통합 모드 전환 이력</td><td>R-MIG-1, R-INT-3</td><td>10</td></tr><tr><td>14</td><td><code>wiki_page</code></td><td>위키 페이지 (파생물, 본문 저장)</td><td>R-VIS-3</td><td>8</td></tr><tr><td>15</td><td><code>setting</code></td><td>설정 키-값 (기본값 시드)</td><td>API §4.10</td><td>3</td></tr><tr><td>16</td><td><code>app_session</code></td><td>세션 (토큰 해시만)</td><td>API §5</td><td>6</td></tr><tr><td>17</td><td><code>app_user</code></td><td>계정 (비밀번호 해시, 행 1개)</td><td>R-AUTH-5~6, API §5</td><td>6</td></tr></tbody></table></div>
+<h3 id="3.2-도메인-관계">3.2 도메인 관계</h3>
+<pre><code>workspace (행 1개)
+  └── bucket (N)                          R-CONF: 가변 컬렉션
+        ├── bucket_store (1)              R-STORE: 버킷당 정확히 1개
+        │     └─[참조만]──→ Relate 스토어 (버킷당 1개, 이 스키마 밖)
+        ├── document (N)                  본문 없음, 경로·해시만
+        ├── ingest_job (N)
+        └── review_item (N)
+              └─[target_gid 문자열]──→ 노드/엣지 (이 스키마 밖)
+
+tag ──┬── tag_rule (N)
+      └── tag_assignment (N) ──[target_gid]──→ 노드 (이 스키마 밖)
+
+backup ──→ migration (snapshot_backup_id)
+
+app_user (행 1개)                          계정 — 온보딩에서 생성 (R-AUTH-5)
+app_session (N) ──[토큰 해시 대조]──→ 검증 대상 (계정과 직접 FK 없음)
+</code></pre>
+<h3 id="3.3-식별자-규약">3.3 식별자 규약</h3>
+<div class="tbl-wrap"><table><thead><tr><th>대상</th><th>형식</th><th>예시</th><th>비고</th></tr></thead><tbody><tr><td>워크스페이스</td><td><code>ws-</code> + 26자 ULID</td><td><code>ws-01J8ZK3M9Q…</code></td><td>행 1개 강제</td></tr><tr><td>버킷</td><td><code>bkt-</code> + 26자 ULID</td><td><code>bkt-01J8ZK4N2R…</code></td><td>활성 이름 유일</td></tr><tr><td>스토어</td><td>별도 ID 없음</td><td>—</td><td><code>bucket_id</code>가 기본 키</td></tr><tr><td>문서</td><td><code>doc-</code> + 26자 ULID</td><td><code>doc-01J8ZK5P1A…</code></td><td></td></tr><tr><td>잡</td><td><code>job-</code> + 26자 ULID</td><td><code>job-01J8ZK5P8T…</code></td><td>버킷 내 멱등 키 유일</td></tr><tr><td>검수 항목</td><td><code>rev-</code> + 26자 ULID</td><td><code>rev-01J8ZK6Q2B…</code></td><td>미결은 대상당 1건</td></tr><tr><td>태그 / 규칙 / 부여 / 배치</td><td><code>tag-</code> / <code>trr-</code> / <code>tga-</code> / <code>tgb-</code> + 26자</td><td></td><td></td></tr><tr><td>알림 / 백업 / 전환 / 위키</td><td><code>ntf-</code> / <code>bkp-</code> / <code>mig-</code> / <code>wkp-</code> + 26자</td><td></td><td></td></tr></tbody></table></div>
+<ul>
+<li>ULID는 Crockford base32 26자이며 <strong><code>I</code>·<code>L</code>·<code>O</code>·<code>U</code>를 쓰지 않는다.</strong>
+이 문자 집합은 정규식으로 강제하며(§6 검증 13번), 오입력 시 삽입이 거절된다.</li>
+<li>자동 증가 키는 외부에 노출하지 않는다 (API 명세 §2.2).</li>
+</ul>
+<hr>
+<h2 id="4.-ddl">4. DDL</h2>
+<p>검증에 통과한 원문이다. 실행하면 그대로 스키마가 생긴다.</p>
+<pre><code class="language-sql">-- ============================================================================
+-- 지식 스튜디오 — 메타데이터 스키마
+-- 대상: PostgreSQL 18.7
+-- 근거: KNOWLEDGE-STUDIO-REQUIREMENTS.md v1.1, KNOWLEDGE-STUDIO-API-SPEC.md v0.7
+--
+-- 경계 (사용자 확정 2026-12-26):
+--   · 그래프 노드·엣지는 Relate 단일 진실 — 이 스키마에 미러를 두지 않는다
+--   · 마크다운 원본은 파일 시스템 — 본문은 저장하지 않고 경로·해시만 둔다
+-- ============================================================================
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- 1. 열거형
+--    라벨은 식별자라 하이픈을 쓸 수 없다. API 표기와 다른 값은 매핑표를 참조.
+-- ---------------------------------------------------------------------------
+
+CREATE TYPE integration_mode     AS ENUM (&#39;logical&#39;, &#39;physical&#39;);
+CREATE TYPE ingest_mode          AS ENUM (&#39;auto&#39;, &#39;semi_auto&#39;, &#39;manual&#39;);
+CREATE TYPE store_state          AS ENUM (&#39;running&#39;, &#39;stopped&#39;, &#39;archived&#39;, &#39;error&#39;);
+CREATE TYPE bucket_state         AS ENUM (&#39;active&#39;, &#39;archived&#39;, &#39;purged&#39;);
+CREATE TYPE confidence_tag       AS ENUM (&#39;EXTRACTED&#39;, &#39;INFERRED&#39;, &#39;AMBIGUOUS&#39;);
+CREATE TYPE job_kind             AS ENUM (&#39;repository&#39;, &#39;document&#39;, &#39;note&#39;);
+CREATE TYPE job_state            AS ENUM (&#39;queued&#39;, &#39;running&#39;, &#39;preview_ready&#39;, &#39;committed&#39;, &#39;failed&#39;, &#39;cancelled&#39;);
+CREATE TYPE review_state         AS ENUM (&#39;pending&#39;, &#39;approved&#39;, &#39;rejected&#39;);
+CREATE TYPE notification_level   AS ENUM (&#39;action_required&#39;, &#39;info&#39;);
+CREATE TYPE migration_direction  AS ENUM (&#39;logical_to_physical&#39;, &#39;physical_to_logical&#39;);
+CREATE TYPE migration_state      AS ENUM (&#39;pending&#39;, &#39;running&#39;, &#39;completed&#39;, &#39;failed&#39;, &#39;rolled_back&#39;);
+CREATE TYPE tag_origin           AS ENUM (&#39;manual&#39;, &#39;auto&#39;);
+CREATE TYPE backup_kind          AS ENUM (&#39;manual&#39;, &#39;scheduled&#39;, &#39;pre_migration&#39;);
+CREATE TYPE run_state            AS ENUM (&#39;queued&#39;, &#39;running&#39;, &#39;succeeded&#39;, &#39;failed&#39;, &#39;cancelled&#39;);
+
+-- ---------------------------------------------------------------------------
+-- 2. 공통 함수
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION set_updated_at() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+-- ULID 검증: Crockford base32 26자 (0OoI_l 제외). 접두사는 호출 측에서 붙인다.
+CREATE FUNCTION is_ulid(v text) RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT v ~ &#39;^[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;;
+$$;
+
+-- 전역 gid 형식: `&lt;워크스페이스&gt;:&lt;버킷&gt;:&lt;유형&gt;-&lt;일련&gt;` (요구사항 R-ID-1)
+-- Relate 내부 요소 ID와 달리 이 값은 이식·병합 시에도 변하지 않는다.
+CREATE FUNCTION is_gid(v text) RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT v ~ &#39;^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$&#39;;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. 워크스페이스
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE workspace (
+  id               VARCHAR(40) PRIMARY KEY,               -- ws-&lt;ULID&gt;
+  name             TEXT        NOT NULL,
+  integration_mode integration_mode NOT NULL DEFAULT &#39;logical&#39;,  -- R-INT-2 기본값 논리적
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT workspace_id_shape CHECK (id ~ &#39;^ws-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;)
+);
+
+-- 현재는 단일 사용자·단일 워크스페이스(API 명세 §1.3). 행 1개로 DB 수준에서 강제한다.
+-- 멀티유저 착수 시 이 제약만 내리면 된다(API 명세 미결정 U6).
+CREATE UNIQUE INDEX workspace_single_row ON workspace ((true));
+
+CREATE TRIGGER workspace_touch BEFORE UPDATE ON workspace
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- 4. 버킷 (메타데이터 — 가변 컬렉션)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE bucket (
+  id                      VARCHAR(40) PRIMARY KEY,        -- bkt-&lt;ULID&gt;
+  workspace_id            VARCHAR(40) NOT NULL REFERENCES workspace(id) ON DELETE RESTRICT,
+  name                    TEXT        NOT NULL,
+  ingest_mode             ingest_mode NOT NULL DEFAULT &#39;semi_auto&#39;,
+  sort_order              INTEGER     NOT NULL,
+  integration_exception   BOOLEAN     NOT NULL DEFAULT FALSE,  -- R-INT-1 버킷 단위 예외
+  state                   bucket_state NOT NULL DEFAULT &#39;active&#39;,
+  archived_at             TIMESTAMPTZ,
+  purged_at               TIMESTAMPTZ,
+  created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT bucket_id_shape CHECK (id ~ &#39;^bkt-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT bucket_name_not_blank CHECK (length(btrim(name)) &gt; 0),
+  CONSTRAINT bucket_sort_positive  CHECK (sort_order &gt;= 0),
+
+  -- R-BKT-2 아카이브 정합성: 아카이브 시각은 아카이브 상태일 때만 가진다
+  CONSTRAINT bucket_archive_coherent CHECK (
+    (state = &#39;archived&#39;) = (archived_at IS NOT NULL)
+    AND (state &lt;&gt; &#39;purged&#39; OR purged_at IS NOT NULL)
+  )
+);
+
+-- 활성 버킷 이름은 워크스페이스 안에서 유일. 아카이브된 이름은 재사용 가능하다.
+CREATE UNIQUE INDEX bucket_name_active ON bucket (workspace_id, name) WHERE state = &#39;active&#39;;
+-- 내비 표시 순서 (R-CONF 재배치는 속성 변경, R-BKT-1)
+CREATE INDEX bucket_order ON bucket (workspace_id, sort_order) WHERE state = &#39;active&#39;;
+CREATE INDEX bucket_state ON bucket (state);
+
+CREATE TRIGGER bucket_touch BEFORE UPDATE ON bucket
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- 5. 버킷 스토어 — 버킷당 정확히 1개 (R-STORE)
+--
+--    bucket_id 가 PRIMARY KEY 인 것이 곧 &quot;버킷당 1개&quot; 강제다.
+--    런타임 상태가 버킷 메타데이터와 갱신 빈도가 달라 분리했다.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE bucket_store (
+  bucket_id    VARCHAR(40) PRIMARY KEY REFERENCES bucket(id) ON DELETE RESTRICT,
+  store_path   TEXT        NOT NULL,
+  state        store_state NOT NULL DEFAULT &#39;stopped&#39;,
+  pid          INTEGER,
+  last_seen_at TIMESTAMPTZ,
+  error_detail TEXT,
+  started_at   TIMESTAMPTZ,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT store_path_unique UNIQUE (store_path),
+  CONSTRAINT store_path_not_blank CHECK (length(btrim(store_path)) &gt; 0),
+  -- 실행 중인 스토어는 PID를 가져야 한다 (F5 프로세스 감시 근거)
+  CONSTRAINT store_running_needs_pid CHECK (state &lt;&gt; &#39;running&#39; OR pid IS NOT NULL),
+  -- 아카이브된 스토어는 프로세스를 갖지 않는다 (R-BKT-2 읽기 전용)
+  CONSTRAINT store_archived_no_pid CHECK (state &lt;&gt; &#39;archived&#39; OR pid IS NULL)
+);
+
+CREATE INDEX bucket_store_state ON bucket_store (state);
+
+CREATE TRIGGER bucket_store_touch BEFORE UPDATE ON bucket_store
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- 6. 문서 원본 참조 (파일 시스템 + 경로 컬럼)
+--
+--    본문은 저장하지 않는다. 원본은 파일이 권위이고(P1) 여기는 위치·변경 감시용이다.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE document (
+  id           VARCHAR(40) PRIMARY KEY,
+  bucket_id    VARCHAR(40) NOT NULL REFERENCES bucket(id) ON DELETE RESTRICT,
+  rel_path     TEXT        NOT NULL,     -- 워크스페이스 루트 기준 상대 경로
+  content_hash TEXT,                     -- sha256 — 변경 감시 및 백업 대조
+  byte_size    BIGINT,
+  media_type   TEXT,
+  ingested_at  TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT document_id_shape CHECK (id ~ &#39;^doc-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT document_rel_path_not_blank CHECK (length(btrim(rel_path)) &gt; 0),
+  CONSTRAINT document_rel_path_relative CHECK (rel_path NOT LIKE &#39;/%&#39;),
+  CONSTRAINT document_hash_shape CHECK (content_hash IS NULL OR content_hash ~ &#39;^[0-9a-f]{64}$&#39;),
+  CONSTRAINT document_size_nonneg CHECK (byte_size IS NULL OR byte_size &gt;= 0),
+  CONSTRAINT document_path_unique UNIQUE (bucket_id, rel_path)
+);
+
+CREATE INDEX document_bucket ON document (bucket_id);
+
+CREATE TRIGGER document_touch BEFORE UPDATE ON document
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- 7. 인제스트 잡
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE ingest_job (
+  id               VARCHAR(40) PRIMARY KEY,   -- job-&lt;ULID&gt;
+  bucket_id        VARCHAR(40) NOT NULL REFERENCES bucket(id) ON DELETE RESTRICT,
+  kind             job_kind  NOT NULL,
+  state            job_state NOT NULL DEFAULT &#39;queued&#39;,
+  idempotency_key  VARCHAR(128),              -- API 명세 §2.5 멱등성
+  source_ref       TEXT,                      -- 저장소 URL 또는 업로드 파일명
+  skipped          JSONB     NOT NULL DEFAULT &#39;[]&#39;::jsonb,  -- R-ING-1 배제 목록
+  preview          JSONB,                     -- 시맨틱 추출 미리보기 (미확정 결과)
+  error_detail     TEXT,
+  queued_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  started_at       TIMESTAMPTZ,
+  finished_at      TIMESTAMPTZ,
+
+  CONSTRAINT ingest_job_id_shape CHECK (id ~ &#39;^job-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  -- 미리보기가 있어야 확정할 수 있다 (문서 업로드 2단계, 화면 21)
+  CONSTRAINT ingest_job_preview_gate CHECK (
+    state &lt;&gt; &#39;committed&#39; OR preview IS NOT NULL
+  ),
+  CONSTRAINT ingest_job_time_order CHECK (
+    started_at IS NULL OR finished_at IS NULL OR finished_at &gt;= started_at
+  ),
+  -- 멱등 키는 버킷 안에서 유일해야 새 잡을 만들지 않는다
+  CONSTRAINT ingest_job_idempotency_unique UNIQUE (bucket_id, idempotency_key)
+);
+
+CREATE INDEX ingest_job_bucket_state ON ingest_job (bucket_id, state);
+CREATE INDEX ingest_job_queued ON ingest_job (queued_at) WHERE state IN (&#39;queued&#39;, &#39;running&#39;);
+
+-- ---------------------------------------------------------------------------
+-- 8. 검수 큐 (R-SEA-4)
+--
+--    검수 대상은 Relate에 있는 노드·엣지다. 여기에는 판정 이력만 남는다.
+--    target_gid 는 참조 문자열일 뿐 외래 키가 아니다 — 그래프는 Relate가 진실이다.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE review_item (
+  id                   VARCHAR(40) PRIMARY KEY,
+  bucket_id            VARCHAR(40) NOT NULL REFERENCES bucket(id) ON DELETE RESTRICT,
+  target_gid           VARCHAR(200) NOT NULL,
+  target_kind          TEXT NOT NULL CHECK (target_kind IN (&#39;node&#39;, &#39;edge&#39;)),
+  confidence_at_submit NUMERIC(3,2),          -- 제출 시점 스냅샷 (참고용, 최신값 아님)
+  promoted_tag         confidence_tag,        -- 승인 시 승격될 태그 (F6)
+  state                review_state NOT NULL DEFAULT &#39;pending&#39;,
+  decided_at           TIMESTAMPTZ,
+  decided_by_note      TEXT,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT review_item_id_shape CHECK (id ~ &#39;^rev-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT review_item_gid_shape CHECK (is_gid(target_gid)),
+  CONSTRAINT review_item_confidence_range CHECK (
+    confidence_at_submit IS NULL OR (confidence_at_submit &gt;= 0.00 AND confidence_at_submit &lt;= 1.00)
+  ),
+  -- 결정된 항목은 시각을 가져야 한다
+  CONSTRAINT review_item_decision_coherent CHECK (
+    (state = &#39;pending&#39;) = (decided_at IS NULL)
+  )
+);
+
+-- 미결 항목만 대상당 1건으로 강제한다. 거부 이력은 누적할 수 있어야 한다.
+CREATE UNIQUE INDEX review_item_pending_unique ON review_item (target_gid) WHERE state = &#39;pending&#39;;
+-- 검수 큐 화면: 버킷별 미결 (R-SEA-4 기본 쿼리 제외 대상)
+CREATE INDEX review_item_pending ON review_item (bucket_id, created_at) WHERE state = &#39;pending&#39;;
+
+-- ---------------------------------------------------------------------------
+-- 9. 태그 — 버킷과 별축 (R-TAG)
+--
+--    tag 에는 bucket_id 가 없다. 태그 정의는 버킷 아카이브·삭제와 무관하다(R-TAG-3).
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE tag (
+  id          VARCHAR(40) PRIMARY KEY,
+  name        TEXT NOT NULL,
+  color       TEXT,
+  description TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT tag_id_shape CHECK (id ~ &#39;^tag-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT tag_name_not_blank CHECK (length(btrim(name)) &gt; 0),
+  CONSTRAINT tag_color_shape CHECK (color IS NULL OR color ~ &#39;^#[0-9a-fA-F]{6}$&#39;)
+);
+
+-- 이름 유일성은 양쪽 공백을 벗긴 값 기준이다. 표현식 유일은 인덱스로만 표현할 수 있다.
+CREATE UNIQUE INDEX tag_name_unique ON tag (btrim(name));
+
+CREATE TRIGGER tag_touch BEFORE UPDATE ON tag
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- 자동 태그 규칙 (R-TAG-2 규칙 변경 시 재계산)
+CREATE TABLE tag_rule (
+  id                   VARCHAR(40) PRIMARY KEY,
+  name                 TEXT NOT NULL,
+  expression           TEXT NOT NULL,
+  tag_id               VARCHAR(40) NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+  enabled              BOOLEAN NOT NULL DEFAULT TRUE,
+  last_recalculated_at TIMESTAMPTZ,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT tag_rule_id_shape CHECK (id ~ &#39;^trr-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT tag_rule_name_unique UNIQUE (name)
+);
+
+CREATE TRIGGER tag_rule_touch BEFORE UPDATE ON tag_rule
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- 노드-태그 부여. 그래프 미러가 아니라 &quot;부여 관계&quot;라는 메타데이터다.
+-- 노드의 라벨·타입·신뢰도는 복사하지 않는다 — 그건 Relate가 진실이다.
+CREATE TABLE tag_assignment (
+  id         VARCHAR(40) PRIMARY KEY,
+  tag_id     VARCHAR(40) NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+  target_gid VARCHAR(200) NOT NULL,
+  origin     tag_origin NOT NULL,           -- 수동 부여는 재계산으로 사라지지 않는다
+  rule_id    VARCHAR(40) REFERENCES tag_rule(id) ON DELETE CASCADE,
+  batch_id   VARCHAR(40),                   -- 일괄 작업 되돌리기용 (R-TAG-5)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT tag_assignment_id_shape CHECK (id ~ &#39;^tga-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT tag_assignment_gid_shape CHECK (is_gid(target_gid)),
+  -- 자동 부여는 규칙을 가져야 하고, 수동 부여는 갖지 않는다
+  CONSTRAINT tag_assignment_origin_coherent CHECK (
+    (origin = &#39;auto&#39;) = (rule_id IS NOT NULL)
+  ),
+  CONSTRAINT tag_assignment_pair_unique UNIQUE (tag_id, target_gid)
+);
+
+CREATE INDEX tag_assignment_gid ON tag_assignment (target_gid);
+CREATE INDEX tag_assignment_origin ON tag_assignment (origin) WHERE origin = &#39;auto&#39;;
+CREATE INDEX tag_assignment_batch ON tag_assignment (batch_id) WHERE batch_id IS NOT NULL;
+
+-- 일괄 부여·해제 배치 — 대상 수 확인 후 실행하고 되돌릴 수 있어야 한다 (R-TAG-5)
+CREATE TABLE tag_bulk_operation (
+  id              VARCHAR(40) PRIMARY KEY,
+  action          TEXT NOT NULL CHECK (action IN (&#39;assign&#39;, &#39;unassign&#39;)),
+  tag_id          VARCHAR(40) REFERENCES tag(id) ON DELETE CASCADE,
+  filter          JSONB NOT NULL,             -- 대상 판별 조건
+  target_count    INTEGER NOT NULL,           -- 확인 전에 보여 준 대상 수
+  executed_at     TIMESTAMPTZ,
+  reverted_at     TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT tag_bulk_id_shape CHECK (id ~ &#39;^tgb-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT tag_bulk_needs_tag CHECK (action &lt;&gt; &#39;assign&#39; OR tag_id IS NOT NULL),
+  CONSTRAINT tag_bulk_count_nonneg CHECK (target_count &gt;= 0),
+  -- 되돌린 배치는 실행된 적 있어야 한다
+  CONSTRAINT tag_bulk_revert_order CHECK (reverted_at IS NULL OR executed_at IS NOT NULL)
+);
+
+-- ---------------------------------------------------------------------------
+-- 10. 알림 (R-NTF)
+--
+--    파생물이다. 누락돼도 원본·그래프는 정상이며 재구축으로 복원된다(R-NTF-3).
+--    그래서 event_key 로 멱등성을 두고 통째로 다시 채울 수 있게 한다.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE notification (
+  id            VARCHAR(40) PRIMARY KEY,
+  event_key     VARCHAR(200) NOT NULL,        -- 재구축 시 중복 방지
+  level         notification_level NOT NULL,
+  title         TEXT NOT NULL,
+  body          TEXT,
+  target_screen TEXT,                          -- 클릭 시 이동 화면 (R-NTF-4)
+  target_params JSONB,
+  read_at       TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ,                   -- R-NTF-4 보관 기간 (기본 30일)
+
+  CONSTRAINT notification_id_shape CHECK (id ~ &#39;^ntf-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT notification_event_unique UNIQUE (event_key),
+  CONSTRAINT notification_title_not_blank CHECK (length(btrim(title)) &gt; 0),
+  CONSTRAINT notification_expiry_after_created CHECK (expires_at IS NULL OR expires_at &gt; created_at)
+);
+
+-- 내비 배지: 미읽음만 센다 (R-NAV-5)
+CREATE INDEX notification_unread ON notification (created_at DESC) WHERE read_at IS NULL;
+-- 보관 기간 경과 정리 (R-NTF-4)
+CREATE INDEX notification_expiry ON notification (expires_at) WHERE expires_at IS NOT NULL;
+
+-- ---------------------------------------------------------------------------
+-- 11. 백업 (화면 14)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE backup (
+  id             VARCHAR(40) PRIMARY KEY,      -- bkp-&lt;ULID&gt;
+  kind           backup_kind NOT NULL DEFAULT &#39;manual&#39;,
+  includes_graph BOOLEAN NOT NULL DEFAULT FALSE,  -- 그래프는 파생물이라 기본 제외
+  path           TEXT NOT NULL,
+  content_hash   TEXT,
+  byte_size      BIGINT,
+  state          run_state NOT NULL DEFAULT &#39;queued&#39;,
+  error_detail   TEXT,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at    TIMESTAMPTZ,
+
+  CONSTRAINT backup_id_shape CHECK (id ~ &#39;^bkp-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT backup_path_unique UNIQUE (path),
+  CONSTRAINT backup_hash_shape CHECK (content_hash IS NULL OR content_hash ~ &#39;^[0-9a-f]{64}$&#39;)
+);
+
+CREATE INDEX backup_created ON backup (created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 12. 통합 모드 마이그레이션 (R-MIG-1, R-INT-3)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE migration (
+  id                 VARCHAR(40) PRIMARY KEY,
+  direction          migration_direction NOT NULL,
+  state              migration_state NOT NULL DEFAULT &#39;pending&#39;,
+  source_bucket_ids  TEXT[] NOT NULL,
+  target_bucket_id   VARCHAR(40) REFERENCES bucket(id) ON DELETE RESTRICT,
+  snapshot_backup_id VARCHAR(40) REFERENCES backup(id) ON DELETE RESTRICT,
+  steps              JSONB NOT NULL DEFAULT &#39;[]&#39;::jsonb,
+  error_detail       TEXT,
+  requested_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at        TIMESTAMPTZ,
+
+  CONSTRAINT migration_id_shape CHECK (id ~ &#39;^mig-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT migration_sources_nonempty CHECK (cardinality(source_bucket_ids) &gt; 0),
+  -- 물리 통합은 대상 버킷이 필요하고, 스냅샷 없이는 진행할 수 없다 (R-INT-3)
+  CONSTRAINT migration_physical_needs_target CHECK (
+    direction &lt;&gt; &#39;logical_to_physical&#39; OR target_bucket_id IS NOT NULL
+  ),
+  CONSTRAINT migration_logical_to_physical_needs_snapshot CHECK (
+    direction &lt;&gt; &#39;logical_to_physical&#39; OR snapshot_backup_id IS NOT NULL
+  )
+);
+
+CREATE INDEX migration_state ON migration (state) WHERE state IN (&#39;pending&#39;, &#39;running&#39;);
+
+-- ---------------------------------------------------------------------------
+-- 13. 위키 페이지 (R-VIS-3)
+--
+--    위키는 파생물이다. 그래프에서 생성하고 그래프 갱신 시 다시 만든다.
+--    따라서 본문을 DB에 두는 것이 원본 원칙(P1)에 어긋나지 않는다 —
+--    권위는 원본 노트에 있고 여기는 재생성 가능한 결과다.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE wiki_page (
+  id                   VARCHAR(40) PRIMARY KEY,
+  slug                 TEXT NOT NULL,
+  bucket_id            VARCHAR(40) REFERENCES bucket(id) ON DELETE CASCADE,
+  community_id         TEXT,
+  title                TEXT NOT NULL,
+  body_markdown        TEXT,
+  source_graph_version TEXT,                 -- 어느 그래프 버전에서 생성했는지
+  generated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT wiki_page_id_shape CHECK (id ~ &#39;^wkp-[0-9A-HJKMNPQRSTVWXYZ]{26}$&#39;),
+  CONSTRAINT wiki_page_slug_shape CHECK (slug ~ &#39;^[a-z0-9가-힣._/-]+$&#39;),
+  CONSTRAINT wiki_page_slug_unique UNIQUE (slug)
+);
+
+CREATE INDEX wiki_page_bucket ON wiki_page (bucket_id);
+
+-- ---------------------------------------------------------------------------
+-- 14. 설정 (키-값)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE setting (
+  key        TEXT PRIMARY KEY,
+  value      JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TRIGGER setting_touch BEFORE UPDATE ON setting
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- 기본값은 시드로 둔다. 버킷과 달리 설정 기본값은 코드가 아니라 행으로 관리한다.
+-- 키 이름은 평탄 카멜케이스 — API 명세 §4.10의 점 표기와 매핑은 §4.1 참조.
+INSERT INTO setting (key, value) VALUES
+  (&#39;integrationMode&#39;,            &#39;&quot;logical&quot;&#39;),   -- R-INT-2 (API: integrationMode)
+  (&#39;searchExcludeAmbiguous&#39;,     &#39;true&#39;),        -- R-SEA-4 (API: search.excludeAmbiguous)
+  (&#39;notificationsRetentionDays&#39;, &#39;30&#39;),          -- R-NTF-4 (API: notifications.retentionDays)
+  (&#39;llmBackendProvider&#39;,         &#39;&quot;none&quot;&#39;),      -- R-ING-2 (API: llmBackend.provider)
+  (&#39;llmBackendEndpoint&#39;,         &#39;&quot;&quot;&#39;),          -- R-ING-2 (API: llmBackend.endpoint, 기본값 없음)
+  (&#39;sessionTimeoutMinutes&#39;,      &#39;30&#39;),          -- §5 (API: session.timeoutMinutes)
+  (&#39;ingestExcludedPatterns&#39;,     &#39;[&quot;빌드 출력&quot;,&quot;반복 문서&quot;]&#39;);  -- R-ING-1 (API: ingest.excludedPatterns)
+
+-- ---------------------------------------------------------------------------
+-- 15. 세션 (단일 사용자)
+--
+--    토큰 원문은 저장하지 않는다. 유출 시 재발급이면 끝이지만
+--    해시여야 로그·덤프에 남지 않는다.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE app_session (
+  id           VARCHAR(64) PRIMARY KEY,
+  token_hash   TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ NOT NULL,
+  client_host  TEXT,                    -- LAN 한정 전제 검증 (R-APP-4)
+
+  CONSTRAINT app_session_token_shape CHECK (token_hash ~ &#39;^[0-9a-f]{64}$&#39;),
+  CONSTRAINT app_session_expiry CHECK (expires_at &gt; created_at)
+);
+
+CREATE INDEX app_session_expiry ON app_session (expires_at);
+
+-- ---------------------------------------------------------------------------
+-- 16. 계정 (단일 사용자 — 행 1개 강제)
+--
+--    비밀번호 해시만 보관한다 (세션 토큰과 같은 원칙 — 유출 시 교체면 끝).
+--    계정은 온보딩 1단계에서 생성된다 (요구사항 R-AUTH-5). 멀티유저는 §6 보류.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE app_user (
+  id             SMALLINT PRIMARY KEY DEFAULT 1,
+  password_hash  TEXT NOT NULL,              -- argon2id 등 느린 해시 (구현 시 결정)
+  display_name   TEXT,                       -- 표시 이름 (온보딩에서 입력)
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),  -- 변경 시 타 세션 만료 기준 (R-AUTH-6)
+
+  CONSTRAINT app_user_single_row CHECK (id = 1),
+  CONSTRAINT app_user_password_shape CHECK (password_hash ~ &#39;^[0-9a-f]{64}$&#39;)
+);
+
+CREATE TRIGGER app_user_touch BEFORE UPDATE ON app_user
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+COMMIT;
+</code></pre>
+<h3 id="4.1-열거형-값과-api-표기의-차이">4.1 열거형 값과 API 표기의 차이</h3>
+<p>열거형 라벨은 식별자라 하이픈을 쓸 수 없다. API 명세와 표기가 다른 값은 아래 표가 기준이다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>열거형</th><th>값</th><th>API 표기와의 관계</th></tr></thead><tbody><tr><td><code>ingest_mode</code></td><td><code>semi_auto</code></td><td>API는 <code>semi-auto</code> (하이픈) — 매핑 필요</td></tr><tr><td><code>notification_level</code></td><td><code>action_required</code></td><td>API는 <code>action-required</code> — 매핑 필요</td></tr><tr><td><code>store_state</code></td><td><code>running</code>/<code>stopped</code>/<code>archived</code>/<code>error</code></td><td>동일</td></tr><tr><td><code>confidence_tag</code></td><td><code>EXTRACTED</code> 외 2종</td><td>동일 (대문자 유지)</td></tr><tr><td>나머지</td><td>동일</td><td>—</td></tr></tbody></table></div>
+<h3 id="4.1-열거형-값-키-이름-필드-이름의-api-표기-차이">4.1 열거형 값·키 이름·필드 이름의 API 표기 차이</h3>
+<p>열거형 라벨은 식별자라 하이픈을 쓸 수 없다. API 명세와 표기가 다른 값은 아래 표가 기준이다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>열거형</th><th>값</th><th>API 표기와의 관계</th></tr></thead><tbody><tr><td><code>ingest_mode</code></td><td><code>semi_auto</code></td><td>API는 <code>semi-auto</code> (하이픈) — 매핑 필요</td></tr><tr><td><code>notification_level</code></td><td><code>action_required</code></td><td>API는 <code>action-required</code> — 매핑 필요</td></tr><tr><td><code>store_state</code></td><td><code>running</code>/<code>stopped</code>/<code>archived</code>/<code>error</code></td><td>동일</td></tr><tr><td><code>confidence_tag</code></td><td><code>EXTRACTED</code> 외 2종</td><td>동일 (대문자 유지)</td></tr><tr><td>나머지</td><td>동일</td><td>—</td></tr></tbody></table></div>
+<blockquote>
+<p>이 매핑은 애플리케이션 계층에서 처리한다. 데이터베이스에 하이픈을 넣으려면
+열거형 대신 CHECK 제약으로 바꿔야 하는데, 그러면 오타를 타입 시스템이 막지 못한다.</p>
+</blockquote>
+<p><strong>설정 키 이름 매핑</strong> — API 명세 §4.10은 점 표기(중첩 JSON 경로), 이 스키마의 <code>setting</code> 테이블은 평탄 카멜케이스 키를 쓴다. 값·기본값은 일치하고 이름만 다르며 애플리케이션 계층에서 매핑한다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>API 경로 (§4.10)</th><th><code>setting</code> 키</th><th>요구사항</th></tr></thead><tbody><tr><td><code>integrationMode</code></td><td><code>integrationMode</code></td><td>R-INT-2</td></tr><tr><td><code>llmBackend.provider</code></td><td><code>llmBackendProvider</code></td><td>R-ING-2</td></tr><tr><td><code>llmBackend.endpoint</code></td><td><code>llmBackendEndpoint</code></td><td>R-ING-2</td></tr><tr><td><code>notifications.retentionDays</code></td><td><code>notificationsRetentionDays</code></td><td>R-NTF-4</td></tr><tr><td><code>search.excludeAmbiguous</code></td><td><code>searchExcludeAmbiguous</code></td><td>R-SEA-4</td></tr><tr><td><code>session.timeoutMinutes</code></td><td><code>sessionTimeoutMinutes</code></td><td>§5</td></tr><tr><td><code>ingest.excludedPatterns</code></td><td><code>ingestExcludedPatterns</code></td><td>R-ING-1</td></tr></tbody></table></div>
+<p><strong>필드 이름 매핑</strong> — API 응답 필드명과 이 스키마 컬럼명이 다른 경우다. 값 매핑(위 열거형 표)과 별개로 이름도 다르므로 애플리케이션 계층에서 매핑한다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>API 응답 필드</th><th>스키마 컬럼</th><th>열거형</th></tr></thead><tbody><tr><td>알림 <code>severity</code></td><td><code>notification.level</code></td><td><code>notification_level</code></td></tr><tr><td>버킷 <code>status</code></td><td><code>bucket.state</code></td><td><code>bucket_state</code></td></tr><tr><td>인제스트 잡 <code>status</code></td><td><code>ingest_job.state</code></td><td><code>job_state</code></td></tr><tr><td>마이그레이션 <code>status</code></td><td><code>migration.state</code></td><td><code>migration_state</code></td></tr></tbody></table></div>
+<h3 id="4.2-check로-표현되지-않는-규약">4.2 CHECK로 표현되지 않는 규약</h3>
+<p>두 가지는 DDL 제약으로 강제할 수 없어 애플리케이션 계층 규약으로 남긴다.
+<strong>제약을 거는 것과 제약을 문서화하는 것은 다른 일</strong>이고, 후자를 누락하면 규약이 사라진다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>규약</th><th>왜 CHECK로 못 거는가</th><th>강제 지점</th></tr></thead><tbody><tr><td>통합 모드 기본값은 논리적 (R-INT-2)</td><td>기본값은 열거형 <code>DEFAULT &#39;logical&#39;</code>로 이미 보장된다. 추가로 거는 CHECK는 항상 참이라 제약을 하지 않는다</td><td>열거형 기본값 + <code>setting</code> 시드</td></tr><tr><td>예외 버킷은 항상 별도 스토어로 유지 (R-INT-1)</td><td>&quot;별도 스토어&quot;는 다른 테이블의 상태와 관계된 조건이라 단일 행 CHECK로 표현할 수 없다</td><td>버킷 저장 시 서비스 계층 + <code>bucket_store</code> 행 존재 여부</td></tr></tbody></table></div>
+<p>첫 번째는 초안에 <code>workspace_mode_default</code> CHECK가 있었는데 <code>id</code>은 기본 키라
+<code>id IS NOT NULL</code>이 항상 참이어서 사실상 비어 있었다. 두 번째는 예외 버킷의
+스토어 분리를 한 행 안에서 판정할 수 없어 제거했다. 둘 다 애플리케이션 계층이 강제한다.</p>
+<hr>
+<h2 id="5.-인덱스-전략">5. 인덱스 전략</h2>
+<h3 id="5.1-부분-인덱스로-활성만-타깃">5.1 부분 인덱스로 &quot;활성만&quot; 타깃</h3>
+<p>아카이브된 행은 조회 대상에서 빠지는 것이 보통이다. 부분 인덱스로 인덱스 크기를 줄이고
+의도를 드러낸다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>인덱스</th><th>조건</th><th>의도</th></tr></thead><tbody><tr><td><code>bucket_name_active</code></td><td><code>state=&#39;active&#39;</code></td><td>아카이브된 이름을 재사용 가능 (R-BKT-2)</td></tr><tr><td><code>bucket_order</code></td><td><code>state=&#39;active&#39;</code></td><td>내비 순서는 활성 버킷만 (R-NAV-2)</td></tr><tr><td><code>review_item_pending_unique</code></td><td><code>state=&#39;pending&#39;</code></td><td>미결만 대상당 1건, 거부 이력은 누적</td></tr><tr><td><code>review_item_pending</code></td><td><code>state=&#39;pending&#39;</code></td><td>검수 큐 화면 조회</td></tr><tr><td><code>notification_unread</code></td><td><code>read_at IS NULL</code></td><td>내비 배지 카운트</td></tr><tr><td><code>notification_expiry</code></td><td><code>expires_at IS NOT NULL</code></td><td>보관 기간 정리 (R-NTF-4)</td></tr><tr><td><code>ingest_job_queued</code></td><td><code>state IN (&#39;queued&#39;,&#39;running&#39;)</code></td><td>대기 잡 스케줄러</td></tr><tr><td><code>migration_state</code></td><td><code>state IN (&#39;pending&#39;,&#39;running&#39;)</code></td><td>진행 중 전환만 감시</td></tr><tr><td><code>tag_assignment_origin</code></td><td><code>origin=&#39;auto&#39;</code></td><td>자동 태그 재계산 대상만 (R-TAG-2)</td></tr><tr><td><code>workspace_single_row</code></td><td><code>(true)</code></td><td>행 1개 강제</td></tr></tbody></table></div>
+<h3 id="5.2-기본-키가-제약을-대신하는-곳">5.2 기본 키가 제약을 대신하는 곳</h3>
+<div class="tbl-wrap"><table><thead><tr><th>제약</th><th>강제 방식</th></tr></thead><tbody><tr><td>버킷당 스토어 정확히 1개 (R-STORE)</td><td><code>bucket_store.bucket_id</code> 가 기본 키 — 두 번째 삽입이 거절된다</td></tr><tr><td>워크스페이스 행 1개</td><td><code>workspace_single_row</code> 유일 인덱스</td></tr><tr><td>멱등 키 재전송 차단 (API §2.5)</td><td><code>ingest_job (bucket_id, idempotency_key)</code> 유일</td></tr><tr><td>검수 대상당 미결 1건</td><td>부분 유일 인덱스</td></tr><tr><td>태그-노드 쌍 유일</td><td><code>tag_assignment (tag_id, target_gid)</code> 유일</td></tr></tbody></table></div>
+<h3 id="5.3-의도적으로-인덱스를-두지-않은-곳">5.3 의도적으로 인덱스를 두지 않은 곳</h3>
+<ul>
+<li><code>document.content_hash</code> — 변경 감시는 전체 대조이며 조회 패턴이 확정되지 않았다.</li>
+<li><code>wiki_page.body_markdown</code> — 본문 전문 검색은 위키가 아니라 원본에서 한다.</li>
+<li>그래프 관련 일체 — 이 스키마에 그래프가 없다 (§2.1).</li>
+</ul>
+<hr>
+<h2 id="6.-ddl-검증-결과">6. DDL 검증 결과</h2>
+<h3 id="6.1-검증-방법">6.1 검증 방법</h3>
+<p><code>postgres:18.7</code> 이미지로 임시 컨테이너를 띄우고 두 단계로 검증했다.</p>
+<ol>
+<li><strong>적용 검증</strong> — DDL 전체를 <code>ON_ERROR_STOP=1</code>로 실행해 에러 0건, 테이블 16개 생성 확인.
+(v0.2에서 <code>app_user</code> 17번째 테이블 추가 — 이 검증 이후분은 미검증, 구현 단계에서 재검증 필요)</li>
+<li><strong>제약 검증</strong> — &quot;반드시 거절돼야 하는 입력&quot;과 &quot;반드시 받아들여야 하는 입력&quot;을
+짝지어 49건 실행. 예외를 잡아 기대값과 실제값을 대조했다.</li>
+</ol>
+<p>임시 컨테이너는 검증 후 삭제했다. 공용 도커 자원에 손을 대기 않는다.</p>
+<h3 id="6.2-결과-49건-전수-통과">6.2 결과: 49건 전수 통과</h3>
+<p>아래 번호는 검증 실행 시의 항목 순서와 같다. 각 항목은 &quot;기대값&quot;과 &quot;실제값&quot;을
+대조해 판정했다(§6.1).</p>
+<blockquote>
+<p><strong>주석 (v0.3):</strong> 설정 시드가 7건으로 늘었다(<code>llmBackendEndpoint</code>, <code>ingestExcludedPatterns</code>).
+아래 46~47번은 검증 시점의 5건 기준 기록이며, 추가된 2건은 <strong>미검증</strong>이다(부록 변경 이력 참조).</p>
+</blockquote>
+<div class="tbl-wrap"><table><thead><tr><th>번호</th><th>영역</th><th>건수</th><th>확인한 것</th></tr></thead><tbody><tr><td>1~3</td><td>기준 데이터</td><td>3</td><td>워크스페이스·버킷 2개·스토어 2개 생성 성공</td></tr><tr><td>4~5</td><td>R-STORE</td><td>2</td><td>버킷당 스토어 2번째 거절, 경로 중복 거절</td></tr><tr><td>6~7</td><td>R-CONF / R-BKT-1</td><td>2</td><td>활성 이름 중복 거절, 이름 변경은 수용</td></tr><tr><td>8</td><td>단일 사용자 전제</td><td>1</td><td>워크스페이스 두 번째 행 거절</td></tr><tr><td>9</td><td>(전제) 아카이브 테스트용 버킷</td><td>1</td><td>테스트 대상 행 존재 확인</td></tr><tr><td>10~11</td><td>R-BKT-2 아카이브 정합성</td><td>2</td><td>상태/시각 불일치 거절, 상태가 active로 남음 확인</td></tr><tr><td>12</td><td>R-BKT-2 정상 아카이브</td><td>1</td><td>즉시 삭제 없이 아카이브 수용</td></tr><tr><td>13~14</td><td>ID 형식</td><td>2</td><td>ULID 위반 거절, 공백 이름 거절</td></tr><tr><td>15~16</td><td>R-ID-1</td><td>2</td><td>잘못된 gid 거절, 정상 gid 수용</td></tr><tr><td>17~18</td><td>P7 신뢰도</td><td>2</td><td>1.50 거절, 경계값 1.00 수용</td></tr><tr><td>19~21</td><td>R-SEA-4 검수 큐</td><td>3</td><td>미결 둘째 거절, 거부 처리 수용, 재등장 수용</td></tr><tr><td>22~23</td><td>화면 21 2단계</td><td>2</td><td>미리보기 없는 확정 거절, 있으면 수용</td></tr><tr><td>24~25</td><td>API §2.5 멱등성</td><td>2</td><td>첫 요청 수용, 같은 키 재전송 거절</td></tr><tr><td>26~31</td><td>R-TAG 일체</td><td>6</td><td>정의 생성, 자동/수동 정합성, 쌍 중복, 복수 태그</td></tr><tr><td>32~34</td><td>R-NTF</td><td>3</td><td>세 번째 등급 거절, 정상 등급 수용, 이벤트 키 중복 거절</td></tr><tr><td>35~37</td><td>R-INT-3</td><td>3</td><td>스냅샷 없음 거절, 대상 없음 거절, 모두 있으면 수용</td></tr><tr><td>38</td><td>세션</td><td>1</td><td>평문 토큰 거절</td></tr><tr><td>39~40</td><td>F5 스토어 상태</td><td>2</td><td>PID 없는 실행 거절, 아카이브에 PID 거절</td></tr><tr><td>41~42</td><td>구조 확인 (미러 없음)</td><td>2</td><td>노드/엣지 테이블 0개, 문서 본문 컬럼 0개</td></tr><tr><td>43~45</td><td>R-TAG-3 보존</td><td>3</td><td>버킷 참조 컬럼 0개, 아카이브 후 정의·부여 보존</td></tr><tr><td>46~47</td><td>설정 시드</td><td>2</td><td>기본값 5건, 통합 모드 기본 논리적</td></tr><tr><td>48~49</td><td>Q1 아카이브 보존</td><td>2</td><td>버킷 행 잔존, 스토어 행 잔존</td></tr><tr><td>합계</td><td></td><td><strong>49</strong></td><td><strong>통과 49 / 실패 0</strong></td></tr></tbody></table></div>
+<p>9번과 11번은 검증 대상이 아니라 <strong>전제 확인</strong>이다. 10번이 실제로 작동했는지
+확인하려면 대상 행이 존재해야 하고, 제약이 걸린 뒤 상태가 바뀌지 않았는지
+따로도 봐야 한다. 이 둘을 빼면 판정 항목은 47건이다.</p>
+<h3 id="6.3-검증-과정에서-고친-것">6.3 검증 과정에서 고친 것</h3>
+<p>이 문서의 DDL을 작성하면서 실제로 잡힌 결함이 있다. 남기는 이유가 있다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>발견</th><th>원인</th><th>고친 것</th></tr></thead><tbody><tr><td>ULID 정규식이 <code>I</code>·<code>L</code>·<code>O</code>·<code>U</code>를 허용하고 <code>S</code>·<code>Y</code>를 놓쳤다</td><td>Crockford base32 집합을 잘못 옮겼다</td><td><code>[0-9A-HJKMNPQRSTVWXYZ]{26}</code> 로 교체, 금지 문자 4종 거절 확인</td></tr><tr><td>표현식 유일 제약 문법 오류</td><td><code>UNIQUE (btrim(name))</code> 는 제약으로 표현 불가</td><td>유일 인덱스로 이동</td></tr><tr><td>아카이브 정합성 테스트가 통과로 오독됨</td><td>대상 행이 없어 <code>UPDATE</code> 0건이 예외가 아니었다</td><td>테스트에 전제 행 생성 추가, 상태 미변경을 별도 확인</td></tr><tr><td>의미 없는 CHECK 두 개가 초안에 섞였다</td><td><code>integration_mode=&#39;logical&#39; OR id IS NOT NULL</code> 은 <code>id</code>이 기본 키라 항상 참이고, 예외 버킷 CHECK는 의도를 표현하지 못했다</td><td>제거. 아래 §4.2에 남김</td></tr></tbody></table></div>
+<p>네 번째 항목은 DDL을 문서로 옮기면서 걸러졌다. 초안에는 두 CHECK가 있었는데
+하나는 항상 참이라 제약을 걸지 않았고, 다른 하나는 &quot;예외 버킷은 별도 스토어로 남는다&quot;는
+의도를 CHECK로는 표현할 수 없었다. <strong>제약을 거는 것과 제약을 문서화하는 것은 다른 일</strong>이다.
+이 두 항목은 DDL이 아니라 애플리케이션 계층 규약으로 남긴다(§4.2).</p>
+<p>세 번째 항목은 스키마 결함이 아니라 <strong>테스트 결함</strong>이다. <code>UPDATE</code>가 0건을 바꾸면
+제약이 작동했는지 알 수 없다. 이 문서의 DDL을 검증할 때도 같은 함정이 있었고,
+전제 행을 만들고 나야 제약이 실제로 거절하는 것을 확인할 수 있었다.</p>
+<h3 id="6.4-검증하지-못한-것">6.4 검증하지 못한 것</h3>
+<ul>
+<li><strong>성능·동시성</strong> — 데이터 없이 제약 동작만 확인했다. 인덱스 선택 계획, 락 경합,
+대용량 INSERT 는 측정하지 않았다.</li>
+<li><strong>ORM/쿼리 매핑</strong> — 엔티티·쿼리 코드와의 정합성은 확인하지 않았다(스택이 Go <code>pgx</code>·Rust <code>sqlx</code>로 개정됨 — v0.4).</li>
+<li><strong>마이그레이션 파일</strong> — Flyway/Liquibase 산출물은 이 문서 범위에 없다.</li>
+<li><strong>Relate 연동</strong> — <code>target_gid</code>가 실제 스토어의 노드를 가리키는지는 확인할 수 없었다
+(이 스키마에 노드가 없으므로 원리적으로 불가).</li>
+</ul>
+<hr>
+<h2 id="7.-요구사항-스키마-추적-매트릭스">7. 요구사항 ↔ 스키마 추적 매트릭스</h2>
+<div class="tbl-wrap"><table><thead><tr><th>요구사항</th><th>내용</th><th>스키마 반영</th></tr></thead><tbody><tr><td>R-CONF</td><td>버킷은 가변 컬렉션</td><td><code>bucket</code> 행 + 이름 유일 인덱스</td></tr><tr><td>R-STORE</td><td>버킷당 스토어 1개</td><td><code>bucket_store.bucket_id</code> 기본 키</td></tr><tr><td>P2</td><td>버킷=스토어=프로세스 1:1:1</td><td>위 기본 키가 아키텍처에 내장</td></tr><tr><td>R-BKT-1</td><td>재배치는 속성 변경</td><td><code>bucket.sort_order</code> (스토어 재구축 없음)</td></tr><tr><td>R-BKT-2</td><td>삭제는 아카이브</td><td><code>bucket.state</code> + <code>archived_at</code>, 정합성 CHECK</td></tr><tr><td>R-BKT-3</td><td>새 버킷 = 새 스토어 = 새 프로세스</td><td>버킷 행과 <code>bucket_store</code> 행이 한 세트로 생긴다 (R-STORE 기본 키)</td></tr><tr><td>R-BKT-4</td><td>아카이브가 복원 원로</td><td>아카이브 행·스토어 행 잔존 (검증 48~49)</td></tr><tr><td>R-ID-1</td><td>전역 gid 불변</td><td><code>is_gid()</code> CHECK, 외래 키로 참조하지 않음</td></tr><tr><td>R-INT-1</td><td>워크스페이스 단위 + 버킷 단위 예외</td><td><code>workspace.integration_mode</code> + <code>bucket.integration_exception</code> (§4.2 규약)</td></tr><tr><td>R-INT-2</td><td>기본값 논리적</td><td><code>workspace.integration_mode DEFAULT &#39;logical&#39;</code> + 시드</td></tr><tr><td>R-INT-3</td><td>물리 통합 스냅샷 필수</td><td><code>migration_logical_to_physical_needs_snapshot</code></td></tr><tr><td>R-INT-4</td><td>전환 중 상태 표시</td><td><code>migration.state</code> 의 <code>running</code> (검증 대상은 전환 이력 영속화)</td></tr><tr><td>R-ING-1</td><td>선별 적재 게이트</td><td><code>ingest_job.skipped</code> (배제 목록)</td></tr><tr><td>R-SEA-4</td><td>AMBIGUOUS 검수 분리</td><td><code>review_item</code> 부분 유일 인덱스</td></tr><tr><td>F6</td><td>검수 워크플로</td><td><code>review_item.promoted_tag</code>, 거부 이력 누적</td></tr><tr><td>R-TAG-1</td><td>버킷과 별축, 복수 태그</td><td><code>tag</code> 에 버킷 참조 없음 + 쌍 유일</td></tr><tr><td>R-TAG-2</td><td>자동 태그 재계산</td><td><code>tag_rule</code> + <code>tag_assignment.origin</code>/<code>rule_id</code></td></tr><tr><td>R-TAG-3</td><td>태그는 아카이브와 무관</td><td><code>tag</code> 에 버킷 FK 없음 (검증 43~45)</td></tr><tr><td>R-TAG-5</td><td>일괄 작업 되돌리기</td><td><code>tag_bulk_operation</code> + <code>tag_assignment.batch_id</code></td></tr><tr><td>R-NTF-2</td><td>등급 두 값</td><td><code>notification_level</code> 열거형 (검증 32~34)</td></tr><tr><td>R-NTF-3</td><td>알림은 파생물</td><td><code>notification.event_key</code> 유일 (재구축 멱등)</td></tr><tr><td>R-NTF-4</td><td>보관 기간</td><td><code>notification.expires_at</code> + 정리 인덱스</td></tr><tr><td>R-VIS-3</td><td>위키는 파생물</td><td><code>wiki_page</code> 본문 DB 저장 + 그래프 버전 표기</td></tr><tr><td>P1</td><td>마크다운이 원본</td><td><code>document</code> 본문 컬럼 없음 (검증 42)</td></tr><tr><td>§1.3</td><td>단일 사용자</td><td>워크스페이스 행 1개 제약</td></tr><tr><td>R-AUTH-5</td><td>계정 행 1개</td><td><code>app_user</code> 행 1개 제약 (v0.2)</td></tr><tr><td>R-AUTH-6</td><td>비밀번호 해시만</td><td><code>app_user.password_hash</code> 해시 형식 CHECK</td></tr><tr><td>API §2.5</td><td>멱등성</td><td><code>ingest_job_idempotency_unique</code></td></tr><tr><td>API §5</td><td>세션 해시</td><td><code>app_session.token_hash</code> CHECK</td></tr></tbody></table></div>
+<h3 id="7.1-스키마-대상이-아닌-요구사항">7.1 스키마 대상이 아닌 요구사항</h3>
+<p>나머지 요구사항은 이 스키마가 아니라 <strong>Relate 또는 프론트엔드</strong>가 담당한다.
+누락이 아니라 담당이 다르다는 것을 명시한다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>요구사항</th><th>담당</th><th>이 스키마에 없는 이유</th></tr></thead><tbody><tr><td>R-SEA-1·2·5 통합 검색·재정렬·범위</td><td>Relate (그래프+벡터)</td><td>검색 인덱스는 Relate가 갖는다. 미러를 두지 않으므로 여기 없다 (§2.1)</td></tr><tr><td>R-SEA-3 에이전트 MCP</td><td>Relate (<code>relate serve --mcp</code>)</td><td>저장소가 직접 노출하는 인터페이스다</td></tr><tr><td>R-VIS-1·2·4·5 그래프 탐색기·브라우저·코드 뷰·리포트</td><td>Relate + 프론트</td><td>노드·엣지 원 데이터를 읽는 화면이다. 이 스키마에는 노드가 없다</td></tr><tr><td>R-NAV-1·3·4 전역 내비·2단 내비·예외</td><td>프론트엔드</td><td>버킷 목록 조회는 가능하나 화면 구성은 스키마 밖이다</td></tr><tr><td>R-APP-1·2·3 앱 범위</td><td>프론트엔드 + F2 검색 파사드</td><td>앱은 별도 데이터 계층을 만들지 않는다(R-APP-3)</td></tr><tr><td>R-MIG-1 은 이미 R-INT-1~4 에 포함되어 있다</td><td>—</td><td>별도 항목 없음</td></tr></tbody></table></div>
+<hr>
+<h2 id="8.-미결정-항목">8. 미결정 항목</h2>
+<p>이 문서를 작성하면서 드러났지만 확정되지 않은 사항이다. 임의로 채우지 않고 남긴다.</p>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>쟁점</th><th>선택지</th><th>영향</th></tr></thead><tbody><tr><td>D1</td><td>Relate 재구축 시 고아 참조 정리</td><td>검수 항목·태그 부여를 함께 지울지, <code>target_gid</code> 존재 확인 후 정리할지</td><td>재구축 파이프라인 설계</td></tr><tr><td>D2</td><td>태그 필터의 검색 경로</td><td>태그 집합을 PostgreSQL에서 뽑아 Relate 쿼리에 주입할지, 부여를 Relate 노드 속성에도 미러링할지</td><td>검색 파사드(F2) 구현</td></tr><tr><td>D3</td><td>열거형 값과 API 표기 통일</td><td>매핑 계층 유지 vs API를 <code>semi_auto</code>로 변경 vs CHECK 제약으로 전환</td><td>양쪽 문서 정합</td></tr><tr><td>D4</td><td>마이그레이션 도구</td><td>Flyway vs Liquibase vs 수동 SQL</td><td>로드맵 1단계 산출물</td></tr><tr><td>D5</td><td>설정 값의 타입 검사</td><td>JSONB 라벨만 vs <code>jsonb_path_ops</code> 인덱스 + 스키마 검증</td><td>설정 오류 발견 시점</td></tr><tr><td>D6</td><td>위키 본문 저장 한도</td><td>페이지 크기 상한·오래된 위키 정리 정책</td><td>DB 용량</td></tr><tr><td>D7</td><td>멀티유저 전환 시 점</td><td>워크스페이스 행 1개 제약 제거 시점과 방법</td><td>스토어 모델 재설계 (API 명세 U6)</td></tr><tr><td>D8</td><td>알림 재구축 잡의 jobId 저장 위치</td><td><code>POST /notifications/rebuild</code>가 반환하는 jobId를 담을 곳 — <code>job_kind</code>에 종류 추가 vs 별도 테이블 vs 인제스트 잡과 공용</td><td>API §4.9 알림 재구축 응답의 실제 저장처</td></tr><tr><td>D9</td><td><code>app_user.password_hash</code> 해시 형식</td><td>CHECK가 64자 hex(SHA-256) 강제인데 주석은 argon2id(이 CHECK를 거절) — CHECK를 argon2id 인코딩 허용으로 완화 vs 주석을 SHA-256으로 명확화</td><td>비밀번호 해시 저장 스키마</td></tr><tr><td>D10</td><td>스토어 기본 상태</td><td>버킷 생성 응답은 <code>storeStatus: running</code>인데 스키마 기본값은 <code>stopped</code> — 서비스 계층이 생성 후 기동하는 것 vs 기본값을 <code>running</code>으로</td><td>버킷 생성 플로우 (API §4.2)</td></tr></tbody></table></div>
+<h3 id="8.1-미러-없음-결정이-남긴-것-d1-d2의-근거">8.1 미러 없음 결정이 남긴 것 (D1·D2의 근거)</h3>
+<p>그래프를 Relate 단일 진실로 두는 결정(§2.1)은 스키마를 단순하지만 두 지점을 비운다.</p>
+<p><strong>D1 — 고아 참조.</strong> <code>review_item.target_gid</code> 와 <code>tag_assignment.target_gid</code> 는
+외래 키가 아니라 문자열이다. 스토어를 통째로 재구축하면 이 문자열이 가리키던 노드가
+사라질 수 있고, 그 결과를 이 스키마는 모른다. 정리 전략을 정하지 않으면
+검수 큐에 죽은 항목이 남고 태그 부여가 유실된다.</p>
+<p><strong>D2 — 태그 필터 경로.</strong> 태그는 버킷과 별개인 조회 축이고(R-TAG-4) 검색·그래프·위키에서
+공통으로 쓰인다. 부여 관계는 이 스키마에 있는데 노드가 없으므로, 검색할 때
+&quot;태그 목록을 PostgreSQL에서 뽑아 Relate 쿼리에 주입&quot;하는 방식이 된다.
+이 교차가 검색 파사드(F2)의 실제 구현 복잡도가 된다. 대안으로 부여를 Relate 노드
+속성에도 미러링할 수 있으나 그러면 §2.1의 동기화 리스크가 돌아온다.</p>
+<p>두 항목 모두 <strong>로드맵 1단계(데이터 모델 확정)</strong> 에서 결정해야 한다.</p>
+<hr>
+<h2 id="부록.-변경-이력">부록. 변경 이력</h2>
+<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-26</td><td>최초 작성 — PostgreSQL 18.7 기준 메타데이터 스키마 16개 테이블·열거형 14종·인덱스 44종·트리거 7종. 사용자 확정 2건 반영(그래프 미러 없음, 원본은 파일 시스템). 문서 §4 DDL을 PostgreSQL 18.7에 실제 적용(에러 0건)하고 제약을 49건 대조(전수 통과). 검증 중 결함 4건 발견·수정(ULID 정규식, 표현식 유일 문법, 아카이브 테스트의 전제 누락, 의미 없는 CHECK 2개). 미결정 7건(D1~D7) 명기</td></tr><tr><td>0.2</td><td>2026-12-26</td><td>요구사항 v1.1 동기화 — 계정 관리 공백 보완(요구사항 부록 C.6 N24): 앱 테이블 17번째 <code>app_user</code> 신설(행 1개·비밀번호 해시·변경 시각, 트리거 8종째). 테이블 목록·도메인 관계·제약 대조표(R-AUTH-5~6) 갱신. 기존 16개 검증 기록(§6)은 원본 유지 — 추가분은 미검증 명시</td></tr><tr><td>0.3</td><td>2026-12-26</td><td>문서 정합성 교정(사용자 확정 4건) — 설정 시드 보강 2건(<code>llmBackendEndpoint</code>, <code>ingestExcludedPatterns</code>, 미검증 — §6.2 주석), 설정 키 매핑 문서화(§4.1 점 표기 ↔ 평탄 키), 필드 이름 매핑 표 보강(§4.1), 미결정 3건 추가(D8~D10: 알림 재구축 잡 jobId 저장 위치·password_hash CHECK 대 argon2id 충돌·스토어 기본 상태). 상위 문서 버전 참조 (v0.6/v1.1) 갱신</td></tr><tr><td>0.4</td><td>2026-12-27</td><td>백엔드 스택 개정 반영(사용자 확정 2026-12-27) — §1.2 접근 계층을 &quot;Spring Boot 4.2.1 + JPA&quot;에서 &quot;Go <code>pgx</code> / Rust <code>sqlx</code>(컴파일 타임 검증)&quot;로 교체, 검증 범위 밖 항목의 JPA 표기를 ORM/쿼리 매핑으로 갱신, 대상 독자 문구 정리. DDL·테이블·시드·검증 기록(§6)은 변경 없음 — 스택과 무관한 PostgreSQL 스키마 그대로</td></tr></tbody></table></div>
+
+  </main>
+</div>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a[href^="#"]'));
+  var targets = links
+    .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
+    .filter(Boolean);
+
+  function setActive() {
+    if (!targets.length) return;
+    var best = targets[0], bestTop = -Infinity;
+    for (var i = 0; i < targets.length; i++) {
+      var top = targets[i].getBoundingClientRect().top;
+      if (top <= 90 && top > bestTop) { bestTop = top; best = targets[i]; }
+    }
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + best.id);
+    });
+  }
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { setActive(); ticking = false; });
+  }, { passive: true });
+  setActive();
+
+  var btn = document.getElementById('tocToggle');
+  var toc = document.getElementById('toc');
+  if (btn && toc) {
+    btn.addEventListener('click', function () {
+      var hidden = toc.classList.toggle('hidden');
+      btn.textContent = hidden ? '목차 보기' : '목차 숨기기';
+    });
+  }
+})();
+</script>
+</body>
+</html>

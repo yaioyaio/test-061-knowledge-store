@@ -1,0 +1,210 @@
+# 지식 스튜디오 코딩 규칙 (Coding Standards)
+
+- 문서 버전: 0.4
+- 작성일: 2026-12-27
+- 상위 문서: 요구사항 v1.2 · API 명세 v0.7 · 기술 스택 v0.4 · 착수 전 가이드 v0.4
+- 성격: **구현 규칙 SSOT** — 모든 언어의 코드 작성 규칙과 검증 방법을 담는다. 모순 시 이 문서가 우선하고, 이 문서에 없는 규칙은 언어별 관례를 따른다.
+- 규칙 표기: **MUST**(위반 시 빌드/리뷰 거부) · **SHOULD**(예외 시 PR 설명 필수) · **MAY**(선택).
+
+## 1. 언어 공통 규칙 (어떤 언어든 위반 금지)
+
+### 1.1 계약 우선 (Contract-First)
+
+- **MUST** 엔드포인트·스키마·ULID·에러 형식은 문서(API 명세·DB 스키마)에서 먼저 확정하고 코드를 쓴다. 문서 없는 엔드포인트 추가 금지.
+- **MUST** 세 언어가 공유하는 규격은 단일 정의를 원본으로 한다:
+  - ULID — API 명세 §2.2 (접두사 + 26자 Crockford base32)
+  - 에러 — RFC 9457 Problem Details, 공통 직렬화 함수를 언어별로 1개씩 두고 복붙 금지
+  - 시간 — UTC 저장(`TIMESTAMPTZ`), 표기는 ISO 8601 (API §2.6)
+  - 페이지네이션 — 커서 기반, `limit` 기본 50 최대 200 (API §2.3)
+- **MUST** 프런트 타입은 OpenAPI JSON에서 생성한다(`openapi-typescript`). 수동 타입 정의 금지 — drift의 근원.
+- **SHOULD** 계약 변경은 코드 커밋보다 먼저 문서 커밋으로 반영한다(문서→코드 순서).
+
+### 1.2 보안 (보안 가이드 v0.4가 SSOT, 여기서는 발췌)
+
+- **MUST** SQL은 prepared statement 전용, 문자열 결합 금지 (Go `pgx` 파라미터 바인딩 / Rust `sqlx` 매크로).
+- **MUST** 해시 비교는 상수 시간 함수 (Go `crypto/subtle` · Python `hmac.compare_digest`).
+- **MUST** 서브프로세스는 인자 배열 호출, 쉘 경유(`sh -c`) 금지.
+- **MUST** 파일 경로는 화이트리스트 루트 아래 정규화, 심링크 거부.
+- **MUST** 시크릿은 로그·에러 응답·설정 GET 응답에서 마스킹.
+- **MUST** 모든 백엔드 프로세스는 `127.0.0.1` 바인딩.
+
+### 1.3 에러 처리
+
+- **MUST** 에러는 삼키지 않는다 — 빈 catch/`_ =`/`pass` 금지 (정적 분석으로 차단).
+- **MUST** 사용자에게 보이는 에러는 전부 RFC 9457 형식. 내부 스택 트레이스는 응답에 싣지 않는다(로그에만).
+- **SHOULD** 경계에서 한 번 검증 — 외부 입력(HTTP·파일·IPC)은 진입 시 스키마 검증, 내부 계층은 재검증하지 않는다.
+
+### 1.4 주석·이름
+
+- **MUST** 코드는 자기 설명을 우선하고, 주석은 "왜(Why)"만 쓴다. 무엇을 하는가 설명은 금지.
+- **MUST** 공개 API(핸들러·서비스 메서드·공용 유틸)에는 문서 주석을 단다.
+- **SHOULD** 이름은 도메인 용어를 쓴다 — 버킷은 `bucket`, 검수 큐는 `review`, 약어 남발 금지.
+
+## 2. Go 규칙 (API 서버)
+
+- **MUST** 프레임워크는 **Chi** (확정 T-5). 미들웨어는 표준 `net/http` 호환 체인으로 조립.
+- **MUST** 레이어드: `handler`(HTTP) → `service`(도메인) → `store`(pgx). 계층 건너 호출 금지, handler에서 SQL 금지.
+- **MUST** 에러는 `fmt.Errorf("...: %w", err)`로 래핑해 컨텍스트를 보존하고, 삼킴 금지.
+- **MUST** context는 첫 인자로 전달 (`ctx context.Context`).goroutine에 context 없는 작업 금지.
+- **SHOULD** 인터페이스는 소비자 측에서 정의 — `store` 인터페이스를 `service`가 선언.
+- **SHOULD** `go vet` + `staticcheck` + `golangci-lint`를 CI 게이트로.
+- 릴리스 빌드는 정적 링크 단일 바이너리: `CGO_ENABLED=0 go build`.
+
+## 3. Python 규칙 (인제스트 워커)
+
+- **MUST** 실행 형상은 **잡 구동형 워커** (확정 T-6) — 상시 서버 아님. 잡 상태 보고는 DB 또는 stdout.
+- **MUST** 타입 힌트 전수 작성 + `mypy --strict` CI 게이트.
+- **MUST** 입력 검증은 Pydantic 모델 전용. 원시 dict 통과 금지.
+- **MUST** `eval`/`exec`/`pickle`/`yaml.load`(non-safe) 사용 금지 (`bandit`으로 차단).
+- **SHOULD** 포매터·린터는 `ruff`(포매터+린터 통합) 단일 도구.
+- **SHOULD** 인제스트 대상은 `ingestExcludedPatterns` + 시크릿 패턴 자동 스킵 (보안 가이드 §4.4).
+
+## 4. Rust 규칙 (고성능 쿼리 — T-7: 병목 확인 후 도입)
+
+- **MUST** 도입 시점에 도달하기 전에는 코드를 쓰지 않는다 — 착수 전 가이드 §1.1 T-7 확정 참조.
+- **MUST** 도입 시 `sqlx` 매크로(`query!`/`query_as!`) 전용 — 런타임 문자열 SQL 금지.
+- **MUST** 라이브러리 경로에서 `unwrap()`/`expect()` 금지 (clippy `unwrap_used` deny). 에러는 `Response`로 변환.
+- **MUST** `unsafe`는 최소화 + 사유 주석 + 2인 리뷰(에이전트 환경에서는 사용자 보고).
+- **SHOULD** 에러 타입은 `thiserror`, 런타임은 tokio 단일화.
+
+## 5. Next.js 규칙 (프런트엔드) ★ 공식 문서 준수
+
+> 근거: nextjs.org 공식 문서(llms-full.txt, 2026-12 기준)의 최신 권고. 이 절이 공식 문서와 다르면 **공식 문서가 우선**하고 이 문서를 개정한다.
+
+### 5.1 구조
+
+- **MUST** App Router 전용 — Pages Router 신규 파일 금지 (레거시 아키텍처).
+- **MUST** 서버 컴포넌트(RSC) 기본 — 클라이언트 컴포넌트는 상태·효과·이벤트가 필요할 때만 `"use client"`. `"use client"`는 리프(가장 아래)에 가깝게 두고 트리를 통째로 클라이언트화하지 않는다.
+- **MUST** API는 브라우저가 직접 부르지 않고 서버 컴포넌트/서버 액션에서 `fetch` (기술 스택 §7.1).
+- **MUST** 라우트 그룹·세그먼트 이름은 화면 번호 체계를 따른다(화면 01~30 ↔ 라우트 매핑은 SDD 시나리오 기준).
+- **MUST** 파일 규칙 파일(`page.tsx`/`layout.tsx`/`loading.tsx`/`error.tsx`/`not-found.tsx`)은 관례대로만 — 임의 이름 변형 금지.
+
+### 5.2 데이터·캐시 (최신 트렌드 — Cache Components)
+
+- **MUST** 검색·그래프 응답은 캐시하지 않는다(`cache: 'no-store'`) — 인제스트 즉시 바뀌는 데이터 (기존 확정 유지).
+- **MUST** 통계·설정만 재검증 대상 — 최신 API는 `cacheLife()`(캐시 수명) + `cacheTag()`(태그) + `updateTag()`(온요구 무효화) 조합. 구식 `revalidatePath` 남용 금지.
+- **MUST** 정적 셸 + 동적 스트리밍은 `loading.tsx`(Suspense 경계)로 구성 — Partial Prerendering 방향.
+- **SHOULD** 데이터 페칭 중복은 `fetch` 메모이제이션에 맡기고, non-fetch는 React `cache()` 사용.
+
+### 5.3 라우팅·내비게이션
+
+- **MUST** 내부 이동은 `<Link>` — `<a>`로 앱 내부 URL 이동 금지.
+- **MUST** 미들웨어 자리는 공식 명칭 **Proxy**(`proxy.ts`, 구 middleware) — 신규 코드는 Proxy로 작성.
+- **MUST** URL 데이터(`params`/`searchParams`)는 최신 시그니처(Promise 기반)를 따른다.
+- **SHOULD** 모달성 화면(예: 버킷 선택)은 가로채기 라우트(Intercepting Routes)로 URL 공유성을 유지.
+
+### 5.4 타입·빌드
+
+- **MUST** TypeScript strict — `ignoreBuildErrors: true` 금지 (공식 문서가 "dangerous"로 명기).
+- **MUST** 타입은 생성물(`schema.d.ts`)만 신뢰 — 수동 재정의 금지.
+- **SHOULD** 번들러는 Turbopack 기본값 유지. 수동 webpack 설정은 공식이 "semver 미보장"이라 회피.
+- **SHOULD** 이미지는 `next/image`, 폰트는 `next/font` — 원시 `<img>`/`@font-face` 금지.
+
+### 5.5 보안 연동
+
+- **MUST** 세션 쿠키는 서버 측에서만 판정 — 라우트 접근 제어는 Proxy/서버 컴포넌트에서, 클라이언트 컴포넌트에서 판정하지 않는다.
+- **MUST** 환경 변수는 `NEXT_PUBLIC_` 접두사 노출 규칙 준수 — 시크릿은 접두사 없이 서버 전용.
+
+### 5.6 패키지 관리 (pnpm 워크스페이스)
+
+- **MUST** 의존성 설치는 pnpm만 사용 — npm/yarn 혼용 금지. 전역 콘텐츠-addressable 스토어를 공유한다(기술 스택 §2.1.2).
+- **MUST** 워크스페이스 선언은 모노레포 루트 `pnpm-workspace.yaml`이 소유 — 패키지별 개별 설정 금지.
+- **MUST** lockfile은 모노레포 루트 단일 `pnpm-lock.yaml` 커밋 — 패키지별 분산·삭제 금지. 설치 후 lockfile 변경이 없으면 커밋에 포함.
+- **MUST** 프로젝트별 `.npmrc`를 두지 않는다 — 레지스트리·토큰은 전역 설정이 소유. 저장소에 토큰을 커밋하지 않는다.
+- **MUST** `packageManager` 필드로 pnpm 버전을 고정(현재 10.34.7) — 전역 스토어 v10과 짝.
+- **SHOULD** 설치 전 감사는 `pnpm audit`, 전 언어 감사 규칙은 보안 가이드 §4.5가 기준.
+
+### 5.7 디자인 시스템 (Astryx) ★ UI/UX 작업 전용
+
+> 근거: [github.com/meta/astryx](https://github.com/meta/astryx) (Meta, MIT, Beta). UI/UX 작업은 이 시스템을 적용한다 (사용자 확정 2026-12-27). 상세는 기술 스택 §2.1.1.
+
+- **MUST** UI 컴포넌트는 Astryx 컴포넌트(`@astryxdesign/core`)를 우선 사용 — 같은 역할을 자체 구현하지 않는다. 목업의 내비·배지·카드 규격은 Astryx 컴포넌트로 매핑한다.
+- **MUST** 초기화는 `pnpm exec astryx init`으로 한다 — 이 명령이 Astryx 가이드를 `AGENTS.md`/`CLAUDE.md`에 써 넣으므로, 프로젝트 지침 파일에 이 가이드가 포함되도록 유지한다.
+- **MUST** 테마는 CSS 커스텀 프로퍼티 오버라이드로 커스터마이즈 — 컴포넌트 포크·래핑 금지. 브랜드가 필요하면 테마 패키지(`@astryxdesign/theme-*`)에서 시작한다.
+- **MUST** 스타일 오버라이드는 `className`(Tailwind·CSS 모듈·일반 CSS)로 한다 — StyleX를 직접 쓰지 않는다(소비자에게 안 보이는 것이 전제).
+- **MUST** 접근성은 Astryx 내장 값에 의존 — 수동 ARIA 재구현으로 접근성 속성을 덮어쓰지 않는다.
+- **MUST** 차트 컴포넌트(`@astryxdesign/vega`·`charts`)는 `@canary`뿐이라 이 프로젝트 범위에서 제외한다.
+- **SHOULD** 컴포넌트 동작이 불명확하면 `astryx docs <주제>`로 확인하고, 더 깊으면 `swizzle`로 소스를 프로젝트로 eject해 소유한다.
+- **SHOULD** Astryx가 Beta이므로 버전은 lockfile로 고정 — 마이너 업데이트는 변경 로그 확인 후 반영.
+
+## 6. 테스트 규칙
+
+상세 전략은 착수 전 가이드 §4가 기준이고, 여기서는 작성 규칙을 고정한다.
+
+- **MUST** 테스트 없는 기능 커밋 금지 — 버그 수정은 재현 테스트 먼저.
+- **MUST** 테스트 이름은 행위를 서술 (`TestSessionExpiresAfter30MinIdle` 등) — `Test1` 금지.
+- **MUST** 테스트는 격리 — 외부 공유 상태 금지, 각 테스트는 독립 실행·역순 실행 가능해야 함.
+- **SHOULD** 단위(순수 함수·유틸) → 통합(PG·세션 수명주기) → 계약(OpenAPI ↔ 응답) → E2E(스모크 1경로) 순서로 비용을 둔다.
+- **SHOULD** 픽스처는 목업 값(검수 큐 12건 등)을 **테스트 픽스처로만** 사용 — 프로덕션 코드에 상수 하드코딩 금지.
+
+## 7. 저장소 · 브랜치 전략 · 커밋 규칙
+
+### 7.1 저장소
+
+- **MUST** 원격은 `https://github.com/yaioyaio/test-061-knowledge-store.git` 단일 저장소다 (모노레포). 기본 브랜치는 `main`.
+- **MUST** 커밋 작성자 이메일은 **GitHub noreply**를 쓴다 — 이 저장소의 로컬 설정은 `yaioyaio <468112+yaioyaio@users.noreply.github.com>`. 전역 기본값(개인 이메일)을 그대로 쓰지 않는다.
+- **MUST** 푸시 전 `git hook list --show-scope pre-push`로 `github-email-guard` 적용 여부를 확인한다(전역 규칙). 차단 시 커밋 해시와 불일치 항목만 표시된다.
+- **MUST** 공개 이메일·토큰·`.env`·스토어 파일을 커밋하지 않는다. `.gitignore`에 포함(착수 전 가이드 §2.2).
+
+### 7.2 브랜치 전략
+
+단일 사용자·소규모 팀 전제이므로 **경량 GitHub Flow**를 쓴다. 장기 분기(dev/develop)는 두지 않는다.
+
+| 브랜치 | 용도 | 수명 | 규칙 |
+|---|---|---|---|
+| `main` | 항상 동작하는 유일한 진실 | 영구 | 직접 커밋 금지 — PR로만 반영. 푸시 후 태깅·배포 기준 |
+| `feat/*` | 기능 (예: `feat/ingest-worker`) | 작업 기간 | `main`에서 분기 → 커밋 → PR → `main` 머지 후 삭제 |
+| `fix/*` | 버그 수정 | 단기 | 동일. 재현 테스트 먼저 커밋 |
+| `docs/*` | 문서 개정 | 단기 | 이 문서들 작업 — 문서→코드 순서 |
+| `chore/*` | 리팩터링·의존성·빌드 | 단기 | 로직 변경 없는 커방만 |
+
+**작업 흐름 (단일 사용자이므로 PR은 자기 리뷰 + 체크 통과):**
+
+```
+main  ──●───────────────●───────  (항상 통과)
+         \             /
+feat/x    ●───●───●   (작업 커밋, 테스트 포함)
+```
+
+1. `main`에서 최신화 (`git checkout main && git pull`)
+2. `feat/*` 분기 (`git switch -c feat/이름`)
+3. 커밋 — 의도 1개, 테스트 포함 (§7.3)
+4. 푸시 → PR → 체크 통과(빌드·테스트·정적 분석) → `main`에 **squash 머지**
+5. 로컬·원격 피처 브랜치 삭제
+
+**머지 방식:** 피처 브랜치는 **squash merge**로 `main`에 붙인다 — 피처 안의 WIP 커밋들을 단일 커밋으로 정리해 `main` 히스토리를 "의도 1커밋 = 1변경"으로 유지한다. `main`에 merge 커밋이나 비정리 커밋을 남기지 않는다.
+
+**브랜치 이름 규칙:** `feat|fix|docs|chore/<작은-케밥-설명>`. 설명은 문서 ID를 넣어도 된다(예: `feat/d9-argon2id-hash`).
+
+### 7.3 커밋 규칙
+
+- **MUST** 커밋 1개 = 의도 1개 — 포맷팅과 로직 변경 혼합 금지.
+- **MUST** 커밋 메시지는 명령형 제목(50자 내외) + 본문에 "왜". 이슈 참조는 문서 ID(R-xxx, D-x, T-x, B-x, F-기능)로.
+- **MUST** 문서 개정과 코드 개정이 같은 계약이면 같은 커밋 체인에서 함께 (문서→코드 순서).
+- **MUST** 커밋 작성자 이메일은 §7.1의 noreply — 푸시 전 `github-email-guard` 통과 확인.
+- **SHOULD** 커밋 본문은 변경 이유·영향 범위·검증 방법(어떤 테스트로 증명했는지)을 적는다.
+- **SHOULD** PR 체크리스트: 보안 가이드 §6 체크리스트 해당 항목 + 이 문서 위반 0건.
+
+## 8. 구현 검증 방법 (구현 내용 ↔ 문서 대조)
+
+문서 SSOT 체인(요구사항→API→DB→내비→목업)을 코드에도 적용한다. 각 구현 단계의 완료 기준:
+
+| 계층 | 검증 방법 | 통과 기준 |
+|---|---|---|
+| 스키마 | `golang-migrate` 적용 후 DB 스키마 v0.4의 제약 대조 스크립트 재실행 | 제약 49건 + 개정분 전부 일치 |
+| 엔드포인트 | OpenAPI 스캐폴드 ↔ 실제 핸들러 계약 테스트(스냅샷) | 73종 엔드포인트의 경로·메서드·응답 형식 일치 |
+| 화면 | SDD 시나리오의 행동 단위를 API 호출로 대조 | 시나리오의 각 동작이 실제 엔드포인트 시퀀스로 재현 |
+| 목업 대조 | 화면 요소 ↔ 렌더 결과 구조 대조(기존 목업 검증 관례 재사용) | 카드·배지·내비 규격 일치 |
+| 보안 | 보안 가이드 §6 체크리스트 항목별 테스트 | 세션 3속성·해시 저장·상수 시간 비교 등 전부 테스트로 증명 |
+| 문서 무손실 | 기존 `node tools/BUILD-DOCS.js` | 8/8 변환 + 링크 그래프 0건 |
+
+**증명 원칙:** 검증하지 않은 것을 "통과"라고 보고하지 않는다 — 구조 검증과 시각(런타임) 검증의 범위를 매번 명시한다(기존 프로젝트 관례 유지).
+
+## 부록. 변경 이력
+
+| 버전 | 날짜 | 내용 |
+|---|---|---|
+| 0.1 | 2026-12-27 | 최초 작성 — 언어 공통(계약 우선·보안·에러·주석) + Go(Chi·레이어드) + Python(워커·mypy strict·bandit) + Rust(sqlx·unwrap 금지, T-7 조건부) + Next.js(공식 문서 준수: App Router·RSC 기본·Cache Components·Proxy·strict TS) 규칙을 MUST/SHOULD/MAY로 명문화. 테스트 규칙 5건, 커밋·리뷰 규칙 4건, 구현 검증 방법 6계층 대조표 |
+| 0.2 | 2026-12-27 | **pnpm 스토어 규칙 반영 (사용자 확정 2026-12-27)** — §5.6 패키지 관리(pnpm 워크스페이스) 신설: 전역 콘텐츠-addressable 스토어 공유, 루트 단일 lockfile 커밋, 프로젝트 `.npmrc` 금지, `packageManager` 버전 고정(10.34.7), 전역 스토어 v10 대응. 상세는 기술 스택 v0.3 §2.1.1 |
+| 0.3 | 2026-12-27 | **디자인 시스템 Astryx 반영 (사용자 확정 2026-12-27)** — §5.7 디자인 시스템(Astryx) 신설: UI/UX 작업은 `@astryxdesign/core` 우선 사용, 초기화 `astryx init`(AGENTS.md 가이드 저장), 테마는 CSS 커스텀 프로퍼티 오버라이드(포크·래핑 금지), 스타일 오버라이드는 `className`, 접근성 내장 의존, 차트 컴포넌트(canary) 제외, Beta 버전 고정. 기술 스택 §2.1.1 참조 |
+| 0.4 | 2026-12-27 | **저장소 연동 + 브랜치 전략·깃 작업 규칙 반영 (사용자 확정 2026-12-27)** — 원격 저장소 `yaioyaio/test-061-knowledge-store` 연동 확인. §7을 "저장소·브랜치 전략·커밋 규칙"으로 확장: §7.1 저장소(단일 원격·기본 브랜치 main·GitHub noreply 이메일·github-email-guard 확인), §7.2 브랜치 전략(경량 GitHub Flow — main + feat/fix/docs/chore, squash merge, 브랜치 이름 규칙), §7.3 커밋 규칙(기존 + noreply·검증 방법 본문). 상위 문서 참조를 기술 스택 v0.4·착수 전 가이드 v0.4로 갱신 |

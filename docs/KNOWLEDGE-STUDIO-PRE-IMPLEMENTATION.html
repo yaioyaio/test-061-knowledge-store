@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지식 스튜디오 구현 착수 전 가이드</title>
+<meta name="description" content="지식 스튜디오 구현 착수 전 가이드 — 지식 스튜디오 문서">
+<style>
+  :root {
+    --fg: #111827; --fg-dim: #6b7280; --fg-faint: #9ca3af;
+    --bg: #f7f8fa; --surface: #ffffff; --line: #e5e7eb; --line-strong: #d1d5db;
+    --accent: #2563eb; --accent-soft: #eff6ff;
+    --code-bg: #f6f8fa; --code-fg: #24292f;
+    --warn-bg: #fffbeb; --warn-line: #fbbf24;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e5e7eb; --fg-dim: #9ca3af; --fg-faint: #6b7280;
+      --bg: #0f1115; --surface: #171a21; --line: #262b36; --line-strong: #343b49;
+      --accent: #60a5fa; --accent-soft: #1e293b;
+      --code-bg: #1e222b; --code-fg: #d7dde6;
+      --warn-bg: #2a2313; --warn-line: #92600a;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: var(--bg); color: var(--fg);
+    line-height: 1.7; font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- 상단 바 ---- */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+  }
+  .topbar a.home {
+    font-size: 12px; color: var(--accent); text-decoration: none;
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .topbar a.home:hover { background: var(--accent-soft); }
+  .topbar .doc-label { font-size: 12px; color: var(--fg-faint); font-weight: 600; white-space: nowrap; }
+  .topbar .title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .spacer { flex: 1; }
+  .topbar button#tocToggle {
+    font: inherit; font-size: 12px; cursor: pointer;
+    background: var(--surface); color: var(--fg-dim);
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px;
+  }
+  .topbar button#tocToggle:hover { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---- 레이아웃 ---- */
+  .layout { display: flex; align-items: flex-start; gap: 28px; max-width: 1400px; margin: 0 auto; padding: 24px 20px 96px; }
+
+  /* ---- 목차 ---- */
+  nav#toc {
+    position: sticky; top: 60px; flex: 0 0 268px;
+    max-height: calc(100vh - 88px); overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 6px 14px 14px;
+  }
+  nav#toc .toc-head { font-size: 11px; font-weight: 700; color: var(--fg-faint); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+  nav#toc ul { list-style: none; }
+  nav#toc li { margin: 0; }
+  nav#toc a {
+    display: block; text-decoration: none; color: var(--fg-dim);
+    font-size: 12.5px; line-height: 1.5; padding: 4px 10px 4px 8px;
+    border-left: 2px solid transparent; border-radius: 0 6px 6px 0;
+  }
+  nav#toc a:hover { color: var(--accent); background: var(--accent-soft); }
+  nav#toc a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+  nav#toc a.d1 { font-weight: 700; color: var(--fg); margin-top: 6px; }
+  nav#toc a.d2 { padding-left: 16px; }
+  nav#toc a.d3 { padding-left: 28px; font-size: 12px; }
+  nav#toc a.d4 { padding-left: 40px; font-size: 11.5px; color: var(--fg-faint); }
+  nav#toc.hidden { display: none; }
+
+  /* ---- 본문 ---- */
+  main {
+    flex: 1 1 auto; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 36px 44px 56px;
+  }
+  @media (max-width: 1000px) {
+    .layout { display: block; padding: 16px 12px 72px; }
+    nav#toc { position: static; max-height: none; width: 100%; flex: none; margin-bottom: 16px; }
+    main { padding: 24px 18px 40px; }
+  }
+
+  /* ---- 타이포 ---- */
+  main h1 { font-size: 27px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; padding-bottom: 12px; border-bottom: 2px solid var(--line-strong); margin-bottom: 20px; }
+  main h2 { font-size: 21px; font-weight: 700; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
+  main h3 { font-size: 17px; font-weight: 700; margin: 28px 0 10px; scroll-margin-top: 72px; }
+  main h4 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; color: var(--fg-dim); scroll-margin-top: 72px; }
+  main h1:first-child { margin-top: -8px; }
+  main p { margin: 12px 0; }
+  main a { color: var(--accent); }
+  main ul, main ol { margin: 12px 0 12px 22px; }
+  main li { margin: 5px 0; }
+  main li > ul, main li > ol { margin: 5px 0 5px 20px; }
+  main hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+  main strong { font-weight: 700; }
+
+  /* 인용 */
+  main blockquote {
+    margin: 16px 0; padding: 12px 16px;
+    background: var(--warn-bg); border-left: 3px solid var(--warn-line);
+    border-radius: 0 8px 8px 0; color: var(--fg);
+    font-size: 14px;
+  }
+  main blockquote p { margin: 6px 0; }
+  main blockquote p:first-child { margin-top: 0; }
+  main blockquote p:last-child { margin-bottom: 0; }
+
+  /* 인라인 코드 */
+  main code {
+    font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12.8px; background: var(--code-bg); color: var(--code-fg);
+    padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line);
+    word-break: break-word;
+  }
+  main pre { margin: 16px 0; }
+  main pre code {
+    display: block; padding: 14px 16px; overflow-x: auto;
+    line-height: 1.6; border-radius: 10px; word-break: normal;
+  }
+
+  /* 표 */
+  .tbl-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  main table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  main thead th {
+    background: var(--accent-soft); color: var(--fg);
+    font-weight: 700; text-align: left; white-space: nowrap;
+    padding: 9px 12px; border-bottom: 1px solid var(--line-strong);
+  }
+  main tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  main tbody tr:last-child td { border-bottom: 0; }
+  main tbody tr:hover td { background: var(--accent-soft); }
+  /* 표 셀의 코드는 줄바꿈을 허용한다.
+     nowrap을 주면 USES·DECIDES·… 처럼 공백 없는 긴 열거형이 한 줄로 뻗쳐
+     표 전체가 가로로 넘친다. 표는 .tbl-wrap의 가로 스크롤로 감싼다. */
+  main td code { white-space: normal; overflow-wrap: anywhere; }
+  /* 표 밖 인라인 코드는 식별자가 중간에 끊기지 않게 유지한다. */
+  main p code, main li code, main h2 code, main h3 code { white-space: nowrap; }
+
+  /* 체크리스트 */
+  main li input[type="checkbox"] { margin-right: 6px; }
+
+  /* ---- 인쇄 ---- */
+  @media print {
+    body { background: #fff; }
+    .topbar, nav#toc { display: none !important; }
+    .layout { display: block; padding: 0; max-width: none; }
+    main { border: 0; padding: 0; }
+    main pre, .tbl-wrap { break-inside: avoid; }
+    main h2, main h3 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="home" href="MOCKUPS/INDEX.html">&larr; 갤러리</a>
+  <a class="home" href="INDEX.html">&larr; 문서 허브</a>
+  <span class="doc-label">PRE-IMPL</span>
+  <span class="title">지식 스튜디오 구현 착수 전 가이드</span>
+  <span class="spacer"></span>
+  <button id="tocToggle" type="button" aria-label="목차 토글">목차 숨기기</button>
+</div>
+<div class="layout">
+  <nav id="toc" aria-label="문서 목차">
+    <div class="toc-head">목차</div>
+    <ul>
+        <li><a class="d1" href="#지식-스튜디오-구현-착수-전-가이드-pre-implementation-guide">지식 스튜디오 구현 착수 전 가이드 (Pre-Implementation Guide)</a></li>
+        <li><a class="d2" href="#0.-한눈에-보기-착수-차단-항목-v0.2-전부-해소">0. 한눈에 보기 — 착수 차단 항목 (v0.2 전부 해소)</a></li>
+        <li><a class="d2" href="#1.-확정된-결정-v0.2-전부-위임-수임-근거-명시">1. 확정된 결정 (v0.2 — 전부 위임 수임, 근거 명시)</a></li>
+        <li><a class="d3" href="#1.1-백엔드-프레임워크-차단-b-1-해소">1.1 백엔드 프레임워크 (차단 B-1 해소)</a></li>
+        <li><a class="d3" href="#1.2-스키마-충돌-해소-차단-b-2-b-4">1.2 스키마 충돌 해소 (차단 B-2, B-4)</a></li>
+        <li><a class="d3" href="#1.3-함께-확정한-결정">1.3 함께 확정한 결정</a></li>
+        <li><a class="d2" href="#2.-착수-전-만들어야-할-산출물-스캐폴딩">2. 착수 전 만들어야 할 산출물 (스캐폴딩)</a></li>
+        <li><a class="d3" href="#2.1-저장소-구조-모노레포-권고">2.1 저장소 구조 (모노레포 권고)</a></li>
+        <li><a class="d3" href="#2.2-선행-산출물-체크리스트">2.2 선행 산출물 체크리스트</a></li>
+        <li><a class="d3" href="#2.3-버전-고정-재현성">2.3 버전 고정 (재현성)</a></li>
+        <li><a class="d2" href="#3.-기술-부채로-남을-리스크-착수-전-인지">3. 기술 부채로 남을 리스크 (착수 전 인지)</a></li>
+        <li><a class="d2" href="#4.-검증-전략-착수-전-확정">4. 검증 전략 (착수 전 확정)</a></li>
+        <li><a class="d2" href="#5.-착수-순서-권고-의존성-기준">5. 착수 순서 권고 (의존성 기준)</a></li>
+        <li><a class="d2" href="#6.-착수-게이트-체크리스트">6. 착수 게이트 체크리스트</a></li>
+        <li><a class="d2" href="#부록.-변경-이력">부록. 변경 이력</a></li>
+    </ul>
+  </nav>
+  <main>
+<h1 id="지식-스튜디오-구현-착수-전-가이드-pre-implementation-guide">지식 스튜디오 구현 착수 전 가이드 (Pre-Implementation Guide)</h1>
+<ul>
+<li>문서 버전: 0.4</li>
+<li>작성일: 2026-12-27</li>
+<li>상위 문서: 요구사항 v1.2 · API 명세 v0.7 · 기술 스택 v0.2</li>
+<li>성격: <strong>착수 준비 가이드</strong> — 실제 코드 작성을 시작하기 전에 해소해야 할 결정·산출물·리스크를 전문가 관점에서 정리한다. &quot;코드를 쓰기 전에 이 문서를 통과한다&quot;는 게이트다.</li>
+<li>v0.2: 모든 권고안을 <strong>확정</strong>으로 전환했다 (사용자 위임 2026-12-27 — &quot;권고 사항 및 최신 트렌드에 맞게 너가 직접 정해도 된다&quot;).</li>
+</ul>
+<h2 id="0.-한눈에-보기-착수-차단-항목-v0.2-전부-해소">0. 한눈에 보기 — 착수 차단 항목 (v0.2 전부 해소)</h2>
+<div class="tbl-wrap"><table><thead><tr><th>#</th><th>차단 항목</th><th>확정 결정 (위임 수임)</th></tr></thead><tbody><tr><td>B-1</td><td>언어·프레임워크 최종 선택</td><td><strong>T-5: Chi · T-6: 잡 구동형 워커 · T-7: Rust 초기 제외(병목 확인 후 추출)</strong></td></tr><tr><td>B-2</td><td>비밀번호 해시 형식 (D9)</td><td><strong>argon2id 채택 + CHECK를 argon2id 인코딩 허용으로 완화</strong> (DB 스키마 개정 필요 — 구현 착수 시 DDL 재검증과 함께)</td></tr><tr><td>B-3</td><td>Cypher 콘솔 방식 (T-1/G-2)</td><td><strong>화이트리스트 뷰 쿼리(②) 확정</strong> — 원시 중계 금지</td></tr><tr><td>B-4</td><td>스토어 기본 상태 (D10)</td><td><strong>서비스 계층이 생성 후 기동(옵션 a)</strong> — 스키마 기본값 <code>stopped</code> 유지</td></tr></tbody></table></div>
+<h2 id="1.-확정된-결정-v0.2-전부-위임-수임-근거-명시">1. 확정된 결정 (v0.2 — 전부 위임 수임, 근거 명시)</h2>
+<h3 id="1.1-백엔드-프레임워크-차단-b-1-해소">1.1 백엔드 프레임워크 (차단 B-1 해소)</h3>
+<div class="tbl-wrap"><table><thead><tr><th>결정</th><th>확정값</th><th>근거</th></tr></thead><tbody><tr><td><strong>T-5</strong> Go 웹 프레임워크</td><td><strong>Chi</strong></td><td>미들웨어 체인이 표준 호환이며, 세션·인증·로깅 미들웨어를 조립하기 가장 간단. Echo는 성능 이점이 단일 사용자에서 무의미</td></tr><tr><td><strong>T-6</strong> Python 인제스트 실행 형상</td><td><strong>잡 구동형 워커</strong></td><td>인제스트는 버스트 부하. 상시 FastAPI는 유휴 프로세스를 낭비한다. 잡 상태 API는 Go가 소유하고 워커는 stdout/DB로 보고</td></tr><tr><td><strong>T-7</strong> Rust 쿼리 엔진 도입 시점</td><td><strong>초기 제외, 병목 확인 후 추출</strong></td><td>단일 사용자 규모에서 성능 이점이 불확실하다. 검색·그래프 쿼리를 Go로 먼저 작성하고, 정량 병목이 확인된 경로만 Rust로 옮긴다. 착수 시 운영 런타임은 Node + Go + Python(유휴 시 0)</td></tr></tbody></table></div>
+<h3 id="1.2-스키마-충돌-해소-차단-b-2-b-4">1.2 스키마 충돌 해소 (차단 B-2, B-4)</h3>
+<div class="tbl-wrap"><table><thead><tr><th>결정</th><th>확정값</th><th>근거</th></tr></thead><tbody><tr><td><strong>D9</strong> 비밀번호 해시</td><td><strong>CHECK를 argon2id 인코딩 허용으로 완화</strong></td><td>SHA-256 단독은 GPU 브루트포스에 취약. argon2id 해시는 <code>$argon2id$...</code> 형식이라 64자 hex CHECK를 정면으로 거절한다. DB 스키마 개정 + DDL 재검증은 구현 착수 1단계에서 수행</td></tr><tr><td><strong>D10</strong> 스토어 기본 상태</td><td><strong>서비스 계층이 생성 후 기동(옵션 a)</strong></td><td>스키마 기본값 <code>stopped</code> 유지. Go 서비스 계층이 명시적으로 Relate를 기동한 뒤 <code>running</code>으로 전이 — 기동 실패 시 스키마와 실상태가 어긋나지 않음</td></tr></tbody></table></div>
+<h3 id="1.3-함께-확정한-결정">1.3 함께 확정한 결정</h3>
+<div class="tbl-wrap"><table><thead><tr><th>결정</th><th>확정값</th><th>닿는 시점</th></tr></thead><tbody><tr><td><strong>D4</strong> 마이그레이션 도구</td><td><strong><code>golang-migrate</code></strong> — Flyway/Liquibase는 JVM 생태계라 스프링 제거로 어색</td><td>DB 테이블 첫 생성</td></tr><tr><td><strong>D3</strong> 열거형 표기</td><td><strong>매핑 계층 유지</strong> — CHECK 전환은 검증된 스키마 재검증을 부른다</td><td>검색 파사드 구현</td></tr><tr><td><strong>D2</strong> 태그 필터 경로</td><td><strong>PG 집합 → 쿼리 주입</strong> — 미러링은 정합성 관리 부담. 태그는 메타데이터이므로 PG 단일 진실</td><td>검색 파사드 구현</td></tr><tr><td><strong>D8</strong> 알림 재구축 jobId</td><td><strong>인제스트 잡과 공용</strong> — 재구축도 장시간 잡이므로 동일 잡 모델 재사용</td><td>알림 재구축 구현</td></tr><tr><td><strong>D1</strong> 재구축 고아 참조</td><td><strong><code>target_gid</code> 존재 확인 후 정리</strong> — 검수 항목·태그 부여는 사용자 작업이라 임의 삭제 금지</td><td>재구축 파이프라인</td></tr><tr><td><strong>D5</strong> 설정 타입 검사</td><td><strong>쓰기 시점 스키마 검증</strong> — 설정 오류를 나중이 아니라 입력 시점에 잡는다</td><td>설정 API 구현</td></tr><tr><td><strong>D6</strong> 위키 본문 한도</td><td><strong>페이지 상한 1MiB, 정리 정책은 착수 후 용량 측정</strong></td><td>위키 구현</td></tr><tr><td><strong>T-1/G-2</strong> Cypher 콘솔</td><td><strong>화이트리스트 뷰 쿼리(②)</strong> — 원시 중계 엔드포인트 금지</td><td>쿼리 경로 구현</td></tr></tbody></table></div>
+<blockquote>
+<p>D7(멀티유저 전환점)은 §6 보류 범위이므로 착수 게이트가 아니다.</p>
+</blockquote>
+<h2 id="2.-착수-전-만들어야-할-산출물-스캐폴딩">2. 착수 전 만들어야 할 산출물 (스캐폴딩)</h2>
+<p>코드를 쓰기 전에 아래가 준비되어야 한다. 없으면 첫 커밋이 곧 기술 부채가 된다.</p>
+<h3 id="2.1-저장소-구조-모노레포-권고">2.1 저장소 구조 (모노레포 권고)</h3>
+<p>세 언어가 한 제품이므로 저장소는 하나로 두고 언어별 디렉토리를 나눈다:</p>
+<pre><code>knowledge-studio/
+├── pnpm-workspace.yaml      # 웹 워크스페이스 선언 (web/)
+├── pnpm-lock.yaml           # 모노레포 루트 단일 lockfile (재현성의 단일 진실)
+├── .gitignore               # .npmrc·.env·스토어 산출물 포함
+├── web/                    # Next.js (프런트 + API 프록시) — pnpm 워크스페이스
+│   ├── app/
+│   ├── src/api/schema.d.ts # openapi-typescript 생성물
+│   └── package.json
+├── server/                 # Go API 서버
+│   ├── cmd/studio/
+│   ├── internal/           # 핸들러·서비스·저장소
+│   └── go.mod
+├── ingest/                 # Python 인제스트 워커
+│   ├── studio_ingest/
+│   └── pyproject.toml
+├── query/                  # Rust 쿼리 엔진 (T-7: 초기 제외 — 빈 껍데기로 시작)
+│   ├── src/
+│   └── Cargo.toml
+├── db/
+│   └── migrations/         # golang-migrate SQL (D4)
+├── docs/                   # 이 문서들 (현재 위치)
+└── tools/                  # 문서 빌드 스크립트 (현재 위치)
+</code></pre>
+<p><strong>근거:</strong> 단일 저장소는 3개 언어의 스키마·OpenAPI·ULID 규칙이 한 곳에서 drift 없이 맞아야 하므로 필수다. 각각 분리 저장하면 계약 동기화가 사람 몫이 된다.</p>
+<p><strong>pnpm 워크스페이스·스토어 (사용자 확정 2026-12-27):</strong> 프런트는 모노레포 루트의
+<code>pnpm-workspace.yaml</code>이 <code>web/</code>을 선언하는 워크스페이스다. 의존성은 <strong>전역 콘텐츠-addressable
+스토어</strong>를 공유한다(이 환경 <code>/Users/yaio/Library/pnpm/store/v10</code>) — 같은 패키지는 하드링크로
+재사용된다. lockfile은 루트 1개를 커밋하고, 프로젝트별 <code>.npmrc</code>는 두지 않는다(레지스트리·토큰은
+전역 설정 소유). 상세 정책은 기술 스택 v0.4 §2.1.2가 기준이다.</p>
+<p><strong>디자인 시스템 Astryx (사용자 확정 2026-12-27):</strong> UI/UX 작업은 Astryx를 적용한다.
+<code>web/</code>에 <code>@astryxdesign/core</code> + 테마 + <code>@stylexjs/stylex</code>를 설치하고 <code>pnpm exec astryx init</code>을
+실행하면 <strong>Astryx 가이드가 <code>AGENTS.md</code>/<code>CLAUDE.md</code>에 저장</strong>된다 — 이 프로젝트의 하네스 지침
+파일(착수 전 가이드 하네스 검토 H-1)이 바로 이 가이드를 포함하는 형태가 된다. 테마는 CSS
+커스텀 프로퍼티 오버라이드로 커스터마이즈하고, 스타일 오버라이드는 <code>className</code>으로 한다.
+상세는 기술 스택 v0.4 §2.1.1·코딩 규칙 v0.3 §5.7이 기준이다.</p>
+<h3 id="2.2-선행-산출물-체크리스트">2.2 선행 산출물 체크리스트</h3>
+<div class="tbl-wrap"><table><thead><tr><th>산출물</th><th>언어</th><th>왜 먼저인가</th></tr></thead><tbody><tr><td><code>.gitignore</code> (언어 3종 + <code>node_modules</code> + 시크릿)</td><td>전</td><td>첫 커밋 전 — <code>.env</code>, 스토어 파일, 빌드 산출물 유출 방지</td></tr><tr><td><code>pnpm-workspace.yaml</code> + 루트 <code>pnpm-lock.yaml</code></td><td>웹</td><td>워크스페이스 선언과 단일 lockfile — 재현성의 단일 진실 (기술 스택 §2.1.2)</td></tr><tr><td>전역 pnpm 스토어 확인</td><td>웹</td><td>스토어 경로·무결성 확인 후 설치 시작 (이 환경 v10 확인됨)</td></tr><tr><td>Astryx 설치 + <code>astryx init</code></td><td>웹</td><td>UI 작업 전 필수 — <code>AGENTS.md</code>/<code>CLAUDE.md</code>에 Astryx 가이드가 저장돼 사람·에이전트가 같은 기준으로 빌드 (기술 스택 §2.1.1)</td></tr><tr><td>PostgreSQL 마이그레이션 첫 파일</td><td>Go (D4)</td><td>테이블이 없으면 어떤 계층도 통합 테스트 불가</td></tr><tr><td>OpenAPI 스캐폴드 (<code>/api/v1/openapi.json</code>)</td><td>Go</td><td>프런트 타입 생성(§7.2)의 원천 — 없으면 프런트가 수동 타입으로 시작해 drift</td></tr><tr><td>ULID 생성 유틸</td><td>전</td><td>모든 계층이 같은 ULID 규격(API §2.2)을 써야 조인·참조가 맞음</td></tr><tr><td>RFC 9457 에러 직렬화 공통 함수</td><td>전</td><td>세 언어가 같은 에러 형식을 내야 프런트가 한 branches로 처리</td></tr><tr><td>세션 쿠키 규격 상수</td><td>Go</td><td>3속성+만료 값이 코드 상수로 고정돼야 보안 가이드 체크리스트 통과</td></tr><tr><td>로깅 컨벤션 (구조화 필드)</td><td>전</td><td>장애 분석 시 세 프로세스 로그를 상관(correlate)해야 함</td></tr></tbody></table></div>
+<h3 id="2.3-버전-고정-재현성">2.3 버전 고정 (재현성)</h3>
+<p>&quot;최신 안정&quot;은 재현 불가다. 착수 시점에 고정값을 명기한다:</p>
+<div class="tbl-wrap"><table><thead><tr><th>항목</th><th>고정 필요</th><th>이유</th></tr></thead><tbody><tr><td>pnpm 버전</td><td><code>packageManager</code> 필드(corepack) — 현재 설치 10.34.7 고정</td><td>전역 스토어 v10과 짝 — 매니저 버전이 스토어 포맷을 결정</td></tr><tr><td>Go 버전</td><td><code>go.mod</code>의 <code>go</code> 지시문 + CI 고정</td><td>재현 빌드</td></tr><tr><td>Python 버전</td><td><code>pyproject.toml</code> <code>requires-python</code></td><td>런타임 차이에 따른 동작 차이 차단</td></tr><tr><td>Rust 버전</td><td><code>rust-toolchain.toml</code></td><td><code>sqlx</code> 컴파일 검증은 스키마 버전과 얽힘</td></tr><tr><td>Relate 바이너리 버전</td><td>명시적 버전 고정</td><td>스토어 파일 형식이 버전 종속일 수 있음 — <strong>업그레이드 경로 미정</strong></td></tr><tr><td>PostgreSQL</td><td>18.7 (고정됨)</td><td>검증된 버전</td></tr></tbody></table></div>
+<h2 id="3.-기술-부채로-남을-리스크-착수-전-인지">3. 기술 부채로 남을 리스크 (착수 전 인지)</h2>
+<p>전문가 관점에서 &quot;지금 안 정하면 나중에 비용이 되는&quot; 항목:</p>
+<div class="tbl-wrap"><table><thead><tr><th>리스크</th><th>내용</th><th>완화</th></tr></thead><tbody><tr><td><strong>3 런타임 운영 부담</strong></td><td>Node + Go + Python(+Rust) 4종을 한 사람이 운영 — 단일 사용자 제품에 과할 수 있음</td><td>T-7 후자(초기 Rust 제외)로 시작. 각 런타임은 &quot;하나의 역할&quot;만 담당하게 고정</td></tr><tr><td><strong>Relate 스토어 파일 버전 종속</strong></td><td>Relate 업그레이드 시 기존 스토어 파일 호환성이 보장되지 않으면 마이그레이션 경로가 막힘</td><td><strong>Relate 버전 고정 + 업그레이드 리허설 절차를 착수 전 문서화</strong> — 미정</td></tr><tr><td><strong>프로세스 간 신뢰 경계</strong></td><td>로컬 바인딩이라도 4개 프로세스가 서로 부르면 SSRF·우회 경로가 생긴다</td><td>보안 가이드 §4.6 — 내부 호출도 화이트리스트, 사설 대역 차단</td></tr><tr><td><strong>OpenAPI 단일 소스 유지</strong></td><td>Go가 문서를 수동 작성하면 핸들러와 문서가 drift</td><td>문서 생성을 빌드 단계에 넣고, 드리프트 감사를 CI에 추가</td></tr><tr><td><strong>타입 생성 방향 역전</strong></td><td>프런트 타입이 OpenAPI에서 나오는데, OpenAPI를 Go가 수동 쓰면 Go 타입이 원인이 됨</td><td>가능하면 Go에서도 타입을 OpenAPI에서 생성(단방향)해 이중 정의 금지</td></tr><tr><td><strong>검수 큐 카운트 상수화</strong></td><td>화면에 12건/11건이 하드코딩된 목업 — 실제 구현은 동적 쿼리</td><td>착수 시 &quot;카운트는 항상 쿼리 결과&quot; 원칙을 문서화, 목업 값은 픽스처로만</td></tr><tr><td><strong>잡 상태의 영속성 부재</strong></td><td>재시작 시 진행 중 잡이 사라지는 문제(보안 가이드 §4.5)가 스키마에 없음</td><td><strong>잡 상태 테이블 또는 기존 인제스트 잡 테이블 재사용 결정 필요</strong> — 미정</td></tr></tbody></table></div>
+<h2 id="4.-검증-전략-착수-전-확정">4. 검증 전략 (착수 전 확정)</h2>
+<p>&quot;검증하지 않은 것을 통과라고 하지 않는다&quot;는 원칙을 코드에도 적용해야 한다. 착수 전 확정할 검증 계층:</p>
+<div class="tbl-wrap"><table><thead><tr><th>계층</th><th>대상</th><th>도구 권고</th></tr></thead><tbody><tr><td>단위</td><td>ULID·에러 직렬화·해시 비교</td><td>각 언어 표준 (<code>go test</code>, <code>pytest</code>, <code>cargo test</code>)</td></tr><tr><td>통합</td><td>PG 스키마 ↔ 쿼리, 세션 수명주기</td><td>Testcontainers 등일 필요 없음 — 로컬 PG 18.7 + 트랜잭션 롤백</td></tr><tr><td>계약</td><td>OpenAPI ↔ 실제 핸들러 응답</td><td>스키마 검증 미들웨어 또는 스냅샷 테스트</td></tr><tr><td>E2E</td><td>로그인 → 검색 → 적재 흐름</td><td>화면 단위 스모크 (플레이라이트 등) — 최소 1경로</td></tr><tr><td>회귀</td><td>문서 무손실</td><td>기존 <code>node tools/BUILD-DOCS.js</code> (이미 통과)</td></tr></tbody></table></div>
+<p><strong>착수 전 확정할 것:</strong> 통합 테스트가 의존하는 PG는 어떤 인스턴스인가(개발용 로컬? 도커?), 테스트별 스키마 격리 방식(스키마별? 스키마당 트랜잭션?).</p>
+<h2 id="5.-착수-순서-권고-의존성-기준">5. 착수 순서 권고 (의존성 기준)</h2>
+<p>병렬로 모든 것을 시작하면 계약이 어긋난다. 의존순:</p>
+<pre><code>1단계  계약 고정      — B-1~B-4 결정 확정, OpenAPI 스캐폴드, ULID·에러 공통 규격
+2단계  데이터 계층    — 마이그레이션(D4), 테이블 생성, 시드 (DB 스키마 v0.4 그대로)
+3단계  인증 수명주기  — Go 세션 + app_user/app_session (D9 해소 후)
+4단계  소비 계층      — 검색·그래프 읽기 API (Go로 먼저, Rust는 T-7 후자)
+5단계  인제스트       — Python 워커 + 검수 큐 적재 (R-ING-1)
+6단계  오케스트레이션 — 스토어 기동·중지 (D10 해소 후), 알림·백업
+</code></pre>
+<p><strong>각 단계 완료 기준은 &quot;이전 단계 계약이 깨지지 않는다&quot;로 고정한다.</strong> 예를 들어 4단계를 시작하려면 2단계 스키마와 3단계 세션이 이미 통합 테스트를 통과해야 한다.</p>
+<h2 id="6.-착수-게이트-체크리스트">6. 착수 게이트 체크리스트</h2>
+<p>아래가 전부 체크되면 코드를 쓰기 시작한다:</p>
+<p><strong>결정 (차단 항목 — v0.2 전부 확정):</strong></p>
+<ul>
+<li><input checked="" disabled="" type="checkbox"> B-1 프레임워크: T-5(Chi) · T-6(워커) · T-7(초기 Rust 제외) 확정</li>
+<li><input checked="" disabled="" type="checkbox"> B-2 해시: D9 → argon2id + CHECK 완화 확정 (DB 스키마 개정은 착수 1단계에서 DDL 재검증과 함께)</li>
+<li><input checked="" disabled="" type="checkbox"> B-3 Cypher: T-1/G-2 → 화이트리스트(②) 확정</li>
+<li><input checked="" disabled="" type="checkbox"> B-4 스토어 상태: D10 → 서비스 계층 기동(옵션 a) 확정</li>
+</ul>
+<p><strong>스캐폴딩:</strong></p>
+<ul>
+<li><input disabled="" type="checkbox"> 모노레포 구조 생성 (§2.1)</li>
+<li><input disabled="" type="checkbox"> <code>.gitignore</code> + 언어별 버전 고정 (§2.3)</li>
+<li><input disabled="" type="checkbox"> 선행 산출물 7종 (§2.2)</li>
+</ul>
+<p><strong>인지된 리스크 인지:</strong></p>
+<ul>
+<li><input disabled="" type="checkbox"> 3 런타임 부담·Relate 버전 종속·잡 영속성 부재 (§3)를 인지하고 착수 후 처리 순서를 정했다</li>
+</ul>
+<p><strong>검증:</strong></p>
+<ul>
+<li><input disabled="" type="checkbox"> 검증 계층 5종과 통합 테스트 PG 인스턴스·격리 방식 확정 (§4)</li>
+</ul>
+<hr>
+<h2 id="부록.-변경-이력">부록. 변경 이력</h2>
+<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-27</td><td>최초 작성 — 전문가 관점의 착수 전 게이트 문서화. 차단 항목 4종(B-1<del>4: 프레임워크·해시·Cypher·스토어 상태) 도출 및 권고. 미결정 D1</del>D10·T-1<del>7·G-1</del>5를 착수 게이트와의 관계로 재분류(차단/함께확정/보류). 모노레포 스캐폴딩 구조, 선행 산출물 7종, 버전 고정 5종, 기술 부채 리스크 7건, 검증 전략 5계층, 착수 순서 6단계, 착수 게이트 체크리스트 명기. T-7(초기 Rust 제외)·D4(golang-migrate)·D8(잡 모델 공용) 등 신규 권고 포함</td></tr><tr><td>0.2</td><td>2026-12-27</td><td><strong>전 결정 확정 전환 (사용자 위임 — &quot;권고 사항 및 최신 트렌드에 맞게 직접 정해도 된다&quot;)</strong> — 차단 4종(B-1<del>4)과 함께확정 8건(D1</del>D6·D8~D10·T-1) 전부 권고안 그대로 확정. §1을 &quot;확정된 결정&quot;으로 재작성, 체크리스트 [x] 전환. 코딩 규칙은 <code>KNOWLEDGE-STUDIO-CODING-STANDARDS.md</code> v0.1로 분리 문서화</td></tr><tr><td>0.3</td><td>2026-12-27</td><td><strong>pnpm 스토어 사용 반영 (사용자 확정 2026-12-27)</strong> — §2.1 모노레포에 <code>pnpm-workspace.yaml</code>·루트 단일 <code>pnpm-lock.yaml</code>·<code>.gitignore</code> 추가, 웹 워크스페이스와 전역 콘텐츠-addressable 스토어 공유 정책 명기. §2.2 선행 산출물에 워크스페이스·스토어 확인 2행 추가. §2.3 버전 고정에 pnpm 행 추가(<code>packageManager</code> 필드, 전역 스토어 v10 대응). 상세는 기술 스택 v0.3 §2.1.1 참조</td></tr><tr><td>0.4</td><td>2026-12-27</td><td><strong>디자인 시스템 Astryx 반영 (사용자 확정 2026-12-27)</strong> — §2.1에 디자인 시스템 문단 신설(UI 작업은 Astryx, <code>astryx init</code>이 AGENTS.md/CLAUDE.md에 가이드 저장 — 하네스 H-1과 연동). §2.2 선행 산출물에 &quot;Astryx 설치 + init&quot; 행 추가(10종). 스토어 참조를 기술 스택 v0.4 §2.1.2로 갱신</td></tr></tbody></table></div>
+
+  </main>
+</div>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a[href^="#"]'));
+  var targets = links
+    .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
+    .filter(Boolean);
+
+  function setActive() {
+    if (!targets.length) return;
+    var best = targets[0], bestTop = -Infinity;
+    for (var i = 0; i < targets.length; i++) {
+      var top = targets[i].getBoundingClientRect().top;
+      if (top <= 90 && top > bestTop) { bestTop = top; best = targets[i]; }
+    }
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + best.id);
+    });
+  }
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { setActive(); ticking = false; });
+  }, { passive: true });
+  setActive();
+
+  var btn = document.getElementById('tocToggle');
+  var toc = document.getElementById('toc');
+  if (btn && toc) {
+    btn.addEventListener('click', function () {
+      var hidden = toc.classList.toggle('hidden');
+      btn.textContent = hidden ? '목차 보기' : '목차 숨기기';
+    });
+  }
+})();
+</script>
+</body>
+</html>

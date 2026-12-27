@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect width="1280" height="800" fill="#eef1f5"/>
+  <!-- 상단 바 -->
+  <rect width="1280" height="48" fill="#111827"/>
+  <text x="20" y="30" fill="#ffffff" font-size="15" font-weight="700">지식 스튜디오</text>
+  <text x="130" y="30" fill="#9ca3af" font-size="13">알림</text>
+  <rect x="0" y="48" width="220" height="752" fill="#ffffff"/>
+<line x1="220" y1="48" x2="220" y2="800" stroke="#d1d5db"/>
+<text x="20" y="84" fill="#9ca3af" font-size="11" font-weight="700">버킷</text>
+<a href="SCREEN-01-WORKSPACE-OVERVIEW.html" target="_blank"><rect x="12" y="92" width="196" height="28" fill="transparent"/><text x="26" y="111" fill="#374151" font-size="13">개요</text></a>
+<a href="SCREEN-02-CODE-BUCKET.html" target="_blank"><rect x="12" y="122" width="196" height="28" fill="transparent"/><text x="26" y="141" fill="#374151" font-size="13">코드 / 프로젝트</text></a>
+<text x="200" y="141" fill="#9ca3af" font-size="11" text-anchor="end">1,204</text>
+<a href="SCREEN-03-KNOWLEDGE-BUCKET.html" target="_blank"><rect x="12" y="152" width="196" height="28" fill="transparent"/><text x="26" y="171" fill="#374151" font-size="13">지식 / 문서</text></a>
+<text x="200" y="171" fill="#9ca3af" font-size="11" text-anchor="end">356</text>
+<a href="SCREEN-04-NOTE-EDITOR.html" target="_blank"><rect x="12" y="182" width="196" height="28" fill="transparent"/><text x="26" y="201" fill="#374151" font-size="13">개인 노트</text></a>
+<text x="200" y="201" fill="#9ca3af" font-size="11" text-anchor="end">89</text>
+<text x="26" y="231" fill="#2563eb" font-size="12">+ 버킷 추가</text>
+<line x1="12" y1="267" x2="208" y2="267" stroke="#e5e7eb"/>
+<text x="20" y="297" fill="#9ca3af" font-size="11" font-weight="700">넣기</text>
+<a href="SCREEN-05-INGEST-STATUS.html" target="_blank"><rect x="12" y="305" width="196" height="28" fill="transparent"/><text x="26" y="324" fill="#374151" font-size="13">인제스트</text></a>
+<a href="SCREEN-06-REVIEW-QUEUE.html" target="_blank"><rect x="12" y="335" width="196" height="28" fill="transparent"/><text x="26" y="354" fill="#374151" font-size="13">검수 큐</text></a>
+<rect x="176" y="341" width="28" height="16" rx="8" fill="#fef2f2"/>
+<text x="190" y="353" fill="#b91c1c" font-size="10" text-anchor="middle">12</text>
+<line x1="12" y1="369" x2="208" y2="369" stroke="#e5e7eb"/>
+<text x="20" y="399" fill="#9ca3af" font-size="11" font-weight="700">찾기</text>
+<a href="SCREEN-07-UNIFIED-SEARCH.html" target="_blank"><rect x="12" y="407" width="196" height="28" fill="transparent"/><text x="26" y="426" fill="#374151" font-size="13">통합 검색</text></a>
+<a href="SCREEN-08-GRAPH-EXPLORER.html" target="_blank"><rect x="12" y="437" width="196" height="28" fill="transparent"/><text x="26" y="456" fill="#374151" font-size="13">그래프</text></a>
+<a href="SCREEN-09-WIKI-VIEW.html" target="_blank"><rect x="12" y="467" width="196" height="28" fill="transparent"/><text x="26" y="486" fill="#374151" font-size="13">위키</text></a>
+<a href="SCREEN-10-GRAPH-REPORT.html" target="_blank"><rect x="12" y="497" width="196" height="28" fill="transparent"/><text x="26" y="516" fill="#374151" font-size="13">리포트</text></a>
+<a href="SCREEN-11-TAG-MANAGE.html" target="_blank"><rect x="12" y="527" width="196" height="28" fill="transparent"/><text x="26" y="546" fill="#374151" font-size="13">태그</text></a>
+<line x1="12" y1="561" x2="208" y2="561" stroke="#e5e7eb"/>
+<text x="20" y="591" fill="#9ca3af" font-size="11" font-weight="700">관리</text>
+<a href="SCREEN-12-BUCKET-MANAGE.html" target="_blank"><rect x="12" y="599" width="196" height="28" fill="transparent"/><text x="26" y="618" fill="#374151" font-size="13">버킷 관리</text></a>
+<a href="SCREEN-13-STORE-MANAGE.html" target="_blank"><rect x="12" y="629" width="196" height="28" fill="transparent"/><text x="26" y="648" fill="#374151" font-size="13">스토어</text></a>
+<a href="SCREEN-14-BACKUP-RESTORE.html" target="_blank"><rect x="12" y="659" width="196" height="28" fill="transparent"/><text x="26" y="678" fill="#374151" font-size="13">백업 / 복원</text></a>
+<a href="SCREEN-15-SETTINGS.html" target="_blank"><rect x="12" y="689" width="196" height="28" fill="transparent"/><text x="26" y="708" fill="#374151" font-size="13">설정</text></a>
+<line x1="12" y1="725" x2="208" y2="725" stroke="#e5e7eb"/>
+<rect x="12" y="736" width="196" height="28" rx="6" fill="#eff6ff"/>
+<rect x="12" y="736" width="3" height="28" rx="1.5" fill="#2563eb"/>
+<text x="26" y="755" fill="#1d4ed8" font-size="13" font-weight="600">알림</text>
+<rect x="176" y="742" width="28" height="16" rx="8" fill="#fef2f2"/>
+<text x="190" y="754" fill="#b91c1c" font-size="10" text-anchor="middle">3</text>
+<rect x="1088" y="12" width="172" height="24" rx="12" fill="#1f2937" stroke="#374151"/>
+  <text x="1174" y="28" fill="#93c5fd" font-size="12" text-anchor="middle">통합 모드: 논리적 (기본)</text>
+  <!-- 전역 내비게이션 (버킷 = 격리 단위 전환) -->
+                                                                    
+  <!-- 본문 -->
+  <text x="252" y="92" fill="#111827" font-size="20" font-weight="700">알림</text>
+  <text x="252" y="116" fill="#6b7280" font-size="13">인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)</text>
+  <rect x="1052" y="72" width="96" height="34" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="1100" y="94" fill="#374151" font-size="13" text-anchor="middle">모두 읽음</text>
+  <rect x="1160" y="72" width="80" height="34" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="1200" y="94" fill="#374151" font-size="13" text-anchor="middle">설정</text>
+  <!-- 좌측: 필터 -->
+  <rect x="252" y="140" width="300" height="188" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="276" y="172" fill="#111827" font-size="14" font-weight="700">필터</text>
+  <rect x="276" y="188" width="252" height="28" rx="14" fill="#111827"/>
+  <text x="402" y="206" fill="#ffffff" font-size="12" text-anchor="middle">전체 (7)</text>
+  <rect x="276" y="224" width="252" height="28" rx="14" fill="#fef2f2"/>
+  <text x="296" y="242" fill="#b91c1c" font-size="12">필요 조치 (2)</text>
+  <rect x="276" y="260" width="252" height="28" rx="14" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="296" y="278" fill="#374151" font-size="12">읽지 않음 (3)</text>
+  <rect x="276" y="296" width="252" height="20" rx="10" fill="#f9fafb"/>
+  <text x="402" y="310" fill="#9ca3af" font-size="10" text-anchor="middle">로컬 이벤트만 — 원격 알림 없음 (§6 보류)</text>
+  <!-- 좌측: 채널 설정 요약 -->
+  <rect x="252" y="348" width="300" height="212" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="276" y="380" fill="#111827" font-size="14" font-weight="700">알림 채널</text>
+  <text x="276" y="408" fill="#6b7280" font-size="12">인앱 알림 센터</text>
+  <rect x="492" y="394" width="36" height="20" rx="10" fill="#2563eb"/>
+  <circle cx="518" cy="404" r="7" fill="#ffffff"/>
+  <text x="276" y="440" fill="#6b7280" font-size="12">데스크톱 알림 (로컬)</text>
+  <rect x="492" y="426" width="36" height="20" rx="10" fill="#2563eb"/>
+  <circle cx="518" cy="436" r="7" fill="#ffffff"/>
+  <text x="276" y="472" fill="#6b7280" font-size="12">이메일</text>
+  <rect x="492" y="458" width="36" height="20" rx="10" fill="#d1d5db"/>
+  <circle cx="502" cy="468" r="7" fill="#ffffff"/>
+  <text x="276" y="504" fill="#9ca3af" font-size="11">원격 통합·싱크는 보류 범위 — 서버 발송 알림은</text>
+  <text x="276" y="522" fill="#9ca3af" font-size="11">멀티유저 착수 시 재평가 (§6.1)</text>
+  <text x="276" y="546" fill="#9ca3af" font-size="11">로그·트레이스는 별도 모니터링 앱에서 확인</text>
+  <!-- 알림 목록 -->
+  <rect x="572" y="140" width="668" height="420" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <!-- 알림 1: 필요 조치 -->
+  <rect x="588" y="156" width="636" height="88" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+  <circle cx="612" cy="180" r="5" fill="#ef4444"/>
+  <text x="628" y="184" fill="#111827" font-size="13" font-weight="700">검수 큐 적체 — 임계 초과</text>
+  <text x="628" y="204" fill="#92400e" font-size="12">AMBIGUOUS 11건이 임계(10건)를 초과했습니다. 기본 쿼리에서 제외 중입니다.</text>
+  <text x="628" y="224" fill="#9ca3af" font-size="11">14:12 · 검수 큐 열기 →</text>
+  <rect x="1120" y="176" width="88" height="26" rx="6" fill="#b91c1c"/>
+  <text x="1164" y="193" fill="#ffffff" font-size="12" text-anchor="middle">검수하기</text>
+  <!-- 알림 2: 필요 조치 -->
+  <rect x="588" y="252" width="636" height="88" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+  <circle cx="612" cy="276" r="5" fill="#ef4444"/>
+  <text x="628" y="280" fill="#111827" font-size="13" font-weight="700">스토어 프로세스 종료 감지</text>
+  <text x="628" y="300" fill="#92400e" font-size="12">personal.rl (PID 4823) 비정상 종료 — 자동 재시작 1회 실패, 수동 개시가 필요합니다.</text>
+  <text x="628" y="320" fill="#9ca3af" font-size="11">13:47 · 스토어 관리 열기 →</text>
+  <rect x="1120" y="272" width="88" height="26" rx="6" fill="#b91c1c"/>
+  <text x="1164" y="289" fill="#ffffff" font-size="12" text-anchor="middle">재시작</text>
+  <!-- 알림 3: 정보 -->
+  <rect x="588" y="348" width="636" height="76" rx="8" fill="#ffffff" stroke="#e5e7eb"/>
+  <circle cx="612" cy="372" r="5" fill="#2563eb"/>
+  <text x="628" y="376" fill="#111827" font-size="13" font-weight="600">문서 인제스트 완료</text>
+  <text x="628" y="396" fill="#6b7280" font-size="12">아키텍처-결정서.pdf — 노드 9 · 엣지 14 적재, 검수 큐 2건</text>
+  <text x="628" y="414" fill="#9ca3af" font-size="11">14:05 · 지식 / 문서 버킷</text>
+  <!-- 알림 4: 정보 -->
+  <rect x="588" y="432" width="636" height="76" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+  <circle cx="612" cy="456" r="5" fill="#10b981"/>
+  <text x="628" y="460" fill="#111827" font-size="13" font-weight="600">자동 백업 완료</text>
+  <text x="628" y="480" fill="#6b7280" font-size="12">전체 백업 1.2 GB — 스토어 3개, WAL 체크포인트 이후</text>
+  <text x="628" y="498" fill="#9ca3af" font-size="11">03:00 · 일 1회 자동</text>
+  <!-- 알림 5: 정보 -->
+  <rect x="588" y="516" width="636" height="36" rx="8" fill="#ffffff" stroke="#e5e7eb"/>
+  <circle cx="612" cy="534" r="5" fill="#9ca3af"/>
+  <text x="628" y="538" fill="#6b7280" font-size="12">위키 재생성 완료 — 페이지 12개 갱신</text>
+  <text x="1208" y="538" fill="#9ca3af" font-size="11" text-anchor="end">14:10</text>
+  <text x="906" y="570" fill="#9ca3af" font-size="10" text-anchor="middle">… 외 2건 (스크롤) — 알림 이력 기본 보관 30일 (R-NTF-4)</text>
+  <!-- 안내 -->
+  <rect x="252" y="580" width="988" height="160" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="276" y="610" fill="#1d4ed8" font-size="12" font-weight="600">알림 정책 (N11 반영)</text>
+  <text x="276" y="634" fill="#1e40af" font-size="11">· "필요 조치"는 사용자 개시가 없으면 기능이 저하되는 항목만 배정합니다 — 검수 큐 임계 초과, 스토어 프로세스 이상.</text>
+  <text x="276" y="654" fill="#1e40af" font-size="11">· 완료형(인제스트·백업·위키 갱신)은 정보성으로만 표시하며 배지를 붙이지 않습니다 — 알림 피로를 줄이기 위해서입니다.</text>
+  <text x="276" y="674" fill="#1e40af" font-size="11">· 알림은 로컬 이벤트 기반입니다. 원격 발송(이메일·푸시)은 원격 통합·싱크(§6 보류) 범위와 함께 재평가합니다.</text>
+  <text x="276" y="694" fill="#1e40af" font-size="11">· 알림 클릭 시 해당 화면으로 이동하며, 이력 보관 기간은 설정에서 조정합니다 (기본 30일).</text>
+  <text x="276" y="720" fill="#1e40af" font-size="11">알림 자체는 파생물입니다 — 누락되어도 원본 데이터와 그래프는 정상이며, 재구축 시 자동 복원됩니다 (P1).</text>
+  <!-- 하단 상태바 -->
+  <rect y="768" width="1280" height="32" fill="#ffffff"/>
+<a href="../KNOWLEDGE-STUDIO-REQUIREMENTS.html#5.9-알림" target="_blank" data-doc-link="16"><text x="1192.9" y="788" fill="#1d4ed8" font-size="11" text-anchor="end">근거 문서 ↗</text></a>
+  <line x1="0" y1="768" x2="1280" y2="768" stroke="#d1d5db"/>
+  <text x="20" y="788" fill="#6b7280" font-size="11">알림 (N11) · 읽지 않음 3건 · 필요 조치 2건 · 이력 30일 보관</text>
+</svg>

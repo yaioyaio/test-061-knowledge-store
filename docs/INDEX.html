@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지식 스튜디오 — 문서 허브</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: #eef1f5; color: #111827; padding: 36px 24px 72px;
+  }
+  header { max-width: 1080px; margin: 0 auto 28px; }
+  header h1 { font-size: 25px; font-weight: 800; letter-spacing: -.01em; }
+  header p { color: #6b7280; font-size: 14px; margin-top: 8px; line-height: 1.6; }
+  header .src { font-size: 12px; color: #9ca3af; margin-top: 6px; }
+  header code { font-family: 'SF Mono', ui-monospace, Menlo, monospace; font-size: 11.5px; background: #e5e7eb; padding: 1px 5px; border-radius: 4px; }
+
+  .grid { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+  .card {
+    background: #fff; border: 1px solid #d1d5db; border-radius: 12px; padding: 20px 22px 22px;
+    text-decoration: none; color: inherit; display: block;
+    transition: box-shadow .15s, transform .15s;
+  }
+  .card:hover { box-shadow: 0 8px 24px rgba(17,24,39,.12); transform: translateY(-2px); }
+  .card .label { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .card h2 { font-size: 17px; font-weight: 700; margin-top: 6px; }
+  .card .ver { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .card p { font-size: 12.5px; color: #6b7280; margin-top: 10px; line-height: 1.6; }
+  .card .files { margin-top: 12px; padding-top: 10px; border-top: 1px solid #f3f4f6; font-size: 11px; color: #9ca3af; }
+  .card .files code { font-family: 'SF Mono', ui-monospace, Menlo, monospace; font-size: 10.5px; }
+
+  .l-req { color: #1d4ed8; } .l-req-h { border-top: 3px solid #2563eb; }
+  .l-api { color: #b45309; } .l-api-h { border-top: 3px solid #f59e0b; }
+  .l-nav { color: #6d28d9; } .l-nav-h { border-top: 3px solid #8b5cf6; }
+  .l-db  { color: #047857; } .l-db-h  { border-top: 3px solid #10b981; }
+  .l-sdd { color: #be185d; } .l-sdd-h { border-top: 3px solid #ec4899; }
+  .l-tch { color: #0e7490; } .l-tch-h { border-top: 3px solid #06b6d4; }
+  .l-sec { color: #b91c1c; } .l-sec-h { border-top: 3px solid #ef4444; }
+  .l-pre { color: #4d7c0f; } .l-pre-h { border-top: 3px solid #84cc16; }
+  .l-cod { color: #9333ea; } .l-cod-h { border-top: 3px solid #a855f7; }
+
+  .notice {
+    max-width: 1080px; margin: 24px auto 0; background: #fffbeb; border-left: 3px solid #fbbf24;
+    border-radius: 0 8px 8px 0; padding: 14px 18px; font-size: 12.5px; color: #78350f; line-height: 1.65;
+  }
+  .notice strong { font-weight: 700; }
+
+  .actions { max-width: 1080px; margin: 22px auto 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .actions a {
+    font-size: 12.5px; text-decoration: none; color: #1d4ed8; background: #eff6ff;
+    border: 1px solid #bfdbfe; border-radius: 8px; padding: 7px 14px;
+  }
+  .actions a:hover { background: #dbeafe; }
+  .actions span.hint { font-size: 11.5px; color: #9ca3af; }
+
+  footer { max-width: 1080px; margin: 34px auto 0; color: #9ca3af; font-size: 12px; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>지식 스튜디오 — 문서 허브</h1>
+  <p>기획·명세 문서를 브라우저에서 읽을 수 있도록 변환해 둔 모음입니다. 각 문서는 목차 내비게이션과 인쇄 스타일을 갖습니다.</p>
+  <div class="src">원본: <code>docs/*.md</code> · 변환: <code>node tools/BUILD-DOCS.js</code> · 출력은 무손실 검증 후 생성</div>
+</header>
+
+<div class="grid">
+
+  <a class="card l-req-h" href="KNOWLEDGE-STUDIO-REQUIREMENTS.html">
+    <div class="label l-req">요구사항</div>
+    <h2>지식 스튜디오 요구사항</h2>
+    <div class="ver">v1.2 · 2026-12-27</div>
+    <p>포지셔닝(Graphify·Gortex·Relate 층위 분담), 개념 모델, 핵심 원칙, 기능 요구사항 §5.1~5.12(인증·세션 신설), 배포 형상(경량 멀티 언어 스택 개정), 계정 관리 공백 보완(부록 C.6), 로드맵과 부록 A~D.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-REQUIREMENTS.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-api-h" href="KNOWLEDGE-STUDIO-API-SPEC.html">
+    <div class="label l-api">API 명세</div>
+    <h2>지식 스튜디오 API 명세</h2>
+    <div class="ver">v0.7 · 2026-12-27</div>
+    <p>REST 엔드포인트 전체. 스택 확정(Next.js 16.5.3 · 경량 멀티 언어 Go/Python/Rust · PostgreSQL 18.7 — 스프링 부트 제거), 배포 형상 서버형 단일 사용자(멀티 프로세스), 인증·세션 §5, 미결정 U 항목 정리.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-API-SPEC.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-nav-h" href="MOCKUPS/NAV-MODEL.html">
+    <div class="label l-nav">내비게이션</div>
+    <h2>내비게이션 모델</h2>
+    <div class="ver">2026-12-26 개정</div>
+    <p>전역 내비 구조와 화면-메뉴 매핑. 내비 항목 16개(버킷 4·넣기 2·찾기 5·관리 4·알림 1), 내비 적용 24종, 예외 6종 열거, 내비 항목이 아닌 화면의 진입 경로 8종.</p>
+    <div class="files"><code>docs/MOCKUPS/NAV-MODEL.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-db-h" href="KNOWLEDGE-STUDIO-DB-SCHEMA.html">
+    <div class="label l-db">DB 스키마</div>
+    <h2>지식 스튜디오 DB 스키마</h2>
+    <div class="ver">v0.4 · 2026-12-27</div>
+    <p>메타데이터 테이블 17개(app_user 신설)·열거형 14종·인덱스 44종. 접근 계층 Go `pgx`/Rust `sqlx`로 갱신. 그래프 미러 없음·마크다운 본문 미저장 경계를 명시하고, PostgreSQL 18.7 적용 검증을 제약을 49건 대조로 기록.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-sdd-h" href="KNOWLEDGE-STUDIO-SDD-SCENARIOS.html">
+    <div class="label l-sdd">SDD 시나리오</div>
+    <h2>화면 기능 시나리오</h2>
+    <div class="ver">v0.3 · 2026-12-27</div>
+    <p>내비 항목 16종(화면 01~16)·진입 경로 8종(17~24)·예외 6종(25~30)에 대한 구현 단위 시나리오. 크로스커트 6건, API 공백 5건(G-1~5) 명기.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-tch-h" href="KNOWLEDGE-STUDIO-TECH-STACK.html">
+    <div class="label l-tch">기술 스택</div>
+    <h2>프런트엔드·백엔드 스택</h2>
+    <div class="ver">v0.4 · 2026-12-27</div>
+    <p>Next.js 16.5.3 · 경량 멀티 언어 <strong>Go(API 서버)·Python(인제스트)·Rust(고성능 쿼리)</strong> · PostgreSQL 18.7 · Relate · <strong>디자인 시스템 Astryx</strong> · pnpm 스토어 정책. 스프링 부트 제거, 멀티 프로세스 배포 형상, 미결정 확정.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-TECH-STACK.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-sec-h" href="KNOWLEDGE-STUDIO-SECURITY-GUIDE.html">
+    <div class="label l-sec">보안 가이드</div>
+    <h2>무스프링 보안 구성</h2>
+    <div class="ver">v0.4 · 2026-12-27</div>
+    <p>확정 토폴로지(Next.js + 경량 API 서버 + PG + Relate) 기준. 요구사항을 의무 M-1~M-9 진입 게이트로 추출해 언어별 사용 여부 판정 — <strong>확정: Go=API 서버·Python=인제스트·Rust=고성능 쿼리, Node 백엔드 불사용</strong>. 취약점 6영역 + 언어별 추가 항목과 체크리스트.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-pre-h" href="KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.html">
+    <div class="label l-pre">착수 전 가이드</div>
+    <h2>구현 착수 전 게이트</h2>
+    <div class="ver">v0.4 · 2026-12-27</div>
+    <p>코드 작성 전 통과해야 할 게이트. 차단 항목 4종 <strong>전부 확정</strong>, 미결정 D1~D10·T-1~7 확정, 모노레포 스캐폴딩(pnpm 워크스페이스·스토어·<strong>Astryx 디자인 시스템 포함</strong>), 선행 산출물 10종, 리스크 7건, 검증 전략, 착수 순서 6단계.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md</code> → <code>.html</code></div>
+  </a>
+
+  <a class="card l-cod-h" href="KNOWLEDGE-STUDIO-CODING-STANDARDS.html">
+    <div class="label l-cod">코딩 규칙</div>
+    <h2>구현 규칙 SSOT</h2>
+    <div class="ver">v0.3 · 2026-12-27</div>
+    <p>언어 공통(계약 우선·보안·에러) + Go(Chi)·Python(워커)·Rust(sqlx) + Next.js(공식 문서 준수: RSC 기본·Cache Components·Proxy) 규칙을 MUST/SHOULD로 명문화. <strong>디자인 시스템 Astryx 규칙(§5.7)</strong>, pnpm 워크스페이스·스토어 규칙(§5.6), 테스트·커밋 규칙과 구현↔문서 검증 방법 6계층 대조표.</p>
+    <div class="files"><code>docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md</code> → <code>.html</code></div>
+  </a>
+
+</div>
+
+<div class="notice">
+  <strong>주의 — 검증 범위의 구분.</strong> 이 페이지들은 마크다운 → HTML 변환의 <strong>구조적 무손실</strong>만 검증했습니다(헤딩·표·표 본문 행·코드블록·인용·리스트 항목·텍스트 단어 대조). 각 항목은 실제 개수를 양쪽에서 세어 일치 여부를 판정합니다. 브라우저에서의 실제 시각 렌더링( 목차 스크롤 추적, 표 가로 스크롤, 다크 모드 전환, 모바일 반응형)은 확인하지 않았습니다. 확인이 필요하면 직접 열어 보시기 바랍니다.
+</div>
+
+<div class="actions">
+  <a href="MOCKUPS/INDEX.html">화면 목업 갤러리 (30종) →</a>
+  <span class="hint">목업 SVG 30종은 별도 갤러리에서 봅니다.</span>
+</div>
+
+<footer>
+  지식 스튜디오 문서 허브 · 2026-12-27<br>
+  원본 마크다운을 고친 뒤 <code>node tools/BUILD-DOCS.js</code>를 실행하면 이 페이지의 링크 대상이 다시 생성됩니다. 이 허브 페이지(INDEX.html)는 수동 관리 파일입니다.
+</footer>
+
+</body>
+</html>

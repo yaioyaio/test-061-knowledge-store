@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <rect width="1280" height="800" fill="#eef1f5"/>
+  <!-- 상단 바 -->
+  <rect width="1280" height="48" fill="#111827"/>
+  <text x="20" y="30" fill="#ffffff" font-size="15" font-weight="700">지식 스튜디오</text>
+  <text x="130" y="30" fill="#9ca3af" font-size="13">검수 큐 — 컨텍스트 뷰</text>
+  <rect x="0" y="48" width="220" height="752" fill="#ffffff"/>
+<line x1="220" y1="48" x2="220" y2="800" stroke="#d1d5db"/>
+<text x="20" y="84" fill="#9ca3af" font-size="11" font-weight="700">버킷</text>
+<a href="SCREEN-01-WORKSPACE-OVERVIEW.html" target="_blank"><rect x="12" y="92" width="196" height="28" fill="transparent"/><text x="26" y="111" fill="#374151" font-size="13">개요</text></a>
+<a href="SCREEN-02-CODE-BUCKET.html" target="_blank"><rect x="12" y="122" width="196" height="28" fill="transparent"/><text x="26" y="141" fill="#374151" font-size="13">코드 / 프로젝트</text></a>
+<text x="200" y="141" fill="#9ca3af" font-size="11" text-anchor="end">1,204</text>
+<a href="SCREEN-03-KNOWLEDGE-BUCKET.html" target="_blank"><rect x="12" y="152" width="196" height="28" fill="transparent"/><text x="26" y="171" fill="#374151" font-size="13">지식 / 문서</text></a>
+<text x="200" y="171" fill="#9ca3af" font-size="11" text-anchor="end">356</text>
+<a href="SCREEN-04-NOTE-EDITOR.html" target="_blank"><rect x="12" y="182" width="196" height="28" fill="transparent"/><text x="26" y="201" fill="#374151" font-size="13">개인 노트</text></a>
+<text x="200" y="201" fill="#9ca3af" font-size="11" text-anchor="end">89</text>
+<text x="26" y="231" fill="#2563eb" font-size="12">+ 버킷 추가</text>
+<line x1="12" y1="267" x2="208" y2="267" stroke="#e5e7eb"/>
+<text x="20" y="297" fill="#9ca3af" font-size="11" font-weight="700">넣기</text>
+<a href="SCREEN-05-INGEST-STATUS.html" target="_blank"><rect x="12" y="305" width="196" height="28" fill="transparent"/><text x="26" y="324" fill="#374151" font-size="13">인제스트</text></a>
+<rect x="12" y="335" width="196" height="28" rx="6" fill="#eff6ff"/>
+<rect x="12" y="335" width="3" height="28" rx="1.5" fill="#2563eb"/>
+<text x="26" y="354" fill="#1d4ed8" font-size="13" font-weight="600">검수 큐</text>
+<rect x="176" y="341" width="28" height="16" rx="8" fill="#fef2f2"/>
+<text x="190" y="353" fill="#b91c1c" font-size="10" text-anchor="middle">12</text>
+<line x1="12" y1="369" x2="208" y2="369" stroke="#e5e7eb"/>
+<text x="20" y="399" fill="#9ca3af" font-size="11" font-weight="700">찾기</text>
+<a href="SCREEN-07-UNIFIED-SEARCH.html" target="_blank"><rect x="12" y="407" width="196" height="28" fill="transparent"/><text x="26" y="426" fill="#374151" font-size="13">통합 검색</text></a>
+<a href="SCREEN-08-GRAPH-EXPLORER.html" target="_blank"><rect x="12" y="437" width="196" height="28" fill="transparent"/><text x="26" y="456" fill="#374151" font-size="13">그래프</text></a>
+<a href="SCREEN-09-WIKI-VIEW.html" target="_blank"><rect x="12" y="467" width="196" height="28" fill="transparent"/><text x="26" y="486" fill="#374151" font-size="13">위키</text></a>
+<a href="SCREEN-10-GRAPH-REPORT.html" target="_blank"><rect x="12" y="497" width="196" height="28" fill="transparent"/><text x="26" y="516" fill="#374151" font-size="13">리포트</text></a>
+<a href="SCREEN-11-TAG-MANAGE.html" target="_blank"><rect x="12" y="527" width="196" height="28" fill="transparent"/><text x="26" y="546" fill="#374151" font-size="13">태그</text></a>
+<line x1="12" y1="561" x2="208" y2="561" stroke="#e5e7eb"/>
+<text x="20" y="591" fill="#9ca3af" font-size="11" font-weight="700">관리</text>
+<a href="SCREEN-12-BUCKET-MANAGE.html" target="_blank"><rect x="12" y="599" width="196" height="28" fill="transparent"/><text x="26" y="618" fill="#374151" font-size="13">버킷 관리</text></a>
+<a href="SCREEN-13-STORE-MANAGE.html" target="_blank"><rect x="12" y="629" width="196" height="28" fill="transparent"/><text x="26" y="648" fill="#374151" font-size="13">스토어</text></a>
+<a href="SCREEN-14-BACKUP-RESTORE.html" target="_blank"><rect x="12" y="659" width="196" height="28" fill="transparent"/><text x="26" y="678" fill="#374151" font-size="13">백업 / 복원</text></a>
+<a href="SCREEN-15-SETTINGS.html" target="_blank"><rect x="12" y="689" width="196" height="28" fill="transparent"/><text x="26" y="708" fill="#374151" font-size="13">설정</text></a>
+<line x1="12" y1="725" x2="208" y2="725" stroke="#e5e7eb"/>
+<a href="SCREEN-16-NOTIFICATIONS.html" target="_blank"><rect x="12" y="736" width="196" height="28" fill="transparent"/><text x="26" y="755" fill="#374151" font-size="13">알림</text></a>
+<rect x="176" y="742" width="28" height="16" rx="8" fill="#fef2f2"/>
+<text x="190" y="754" fill="#b91c1c" font-size="10" text-anchor="middle">3</text>
+<rect x="1088" y="12" width="172" height="24" rx="12" fill="#1f2937" stroke="#374151"/>
+  <text x="1174" y="28" fill="#93c5fd" font-size="12" text-anchor="middle">통합 모드: 논리적 (기본)</text>
+  <!-- 전역 내비게이션 (버킷 = 격리 단위 전환) -->
+                                                                    
+  <!-- 본문 -->
+  <text x="252" y="92" fill="#111827" font-size="20" font-weight="700">노드 맥락 뷰 — 검수 컨텍스트</text>
+  <text x="252" y="116" fill="#6b7280" font-size="13">검수 판정(N5)을 위한 원문 맥락 + 추정 근거 표시 — "왜 INFERRED로 추정됐는가"</text>
+  <!-- 검수 대상 헤더 -->
+  <rect x="252" y="140" width="988" height="64" rx="10" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="276" y="168" fill="#111827" font-size="15" font-weight="700">엣지: 통합 모드 파사드 —REFERENCES→ 스토어 분할 규칙</text>
+  <rect x="276" y="180" width="96" height="20" rx="10" fill="#fef2f2"/>
+  <text x="324" y="194" fill="#b91c1c" font-size="10" text-anchor="middle">AMBIGUOUS</text>
+  <text x="384" y="194" fill="#6b7280" font-size="11">score 0.55 (추정) · 출처: 시맨틱 추출 · 지식 버킷</text>
+  <rect x="1080" y="156" width="72" height="30" rx="6" fill="#10b981"/>
+  <text x="1116" y="176" fill="#ffffff" font-size="12" text-anchor="middle">승인</text>
+  <rect x="1160" y="156" width="72" height="30" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="1196" y="176" fill="#374151" font-size="12" text-anchor="middle">거부</text>
+  <!-- 좌측: 원문 맥락 -->
+  <rect x="252" y="224" width="560" height="440" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="276" y="256" fill="#111827" font-size="14" font-weight="700">원문 맥락 (출처 문서)</text>
+  <text x="276" y="278" fill="#9ca3af" font-size="11">아키텍처-결정서.pdf · p.3 · 시맨틱 추출 입력 원문</text>
+  <line x1="276" y1="292" x2="788" y2="292" stroke="#e5e7eb"/>
+  <rect x="276" y="308" width="512" height="88" rx="6" fill="#f9fafb"/>
+  <text x="292" y="332" fill="#374151" font-size="12">"…통합 모드는 사용자가 선택하며, 기본값은 논리적 통합이다.</text>
+  <text x="292" y="352" fill="#374151" font-size="12">검색 <tspan fill="#2563eb" font-weight="700">파사드</tspan>가 워크스페이스 수준에서 각 버킷 스토어를</text>
+  <text x="292" y="372" fill="#374151" font-size="12">순차/병렬 쿼리하고 결과를 <tspan fill="#2563eb" font-weight="700">재정렬</tspan>하여 전달한다…"</text>
+  <text x="276" y="424" fill="#6b7280" font-size="11">추정 관계가 발견된 문장 — 두 개념(파사드, 스토어 분할 규칙)이</text>
+  <text x="276" y="442" fill="#6b7280" font-size="11">같은 문맥에서 언급되어 REFERENCES 관계로 추정됨</text>
+  <text x="276" y="476" fill="#6b7280" font-size="11" font-weight="700">관련 원문 노드</text>
+  <rect x="276" y="488" width="512" height="44" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="292" y="508" fill="#111827" font-size="12">Concept: 통합 모드 파사드</text>
+  <text x="292" y="524" fill="#9ca3af" font-size="10">이 문서에서 추출 · INFERRED 0.85</text>
+  <rect x="276" y="540" width="512" height="44" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="292" y="560" fill="#111827" font-size="12">Decision: 스토어 분할 규칙</text>
+  <text x="292" y="576" fill="#9ca3af" font-size="10">개인 노트에서 추출 · EXTRACTED 1.0</text>
+  <text x="276" y="616" fill="#9ca3af" font-size="11">원문 클릭 시 해당 위치로 이동 · 원본 PDF는 보존</text>
+  <!-- 우측: 추정 근거 -->
+  <rect x="832" y="224" width="408" height="440" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="856" y="256" fill="#111827" font-size="14" font-weight="700">추정 근거 (왜 INFERRED인가)</text>
+  <line x1="856" y1="272" x2="1216" y2="272" stroke="#e5e7eb"/>
+  <text x="856" y="300" fill="#6b7280" font-size="11" font-weight="700">신뢰도 루브릭 (Graphify)</text>
+  <rect x="856" y="312" width="360" height="8" rx="4" fill="#e5e7eb"/>
+  <rect x="856" y="312" width="198" height="8" rx="4" fill="#ef4444"/>
+  <text x="856" y="340" fill="#b91c1c" font-size="12">0.55 — speculative (추정)</text>
+  <text x="856" y="360" fill="#6b7280" font-size="11">0.95 명시적 참조 → 0.85 강한 근거 → 0.75 합리적</text>
+  <text x="856" y="376" fill="#6b7280" font-size="11">→ 0.65 이름 유사만 → 0.55 추측</text>
+  <text x="856" y="410" fill="#6b7280" font-size="11" font-weight="700">검수 체크리스트</text>
+  <rect x="856" y="422" width="14" height="14" rx="3" fill="#2563eb"/>
+  <path d="M859 429 l3 3 l6 -7" stroke="#ffffff" stroke-width="2" fill="none"/>
+  <text x="880" y="434" fill="#374151" font-size="12">두 개념이 실제로 관련 있는가?</text>
+  <rect x="856" y="450" width="14" height="14" rx="3" fill="#2563eb"/>
+  <path d="M859 457 l3 3 l6 -7" stroke="#ffffff" stroke-width="2" fill="none"/>
+  <text x="880" y="462" fill="#374151" font-size="12">관계 방향이 맞는가? (A→B vs B→A)</text>
+  <rect x="856" y="478" width="14" height="14" rx="3" fill="#ffffff" stroke="#9ca3af"/>
+  <text x="880" y="490" fill="#374151" font-size="12">관계 타입이 적절한가? (REFERENCES 외)</text>
+  <line x1="856" y1="512" x2="1216" y2="512" stroke="#e5e7eb"/>
+  <text x="856" y="540" fill="#6b7280" font-size="11" font-weight="700">판정 결과</text>
+  <text x="856" y="562" fill="#047857" font-size="12">승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)</text>
+  <text x="856" y="582" fill="#b91c1c" font-size="12">거부 → 큐 제외, 원본 데이터는 보존 (F6)</text>
+  <text x="856" y="616" fill="#9ca3af" font-size="11">일괄 승인 시 체크리스트 생략 — 신중 사용 권장</text>
+  <text x="856" y="636" fill="#9ca3af" font-size="11">에이전트 지침: 낮은 신뢰도 노드는 근거 먼저 제시 (R-SEA-4)</text>
+  <!-- 하단 상태바 -->
+  <rect y="768" width="1280" height="32" fill="#ffffff"/>
+<a href="../KNOWLEDGE-STUDIO-REQUIREMENTS.html#c.1-화면-누락건" target="_blank" data-doc-link="22"><text x="1192.9" y="788" fill="#1d4ed8" font-size="11" text-anchor="end">근거 문서 ↗</text></a>
+  <line x1="0" y1="768" x2="1280" y2="768" stroke="#d1d5db"/>
+  <text x="20" y="788" fill="#6b7280" font-size="11">노드 맥락 뷰 (N5) · 검수 큐 12건 중 1건 표시 · 좌우 화살표로 이동</text>
+</svg>

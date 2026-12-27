@@ -1,0 +1,24 @@
+# 의존성
+node_modules/
+.pnpm-store/
+
+# 시크릿 · 환경 (전역 규칙: 절대 커밋 금지)
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+
+# 빌드 산출물 (웹)
+.next/
+out/
+dist/
+
+# 언어별 빌드
+server/bin/
+ingest/.venv/
+query/target/
+
+# OS · 편집기
+.DS_Store
+*.swp

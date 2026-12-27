@@ -1,0 +1,758 @@
+# 지식 스튜디오 API 명세 (API SPEC)
+
+- 문서 버전: 0.7
+- 작성일: 2026-12-26
+- 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
+- 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
+- 대상 독자: 백엔드(고·파이썬·러스트 경량 멀티 언어), 프런트엔드(넥스트JS), 에이전트 연동 개발자
+
+---
+
+## 1. 개요
+
+### 1.1 이 문서의 범위
+
+지식 스튜디오의 클라이언트(웹/모바일) ↔ 백엔드 간 REST API를 정의한다.
+요구사항 문서의 기능 요구사항(R-xxx)을 HTTP 엔드포인트로 구체화하며,
+각 엔드포인트에 대응하는 요구사항 번호를 각주로 남긴다.
+
+**포함:** 워크스페이스·버킷·검색·노드·링크·인제스트·검수·태그·알림·스토어·백업·설정 API
+**제외:** 백엔드 내부 구현(Relate 스토어 쿼리 전략, 그래프 재구축 파이프라인 내부),
+MCP 에이전트 인터페이스(§5.4 R-SEA-3 — 별도 채널), 인증 상세(§5 단일 사용자 전제)
+
+### 1.2 기본 기술 스택 (사용자 확정)
+
+v0.7에서 백엔드를 스프링 부트(단일 JVM)에서 **경량 멀티 언어(고·파이썬·러스트)**로 개편했다
+(사용자 확정 2026-12-27). 각 언어는 "가장 맞는 기능"에 배치한다.
+
+| 계층 | 기술 | 버전 | 근거 |
+|---|---|---|---|
+| 프런트엔드 | Next.js (App Router) | **16.5.3** | 2026-12-17 릴리스, 16 계열 최신 안정화 |
+| 패키지 매니저 | pnpm | **10.x** (현재 10.34.10) | 10 계열 안정 라인 |
+| 백엔드 — API 서버 | Go (`net/http` 또는 Echo/Chi) | 최신 안정 | 단일 바이너리·최소 메모리, Relate 자식 프로세스 관리 간결 |
+| 백엔드 — 인제스트 | Python (FastAPI + LLM 클라이언트) | 최신 안정 | 시맨틱 추출 파이프라인(Graphify 스킬) 생태계 정합 |
+| 백엔드 — 고성능 쿼리 | Rust (axum + sqlx) | 최신 안정 | 검색·그래프 쿼리 성능, `sqlx` 컴파일 타임 검증 |
+| 데이터베이스 | PostgreSQL | **18.7** | 19.0은 2026-11-19 신규 릴리스라 운영 안정성 위해 18 계열 채택 |
+| API 문서 | Go가 서빙하는 OpenAPI JSON | 수동 작성 | 단일 소스 — 프런트 타입 생성의 원천 |
+| 그래프 저장소 | Relate (단일 바이너리 CLI) | 기존 설계 유지 | 버킷당 1 스토어 (P2) |
+
+> **버전 주석**
+> - 스프링 부트·스프링도크는 v0.7에서 제거했다. 백엔드 프레임워크는 언어별 표 참조.
+> - PostgreSQL 19는 2026-11-19에 릴리스돼 지원 기간은 5년이지만, 운영 안정성을 위해
+>   18.7(2026-11-12)을 기본으로 명기한다. 19 전환은 별도 결정 사항이다.
+> - 언어별 세부 라이브러리·프로세스 구성은 [[`KNOWLEDGE-STUDIO-TECH-STACK.md`](KNOWLEDGE-STUDIO-TECH-STACK.html)](KNOWLEDGE-STUDIO-TECH-STACK.html) v0.2가 기준이다.
+
+### 1.3 배포 형상 — 서버형 단일 사용자 (v0.7 멀티 프로세스)
+
+기존 요구사항 문서의 P6은 "로컬 퍼스트 단일 사용자 · 서버 없음"이었다.
+경량 멀티 언어 스택 확정으로 **서버형 단일 사용자(멀티 프로세스)**로 전환한다.
+
+```
+[브라우저 / 모바일 앱]
+        │ HTTPS
+        ▼
+[Next.js 16.5.3]  ← 프런트엔드 (SSR/RSC) + API 프록시
+        │ 로컬 REST (JSON, 127.0.0.1)
+        ▼
+[Go API 서버]  ← 엔드포인트·세션·오케스트레이션
+   ├─ [Rust 쿼리 엔진]  ← 검색·그래프高性能 경로
+   ├─ [Python 인제스트 워커]  ← 시맨틱 추출·검수
+   └─ 자식: [Relate 스토어 ×N]
+        │                    │
+        ▼                    ▼
+[PostgreSQL 18.7]      [Relate 스토어 파일]
+ 메타데이터·인제스트 잡·    버킷당 1개 (P2 유지)
+ 검수 큐·알림·태그·백업     노드·엣지 그래프 데이터
+```
+
+**개정 원칙:**
+
+| # | 원칙 | 내용 |
+|---|---|---|
+| P6' | 서버형 단일 사용자 | 스토어·DB는 서버에 위치. 동시 접속자 1명(소규모 팀은 후속 단계). 멀티유저는 §6 보류 유지 |
+| P2 | 버킷 = 스토어 = 프로세스 | **변경 없음.** 포스트그레SQL은 메타데이터만 담당, 그래프는 Relate 유지 |
+| P1 | 마크다운이 원본 | **강화.** 서버에서 원본을 관리하므로 원본 보존이 더 중요해짐 |
+
+**그래프 데이터 배치 (사용자 확정):**
+- **Relate 유지** — 노드·엣지 그래프는 버킷당 Relate 스토어 1개에 저장 (P2 그대로)
+- **포스트그레SQL** — 워크스페이스·버킷 메타데이터, 인제스트 잡, 검수 큐, 알림, 태그,
+  스토어 상태, 백업 레코드 등 관계형 데이터
+
+이 분리로 인해 요구사항의 P2·R-STORE(버킷당 스토어 1개)를 **개정 없이 유지**할 수 있다.
+포스트그레SQL에 그래프를 넣으면 버킷당 프로세스 제약이 무너지지만,
+메타데이터만 담으면 그 제약과 무관하게 동작한다.
+
+---
+
+## 2. API 공통 규격
+
+### 2.1 기본 경로와 버전
+
+```
+기본 URL:  https://{host}/api/v1
+문서 UI:   인증 세션 필요 (Go API 서버가 서빙)
+OpenAPI JSON: https://{host}/api/v1/openapi.json
+```
+
+- 경로 버전은 **URL 버전**(`/api/v1`)으로 관리한다. 헤더 버전은 쓰지 않는다.
+- 모든 응답은 `application/json; charset=utf-8`.
+
+### 2.2 식별자 규칙
+
+| 대상 | 형식 | 예시 |
+|---|---|---|
+| 워크스페이스 | `ws-{ulid}` | `ws-01J8ZK3M9Q` |
+| 버킷 | `bkt-{ulid}` | `bkt-01J8ZK4N2R` |
+| 노드 | `gid` 불변 ID | `ws1:bucket2:node42` (R-ID-1) |
+| 엣지 | `gid` 불변 ID | `ws1:bucket2:edge107` |
+| 인제스트 잡 | `job-{ulid}` | `job-01J8ZK5P8T` |
+| 백업 | `bkp-{ulid}` | `bkp-01J8ZK6Q3V` |
+
+- 생성 ID는 **ULID**를 쓴다(정렬 가능·시간순). 자동 증가 키는 외부에 노출하지 않는다.
+- `gid`는 요구사항 R-ID-1대로 **불변**이다. 서버는 `gid`를 절대 재발급하지 않는다.
+
+### 2.3 페이지네이션
+
+목록 응답은 커서 기반이다. 오프셋 기반은 대량 노드에서 성능이 깨진다.
+
+```
+요청: ?limit=50&cursor={opaque}
+응답: { "items": [...], "nextCursor": "...", "hasMore": true }
+```
+
+- `limit` 기본값 50, 최대 200.
+- 정렬 불가 시 `nextCursor`가 `null`이면 더 없음.
+
+### 2.4 에러 응답 (RFC 9457 Problem Details)
+
+RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한다(프레임워크 지원에 의존하지 않음).
+
+```json
+{
+  "type": "https://knowledge-studio.dev/errors/store-busy",
+  "title": "Store Busy",
+  "status": 409,
+  "detail": "스토어 'code.rl'이 다른 작업(인제스트)을 실행 중입니다.",
+  "instance": "/api/v1/buckets/bkt-01J8ZK4N2R/store/restart",
+  "requirement": "R-STORE",
+  "traceId": "01J8ZK7R9W"
+}
+```
+
+| HTTP | 용도 | 주요 에러 코드 |
+|---|---|---|
+| 400 | 잘못된 요청 | `validation-failed`, `invalid-gid` |
+| 401 | 인증 실패 | `session-expired` |
+| 403 | 권한 없음 | `single-user-locked` |
+| 404 | 없음 | `bucket-not-found`, `node-not-found` |
+| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `migration-in-progress` |
+| 413 | 페이드 초과 | `upload-too-large` |
+| 422 | 의미상 불가 | `physical-integration-forbidden` |
+| 429 | 요청 한도 | `rate-limited` |
+| 500 | 서버 오류 | `internal-error` |
+| 503 | 의존성 없음 | `store-unavailable`, `llm-backend-unavailable` |
+
+> `requirement` 필드는 에러가 어느 요구사항에서 비롯됐는지를 드러낸다.
+> 예: `physical-integration-forbidden`은 R-INT-2(기본값 논리적)에서,
+> `store-busy`는 Relate 단일 프로세스 제약에서 유래한다.
+
+### 2.5 멱등성
+
+- `POST`로 잡을 생성하는 인제스트·마이그레이션·백업 API는
+  `Idempotency-Key` 헤더를 선택 지원한다. 같은 키로 재전송하면 새 잡을 만들지 않고
+  기존 잡을 반환한다.
+- `DELETE`는 멱등한다. 이미 삭제된 리소스는 404가 아니라 204를 반환한다.
+
+### 2.6 시간대
+
+모든 시각은 **UTC ISO-8601**(`2026-12-26T09:14:03Z`)이다.
+로컬 표시는 클라이언트 책임이다.
+
+---
+
+## 3. 리소스 모델
+
+### 3.1 도메인 관계
+
+```
+Workspace (1)
+  └── Bucket (N)                    ← 메타데이터, 가변 컬렉션 (R-CONF)
+        ├── Store (1)               ← Relate, 버킷당 정확히 1개 (R-STORE/P2)
+        │     └── Node/Edge (N)     ← 그래프, Relate 내부
+        ├── IngestJob (N)
+        └── ReviewItem (N)          ← 검수 큐 (R-SEA-4)
+```
+
+### 3.2 핵심 스키마
+
+**Bucket**
+
+| 필드 | 타입 | 설명 | 요구사항 |
+|---|---|---|---|
+| `id` | string | `bkt-{ulid}` | |
+| `name` | string | 표시 이름 | R-CONF |
+| `ingestMode` | enum | `auto` \| `semi-auto` \| `manual` | §5.3 |
+| `storePath` | string | Relate 스토어 파일 경로 | R-STORE |
+| `storeStatus` | enum | `running` \| `stopped` \| `archived` \| `error` | F5 |
+| `nodeCount` / `edgeCount` | integer | 통계 | |
+| `integrationException` | boolean | 통합 모드 예외(항상 별도 유지) | R-INT-1 |
+| `sortOrder` | integer | 순서 (메타데이터 변경, 재구축 없음) | R-BKT-1 |
+| `archivedAt` | string? | 아카이브 시각 | R-BKT-2 |
+
+**Node**
+
+| 필드 | 타입 | 설명 | 요구사항 |
+|---|---|---|---|
+| `gid` | string | 불변 ID | R-ID-1 |
+| `type` | enum | 10종 내외 (§5.5) | |
+| `label` | string | 표시 이름 | |
+| `confidenceTag` | enum | `EXTRACTED` \| `INFERRED` \| `AMBIGUOUS` | P7 |
+| `confidence` | number | 0.0~1.0 | P7 |
+| `source` | string | 출처 (파일·라인 등) | |
+| `tags` | string[] | 태그 (버킷과 별축) | R-TAG-1 |
+| `createdAt` | string | UTC | |
+
+**Edge**
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `gid` | string | 불변 ID |
+| `sourceGid` / `targetGid` | string | 관계 대상 |
+| `type` | enum | `USES`·`DECIDES`·`DOCUMENTS`·`ABOUT`·`OWNED_BY`·`IMPLEMENTS`·`CALLS`·`IMPORTS`·`REFERENCES`·`SIMILAR_TO` (§5.5) |
+| `confidenceTag` / `confidence` | | 노드와 동일 |
+
+---
+
+## 4. API 엔드포인트
+
+### 4.1 워크스페이스
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/workspace` | 워크스페이스 조회 (현재 1개) | §3.1 |
+| PATCH | `/workspace` | 워크스페이스 설정 변경 | |
+| GET | `/workspace/integration-mode` | 통합 모드 조회 | R-INT-1 |
+| PUT | `/workspace/integration-mode` | 통합 모드 변경 | R-INT-1/2 |
+| GET | `/workspace/stats` | 통계 (버킷 수·노드 수·스토어 상태) | |
+
+**통합 모드 변경 — 물리적 통합은 명시적 확인 필요**
+
+```
+PUT /api/v1/workspace/integration-mode
+{
+  "mode": "physical",              // "logical" | "physical"
+  "targetBuckets": ["bkt-...", "bkt-..."],
+  "confirmToken": "..."            // 필수: 물리적 통합 시에만
+}
+```
+
+- **R-INT-2**: 기본값은 `logical`. `physical`는 `confirmToken` 없으면 422.
+- **R-INT-3**: 물리적 통합 시 원본 버킷 스토어는 삭제하지 않고 `archived`로 보존.
+- 전환은 비동기다. `202 Accepted` + 잡 ID를 반환하고 진행은 §4.7 마이그레이션 API로 폴링한다.
+
+### 4.2 버킷
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/buckets` | 버킷 목록 (순서 포함) | R-CONF |
+| POST | `/buckets` | 버킷 생성 → 새 스토어·프로세스 초기화 | R-BKT-3 |
+| PATCH | `/buckets/{bucketId}` | 이름·순서·예외 변경 (스토어 재구축 없음) | R-BKT-1 |
+| DELETE | `/buckets/{bucketId}` | 아카이브로 이동 (즉시 삭제 아님) | R-BKT-2 |
+| POST | `/buckets/{bucketId}/restore` | 아카이브에서 복원 | R-BKT-4 |
+| DELETE | `/buckets/{bucketId}/purge` | 완전 삭제 (별도 확인 절차) | R-BKT-2 |
+| GET | `/buckets/{bucketId}/stats` | 노드·엣지·스토어 통계 | |
+
+**삭제 정책 (Q1 확정)**
+
+```
+DELETE /api/v1/buckets/{bucketId}
+→ 200 { "id": "bkt-...", "status": "archived", "archivedAt": "..." }
+```
+
+- 즉시 삭제하지 않고 `archived` 상태로 전환한다 (R-BKT-2).
+- 마크다운 원본(P1)은 어떤 경우에도 자동 삭제되지 않는다.
+- 완전 삭제는 `purge` 엔드포인트 + `confirmToken` + 원본 보존 경고 응답.
+
+**버킷 생성 (R-BKT-3)**
+
+```
+POST /api/v1/buckets
+{ "name": "리서치", "ingestMode": "semi-auto" }
+→ 201 { "id": "bkt-...", "storePath": "ws-local/research.rl", "storeStatus": "running" }
+```
+
+생성 시 버킷당 새 스토어 = 새 프로세스가 초기화된다. 실패하면 롤백하고 500을 반환한다.
+
+### 4.3 검색 (통합 검색 파사드)
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/search` | 통합 검색 (파사드 fan-out + 병합) | R-SEA-1/2/5 |
+| POST | `/search` | 조건이 복잡한 검색 | R-SEA-5 |
+| GET | `/search/suggest` | 자동완성 | |
+
+**쿼리 파라미터**
+
+| 파라미터 | 타입 | 설명 |
+|---|---|---|
+| `q` | string | 검색어 |
+| `buckets` | string[] | 버킷 필터 (전역 기본, Q4) |
+| `confidence` | enum | `all` \| `extracted` \| `inferred` (기본: AMBIGUOUS 제외) |
+| `types` | string[] | 노드 유형 |
+| `tags` | string[] | 태그 필터 (R-TAG-4) |
+| `limit` | integer | 기본 50 |
+
+**응답**
+
+```json
+{
+  "items": [
+    {
+      "gid": "ws1:personal:node-0042",
+      "label": "스토어 분할 규칙",
+      "type": "Decision",
+      "bucketId": "bkt-...",
+      "bucketName": "개인 노트",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 1.0,
+      "score": 0.94,
+      "source": "아키텍처 결정록.md#L12",
+      "excerpt": "프로젝트(버킷)당 Relate 스토어는 1개로 고정…"
+    }
+  ],
+  "nextCursor": null,
+  "hasMore": false,
+  "meta": {
+    "storesQueried": 3,
+    "tookMs": 42,
+    "excludedAmbiguous": 12
+  }
+}
+```
+
+- **R-SEA-2**: `score`는 신뢰도·최신성·버킷 우선순위 가중치로 재정렬된다.
+- **R-SEA-4**: `confidenceTag=AMBIGUOUS`는 기본 결과에서 제외되고 `excludedAmbiguous`로 카운트된다.
+  검수는 §4.6 검수 큐에서 한다.
+- 전환 중에는 `meta.mode = "transitioning"`이고 결과를 부분 반환할 수 있다 (R-INT-4).
+
+### 4.4 노드 · 그래프 조회 (소비 계층)
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/nodes/{gid}` | 노드 상세 | R-ID-1 |
+| GET | `/nodes/{gid}/context` | 원문 맥락 (검수 컨텍스트) | 화면 22 |
+| GET | `/nodes/{gid}/backlinks` | 역링크 | 화면 27 |
+| GET | `/nodes/{gid}/links` | 나가는 링크 | |
+| POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
+| GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) | R-VIS-1 |
+| GET | `/graph/neighbors` | 인접 노드 (깊이 1~2) | R-VIS-1 |
+| GET | `/graph/report` | 그래프 리포트 데이터 | R-VIS-5 |
+| GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 | R-VIS-2 |
+| GET | `/wiki/pages` | 위키 페이지 목록 | R-VIS-3 |
+| GET | `/wiki/pages/{slug}` | 위키 페이지 본문 | R-VIS-3 |
+| GET | `/code/symbols/{gid}/calls` | 호출 체인 | R-VIS-4 |
+| GET | `/code/symbols/{gid}/impact` | blast radius | R-VIS-4 |
+
+**그래프 탐색 응답 (화면 08 대응)**
+
+```
+GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&depth=2&confidence=all&limit=200
+```
+
+```json
+{
+  "nodes": [ { "gid": "...", "type": "Concept", "label": "...", "confidenceTag": "EXTRACTED" } ],
+  "edges": [ { "gid": "...", "sourceGid": "...", "targetGid": "...", "type": "DECIDES" } ],
+  "communities": [ { "id": "c1", "label": "아키텍처 규칙", "color": "#2563eb", "size": 34 } ]
+}
+```
+
+> 그래프는 파생물이므로(P1) 이 응답은 캐시 후 재구축 가능해야 한다.
+> 뷰어는 필수, 시각적 에디터는 보류(부록 C.3) — 따라서 노드·엣지 **생성/수정 API는 두지 않는다.**
+> 예외는 수동 링크 생성(§4.4 POST)뿐이고, 이는 원본 마크다운에 기록되는 방식이다.
+
+### 4.5 인제스트
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| POST | `/buckets/{bucketId}/ingest/repos` | 저장소 연결 + 자동 인제스트 | §5.3 |
+| POST | `/buckets/{bucketId}/ingest/documents` | 문서 업로드 (멀티파트) | 화면 21 |
+| POST | `/ingest/jobs/{jobId}/preview` | 시맨틱 추출 결과 미리보기 | 화면 21 |
+| POST | `/ingest/jobs/{jobId}/commit` | 미리보기 확정 → 적재 | R-ING-1 |
+| GET | `/ingest/jobs/{jobId}` | 잡 상태 | |
+| GET | `/buckets/{bucketId}/ingest/status` | 인제스트 상태 목록 | 화면 05 |
+| DELETE | `/ingest/jobs/{jobId}` | 잡 취소 | |
+| POST | `/ingest/repositories` | 저장소 연결 해제 | |
+
+**문서 업로드 — 선별 적재 게이트 (R-ING-1)**
+
+```
+POST /api/v1/buckets/{bucketId}/ingest/documents
+Content-Type: multipart/form-data
+→ 202 { "jobId": "job-...", "status": "queued" }
+```
+
+- 빌드 출력·반복 문서는 자동 배제된다. 배제 목록은 응답의 `skipped`에 담는다.
+- 시맨틱 추출은 LLM 백엔드가 필요하다. 없으면 `503 llm-backend-unavailable`.
+- **R-ING-2**: LLM 백엔드는 설정에서 로컬(Ollama) 선택 가능 — §4.10.
+
+**미리보기 → 적재 2단계 (화면 21)**
+
+추출 결과는 즉시 적재하지 않고 미리보기로 검수한 뒤 `commit`한다.
+이 단계가 없으면 LLM 추출 오류가 원본 원칙(P1)과 어긋난 파생물을 그대로 만들게 된다.
+
+### 4.6 검수 큐
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/review/queue` | 검수 대상 목록 | R-SEA-4 |
+| GET | `/review/queue/stats` | 큐 통계 (임계 초과 여부) | R-NTF-1 |
+| POST | `/review/items/{gid}/approve` | 승인 → EXTRACTED 승격 | F6 |
+| POST | `/review/items/{gid}/reject` | 거부 → 큐 제외 (원본 보존) | F6 |
+| POST | `/review/items/{gid}/edit` | 신뢰도·유형 수정 후 승인 | F6 |
+
+```
+POST /api/v1/review/items/{gid}/approve
+→ 200 { "gid": "...", "confidenceTag": "EXTRACTED", "confidence": 1.0 }
+```
+
+- 승인 시 `INFERRED`/`AMBIGUOUS` → `EXTRACTED`로 승격되고 신뢰도가 갱된다.
+- 거부는 큐에서만 제외하며 원본 데이터는 보존한다 (F6).
+- 검수는 웹 전용이다 (R-APP-2: 원문 대조가 필요해 넓은 화면이 요구됨).
+
+### 4.7 통합 모드 마이그레이션
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| POST | `/migration/physical` | 논리 → 물리 (버킷 병합) | R-MIG-1 |
+| POST | `/migration/restore-logical` | 물리 → 논리 (스냅샷 복원) | R-MIG-1 |
+| GET | `/migration/{migrationId}` | 진행 상태 | R-INT-4 |
+| GET | `/migration/snapshots` | 스냅샷 목록 | R-INT-3 |
+
+```
+POST /api/v1/migration/physical
+{ "sourceBuckets": ["bkt-a", "bkt-b"], "targetBucket": "bkt-merged", "confirmToken": "..." }
+→ 202 { "migrationId": "mig-...", "status": "running", "steps": [...] }
+```
+
+- **R-MIG-1**: gid 보존, 관계 재바인딩, 병합 시점 스냅샷 생성.
+- **R-INT-3**: 원본 스토어는 `archived`로 보존, 삭제하지 않는다.
+- 진행 중에는 검색이 `transitioning` 상태로 표시된다 (R-INT-4).
+
+### 4.8 스토어 관리
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/stores` | 스토어 목록 + 프로세스 상태 | F5 |
+| GET | `/stores/{bucketId}` | 스토어 상세 (PID·메모리) | 화면 13 |
+| POST | `/stores/{bucketId}/start` | 기동 | F5 |
+| POST | `/stores/{bucketId}/stop` | 중지 | F5 |
+| POST | `/stores/{bucketId}/restart` | 재시작 | F5 |
+| POST | `/stores/rebuild` | 그래프 재구축 (파생물) | P1 |
+
+- 스토어 제어는 웹 전용이다 (R-APP-2).
+- `rebuild`는 그래프를 다시 만든다. 원본 마크다운(P1)은 건드리지 않는다.
+
+### 4.9 태그 · 알림
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/tags` | 태그 목록 (사용 수 포함) | R-TAG-1 |
+| POST | `/tags` | 태그 정의 | R-TAG-1 |
+| PATCH | `/tags/{tagId}` | 이름·색 변경 | |
+| DELETE | `/tags/{tagId}` | 태그 삭제 (노드 부여는 해제) | R-TAG-3 |
+| POST | `/tags/bulk` | 일괄 부여·해제 | R-TAG-5 |
+| POST | `/tags/recalculate` | 자동 태그 재계산 | R-TAG-2 |
+| GET | `/notifications` | 알림 목록 | R-NTF-1 |
+| GET | `/notifications/unread-count` | 미읽음 수 (내비 배지) | R-NAV-5 |
+| POST | `/notifications/{id}/read` | 읽음 처리 | |
+| POST | `/notifications/read-all` | 전체 읽음 | |
+| POST | `/notifications/rebuild` | 알림 재구축 (파생물 재생성) | R-NTF-3 |
+| DELETE | `/notifications/purge` | 보관 기간 경과분 정리 | R-NTF-4 |
+
+- **R-TAG-3**: 태그 정의는 버킷 삭제(아카이브)와 무관하게 보존된다.
+- **R-TAG-5**: 일괄 작업은 대상 수를 먼저 반환하는 `?dryRun=true`를 지원한다.
+- **R-NTF-2**: `severity`는 `action-required` \& `info` 두 값뿐이다.
+  완료형(인제스트·백업 완료)은 `info`로만 오고 배지를 붙이지 않는다.
+
+**알림은 파생물이다 (R-NTF-3)**
+
+알림은 그래프와 마찬가지로 파생 데이터다. 유실되면 원본·그래프는 정상이므로
+`POST /notifications/rebuild`로 언제든 재구축할 수 있어야 한다. 이 엔드포인트가 없으면
+알림 손실이 데이터 손실처럼 보여 재구축 경로가 막힌다.
+
+```
+POST /api/v1/notifications/rebuild
+→ 202 { "jobId": "job-...", "status": "queued" }
+```
+
+**보관 기간 (R-NTF-4)**
+
+이력 보관 기간은 기본 30일이고 설정에서 조정한다 (§4.10 `settings.notifications.retentionDays`).
+경과분 정리는 `DELETE /notifications/purge`다.
+
+알림 항목은 클릭 시 해당 화면으로 이동하는데, 이동 대상은 클라이언트가 해석한다.
+서버는 `targetScreen` + `targetParams`만 제공한다.
+
+```json
+{
+  "id": "ntf-01J8ZK8S4X",
+  "severity": "action-required",
+  "title": "검수 큐 12건 임계 초과",
+  "body": "AMBIGUOUS 12건이 기준(10건)을 넘었습니다.",
+  "targetScreen": "review-queue",
+  "targetParams": { "confidence": "AMBIGUOUS" },
+  "read": false,
+  "createdAt": "2026-12-26T09:14:03Z",
+  "expiresAt": "2027-01-25T09:14:03Z"
+}
+```
+
+### 4.10 설정 · 백업
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/settings` | 전체 설정 조회 | 화면 15 |
+| PUT | `/settings` | 설정 변경 | |
+| GET | `/settings/llm-backend` | LLM 백엔드 상태 | R-ING-2 |
+| POST | `/settings/llm-backend/test` | 연결 테스트 | R-ING-2 |
+| GET | `/backups` | 백업 목록 | 화면 14 |
+| POST | `/backups` | 백업 생성 | |
+| POST | `/backups/{backupId}/restore` | 복원 | |
+| DELETE | `/backups/{backupId}` | 백업 삭제 | |
+| GET | `/backups/archives` | 아카이브 조회 (복원 원본) | R-BKT-4 |
+
+- 설정은 웹 전용이다 (R-APP-2).
+- 백업 대상은 마크다운 원본(P1) + 메타데이터다. 그래프는 파생물이므로 기본 제외이고,
+  선택 옵션 `includeGraph`로 포함할 수 있다.
+
+**설정 스키마 (주요 항목)**
+
+| 경로 | 타입 | 기본값 | 요구사항 |
+|---|---|---|---|
+| `integrationMode` | `logical` \| `physical` | `logical` | R-INT-2 |
+| `llmBackend.provider` | `ollama` \| `openai` \| `none` | `none` | R-ING-2 |
+| `llmBackend.endpoint` | string | — | R-ING-2 |
+| `notifications.retentionDays` | integer (1~365) | `30` | R-NTF-4 |
+| `search.excludeAmbiguous` | boolean | `true` | R-SEA-4 |
+| `session.timeoutMinutes` | integer | `30` | §5 |
+| `ingest.excludedPatterns` | string[] | 빌드 출력·반복 문서 | R-ING-1 |
+
+---
+
+## 5. 인증 · 세션
+
+단일 사용자 전제(§1.3)이므로 인증은 단순하다.
+
+| 항목 | 정책 |
+|---|---|
+| 방식 | 서버 세션 쿠키 (`HttpOnly`, `Secure`, `SameSite=Strict`) |
+| 계정 생성 | `POST /api/v1/auth/setup` (최초 1회 — 미설정 상태에서만, 이후 409. 온보딩 1단계, R-AUTH-5) |
+| 로그인 | `POST /api/v1/auth/login` (비밀번호 1개) |
+| 로그아웃 | `POST /api/v1/auth/logout` (설정 화면 세션 섹션 버튼, R-AUTH-7) |
+| 비밀번호 변경 | `POST /api/v1/auth/password` (현재 비밀번호 확인 후 교체 — 다른 활성 세션 전부 만료, R-AUTH-6) |
+| 현재 세션 | `GET /api/v1/auth/session` |
+| 만료 | 미활동 30분 (설정 가능) |
+
+- 멀티유저 인증은 §6 보류 범위다. RBAC을 설계하지 않는다.
+- 계정(비밀번호 해시)은 `app_user` 테이블 행 1개에 보관한다 — 토큰과 같은
+  해시-전용 원칙(R-AUTH-3, DB 스키마 §4 app_user·app_session 해시 CHECK).
+- 로컬 네트워크 대역 외 접근은 리버스 프록시에서 차단하는 것을 전제로 한다.
+  앱은 동일 기기 또는 LAN 한정이라는 전제(§5.10 R-APP-4)를 서버 측에서도 강제해야 한다.
+
+---
+
+## 6. OpenAPI 구성
+
+### 6.1 작성 원칙
+
+v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go API 서버가 단일 소스로
+수동 작성·서빙**한다. Python·Rust는 자체 OpenAPI 문서를 두지 않고, 노출 엔드포인트는
+전부 Go API 서버 경유이므로 문서도 Go 한 곳에서 관리한다.
+
+- 문서 형식: OpenAPI 3.1 JSON (`/api/v1/openapi.json`)
+- 작성: Go 핸들러와 별도 파일로 유지하거나, 핸들러 어노테이션 주석에서 생성
+- 서빙: Go API 서버가 정적/동적으로 반환, 인증 세션 필요
+- 프런트 타입 생성은 이 문서를 원천으로 한다 (§7.2)
+
+### 6.2 경로와 접근
+
+```
+OpenAPI JSON: /api/v1/openapi.json
+문서 UI:      인증 세션 필요 (단일 사용자)
+기본 media:   application/json
+서버 URL:     /api/v1
+```
+
+문서 접근은 인증 세션을 요구한다 — 무인증 노출 금지(보안 가이드 §4.3).
+
+### 6.3 태그 규칙 (문서 그룹)
+
+| 태그 | 대상 | 요구사항 |
+|---|---|---|
+| `workspace` | 워크스페이스·통합 모드 | R-INT |
+| `buckets` | 버킷 관리 | R-BKT, R-CONF |
+| `search` | 통합 검색 파사드 | R-SEA |
+| `graph` | 그래프·위키·코드 뷰어 | R-VIS |
+| `ingest` | 인제스트 파이프라인 | R-ING |
+| `review` | 검수 큐 | R-SEA-4, F6 |
+| `migration` | 통합 모드 마이그레이션 | R-MIG |
+| `stores` | 스토어 오케스트레이션 | F5 |
+| `tags` | 태그 인덱스 | R-TAG |
+| `notifications` | 알림 | R-NTF |
+| `settings` | 설정·백업 | R-ING-2 |
+
+---
+
+## 7. 프런트엔드 연동 (Next.js 16.5.3)
+
+### 7.1 데이터 페칭
+
+- 서버 컴포넌트에서 `fetch`로 직접 호출한다. 브라우저에서 API를 직접 부르지 않는다.
+- 검색·그래프 응답은 캐시하지 않는다 (`cache: 'no-store'`) — 그래프는 인제스트 즉시 바뀌므로.
+- 통계·설정만 `revalidate` 대상.
+
+### 7.2 타입 생성
+
+OpenAPI JSON에서 타입을 생성한다. 수동 타입 정의는 drift가 생기므로 쓰지 않는다.
+
+```
+# pnpm 기반 (사용자 확정 스택)
+pnpm add -D openapi-typescript
+pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/api/schema.d.ts
+```
+
+### 7.3 화면 ↔ API 매핑
+
+| 화면 | 주요 호출 |
+|---|---|
+| 01 버킷 개요 | `GET /buckets`, `GET /workspace/stats` |
+| 02 코드 버킷 대시보드 | `GET /buckets/{bucketId}/stats`, `GET /buckets/{bucketId}/ingest/status` |
+| 03 지식 버킷 대시보드 | `GET /buckets/{bucketId}/stats`, `GET /buckets/{bucketId}/ingest/status` |
+| 06 검수 큐 | `GET /review/queue`, `POST /review/items/{gid}/approve` |
+| 07 통합 검색 | `GET /search` |
+| 11 태그 관리 | `GET /tags`, `POST /tags/bulk` |
+| 12 버킷 관리 | `GET/PATCH/DELETE /buckets` |
+| 15 설정 | `GET/PUT /settings` (알림 보관 기간·세션 만료 포함) |
+| 16 알림 | `GET /notifications`, `GET /notifications/unread-count` |
+| 08 그래프 탐색기 | `GET /graph/explore`, `GET /graph/communities` |
+| 10 그래프 리포트 | `GET /graph/report` |
+| 24 데이터 브라우저 | `GET /nodes/{gid}`, Cypher 콘솔은 별도 (아래 주석) |
+| 09 위키 뷰 | `GET /wiki/pages`, `GET /wiki/pages/{slug}` |
+| 26 온보딩 | `POST /auth/setup` (1단계 계정 생성, §5) |
+| 30 로그인 | `POST /auth/login`, `POST /auth/logout`, `POST /auth/password`, `GET /auth/session` (§5) |
+
+> **데이터 브라우저의 Cypher 콘솔(화면 24)** — Relate에 직접 쿼리를 보내는 기능이다.
+> 이건 REST로 감싸기 어렵다. 두 선택지가 있다:
+> ① `POST /graph/cypher` 로 원시 쿼리를 받아 중계 (편리하나 Cypher 노출 = 주입 위험)
+> ② 화이트리스트된 뷰 쿼리만 노출 (안전하나 기능 제한)
+> 본 문서는 **②를 권장**한다. 단일 사용자라도 스토어 손상은 되돌리기 어렵기 때문이다.
+> 결정 전까지 이 엔드포인트는 미정으로 둔다.
+
+---
+
+## 8. 요구사항 ↔ 엔드포인트 추적 매트릭스
+
+| 요구사항 | 내용 | 엔드포인트 |
+|---|---|---|
+| R-CONF | 버킷은 가변 컬렉션 | §4.2 전체 |
+| R-STORE | 버킷당 스토어 1개 | §4.2 생성, §4.8 |
+| R-INT-1/2 | 통합 모드 토글·기본값 | §4.1 PUT integration-mode |
+| R-INT-3 | 아카이브 보존 | §4.7, §4.2 DELETE |
+| R-INT-4 | 전환 중 상태 표시 | §4.1 응답 meta, §4.7 |
+| R-ID-1 | 전역 gid 불변 | §2.2, §4.4 |
+| R-MIG-1 | 마이그레이션기 | §4.7 |
+| R-ING-1 | 선별 적재 게이트 | §4.5 문서 업로드 |
+| R-ING-2 | 로컬 LLM 백엔드 | §4.10 llm-backend |
+| R-SEA-1/2 | 파사드·재정렬 | §4.3 GET/POST search |
+| R-SEA-4 | AMBIGUOUS 분리 | §4.3 meta, §4.6 검수 큐 |
+| R-SEA-5 | 전역 검색 + 버킷 필터 | §4.3 버킷 파라미터 |
+| R-BKT-1~4 | 버킷 관리·삭제 정책 | §4.2 |
+| R-VIS-1~5 | 소비 계층 열람 | §4.4 전체 |
+| R-TAG-1~5 | 태그 | §4.9 태그 |
+| R-NTF-1~2 | 알림 등급·정책 | §4.9 알림 |
+| R-NTF-3 | 알림 재구축 (파생물) | `POST /notifications/rebuild` |
+| R-NTF-4 | 알림 보관 기간·정리 | `DELETE /notifications/purge`, `settings.notifications.retentionDays` |
+| R-NAV-5 | 내비 배지 | `GET /notifications/unread-count` |
+| R-AUTH-1~4 | 인증·세션 (요구사항 §5.12 신설) | §5 인증·세션 전체, 화면 30 |
+| R-AUTH-5 | 계정 최초 생성 (온보딩 1단계) | `POST /auth/setup` (§5), 화면 26 |
+| R-AUTH-6 | 비밀번호 변경 | `POST /auth/password` (§5), 화면 15 세션 섹션 |
+| R-AUTH-7 | 로그아웃 (설정 세션 섹션 버튼) | `POST /auth/logout` (§5), 화면 15 세션 섹션 |
+| R-APP-2 | 웹 전용 작업 | 검수·스토어·설정 API는 웹 세션 필요 |
+| F5 | 스토어 오케스트레이션 | §4.8 |
+| F6 | 검수 워크플로 | §4.6 |
+| F11 | 태그 인덱스 | §4.9 |
+| F12 | 알림 파이프라인 | §4.9 알림 |
+
+### 8.1 API 대상이 아닌 요구사항
+
+아래 요구사항은 의도적으로 엔드포인트를 갖지 않는다. 누락이 아니라 범위 밖이므로 명시한다.
+
+| 요구사항 | 내용 | 근거 |
+|---|---|---|
+| R-APP-1 | 앱은 소비 중심 (검색·상세·역링크·위키·읽기 전용 그래프·알림) | 제공해야 할 읽기 엔드포인트를 §4.3~4.4, §4.9에 이미 정의. 앱 전용 엔드포인트는 만들지 않는다 (R-APP-3) |
+| R-APP-3 | 앱은 웹 검색 파사드(F2) 위에 얹는 클라이언트, 별도 데이터 계층 없음 | 앱은 `/search`·`/graph/*`를 그대로 호출한다. 앱 전용 API를 두면 별도 데이터 계층이 생기므로 금지 |
+| R-NAV-1 | 전역 내비 좌측 220px 상주 | 좌측 내비는 프런트엔드 레이아웃 규격이다 (`MOCKUPS/NAV-MODEL.md`). 내비가 읽는 데이터는 버킷 목록(§4.2)뿐이며 별도 엔드포인트가 필요하지 않다 |
+| R-NAV-2 | 내비 항목은 화면 번호가 아닌 기능 단위 | 내비 항목 → 화면 매핑은 `NAV-MODEL.md`가 단일 진실이다. 서버는 기능 단위 엔드포인트만 제공 |
+| R-NAV-3 | 내비 다음 단(2단)은 화면 컨텍스트 담당 | 컨텍스트 패널의 데이터는 각 리소스 목록 엔드포인트가 제공 (§4.2·4.3·4.9) |
+| R-NAV-3-1 | 내비 항목이 아닌 화면은 상위 화면의 버튼·클릭으로 도달 | 내비 항목 16개·진입 경로 8종·예외 6종의 분할은 `NAV-MODEL.md`가 단일 진실이다. 진입 버튼·클릭·이벤트는 프런트엔드 라우팅이며 서버는 기능 단위 엔드포인트만 제공 |
+| R-NAV-4 | 내비 생략은 열거된 예외만 | 열거는 `MOCKUPS/NAV-MODEL.md` (§5.11). API와 무관 |
+
+> 내비게이션의 서버 측 관여는 미읽음 배지 하나뿐이고 이는 R-NAV-5로 §4.9에 정의되어 있다.
+
+---
+
+## 9. 미결정 항목
+
+문서를 작성하면서 드러났지만 아직 확정되지 않은 사항이다. 임의로 채우지 않고 남긴다.
+
+| # | 쟁점 | 상태 | 해소 |
+|---|---|---|---|
+| U1 | Cypher 콘솔 노출 방식 | **미결정** | 원시 중계 vs 화이트리스트 뷰 (§7.3). 보안·기능 제한 영향 |
+| U2 | 포스트그레SQL 스키마 상세 | **해소** | [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 — 테이블 17개·열거형 14종·인덱스 44종. PostgreSQL 18.7 적용 검증 + 제약 49건 대조 완료 |
+| U3 | 대용량 노드 검색 인덱스 | **범위 이동** | 포스트그레SQL 전문 검색은 범위에서 제외. 검색은 Relate가 담당하며 노드 미러를 두지 않는다 (DB 스키마 §2.1). 검색 성능 이슈는 Relate 측 결정 사항으로 남김 |
+| U4 | 정적 자산(마크다운 원본) 저장 위치 | **해소** | 파일 시스템 확정. 마크다운 본문은 DB에 저장하지 않고 `document` 테이블에 경로·해시만 둔다 (DB 스키마 §2.2). 위키 본문만 예외로 DB에 둠(파생물) |
+| U5 | WebSocket/SSE 사용 여부 | **미결정** | 인제스트 진행 실시간 push vs 폴링. 화면 05 갱신 방식 영향 |
+| U6 | 멀티유저 전환 시점 | **미결정** | §6 보류 유지 vs 재평가. 전환 시 워크스페이스 행 1개 제약 제거 필요 (DB 스키마 §8 D7) |
+
+### 9.1 해소된 항목의 파급
+
+U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
+
+**U2 해소의 파급**
+
+- §4 엔드포인트의 응답 스키마가 실제 컬럼과 일치한다. 특히 검수 큐(`review_item`)와
+  태그 부여(`tag_assignment`)는 노드를 외래 키로 참조하지 않고 `target_gid` 문자열만 가진다.
+- 검수 항목은 대상당 미결 1건이 부분 유일 인덱스로 강제되지만, 거부 이력은 누적된다.
+  즉 같은 노드가 다시 검수 큐에 들어올 수 있다.
+- 통합 모드 기본값은 워크스페이스 행과 설정 시드 양쪽에 `logical`로 고정된다.
+
+**U4 해소의 파급**
+
+- 마크다운 원본은 백업 대상이다. DB 덤프만으로는 원본이 복구되지 않으므로
+  파일 시스템 백업이 별개로 필요하다 (§4.8 백업).
+- 문서 업로드 화면(화면 21)의 시맨틱 추출 미리보기는 DB의 `ingest_job.preview`에
+  저장되지만, 원본 자체는 파일로 남는다.
+
+**U3 범위 이동의 파급**
+
+- 포스트그레SQL에 전문 검색 인덱스를 두지 않으므로 검색 성능은 Relate 스토어
+  구성에 의존한다. 이는 이 문서의 범위가 아니며, 검색 파사드(F2) 설계 시
+  Relate 쪽에서 결정해야 한다.
+- 태그 필터 검색은 교차 경로가 필요하다. 태그 부여는 포스트그레SQL에 있고 노드는
+  Relate에 있으므로, "태그 집합을 쿼리에서 뽑아 Relate에 주입"하는 방식이 된다
+  (DB 스키마 §8 D2). 검색 파사드 구현 복잡도의 실제 원천이다.
+
+---
+
+## 부록. 변경 이력
+
+| 버전 | 날짜 | 내용 |
+|---|---|---|
+| 0.1 | 2026-12-26 | 최초 작성 — 기술 스택 확정(넥스트JS 16.5.3·pnpm·부트 4.2.1·포스트그레SQL 18.7·스프링도크 3.3.1), 배포 형상 서버형 전환(P6' 개정), 그래프는 Relate 유지·포스트그레SQL은 메타데이터 확정, 리소스 모델·엔드포인트·추적 매트릭스·미결정 6건 |
+| 0.2 | 2026-12-26 | 요구사항 전수 대조 반영 — 원본 R-xxx 40건 중 누락 8건 확인. R-NTF-3(알림 재구축)·R-NTF-4(보관 기간·정리)에 실제 엔드포인트 2종 추가(`POST /notifications/rebuild`, `DELETE /notifications/purge`) 및 알림 스키마(`targetScreen`/`targetParams`) 명문화, 설정 스키마 표 추가(R-NTF-4 `retentionDays` 포함). R-APP-1·R-APP-3·R-NAV-1~4는 API 대상이 아님을 §8.1로 명시. 표기 오류 수정(한자 혼입 2건, 헤딩 공백 1건, 오타 1건) |
+| 0.3 | 2026-12-26 | 미결정 항목 정리 — U2(포스트그레SQL 스키마)를 [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.1로 해소, U4(마크다운 원본 저장 위치)를 파일 시스템 결정으로 해소, U3(노드 검색 인덱스)는 Relate 담당으로 범위 이동. 세 항목의 파급을 §9.1에 명문화. 미결정은 U1·U5·U6 세 건으로 축소 |
+| 0.4 | 2026-12-26 | 요구사항 v0.8 동기화 — 상위 문서 버전 표기 갱신(v0.8), §7.3 화면 매핑에 화면 14 설정·화면 28 로그인 행 추가, §8 추적 매트릭스에 R-AUTH-1~4 행 추가(요구사항 §5.12 신설분) |
+| 0.5 | 2026-12-26 | 요구사항 v0.9 동기화 — §7.3 화면 매핑에 버킷 대시보드 화면 29·30 행 추가(요구사항 부록 C.5, 내비 버킷 항목 전용 화면) |
+| 0.6 | 2026-12-26 | 요구사항 v1.1 동기화 — 계정 관리 공백 보완(요구사항 부록 C.6): §5 인증 표에 계정 생성(POST /auth/setup)·비밀번호 변경(POST /auth/password) 행 추가, 로그아웃에 화면 위치 명시. §7.3 화면 매핑 표를 재부여 신번호로 재작성하고 온보딩(26) 행 추가. §8 추적 매트릭스에 R-AUTH-5~7 행 추가 |
+| 0.7 | 2026-12-27 | **백엔드 스택 개편 (사용자 확정 2026-12-27)** — 스프링 부트(단일 JVM)·스프링도크를 제거하고 경량 멀티 언어로 재구성: §1.2 스택 표를 **Go(API 서버)·Python(인제스트 파이프라인)·Rust(고성능 쿼리)** 3행으로 교체, §1.3 배포 형상도를 멀티 프로세스 구조로 갱신, §6을 스프링도크 의존성·설정 제거 후 "Go가 서빙하는 수동 작성 OpenAPI" 절로 대체, §2.1 경로·§2.4 에러·§7.2 타입 생성 경로를 신 스택에 맞게 갱신. 대상 독자 문구·하위 문서 참조 정리. 기술 스택 문서([[`KNOWLEDGE-STUDIO-TECH-STACK.md`]]) v0.2와 동기화 |

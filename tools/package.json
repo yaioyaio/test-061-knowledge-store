@@ -1,0 +1,14 @@
+{
+  "name": "knowledge-studio-doc-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "지식 스튜디오 문서 변환 도구 (마크다운 → 웹 HTML)",
+  "scripts": {
+    "build": "node build-docs.mjs",
+    "md2html": "node MD2HTML.MJS"
+  },
+  "dependencies": {
+    "marked": "^18.4.4"
+  }
+}
