@@ -109,7 +109,9 @@ func main() {
 		graph := graphhandler.New(graphStores, log, bucketSvc)
 
 		api.Get("/search", graph.Search)
+		api.Get("/search/suggest", graph.Suggest)
 		api.Get("/nodes/{gid}", graph.GetNode)
+		api.Get("/nodes/{gid}/context", graph.GetContext)
 		api.Get("/nodes/{gid}/links", graph.GetLinks)
 		api.Get("/nodes/{gid}/backlinks", graph.GetBacklinks)
 		api.Get("/graph/neighbors", graph.GetNeighbors)
