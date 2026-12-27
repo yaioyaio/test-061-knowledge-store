@@ -34,7 +34,8 @@ vendor/
 venv/
 __pycache__/
 *.pyc
-target/          # Rust 빌드
+# Rust 빌드
+target/
 *.class
 *.jar
 
@@ -103,8 +104,10 @@ htmlcov/
 *.local
 *.local.json
 .env.local
-.env.*.localserver/studio
+.env.*.local
+server/studio
 
 # 서버 실행 잔여물
-server/studio
+server/bin-studio-*
+server/backups/
 server/stores/

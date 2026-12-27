@@ -102,7 +102,8 @@ func main() {
 		})
 
 		// 마이그레이션 라우트 (API 명세 §4.7)
-		mig := migrationhandler.New(pool, log)
+		migStore := backupstore.New(pool) // 스냅샷 백업 실행기 — 마이그레이션과 백업이 공유
+		mig := migrationhandler.New(pool, log, migStore)
 
 		api.Route("/migration", func(mg chi.Router) {
 			mg.Post("/physical", mig.Physical)

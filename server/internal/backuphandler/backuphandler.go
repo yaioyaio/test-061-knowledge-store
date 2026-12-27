@@ -89,8 +89,25 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 백업 실행 — 스토어 파일 복사 (그래프 포함 시). 실패 시에도 레코드는 유지 (상태는 failed)
+	_, execErr := h.store.Execute(r.Context(), backup.ID, req.IncludesGraph, "stores")
+	if execErr != nil {
+		h.log.Error("백업 실행 실패", execErr)
+		// 실패 응답 — 레코드는 생성 유지 (상태는 failed로 기록됨)
+		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
+		p.Detail = "백업 파일 생성에 실패했습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 갱신된 상태 재조회
+	updated, err := h.store.Get(r.Context(), backup.ID)
+	if err != nil {
+		updated = backup
+	}
+
 	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(toResponse(backup))
+	_ = json.NewEncoder(w).Encode(toResponse(updated))
 }
 
 // Delete는 백업을 삭제한다 (DELETE /backups/{backupId}).
@@ -125,7 +142,7 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
 		return
 	}
-	if backup.State != "finished" {
+	if backup.State != "succeeded" {
 		p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
 		p.Detail = "완료된 백업만 복원할 수 있습니다."
 		problem.Write(w, p)
@@ -148,7 +165,7 @@ func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
 
 	resps := make([]backupResponse, 0, len(items))
 	for i := range items {
-		if items[i].State == "finished" {
+		if items[i].State == "succeeded" {
 			resps = append(resps, toResponse(&items[i]))
 		}
 	}

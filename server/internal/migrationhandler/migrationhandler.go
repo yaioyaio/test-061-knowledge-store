@@ -5,6 +5,7 @@
 package migrationhandler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -23,11 +24,18 @@ import (
 type Handler struct {
 	pool *pgxpool.Pool
 	log  *logging.Logger
+	// backups는 스냅샷 백업 실행기 — 스토어 파일 실제 복사 (R-MIG-1).
+	backups BackupExecutor
 }
 
-// New는 마이그레이션 핸들러를 생성한다.
-func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
-	return &Handler{pool: pool, log: log}
+// BackupExecutor는 스냅샷 백업 실행 인터페이스다. 구현체: backupstore.Store.
+type BackupExecutor interface {
+	Execute(ctx context.Context, id string, includesGraph bool, storesDir string) (int64, error)
+}
+
+// New는 마이그레이션 핸들러를 생성한다. backups는 선택 (nil이면 스냅샷 기록만).
+func New(pool *pgxpool.Pool, log *logging.Logger, backups BackupExecutor) *Handler {
+	return &Handler{pool: pool, log: log, backups: backups}
 }
 
 type physicalRequest struct {
@@ -335,19 +343,25 @@ func (h *Handler) Snapshots(w http.ResponseWriter, r *http.Request) {
 }
 
 // createSnapshot은 병합 시점 스냅샷 백업 기록을 생성한다 (R-MIG-1).
-// 실제 파일 스냅샷은 백업 파이프라인(backupstore)이 후속 — 여기서는 기록만.
-// 경로·열거형은 backupstore.Create와 동일 규칙 (backups/{id}.dump, queued).
+// 경로·열거형은 backupstore.Create와 동일 규칙. 스냅샷 파일은 백업 실행기가 복사.
 func (h *Handler) createSnapshot(r *http.Request) (string, error) {
 	bkpID, err := newBackupID()
 	if err != nil {
 		return "", err
 	}
-	path := "backups/" + bkpID + ".dump"
+	path := "backups/" + bkpID + "/"
 	_, err = h.pool.Exec(r.Context(),
 		`INSERT INTO backup (id, kind, includes_graph, path, state, created_at)
 		 VALUES ($1, 'pre_migration', true, $2, 'queued', now())`, bkpID, path)
 	if err != nil {
 		return "", err
+	}
+
+	// 스냅샷 파일 실제 복사 — 실패 시 마이그레이션 자체를 중단해야 하므로 오류 전파
+	if h.backups != nil {
+		if _, execErr := h.backups.Execute(r.Context(), bkpID, true, "stores"); execErr != nil {
+			return "", execErr
+		}
 	}
 	return bkpID, nil
 }
