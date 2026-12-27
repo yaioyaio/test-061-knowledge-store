@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.14
+- 문서 버전: 0.15
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -564,6 +564,39 @@ POST /api/v1/notifications/rebuild
 - 백업 대상은 마크다운 원본(P1) + 메타데이터다. 그래프는 파생물이므로 기본 제외이고,
   선택 옵션 `includeGraph`로 포함할 수 있다.
 
+**PUT /settings 요청 본문**
+
+- `GET /settings`가 돌려주는 것과 같은 **중첩 형태**를 받는다. 기존 점 표기 평탄 키
+  (`"llmBackend.provider"`)도 계속 받는다.
+- 알 수 없는 키, 타입·범위가 틀린 값은 무시하지 않고 **400 validation-failed**를
+  돌려준다.
+
+```json
+PUT /api/v1/settings
+{
+  "notifications": { "retentionDays": 45 },
+  "search": { "excludeAmbiguous": true },
+  "session": { "timeoutMinutes": 30 },
+  "llmBackend": { "provider": "ollama", "endpoint": "http://127.0.0.1:11434" }
+}
+```
+
+**GET /settings/llm-backend 응답**
+
+```json
+{
+  "provider": "ollama",
+  "endpoint": "http://127.0.0.1:11434",
+  "configured": true,
+  "reachable": true
+}
+```
+
+- `configured`: 프로바이더와 엔드포인트가 모두 설정되었는지 여부.
+- `reachable`: 엔드포인트에 실제 도달 가능한지 여부 — 2초 타임아웃의 HTTP 요청으로
+  확인한다 (Ollama 관례 `GET {endpoint}/api/tags`). 도달 확인 실패는 `false`다.
+- 엔드포인트 URL은 서버 로그에 싣지 않는다.
+
 **설정 스키마 (주요 항목)**
 
 | 경로 | 타입 | 기본값 | 요구사항 |
@@ -833,3 +866,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.12 | 2026-12-28 | §4.4 그래프 갱신 시 자동 재생성 조건 명문화 — 인제스트 커밋·검수 승인·수정·수동 링크 생성·스토어 재구축 경로에서 해당 버킷 위키를 비동기 재생성(원 요청 비차단, 오류 로그, 버킷별 병합). 위키 생성 로직을 서비스 함수로 분리. 워커에는 그래프 변경 경로 없음(검수 큐까지만 채움)을 명기. 새 엔드포인트 추가 없음 |
 | 0.13 | 2026-12-28 | §4.4 위키 생성 파이프라인 보강 — 커뮤니티 단위를 Louvain 모듈러리티 클러스터링 결과로 정의(지시 13). 노드 ID 목록과 무방향 간선 목록을 받아 결정적 커뮤니티로 분류, 커뮤니티 번호는 크기 내림차순·동률이면 최소 gid 순. 노드 수 상한(20000) 초과 시 기존 유형 분포 방식으로 대체. 그래프 탐색 응답 노드에 선택 필드 `communityId` 추가(화면 커뮤니티 색칠용, R-VIS-1). 새 엔드포인트 추가 없음 |
 | 0.14 | 2026-12-28 | §4.4 위키 생성 시 고아 페이지 정리 명문화(지시 15-A) — 생성 성공 시 같은 버킷의 페이지 중 이번 결과 slug 집합에 없는 행을 삭제. 생성 실패·0건이면 정리하지 않음. 새 엔드포인트 추가 없음 |
+| 0.15 | 2026-12-28 | §4.10에 PUT /settings 요청 본문 명문화(지시 18-3·19) — 중첩 형태 허용(점 표기 평탄 키 병행), 알 수 없는 키·타입·범위 오류는 400 validation-failed. GET /settings/llm-backend 응답에 `configured`·`reachable` 필드 명기(지시 17-B) — 도달 확인은 2초 타임아웃 HTTP, 엔드포인트 URL 로그 금지. 새 엔드포인트 추가 없음 |

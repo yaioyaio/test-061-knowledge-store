@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -239,5 +240,86 @@ func TestArchivesOK(t *testing.T) {
 		if item.State != "succeeded" {
 			t.Errorf("아카이브에 완료되지 않은 백업 포함: 상태 %s", item.State)
 		}
+	}
+}
+
+// T4: 아카이브 버킷 목록 테스트 (지시 18-4, 지시 19)
+// 버킷 생성 → 아카이브 → GET /backups/archives에 {bucketId,name,archivedAt}로 나옴.
+// archivedAt이 RFC3339 시각으로 파싱됨(문자열 'now' 아님). 활성 버킷은 목록에 없음.
+func TestArchivesArchivedBuckets(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 테스트용 워크스페이스 ID 조회
+	var wsID string
+	err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+
+	// 활성 버킷 생성 — 정리 먼저 등록
+	bucketID := "bkt-BKPTEST0000000000000000000"
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bucketID)
+	})
+
+	// 기존 행이 있으면 삭제
+	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
+
+	_, err = pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, 'T4 테스트', 'active', 901)",
+		bucketID, wsID)
+	if err != nil {
+		t.Fatalf("버킷 생성 실패: %v", err)
+	}
+
+	// 아카이브 — 제약조건: state='archived'이면 archived_at IS NOT NULL
+	_, err = pool.Exec(ctx,
+		"UPDATE bucket SET state = 'archived', archived_at = now(), updated_at = now() WHERE id = $1", bucketID)
+	if err != nil {
+		t.Fatalf("버킷 아카이브 실패: %v", err)
+	}
+
+	// 디버그: DB 상태 확인
+	var dbState string
+	var dbArchivedAt *time.Time
+	pool.QueryRow(ctx, "SELECT state::text, archived_at FROM bucket WHERE id = $1", bucketID).Scan(&dbState, &dbArchivedAt)
+	t.Logf("DB 상태: %s, archived_at: %v", dbState, dbArchivedAt)
+
+	// 아카이브 조회
+	rec := do(t, h, "GET", "/backups/archives", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	t.Logf("응답 본문: %s", rec.Body.String())
+
+	var resp struct {
+		Items []struct {
+			BucketID   string `json:"bucketId"`
+			Name       string `json:"name"`
+			ArchivedAt string `json:"archivedAt"`
+		} `json:"items"`
+		Count int `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+
+	// 아카이브된 버킷이 목록에 있는지 확인
+	found := false
+	for _, item := range resp.Items {
+		if item.BucketID == bucketID {
+			found = true
+			if item.ArchivedAt == "now" {
+				t.Errorf("archivedAt = %q, 기대 RFC3339 시각", item.ArchivedAt)
+			}
+			// RFC3339 파싱 확인
+			if _, err := time.Parse(time.RFC3339, item.ArchivedAt); err != nil {
+				t.Errorf("archivedAt 파싱 실패: %v (%q)", err, item.ArchivedAt)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("아카이브된 버킷 %s이 목록에 없음", bucketID)
 	}
 }

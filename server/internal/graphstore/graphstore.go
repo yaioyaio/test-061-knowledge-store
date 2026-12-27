@@ -135,6 +135,50 @@ type Stats struct {
 	RelCount  int64 `json:"relCount"`
 }
 
+// QueryCount는 화이트리스트 카운트 뷰를 실행하고 첫 행의 첫 컬럼 카운트를 반환한다.
+// 지시 19-2: 검색 제외 건수 집계에 쓴다 (뷰는 RETURN count(x) AS cnt 형태).
+func (m *StoreManager) QueryCount(ctx context.Context, bucketID, viewName string, params map[string]any) (int64, error) {
+	query, ok := allowedViews[viewName]
+	if !ok {
+		return 0, fmt.Errorf("graphstore: 허용되지 않은 뷰: %q (화이트리스트, 확정 T-1)", viewName)
+	}
+
+	storePath := m.StorePath(bucketID)
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+	}
+	for k, v := range params {
+		args = append(args, "--param", fmt.Sprintf("%s=%s", k, formatParam(v)))
+	}
+	args = append(args, query)
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		return 0, fmt.Errorf("graphstore: 카운트 쿼리 실패: %w: %s", err, truncate(stderr.String(), 200))
+	}
+
+	var envelope struct {
+		Data []struct {
+			Cnt int64 `json:"cnt"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
+		return 0, fmt.Errorf("graphstore: 카운트 파싱 실패: %w", err)
+	}
+	if len(envelope.Data) == 0 {
+		return 0, nil
+	}
+	return envelope.Data[0].Cnt, nil
+}
+
 // ── 쿼리 실행 ─────────────────────────────────────────────────────────────
 
 // Query는 화이트리스트 뷰 쿼리를 실행한다.

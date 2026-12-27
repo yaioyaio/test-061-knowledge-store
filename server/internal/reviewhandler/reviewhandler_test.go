@@ -341,3 +341,54 @@ func TestStatsOK(t *testing.T) {
 		t.Errorf("threshold = %v, 기대 10 (R-NTF-1 기본값)", resp["threshold"])
 	}
 }
+
+// T2: 검수 판정 상태 조건 테스트 (지시 18-2, 지시 19)
+// 승인된 항목을 거부 → 409, DB 상태는 approved 유지.
+// 거부된 항목을 승인 → 409, rejected 유지.
+// 대기 항목 승인은 200.
+func TestReviewStateCondition(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	// 케이스 1: 승인된 항목을 거부 → 409, approved 유지
+	gid1 := "ws01:" + bktID + ":review-t2-approved"
+	seedItem(t, pool, bktID, gid1)
+	rec := do(t, h, "POST", "/review/items/"+gid1+"/approve", gid1, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("초기 승인 상태 = %d, 기대 200", rec.Code)
+	}
+	rec = do(t, h, "POST", "/review/items/"+gid1+"/reject", gid1, "")
+	if rec.Code != http.StatusConflict {
+		t.Errorf("거부 상태 = %d, 기대 409", rec.Code)
+	}
+	var state1 string
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid1).Scan(&state1)
+	if state1 != "approved" {
+		t.Errorf("상태 = %s, 기대 approved", state1)
+	}
+
+	// 케이스 2: 거부된 항목을 승인 → 409, rejected 유지
+	gid2 := "ws01:" + bktID + ":review-t2-rejected"
+	seedItem(t, pool, bktID, gid2)
+	rec = do(t, h, "POST", "/review/items/"+gid2+"/reject", gid2, "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("초기 거부 상태 = %d, 기대 204", rec.Code)
+	}
+	rec = do(t, h, "POST", "/review/items/"+gid2+"/approve", gid2, "")
+	if rec.Code != http.StatusConflict {
+		t.Errorf("승인 상태 = %d, 기대 409", rec.Code)
+	}
+	var state2 string
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid2).Scan(&state2)
+	if state2 != "rejected" {
+		t.Errorf("상태 = %s, 기대 rejected", state2)
+	}
+
+	// 케이스 3: 대기 항목 승인은 200
+	gid3 := "ws01:" + bktID + ":review-t2-pending"
+	seedItem(t, pool, bktID, gid3)
+	rec = do(t, h, "POST", "/review/items/"+gid3+"/approve", gid3, "")
+	if rec.Code != http.StatusOK {
+		t.Errorf("대기 승인 상태 = %d, 기대 200", rec.Code)
+	}
+}
