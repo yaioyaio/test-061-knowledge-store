@@ -1,0 +1,296 @@
+// Package graphhandler는 소비 계층 엔드포인트를 구현한다.
+// 규격: API 명세 §4.3 (검색), §4.4 (노드·그래프 조회)
+// 핵심: 검색은 파사드 fan-out + 병합 (R-SEA-1/2/5)
+package graphhandler
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+)
+
+// Handler는 검색·노드·그래프 라우트를 처리한다.
+type Handler struct {
+	stores    *graphstore.StoreManager
+	log       *logging.Logger
+	bucketSvc BucketService // 버킷 목록 조회 (스토어 키 → 이름 매핑)
+}
+
+// BucketService는 버킷 메타데이터 조회 인터페이스다.
+// 구현체는 PostgreSQL 기반 (착수 2단계 스키마) — 여기서는 인터페이스만.
+type BucketService interface {
+	// ListBuckets는 활성 버킷 목록을 반환한다.
+	ListBuckets(ctx interface{ Done() <-chan struct{} }) ([]BucketInfo, error)
+	// BucketName은 버킷 ID로 이름을 조회한다.
+	BucketName(bucketID string) string
+}
+
+// BucketInfo는 버킷 요약이다.
+type BucketInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// New는 그래프 핸들러를 만든다.
+func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketService) *Handler {
+	return &Handler{stores: stores, log: log, bucketSvc: bucketSvc}
+}
+
+// ── 검색 (API 명세 §4.3) ──────────────────────────────────────────────────
+
+// SearchResponse는 검색 응답이다 (API 명세 §4.3 응답 형식).
+type SearchResponse struct {
+	Items             []SearchItem `json:"items"`
+	NextCursor        *string      `json:"nextCursor"`
+	HasMore           bool         `json:"hasMore"`
+	Meta              SearchMeta   `json:"meta"`
+}
+
+// SearchItem은 검색 결과 항목이다.
+type SearchItem struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Type          string  `json:"type"`
+	BucketID      string  `json:"bucketId"`
+	BucketName    string  `json:"bucketName"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Score         float64 `json:"score"`
+	Source        string  `json:"source"`
+	Excerpt       string  `json:"excerpt"`
+}
+
+// SearchMeta는 검색 메타데이터다.
+type SearchMeta struct {
+	StoresQueried     int   `json:"storesQueried"`
+	TookMs            int64 `json:"tookMs"`
+	ExcludedAmbiguous int   `json:"excludedAmbiguous"`
+}
+
+// Search는 통합 검색을 처리한다 (GET /search).
+// 파사드 fan-out: 모든 활성 버킷 스토어를 병렬 조회 후 병합 (R-SEA-1).
+func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+
+	// 쿼리 파라미터 파싱 (API 명세 §4.3)
+	q := r.URL.Query().Get("q")
+	if q == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "q 파라미터가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	confidence := r.URL.Query().Get("confidence")
+	if confidence == "" {
+		confidence = "all" // 기본: AMBIGUOUS 제외는 뷰 쿼리에서 처리
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 200 {
+			limit = parsed
+		}
+	}
+
+	// 활성 버킷 목록 조회
+	buckets, err := h.bucketSvc.ListBuckets(r.Context())
+	if err != nil {
+		h.log.Error("버킷 목록 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// fan-out: 각 버킷의 스토어를 병렬 조회
+	type bucketResult struct {
+		bucketID string
+		items    []graphstore.NodeResult
+		err      error
+	}
+
+	results := make(chan bucketResult, len(buckets))
+	for _, bucket := range buckets {
+		go func(b BucketInfo) {
+			items, err := h.stores.Query(r.Context(), b.ID, "search_nodes", map[string]any{
+				"q":          q,
+				"confidence": confidence,
+				"limit":      limit,
+			})
+			results <- bucketResult{bucketID: b.ID, items: items, err: err}
+		}(bucket)
+	}
+
+	// 병합
+	merged := []SearchItem{}
+	storesQueried := 0
+	excludedAmbiguous := 0
+
+	bucketMap := make(map[string]string)
+	for _, b := range buckets {
+		bucketMap[b.ID] = b.Name
+	}
+
+	for i := 0; i < len(buckets); i++ {
+		res := <-results
+		if res.err != nil {
+			// 스토어 오류는 로그만 — 다른 버킷 결과는 반환 (부분 결과)
+			h.log.Error("스토어 조회 실패", res.err)
+			continue
+		}
+		storesQueried++
+		for _, item := range res.items {
+			merged = append(merged, SearchItem{
+				GID:           item.GID,
+				Label:         item.Label,
+				Type:          item.Type,
+				BucketID:      res.bucketID,
+				BucketName:    bucketMap[res.bucketID],
+				ConfidenceTag: item.ConfidenceTag,
+				Confidence:    item.Confidence,
+				Score:         item.Confidence, // R-SEA-2: 현재는 신뢰도만 — 가중치는 단계 6에서
+				Source:        item.Source,
+				Excerpt:       item.Excerpt,
+			})
+		}
+	}
+
+	// AMBIGUOUS 제외 카운트 (R-SEA-4) — 뷰 쿼리에서 이미 제외됐으므로 0
+	// 실제 카운트는 스토어별 별도 쿼리가 필요하나, 초기 구현에서는 0으로 둔다.
+
+	response := SearchResponse{
+		Items: merged,
+		Meta: SearchMeta{
+			StoresQueried:     storesQueried,
+			TookMs:            time.Since(start).Milliseconds(),
+			ExcludedAmbiguous: excludedAmbiguous,
+		},
+		HasMore: len(merged) >= limit,
+	}
+
+	_ = json.NewEncoder(w).Encode(response)
+}
+
+// ── 노드 조회 (API 명세 §4.4) ─────────────────────────────────────────────
+
+// NodeResponse는 노드 상세 응답이다.
+type NodeResponse struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Type          string  `json:"type"`
+	BucketID      string  `json:"bucketId"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
+	Excerpt       string  `json:"excerpt"`
+}
+
+// GetNode는 노드 상세를 반환한다 (GET /nodes/{gid}).
+func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// gid에서 버킷 ID 추출 (형식: ws{N}:{bucket}:{id})
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		p := problem.New(problem.CodeInvalidGID, http.StatusBadRequest)
+		p.Detail = "잘못된 gid 형식입니다."
+		problem.Write(w, p)
+		return
+	}
+
+	results, err := h.stores.Query(r.Context(), bucketID, "node_detail", map[string]any{
+		"gid": gid,
+	})
+	if err != nil {
+		h.log.Error("노드 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+
+	if len(results) == 0 {
+		p := problem.New(problem.CodeNodeNotFound, http.StatusNotFound)
+		p.Detail = "노드를 찾을 수 없습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	item := results[0]
+	_ = json.NewEncoder(w).Encode(NodeResponse{
+		GID:           item.GID,
+		Label:         item.Label,
+		Type:          item.Type,
+		BucketID:      item.BucketID,
+		ConfidenceTag: item.ConfidenceTag,
+		Confidence:    item.Confidence,
+		Source:        item.Source,
+		Excerpt:       item.Excerpt,
+	})
+}
+
+// GetNeighbors는 인접 노드를 반환한다 (GET /graph/neighbors).
+func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
+	gid := r.URL.Query().Get("gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid 파라미터가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		p := problem.New(problem.CodeInvalidGID, http.StatusBadRequest)
+		problem.Write(w, p)
+		return
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	results, err := h.stores.Query(r.Context(), bucketID, "neighbors", map[string]any{
+		"gid":   gid,
+		"limit": limit,
+	})
+	if err != nil {
+		h.log.Error("인접 노드 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": results,
+		"count": len(results),
+	})
+}
+
+// ── 내부 헬퍼 ─────────────────────────────────────────────────────────────
+
+// extractBucketFromGID는 gid에서 버킷 ID를 추출한다.
+// gid 형식: ws{N}:{bucket-slug}:{node-id} (R-ID-1)
+// 반환: 버킷 식별자 (스토어 파일명과 매핑 필요)
+func extractBucketFromGID(gid string) string {
+	parts := strings.SplitN(gid, ":", 3)
+	if len(parts) != 3 {
+		return ""
+	}
+	// 버킷 슬러그를 스토어 ID로 변환 — 실제 구현은 버킷 서비스 매핑 필요
+	// 초기 구현: 슬러그를 그대로 반환 (버킷 목록에서 매칭)
+	return parts[1]
+}
