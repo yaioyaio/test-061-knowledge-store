@@ -3,7 +3,9 @@ name = "studio-ingest"
 version = "0.1.0"
 description = "지식 스튜디오 인제스트 파이프라인 (시맨틱 추출·검수 적재) — 잡 구동형 워커 (확정 T-6)"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "psycopg[binary]>=3.1",
+]
 
 [project.scripts]
 studio-ingest = "studio_ingest.__main__:main"
