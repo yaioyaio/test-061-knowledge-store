@@ -133,6 +133,13 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, p)
 			return
 		}
+		// 지시 18-3: 타입·범위 검증 — 틀린 값은 무시하지 않고 400
+		if !validateSettingValue(path, value) {
+			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			p.Detail = "값의 타입·범위가 잘못됨: " + path
+			problem.Write(w, p)
+			return
+		}
 		valJSON, err := json.Marshal(value)
 		if err != nil {
 			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
@@ -320,4 +327,44 @@ func flattenSettings(m map[string]any, prefix string, out map[string]any) {
 			out[path] = v
 		}
 	}
+}
+
+// validateSettingValue는 설정 키별 타입·범위를 검증한다 (지시 18-3).
+// 타입이 틀린 값은 저장하지 않고 400을 돌려주게 한다.
+func validateSettingValue(path string, value any) bool {
+	switch path {
+	case "integrationMode":
+		s, ok := value.(string)
+		return ok && (s == "logical" || s == "physical")
+	case "llmBackend.provider":
+		s, ok := value.(string)
+		return ok && (s == "none" || s == "ollama" || s == "openai-compatible")
+	case "llmBackend.endpoint":
+		_, ok := value.(string)
+		return ok
+	case "notifications.retentionDays", "session.timeoutMinutes":
+		n, ok := numericValue(value)
+		return ok && n >= 0
+	case "search.excludeAmbiguous":
+		_, ok := value.(bool)
+		return ok
+	case "ingest.excludedPatterns":
+		arr, ok := value.([]any)
+		if !ok {
+			return false
+		}
+		for _, item := range arr {
+			if _, ok := item.(string); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// numericValue는 JSON 숫자를 float64로 반환한다.
+func numericValue(v any) (float64, bool) {
+	n, ok := v.(float64)
+	return n, ok
 }

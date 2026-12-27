@@ -889,3 +889,116 @@ func TestUploadDocumentBucketNotFound(t *testing.T) {
 		t.Errorf("problem type = %s, bucket-not-found 기대", got)
 	}
 }
+
+// T1: 미리보기 타입 불일치 테스트 (지시 18-1, 지시 19)
+// 워커 형식 {"nodes":[{…},{…}]}를 넣고 노드 2개가 응답에 나오는지 확인.
+// 깨진 JSON이면 500.
+func TestPreviewWorkerFormat(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 테스트용 워크스페이스 + 버킷 생성
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+	bucketID := "bkt-7APRV000000000000000000000"
+	pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", bucketID)
+	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, 'T1 테스트', 'active', 903, NULL)",
+		bucketID, wsID); err != nil {
+		t.Fatalf("버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bucketID)
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bucketID)
+	})
+
+	// 워커 형식으로 미리보기 저장 (지시 18-1)
+	jobID := "job-T1PRV000000000000000000000"
+	workerPreview := `{"nodes":[{"gid":"n1","label":"개념1","type":"CONCEPT","confidenceTag":"EXTRACTED","confidence":0.9},{"gid":"n2","label":"개념2","type":"CONCEPT","confidenceTag":"EXTRACTED","confidence":0.8}]}`
+	pool.Exec(ctx, "DELETE FROM ingest_job WHERE id = $1", jobID)
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, preview) "+
+			"VALUES ($1, $2, 'document', 'preview_ready'::job_state, 'test.md', $3::jsonb)",
+		jobID, bucketID, workerPreview); err != nil {
+		t.Fatalf("잡 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE id = $1", jobID)
+	})
+
+	// 미리보기 조회
+	req := httptest.NewRequest(http.MethodGet, "/ingest/jobs/"+jobID+"/preview", nil)
+	req = withURLParam(req, "jobId", jobID)
+	rec := httptest.NewRecorder()
+	h.PreviewJob(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Preview struct {
+			Nodes []map[string]any `json:"nodes"`
+		} `json:"preview"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("응답 파싱 실패: %v", err)
+	}
+	if len(resp.Preview.Nodes) != 2 {
+		t.Errorf("노드 수 = %d, 기대 2", len(resp.Preview.Nodes))
+	}
+}
+
+// T1b: 깨진 JSON 미리보기는 500
+func TestPreviewBrokenJSON(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+	bucketID := "bkt-7ARKNSN0000000000000000000"
+	pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", bucketID)
+	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, 'T1b 테스트', 'active', 904, NULL)",
+		bucketID, wsID); err != nil {
+		t.Fatalf("버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bucketID)
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bucketID)
+	})
+
+	jobID := "job-T1RKNSN0000000000000000000"
+	// 워커 형식이 아닌 JSON — 서버는 500을 돌려야 함
+	_, err := pool.Exec(ctx,
+		"INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, preview) "+
+			"VALUES ($1, $2, 'document', 'preview_ready'::job_state, 'test.md', $3::jsonb)",
+		jobID, bucketID, `["배열은 객체가 아님"]`)
+	if err != nil {
+		t.Fatalf("잡 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE id = $1", jobID)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/ingest/jobs/"+jobID+"/preview", nil)
+	req = withURLParam(req, "jobId", jobID)
+	rec := httptest.NewRecorder()
+	h.PreviewJob(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("상태 = %d, 기대 500 (본문: %s)", rec.Code, rec.Body.String())
+	}
+}
+
+func withURLParam(req *http.Request, key, value string) *http.Request {
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add(key, value)
+	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+}

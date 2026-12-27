@@ -6,8 +6,11 @@
 package workspacehandler
 
 import (
+	"fmt"
+
 	"context"
 	"encoding/json"
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -189,5 +192,91 @@ func TestUpdateEmptyName(t *testing.T) {
 	}
 	if got := problemType(t, rec); !strings.HasSuffix(got, "/validation-failed") {
 		t.Errorf("problem type = %s, validation-failed 기대", got)
+	}
+}
+
+// 대역 GraphStore — 버킷별 고정 통계를 반환한다 (T10용).
+type stubGraphStore struct {
+	stats map[string]*graphstore.Stats
+}
+
+func (s *stubGraphStore) GetStats(_ context.Context, bucketID string) (*graphstore.Stats, error) {
+	if st, ok := s.stats[bucketID]; ok {
+		return st, nil
+	}
+	return nil, fmt.Errorf("스토어 없음: %s", bucketID)
+}
+
+// T10: 워크스페이스 통계 그래프 집계 테스트 (지시 17-C, 지시 19).
+// 스토어 있는 버킷과 없는 버킷이 섞였을 때 노드·간선 합계와 available 값 확인.
+// 테스트 DB가 필요하지만 실제 그래프 스토어는 불필요 — 대역을 주입한다.
+func TestStatsGraphAggregation(t *testing.T) {
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = testDatabaseURL
+	}
+	pool, err := pgxpool.New(context.Background(), dbURL)
+	if err != nil {
+		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+	}
+	t.Cleanup(func() { pool.Close() })
+	ctx := context.Background()
+
+	// 대역 스토어 — 두 버킷에 통계 제공
+	stores := &stubGraphStore{stats: map[string]*graphstore.Stats{
+		"bkt-7AVT3ST0R30000000000000000": {NodeCount: 5, RelCount: 3},
+	}}
+	h := New(pool, logging.New(), stores)
+
+	// 테스트 버킷 2개: 스토어 있는 것 + 없는 것 (활성)
+	bktWith := "bkt-7AVT3ST0R30000000000000000"
+	bktWithout := "bkt-7AN05T0R300000000000000000"
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+	pool.Exec(ctx, "DELETE FROM bucket WHERE id = ANY($1)", []string{bktWith, bktWithout})
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, 'T10 있음', 'active', 911, NULL)",
+		bktWith, wsID); err != nil {
+		t.Fatalf("버킷 생성 실패: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, 'T10 없음', 'active', 912, NULL)",
+		bktWithout, wsID); err != nil {
+		t.Fatalf("버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = ANY($1)", []string{bktWith, bktWithout})
+	})
+
+	// 통계 조회 — 기존 버킷 수에 더해 집계되는지 확인
+	req := httptest.NewRequest(http.MethodGet, "/workspace/stats", nil)
+	rec := httptest.NewRecorder()
+	h.Stats(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Stores struct {
+			Available int `json:"available"`
+		} `json:"stores"`
+		Graph struct {
+			NodeCount int64 `json:"nodeCount"`
+			EdgeCount int64 `json:"edgeCount"`
+		} `json:"graph"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	// 스토어 있는 버킷 1개만 available — 없는 버킷은 0으로 세지고 available에 안 들어감
+	if resp.Stores.Available < 1 {
+		t.Errorf("stores.available = %d, 기대 1 이상", resp.Stores.Available)
+	}
+	if resp.Graph.NodeCount < 5 {
+		t.Errorf("graph.nodeCount = %d, 기대 5 이상 (테스트 버킷분)", resp.Graph.NodeCount)
+	}
+	if resp.Graph.EdgeCount < 3 {
+		t.Errorf("graph.edgeCount = %d, 기대 3 이상 (테스트 버킷분)", resp.Graph.EdgeCount)
 	}
 }
