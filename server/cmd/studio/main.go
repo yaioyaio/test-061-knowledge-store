@@ -271,10 +271,8 @@ func main() {
 	})
 
 	// 서버 시작 — PORT 환경변수로 재정의 가능 (로컬 개발 포트 충돌 회피)
-	addr := ":8080"
-	if port := os.Getenv("PORT"); port != "" {
-		addr = ":" + port
-	}
+	// 보안: 127.0.0.1 전용 바인딩 (보안 가이드 43·193행)
+	addr := buildAddr(os.Getenv("PORT"))
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      r,
@@ -313,6 +311,16 @@ func databaseURL() string {
 		return url
 	}
 	return "postgres://yaio@127.0.0.1:5433/knowledge_studio?sslmode=disable"
+}
+
+// buildAddr은 PORT 환경변수에서 리스닝 주소를 조립한다.
+// 보안: 항상 127.0.0.1 전용 바인딩 (보안 가이드 43·193행).
+func buildAddr(portEnv string) string {
+	port := "8080"
+	if portEnv != "" {
+		port = portEnv
+	}
+	return "127.0.0.1:" + port
 }
 
 // requestLogging은 요청당 로그 1줄을 남기는 미들웨어다.

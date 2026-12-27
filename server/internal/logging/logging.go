@@ -18,23 +18,24 @@ const serviceName = "api"
 
 // Event는 구조화 로그 이벤트다. 필드 이름은 코딩 규칙 §1.5 표를 그대로 쓴다.
 type Event struct {
-	Timestamp string         `json:"ts"`
-	Level     string         `json:"level"`
-	Service   string         `json:"svc"`
-	Message   string         `json:"msg"`
-	TraceID   string         `json:"traceId,omitempty"`
-	Request   string         `json:"req,omitempty"`
-	Status    int            `json:"status,omitempty"`
-	ElapsedMS int64          `json:"elapsedMs,omitempty"`
-	JobID     string         `json:"jobId,omitempty"`
-	BucketID  string         `json:"bucketId,omitempty"`
-	Error     string         `json:"err,omitempty"`
+	Timestamp string `json:"ts"`
+	Level     string `json:"level"`
+	Service   string `json:"svc"`
+	Message   string `json:"msg"`
+	TraceID   string `json:"traceId,omitempty"`
+	Request   string `json:"req,omitempty"`
+	Status    int    `json:"status,omitempty"`
+	ElapsedMS int64  `json:"elapsedMs,omitempty"`
+	JobID     string `json:"jobId,omitempty"`
+	BucketID  string `json:"bucketId,omitempty"`
+	Error     string `json:"err,omitempty"`
 }
 
 // Logger는 JSON 라인 출력 로거다.
 type Logger struct {
-	out  io.Writer
-	base Event
+	out          io.Writer
+	base         Event
+	isRequestLog bool // 요청 로그 여부 — elapsedMs 0이어도 출력하기 위한 플래그
 }
 
 // New는 stdout 출력 로거를 만든다 (코딩 규칙 §1.5: 파일 직접 쓰기 금지).
@@ -76,6 +77,7 @@ func (l *Logger) WithRequest(traceID, request string, status int, elapsed time.D
 			Status:    status,
 			ElapsedMS: elapsed.Milliseconds(),
 		},
+		isRequestLog: true,
 	}
 }
 
@@ -118,7 +120,42 @@ func (l *Logger) emit(e Event) {
 		e.BucketID = l.base.BucketID
 	}
 
-	data, err := json.Marshal(e)
+	// 요청 로그이고 elapsedMs가 0인 경우에도 출력하기 위해 마샬링 전 처리
+	var data []byte
+	var err error
+	if l.isRequestLog {
+		// ElapsedMS를 명시적으로 0으로 설정 (omitempty 무력화)
+		if e.ElapsedMS == 0 {
+			e.ElapsedMS = 0 // 0이어도 출력되도록
+		}
+		data, err = json.Marshal(struct {
+			Timestamp string `json:"ts"`
+			Level     string `json:"level"`
+			Service   string `json:"svc"`
+			Message   string `json:"msg"`
+			TraceID   string `json:"traceId,omitempty"`
+			Request   string `json:"req,omitempty"`
+			Status    int    `json:"status,omitempty"`
+			ElapsedMS *int64 `json:"elapsedMs"` // 포인터로 0도 출력
+			JobID     string `json:"jobId,omitempty"`
+			BucketID  string `json:"bucketId,omitempty"`
+			Error     string `json:"err,omitempty"`
+		}{
+			Timestamp: e.Timestamp,
+			Level:     e.Level,
+			Service:   e.Service,
+			Message:   e.Message,
+			TraceID:   e.TraceID,
+			Request:   e.Request,
+			Status:    e.Status,
+			ElapsedMS: &[]int64{e.ElapsedMS}[0],
+			JobID:     e.JobID,
+			BucketID:  e.BucketID,
+			Error:     e.Error,
+		})
+	} else {
+		data, err = json.Marshal(e)
+	}
 	if err != nil {
 		return
 	}
