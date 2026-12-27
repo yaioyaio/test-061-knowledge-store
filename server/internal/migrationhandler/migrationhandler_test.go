@@ -187,6 +187,12 @@ func TestPhysicalOK(t *testing.T) {
 	if !backupExists {
 		t.Error("스냅샷 백업 레코드가 없음")
 	}
+
+	// 정리: 스냅샷 백업 (외래 키 순서: migration → backup)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM migration WHERE id = $1", resp.MigrationID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", resp.SnapshotID)
+	})
 }
 
 // TestPhysicalTooFewSources는 소스 버킷 1개면 400인지 확인한다.
@@ -252,6 +258,7 @@ func TestGetOK(t *testing.T) {
 	}
 	var createResp struct {
 		MigrationID string `json:"migrationId"`
+		SnapshotID  string `json:"snapshotId"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &createResp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
@@ -271,6 +278,12 @@ func TestGetOK(t *testing.T) {
 			t.Errorf("응답에 %s 필드 없음", field)
 		}
 	}
+
+	// 정리: 스냅샷 백업 (외래 키 순서: migration → backup)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM migration WHERE id = $1", createResp.MigrationID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", createResp.SnapshotID)
+	})
 }
 
 // TestGetNotFound는 없는 마이그레이션이 404인지 확인한다.
