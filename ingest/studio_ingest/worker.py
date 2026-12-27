@@ -308,18 +308,65 @@ class IngestWorker:
         return provider, endpoint
 
     def _read_source_text(self, job: IngestJob) -> str:
-        """소스 참조에서 본문 텍스트를 읽는다. 경로가 아니면 빈 문자열."""
+        """소스 참조에서 본문 텍스트를 읽는다. 경로가 아니면 빈 문자열.
+
+        보안: document 잡은 업로드 루트 아래로 정규화(realpath)된 경로만 읽는다.
+        루트 밖이거나 심링크면 읽지 않고 빈 문자열을 반환한다 (보안 가이드 §4.2 경로 순회).
+        저장소(repository) 잡의 로컬 경로 처리는 기존 방식 유지 (지시 10).
+        """
         import os
 
         ref = job.source_ref
-        if not ref or not os.path.isfile(ref):
+        if not ref:
             return ""
+
+        # document 잡: 업로드 루트 아래로 정규화 확인
+        if job.kind == JobKind.DOCUMENT:
+            upload_root = os.path.realpath(self._upload_root())
+            try:
+                real_path = os.path.realpath(ref)
+            except OSError as e:
+                self.log.error(
+                    "소스 경로 정규화 실패",
+                    err=e,
+                    jobId=job.id,
+                )
+                return ""
+
+            # 루트 밖이면 거부 (경로 원문은 로그에 싣지 않음 — 보안)
+            if not real_path.startswith(upload_root + os.sep):
+                self.log.error(
+                    "업로드 루트 밖 경로 거부",
+                    jobId=job.id,
+                )
+                return ""
+
+            # 심링크 거부
+            if os.path.islink(ref):
+                self.log.error(
+                    "심링크 거부",
+                    jobId=job.id,
+                )
+                return ""
+
+        if not os.path.isfile(ref):
+            return ""
+
         try:
             with open(ref, encoding="utf-8") as f:
                 return f.read(20000)  # 추출 컨텍스트 한도
         except OSError as e:
             self.log.error("소스 읽기 실패", err=e, jobId=job.id)
             return ""
+
+    def _upload_root(self) -> str:
+        """업로드 루트 반환 — 서버와 동일 값 (지시 10: 한 곳에서 정의).
+
+        기본값: 서버 실행 폴더 기준 'uploads/'. 환경변수 UPLOAD_ROOT로 재정의 가능.
+        """
+        import os
+
+        return os.environ.get("UPLOAD_ROOT", os.path.join(".", "uploads"))
 
     def _enqueue_review_items(self, job: IngestJob, preview: dict[str, Any]) -> None:
         """검수 큐에 적재한다 — review_item 테이블."""

@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.9
+- 문서 버전: 0.10
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -146,7 +146,7 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 | 403 | 권한 없음 | `single-user-locked` |
 | 404 | 없음 | `bucket-not-found`, `node-not-found` |
 | 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress` |
-| 413 | 페이드 초과 | `upload-too-large` |
+| 413 | 페이로드 초과 | `upload-too-large` |
 | 422 | 의미상 불가 | `physical-integration-forbidden` |
 | 429 | 요청 한도 | `rate-limited` |
 | 500 | 서버 오류 | `internal-error` |
@@ -403,10 +403,19 @@ POST /api/v1/wiki/generate
 ```
 POST /api/v1/buckets/{bucketId}/ingest/documents
 Content-Type: multipart/form-data
-→ 202 { "jobId": "job-...", "status": "queued" }
+필드: files (반복, 파일마다 하나의 파트)
+→ 202 { "jobId": "job-...", "status": "queued", "skipped": [ { "name": "...", "reason": "..." } ] }
 ```
 
-- 빌드 출력·반복 문서는 자동 배제된다. 배제 목록은 응답의 `skipped`에 담는다.
+- **업로드 제한** (보안 가이드 §4.2 경로 순회·§4.5 악성 파일):
+  - 허용 확장자: `.md` `.markdown` `.txt` — 그 외 형식은 `skipped`로 배제
+  - 파일당 최대 **10MB**, 요청당 최대 **20개** 파일
+  - 서버는 파일을 업로드 루트(`server` 실행 폴더 기준 `uploads/{jobId}/`) 아래에만 저장하고
+    `source_ref`에는 업로드 루트 기준 상대 경로를 저장한다
+  - 클라이언트 파일명은 정리(경로 구분자·`..`·제어 문자 거부 또는 안전한 이름으로 치환) 후 사용한다
+- 배제 목록은 응답의 `skipped`에 담는다(배제된 파일명과 사유). 빌드 출력·반복 문서는 후속 단계에서 자동 배제된다.
+- 오류: 형식 불가 `400 validation-failed`, 크기 초과 `413 upload-too-large`, 없는 버킷 `404 bucket-not-found`.
+- JSON `{ "path": ... }` 입력은 받지 않는다 — `400 validation-failed` (경로 직접 지정 방식은 제거).
 - 시맨틱 추출은 LLM 백엔드가 필요하다. 없으면 `503 llm-backend-unavailable`.
 - **R-ING-2**: LLM 백엔드는 설정에서 로컬(Ollama) 선택 가능 — §4.10.
 
@@ -804,3 +813,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.7 | 2026-12-27 | **백엔드 스택 개편 (사용자 확정 2026-12-27)** — 스프링 부트(단일 JVM)·스프링도크를 제거하고 경량 멀티 언어로 재구성: §1.2 스택 표를 **Go(API 서버)·Python(인제스트 파이프라인)·Rust(고성능 쿼리)** 3행으로 교체, §1.3 배포 형상도를 멀티 프로세스 구조로 갱신, §6을 스프링도크 의존성·설정 제거 후 "Go가 서빙하는 수동 작성 OpenAPI" 절로 대체, §2.1 경로·§2.4 에러·§7.2 타입 생성 경로를 신 스택에 맞게 갱신. 대상 독자 문구·하위 문서 참조 정리. 기술 스택 문서([[`KNOWLEDGE-STUDIO-TECH-STACK.md`]]) v0.2와 동기화 |
 | 0.8 | 2026-12-27 | 노트 절 §4.11 신설 — 마크다운 원본 CRUD 4종 + 재색인 1종(`GET /notes`, `GET/PUT /notes/{noteId}`, `POST /notes`, `POST /notes/{noteId}/reindex`). 원본은 파일 시스템 소유(G-1 공백 해소) |
 | 0.9 | 2026-12-28 | 위키 생성 파이프라인 엔드포인트 추가(F9, R-VIS-3) — `POST /wiki/generate`: 그래프 → 마크다운 위키 변환(커뮤니티 페이지 + 개념 페이지, 동일 slug upsert). §7.3 위키 행 갱신 |
+| 0.10 | 2026-12-28 | §4.5 문서 업로드를 멀티파트로 명문화 — 필드 `files`(반복), 허용 확장자 `.md .markdown .txt`, 파일당 10MB·요청당 20개 제한, 응답 202에 `skipped[]`(배제 파일명+사유), 오류 400/413/404. 서버 업로드 루트(`uploads/{jobId}/`)·상대 경로 `source_ref`·파일명 정리 규칙 명기. JSON `{path}` 입력 폐기. §2.4 오타 정정(페이드→페이로드). 엔드포인트 수는 그대로 83 |

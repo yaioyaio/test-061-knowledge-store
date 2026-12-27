@@ -366,7 +366,50 @@ export const ingest = {
   /** 잡 취소 (queued만 가능). */
   cancelJob: (jobId: string) =>
     request<void>(`/ingest/jobs/${jobId}`, { method: 'DELETE' }),
+
+  /**
+   * 문서 업로드 (멀티파트, API 명세 §4.5 v0.10).
+   * 필드 'files'로 파일들을 보낸다. 허용 확장자 .md .markdown .txt, 파일당 10MB, 요청당 20개.
+   * 202 응답의 skipped[]에 배제된 파일명과 사유가 담긴다.
+   */
+  uploadDocuments: async (
+    bucketId: string,
+    files: File[],
+  ): Promise<UploadResponse> => {
+    const form = new FormData();
+    for (const f of files) {
+      form.append('files', f);
+    }
+    const res = await fetch(`${BASE}/buckets/${bucketId}/ingest/documents`, {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    });
+    if (!res.ok) {
+      let problem: Problem;
+      try {
+        problem = await res.json();
+      } catch {
+        problem = {
+          type: 'about:blank',
+          title: '요청 실패',
+          status: res.status,
+        };
+      }
+      throw new ApiError(problem);
+    }
+    return res.json() as Promise<UploadResponse>;
+  },
 };
+
+/** 문서 업로드 응답 (202, API 명세 §4.5 v0.10). */
+export interface UploadResponse {
+  jobId: string;
+  status: string;
+  kind?: string;
+  count: number;
+  skipped: { name: string; reason: string }[];
+}
 
 // ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
 
