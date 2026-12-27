@@ -1,7 +1,7 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.7
-- 작성일: 2026-12-26
+- 문서 버전: 0.8
+- 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
 - 대상 독자: 백엔드(고·파이썬·러스트 경량 멀티 언어), 프런트엔드(넥스트JS), 에이전트 연동 개발자
@@ -538,6 +538,37 @@ POST /api/v1/notifications/rebuild
 | `session.timeoutMinutes` | integer | `30` | §5 |
 | `ingest.excludedPatterns` | string[] | 빌드 출력·반복 문서 | R-ING-1 |
 
+### 4.11 노트 (마크다운 원본)
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|---|---|---|---|
+| GET | `/notes` | 노트 목록 (버킷 필터·검색) | 화면 04, P1 |
+| GET | `/notes/{noteId}` | 노트 본문 조회 | 화면 04 |
+| PUT | `/notes/{noteId}` | 노트 저장 (마크다운) | P1, 화면 04 |
+| POST | `/notes` | 새 노트 생성 | 화면 04 |
+| POST | `/notes/{noteId}/reindex` | 재색인 (인제스트 잡 생성) | 화면 04 |
+
+- 노트는 마크다운 원본이다 — 원본 원칙(P1): 노트가 원본이고 그래프는 파생물이다.
+- 노트 원본은 파일 시스템에 보관한다 (`ws-local/notes/`). DB에는 메타데이터만.
+- 재색인은 인제스트 잡(`kind=note`)을 생성하고 jobId를 반환한다 (202).
+- 본문 한도 1MiB (D6 — 위키와 동일 정책).
+- 노트 삭제는 하지 않는다 — 아카이브 정책은 버킷 삭제와 동일한 절차로 후속 (Q1).
+
+**노트 응답 형식**
+
+```json
+GET /api/v1/notes/note-01J8ZK4N2R
+{
+  "id": "note-...",
+  "bucketId": "bkt-...",
+  "title": "아키텍처 결정록",
+  "path": "ws-local/notes/architecture-decisions.md",
+  "sizeBytes": 4210,
+  "body": "# 아키텍처 결정록\n...",
+  "updatedAt": "2026-12-25T10:00:00Z"
+}
+```
+
 ---
 
 ## 5. 인증 · 세션
@@ -629,6 +660,7 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | 01 버킷 개요 | `GET /buckets`, `GET /workspace/stats` |
 | 02 코드 버킷 대시보드 | `GET /buckets/{bucketId}/stats`, `GET /buckets/{bucketId}/ingest/status` |
 | 03 지식 버킷 대시보드 | `GET /buckets/{bucketId}/stats`, `GET /buckets/{bucketId}/ingest/status` |
+| 04 개인 노트 | `GET /notes`, `GET/PUT /notes/{noteId}`, `POST /notes`, `POST /notes/{noteId}/reindex` |
 | 06 검수 큐 | `GET /review/queue`, `POST /review/items/{gid}/approve` |
 | 07 통합 검색 | `GET /search` |
 | 11 태그 관리 | `GET /tags`, `POST /tags/bulk` |

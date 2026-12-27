@@ -27,6 +27,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/notehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
@@ -181,6 +182,18 @@ func main() {
 			tg.Post("/", tagHandler.Create)
 			tg.Patch("/{tagId}", tagHandler.Update)
 			tg.Delete("/{tagId}", tagHandler.Delete)
+		})
+
+		// 노트 라우트 (API 명세 §4.11) — 마크다운 원본 (P1)
+		noteHandler := notehandler.New(pool, log, "ws-local/notes")
+		_ = noteHandler.EnsureDir()
+
+		api.Route("/notes", func(nt chi.Router) {
+			nt.Get("/", noteHandler.List)
+			nt.Post("/", noteHandler.Create)
+			nt.Get("/{noteId}", noteHandler.Get)
+			nt.Put("/{noteId}", noteHandler.Save)
+			nt.Post("/{noteId}/reindex", noteHandler.Reindex)
 		})
 
 		// 설정 라우트 (API 명세 §4.10)
