@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/community"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -192,6 +193,7 @@ func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 // GenerateForBucket은 특정 버킷의 위키를 생성하거나 갱신한다 (지시 12-B).
 // 커뮤니티 페이지 + 개념 페이지를 생성하고, 생성된 페이지 수와 슬러그 목록을 반환한다.
 // 수동 생성(Generate)과 자동 재생성 트리거가 모두 이 함수를 호출한다.
+// 지시 13: 커뮤니티 페이지는 Louvain 클러스터링 결과를 사용한다.
 func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, []string, error) {
 	if h.graphStores == nil {
 		return 0, nil, errors.New("그래프 스토어 미연동")
@@ -211,17 +213,45 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 	generated := 0
 	pages := []string{}
 
-	// 커뮤니티 페이지 — 노드 유형별 1개
-	byType := map[string][]WikiNode{}
+	// 간선 수집 (neighbors 뷰)
+	nodeGIDs := []string{}
+	edges := []community.Edge{}
+	for _, n := range results {
+		nodeGIDs = append(nodeGIDs, n.GID)
+		neighbors, err := h.graphStores.Query(ctx, bucketID, "neighbors", map[string]any{
+			"gid":   n.GID,
+			"limit": 50,
+		})
+		if err == nil {
+			for _, neighbor := range neighbors {
+				edges = append(edges, community.Edge{Src: n.GID, Dst: neighbor.GID})
+			}
+		}
+	}
+
+	// Louvain 클러스터링
+	cluster, err := community.Louvain(nodeGIDs, edges)
+	if err != nil {
+		if err == community.ErrTooManyNodes {
+			// 노드 수 초과 — 유형 분포로 대체
+			return h.generateForBucketByType(ctx, bucketID, results)
+		}
+		return 0, nil, err
+	}
+
+	// 커뮤니티 페이지 — 클러스터링 결과별 1개
+	byCluster := map[int][]WikiNode{}
 	for _, n := range results {
 		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
-		byType[wn.Type] = append(byType[wn.Type], wn)
+		comm := cluster[n.GID]
+		byCluster[comm] = append(byCluster[comm], wn)
 	}
-	for nodeType, group := range byType {
-		slug := "wiki-" + slugify(bucketID) + "-" + slugify(nodeType)
-		title := nodeType + " (버킷)"
-		body := buildCommunityPage(bucketID, nodeType, group)
-		if err := h.upsertPage(ctx, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
+	for commNum, group := range byCluster {
+		slug := "wiki-" + slugify(bucketID) + "-c" + strconv.Itoa(commNum)
+		title := "커뮤니티 " + strconv.Itoa(commNum) + " (버킷)"
+		body := buildClusterPage(bucketID, commNum, group)
+		communityID := "c" + strconv.Itoa(commNum)
+		if err := h.upsertPage(ctx, slug, title, body, bucketID, communityID); err != nil {
 			h.log.Error("위키 페이지 upsert 실패", err)
 			continue
 		}
@@ -302,6 +332,7 @@ func slugify(s string) string {
 }
 
 // buildCommunityPage는 커뮤니티(유형) 페이지 본문을 생성한다.
+// 노드 수 초과 시 폴백 — 유형 분포 방식.
 func buildCommunityPage(bucketID, nodeType string, group []WikiNode) string {
 	var sb strings.Builder
 	sb.WriteString("# ")
@@ -324,6 +355,77 @@ func buildCommunityPage(bucketID, nodeType string, group []WikiNode) string {
 	}
 	sb.WriteString("\n> 위키는 파생물입니다 — 원본 노트에서 수정하세요 (P1, R-VIS-3).\n")
 	return sb.String()
+}
+
+// buildClusterPage는 커뮤니티(클러스터) 페이지 본문을 생성한다 (지시 13).
+// Louvain 클러스터링 결과 기반.
+func buildClusterPage(bucketID string, commNum int, group []WikiNode) string {
+	var sb strings.Builder
+	sb.WriteString("# 커뮤니티 ")
+	sb.WriteString(strconv.Itoa(commNum))
+	sb.WriteString("\n\n이 커뮤니티는 버킷 `")
+	sb.WriteString(bucketID)
+	sb.WriteString("`의 노드 ")
+	sb.WriteString(strconv.Itoa(len(group)))
+	sb.WriteString("건으로 구성된다 (Louvain 클러스터링).\n\n## 구성원\n\n")
+	for _, n := range group {
+		sb.WriteString("- [")
+		sb.WriteString(n.Label)
+		sb.WriteString("](")
+		sb.WriteString(slugify(n.GID))
+		sb.WriteString(") — `")
+		sb.WriteString(n.GID)
+		sb.WriteString("`\n")
+	}
+	sb.WriteString("\n> 위키는 파생물입니다 — 원본 노트에서 수정하세요 (P1, R-VIS-3).\n")
+	return sb.String()
+}
+
+// generateForBucketByType은 유형 분포 방식으로 위키를 생성한다 (폴백).
+// 노드 수 초과 시 기존 방식 — 커뮤니티 페이지는 유형별 1개.
+func (h *Handler) generateForBucketByType(ctx context.Context, bucketID string, results []graphstore.NodeResult) (int, []string, error) {
+	generated := 0
+	pages := []string{}
+
+	// 커뮤니티 페이지 — 노드 유형별 1개
+	byType := map[string][]WikiNode{}
+	for _, n := range results {
+		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+		byType[wn.Type] = append(byType[wn.Type], wn)
+	}
+	for nodeType, group := range byType {
+		slug := "wiki-" + slugify(bucketID) + "-" + slugify(nodeType)
+		title := nodeType + " (버킷)"
+		body := buildCommunityPage(bucketID, nodeType, group)
+		if err := h.upsertPage(ctx, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
+			h.log.Error("위키 페이지 upsert 실패", err)
+			continue
+		}
+		generated++
+		pages = append(pages, slug)
+	}
+
+	// 개념 페이지 — 상위 노드별 1개 (라벨 중복 제거, 최대 20개)
+	seen := map[string]bool{}
+	conceptCount := 0
+	for _, n := range results {
+		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+		if seen[wn.Label] || conceptCount >= 20 {
+			continue
+		}
+		seen[wn.Label] = true
+		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
+		body := buildConceptPage(bucketID, wn)
+		if err := h.upsertPage(ctx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
+			h.log.Error("개념 페이지 upsert 실패", err)
+			continue
+		}
+		generated++
+		pages = append(pages, slug)
+		conceptCount++
+	}
+
+	return generated, pages, nil
 }
 
 // buildConceptPage는 개념 페이지 본문을 생성한다.

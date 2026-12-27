@@ -20,7 +20,7 @@
 | 문서 | 버전 | 역할 |
 |---|---|---|
 | `docs/KNOWLEDGE-STUDIO-REQUIREMENTS.md` | v1.2 | 최상위 원본 |
-| `docs/KNOWLEDGE-STUDIO-API-SPEC.md` | v0.12 | 엔드포인트 83종 (표 78 + 인증 5) |
+| `docs/KNOWLEDGE-STUDIO-API-SPEC.md` | v0.13 | 엔드포인트 83종 (표 78 + 인증 5) |
 | `docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md` | v0.5 | 테이블 17개 |
 | `docs/KNOWLEDGE-STUDIO-TECH-STACK.md` | v0.5 | 스택 확정 |
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.3 | 화면 시나리오 |
