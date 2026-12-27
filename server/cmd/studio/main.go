@@ -98,6 +98,7 @@ func main() {
 			wsp.Get("/integration-mode", ws.GetIntegrationMode)
 			wsp.Put("/integration-mode", ws.UpdateIntegrationMode)
 			wsp.Get("/stats", ws.Stats)
+			wsp.Patch("/", ws.Update)
 		})
 
 		// 마이그레이션 라우트 (API 명세 §4.7)
@@ -120,6 +121,7 @@ func main() {
 		graph := graphhandler.New(graphStores, log, bucketSvc)
 
 		api.Get("/search", graph.Search)
+		api.Post("/search", graph.SearchComplex)
 		api.Get("/search/suggest", graph.Suggest)
 		api.Get("/nodes/{gid}", graph.GetNode)
 		api.Get("/nodes/{gid}/context", graph.GetContext)
@@ -132,6 +134,7 @@ func main() {
 		report := reporthandler.New(pool, log)
 
 		api.Get("/graph/report", report.Report)
+		api.Get("/graph/communities", graph.Communities)
 
 		// 위키 라우트 (API 명세 §4.4) — 페이지 목록·본문 조회
 		wiki := wikihandler.New(pool, log)
