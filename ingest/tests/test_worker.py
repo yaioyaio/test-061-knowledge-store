@@ -13,6 +13,7 @@ from studio_ingest.worker import (
     JobKind,
     JobState,
     SemanticNode,
+    SourceReadError,
 )
 
 
@@ -84,94 +85,186 @@ def test_extract_returns_empty_for_stub() -> None:
     assert nodes == []
 
 
-# ── 문서 업로드 보안 테스트 (지시 10, API 명세 §4.5 v0.10) ────────────────
+# ── 문서 업로드 보안 테스트 (지시 10·11, API 명세 §4.5) ─────────────────
 
 
-def test_read_source_text_rejects_outside_upload_root(tmp_path) -> None:
-    """업로드 루트 밖 경로는 읽지 않고 빈 문자열을 반환하는지 (보안 가이드 §4.2)."""
-    import os
-
-    worker = IngestWorker(dsn="postgresql://localhost/test")
-
-    # 임시 업로드 루트 생성
-    upload_root = tmp_path / "uploads"
-    upload_root.mkdir()
-    os.environ["UPLOAD_ROOT"] = str(upload_root)
-
-    # 루트 밖 파일 생성
-    outside_file = tmp_path / "outside.md"
-    outside_file.write_text("# 외부 파일\n", encoding="utf-8")
-
-    job = IngestJob(
+def _doc_job(source_ref: str) -> IngestJob:
+    return IngestJob(
         id="job-test",
         bucket_id="bkt-test",
         kind=JobKind.DOCUMENT,
-        source_ref=str(outside_file),
+        source_ref=source_ref,
     )
 
-    result = worker._read_source_text(job)
-    assert result == ""
 
-    # 환경변수 정리
-    del os.environ["UPLOAD_ROOT"]
+def test_read_source_text_accepts_server_relative_ref(tmp_path, monkeypatch) -> None:
+    """서버가 저장하는 형식 그대로의 상대 경로({jobId}/a.md)로 읽기 성공 (지시 11-A).
+
+    서버 source_ref는 '{jobId}/{파일명}' 상대 경로다. 워커는 업로드 루트와
+    조인한 뒤 realpath로 정규화해 읽는다 — 실행 폴더가 달라도 동작해야 한다.
+    """
+    upload_root = tmp_path / "uploads"
+    job_dir = upload_root / "job-01J8ZK5P8T00000000000001"
+    job_dir.mkdir(parents=True)
+    (job_dir / "a.md").write_text("# 서버 업로드 문서\n", encoding="utf-8")
+
+    monkeypatch.setenv("UPLOAD_ROOT", str(upload_root))
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    job = _doc_job("job-01J8ZK5P8T00000000000001/a.md")
+    assert worker._read_source_text(job) == "# 서버 업로드 문서\n"
 
 
-def test_read_source_text_rejects_symlink(tmp_path) -> None:
-    """심링크는 읽지 않고 빈 문자열을 반환하는지 (보안 가이드 §4.2)."""
+def test_read_source_text_rejects_absolute_ref(tmp_path, monkeypatch) -> None:
+    """절대 경로 ref는 거부 — SourceReadError (지시 11-A)."""
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    outside = tmp_path / "outside.md"
+    outside.write_text("# 외부\n", encoding="utf-8")
+
+    monkeypatch.setenv("UPLOAD_ROOT", str(upload_root))
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    with pytest.raises(SourceReadError):
+        worker._read_source_text(_doc_job(str(outside)))
+
+
+def test_read_source_text_rejects_dotdot(tmp_path, monkeypatch) -> None:
+    """'..' 마디 포함 ref는 거부 — SourceReadError (지시 11-A, 경로 순회)."""
+    upload_root = tmp_path / "uploads"
+    job_dir = upload_root / "job-x"
+    job_dir.mkdir(parents=True)
+    (job_dir / "a.md").write_text("# 안\n", encoding="utf-8")
+    (tmp_path / "secret.md").write_text("# 밖\n", encoding="utf-8")
+
+    monkeypatch.setenv("UPLOAD_ROOT", str(upload_root))
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    # job-x/../../secret.md → 루트 밖
+    with pytest.raises(SourceReadError):
+        worker._read_source_text(_doc_job("job-x/../../secret.md"))
+
+
+def test_read_source_text_rejects_symlink(tmp_path, monkeypatch) -> None:
+    """심링크는 거부 — SourceReadError (지시 11-A, 합친 경로 기준)."""
+    upload_root = tmp_path / "uploads"
+    job_dir = upload_root / "job-x"
+    job_dir.mkdir(parents=True)
+    real = tmp_path / "real.md"
+    real.write_text("# 실제\n", encoding="utf-8")
+    (job_dir / "link.md").symlink_to(real)
+
+    monkeypatch.setenv("UPLOAD_ROOT", str(upload_root))
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    with pytest.raises(SourceReadError):
+        worker._read_source_text(_doc_job("job-x/link.md"))
+
+
+def test_read_source_text_missing_file_raises(tmp_path, monkeypatch) -> None:
+    """파일 없으면 SourceReadError — 조용한 빈 결과 아님 (지시 11-C)."""
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+
+    monkeypatch.setenv("UPLOAD_ROOT", str(upload_root))
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    with pytest.raises(SourceReadError):
+        worker._read_source_text(_doc_job("job-x/nonexistent.md"))
+
+
+def test_read_source_text_repository_kind_unchanged(tmp_path) -> None:
+    """저장소(repository) 잡의 로컬 경로 처리는 기존 방식 유지 (지시 10·11)."""
+    f = tmp_path / "repo.md"
+    f.write_text("# 저장소\n", encoding="utf-8")
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+    job = IngestJob(
+        id="job-repo",
+        bucket_id="bkt-test",
+        kind=JobKind.REPOSITORY,
+        source_ref=str(f),
+    )
+    assert worker._read_source_text(job) == "# 저장소\n"
+
+
+def test_upload_root_default_matches_server_repo_layout() -> None:
+    """워커 기본 업로드 루트가 저장소 구조 기준 서버 폴더와 같은지 (지시 11-B).
+
+    서버 기본값: 저장소 루트/server/uploads (서버는 저장소 루트에서 실행).
+    워커 기본값: 이 모듈 위치에서 ../../server/uploads.
+    두 값이 같은 절대 경로를 가리켜야 한다 — 실행 폴더가 달라도.
+    """
     import os
+
+    # 환경변수 없이 계산
+    saved = os.environ.pop("UPLOAD_ROOT", None)
+    try:
+        worker = IngestWorker(dsn="postgresql://localhost/test")
+        worker_root = os.path.realpath(worker._upload_root())
+
+        # 저장소 루트 = 이 테스트 파일 기준 2단계 위 (ingest/tests/test_worker.py → 루트)
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.abspath(os.path.join(here, "..", ".."))
+        server_root = os.path.realpath(os.path.join(repo_root, "server", "uploads"))
+
+        assert worker_root == server_root, (
+            f"워커 기본값({worker_root})과 서버 기본값({server_root}) 불일치"
+        )
+    finally:
+        if saved is not None:
+            os.environ["UPLOAD_ROOT"] = saved
+
+
+def test_job_fails_on_source_read_error(monkeypatch, tmp_path) -> None:
+    """소스 읽기 거부 시 잡이 failed로 끝나고 사유가 기록되는지 (지시 11-C).
+
+    LLM이 활성인 상태로 만들어 _read_source_text까지 도달하게 한다.
+    DB 연동 없이 _transition/_save_preview/_load_llm_setting을 모의하고,
+    실패 사유에 경로 원문이 없는 것도 함께 검사한다 (보안).
+    """
+    transitions: list[tuple[str, str]] = []
 
     worker = IngestWorker(dsn="postgresql://localhost/test")
 
-    # 임시 업로드 루트 생성
-    upload_root = tmp_path / "uploads"
-    upload_root.mkdir()
-    os.environ["UPLOAD_ROOT"] = str(upload_root)
+    def fake_transition(job_id: str, state, error: str = "") -> None:
+        transitions.append((state.value, error))
 
-    # 실제 파일과 심링크 생성
-    real_file = upload_root / "real.md"
-    real_file.write_text("# 실제 파일\n", encoding="utf-8")
+    monkeypatch.setattr(worker, "_transition", fake_transition)
+    monkeypatch.setattr(worker, "_save_preview", lambda job_id, preview: None)
+    monkeypatch.setattr(worker, "_load_llm_setting", lambda: ("ollama", "http://localhost:11434"))
 
-    symlink = upload_root / "link.md"
-    symlink.symlink_to(real_file)
+    # LlmClient가 활성으로 보이게 — 추출 직전 _read_source_text에서 거부된다
+    class _FakeClient:
+        enabled = True
 
-    job = IngestJob(
-        id="job-test",
-        bucket_id="bkt-test",
-        kind=JobKind.DOCUMENT,
-        source_ref=str(symlink),
+        def extract(self, text, source):
+            raise AssertionError("읽기 거부 후 추출에 도달하면 안 됨")
+
+    monkeypatch.setattr("studio_ingest.worker.LlmClient", lambda p, e: _FakeClient())
+
+    monkeypatch.setattr(
+        worker,
+        "_load_job",
+        lambda job_id: IngestJob(
+            id=job_id,
+            bucket_id="bkt-test",
+            kind=JobKind.DOCUMENT,
+            source_ref="/etc/passwd",  # 절대 경로 — 거부 대상
+        ),
     )
 
-    result = worker._read_source_text(job)
-    assert result == ""
+    code = worker.run_job("job-fail-test")
+    assert code == 1
 
-    # 환경변수 정리
-    del os.environ["UPLOAD_ROOT"]
+    # queued→running 전이 후, 실패 전이가 사유와 함께 발생
+    states = [s for s, _ in transitions]
+    assert "running" in states
+    assert "failed" in states
 
-
-def test_read_source_text_accepts_inside_upload_root(tmp_path) -> None:
-    """업로드 루트 안 파일은 정상적으로 읽는지."""
-    import os
-
-    worker = IngestWorker(dsn="postgresql://localhost/test")
-
-    # 임시 업로드 루트 생성
-    upload_root = tmp_path / "uploads"
-    upload_root.mkdir()
-    os.environ["UPLOAD_ROOT"] = str(upload_root)
-
-    # 루트 안 파일 생성
-    inside_file = upload_root / "inside.md"
-    inside_file.write_text("# 내부 파일\n", encoding="utf-8")
-
-    job = IngestJob(
-        id="job-test",
-        bucket_id="bkt-test",
-        kind=JobKind.DOCUMENT,
-        source_ref=str(inside_file),
-    )
-
-    result = worker._read_source_text(job)
-    assert result == "# 내부 파일\n"
-
-    # 환경변수 정리
-    del os.environ["UPLOAD_ROOT"]
+    # 실패 사유에 경로 원문이 없어야 함 (보안)
+    failed_errors = [e for s, e in transitions if s == "failed"]
+    assert failed_errors, "failed 전이에 사유가 없음"
+    for err in failed_errors:
+        assert "/etc/passwd" not in err
+        assert err  # 사유가 비어 있지 않음

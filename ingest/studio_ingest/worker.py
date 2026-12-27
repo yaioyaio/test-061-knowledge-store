@@ -39,6 +39,13 @@ class JobKind(str, Enum):
     NOTE = "note"
 
 
+class SourceReadError(Exception):
+    """소스 읽기 거부/실패 — 잡을 failed로 끝낼 때 쓴다 (지시 11-C).
+
+    사유 문자만 담는다. 경로 원문은 담지 않는다 (보안 — 로그·error_detail 미기록).
+    """
+
+
 @dataclass
 class IngestJob:
     """인제스트 잡 도메인 모델 — ingest_job 테이블과 매핑."""
@@ -254,7 +261,9 @@ class IngestWorker:
             # R-ING-1: 코드 구조는 자동 그래프화 경로 — 시맨틱 추출 대상 아님
             return []
 
-        # 문서/노트: 소스 참조가 파일 경로면 읽어서 추출
+        # 문서/노트: 소스 참조가 파일 경로면 읽어서 추출.
+        # 읽기 거부/실패는 SourceReadError로 전파된다 — run_job이 잡을 failed로
+        # 끝내고 사유를 error_detail에 기록한다 (지시 11-C).
         text = self._read_source_text(job)
         if not text:
             return []
@@ -308,65 +317,102 @@ class IngestWorker:
         return provider, endpoint
 
     def _read_source_text(self, job: IngestJob) -> str:
-        """소스 참조에서 본문 텍스트를 읽는다. 경로가 아니면 빈 문자열.
+        """소스 참조에서 본문 텍스트를 읽는다. 읽기 실패 시 SourceReadError.
 
-        보안: document 잡은 업로드 루트 아래로 정규화(realpath)된 경로만 읽는다.
-        루트 밖이거나 심링크면 읽지 않고 빈 문자열을 반환한다 (보안 가이드 §4.2 경로 순회).
+        보안 (지시 11-A): document 잡의 source_ref는 업로드 루트 기준 상대 경로다
+        (서버가 '{jobId}/{파일명}' 형식으로 저장). 이 메서드는
+        os.path.join(업로드 루트, ref)로 합친 뒤 realpath 정규화해 루트 아래인지
+        확인하고 그 경로를 연다.
+
+        거부 조건 (모두 SourceReadError — 잡을 failed로 끝낸다, 지시 11-C):
+        - ref가 절대 경로
+        - ref에 '..' 마디 포함
+        - 합친 경로의 realpath가 업로드 루트 밖
+        - 심링크 (합친 경로 기준)
+        - 파일 없음
+
         저장소(repository) 잡의 로컬 경로 처리는 기존 방식 유지 (지시 10).
+        경로 원문은 어떤 로그에도 싣지 않는다 (보안).
         """
         import os
 
         ref = job.source_ref
         if not ref:
-            return ""
+            raise SourceReadError("소스 참조 없음")
 
-        # document 잡: 업로드 루트 아래로 정규화 확인
+        # document 잡: 업로드 루트와 조인 후 정규화 확인
         if job.kind == JobKind.DOCUMENT:
             upload_root = os.path.realpath(self._upload_root())
-            try:
-                real_path = os.path.realpath(ref)
-            except OSError as e:
+
+            # 절대 경로 거부
+            if os.path.isabs(ref):
                 self.log.error(
-                    "소스 경로 정규화 실패",
-                    err=e,
+                    "절대 경로 소스 참조 거부",
                     jobId=job.id,
                 )
-                return ""
+                raise SourceReadError("절대 경로 소스 참조는 허용하지 않습니다")
 
-            # 루트 밖이면 거부 (경로 원문은 로그에 싣지 않음 — 보안)
-            if not real_path.startswith(upload_root + os.sep):
+            # '..' 마디 거부
+            parts = ref.replace("\\", "/").split("/")
+            if ".." in parts:
+                self.log.error(
+                    "경로 순회 소스 참조 거부",
+                    jobId=job.id,
+                )
+                raise SourceReadError("'..' 경로는 허용하지 않습니다")
+
+            # 루트와 조인 → realpath 정규화
+            joined = os.path.join(upload_root, ref)
+            real_path = os.path.realpath(joined)
+
+            # 루트 밖이면 거부
+            if not (real_path == upload_root or real_path.startswith(upload_root + os.sep)):
                 self.log.error(
                     "업로드 루트 밖 경로 거부",
                     jobId=job.id,
                 )
-                return ""
+                raise SourceReadError("업로드 루트 밖 경로는 읽을 수 없습니다")
 
-            # 심링크 거부
-            if os.path.islink(ref):
+            # 심링크 거부 — 합친 경로 기준 (지시 11-A)
+            if os.path.islink(joined):
                 self.log.error(
                     "심링크 거부",
                     jobId=job.id,
                 )
-                return ""
+                raise SourceReadError("심링크는 허용하지 않습니다")
 
-        if not os.path.isfile(ref):
-            return ""
+            target = real_path
+        else:
+            # 저장소(repository) 등: 기존 방식 — 경로가 파일이면 읽기
+            target = ref
+
+        if not os.path.isfile(target):
+            raise SourceReadError("파일을 찾을 수 없음")
 
         try:
-            with open(ref, encoding="utf-8") as f:
+            with open(target, encoding="utf-8") as f:
                 return f.read(20000)  # 추출 컨텍스트 한도
-        except OSError as e:
+        except (OSError, UnicodeDecodeError) as e:
             self.log.error("소스 읽기 실패", err=e, jobId=job.id)
-            return ""
+            raise SourceReadError("소스 읽기 실패") from e
 
     def _upload_root(self) -> str:
-        """업로드 루트 반환 — 서버와 동일 값 (지시 10: 한 곳에서 정의).
+        """업로드 루트 반환 — 서버와 동일 값 (지시 11-B).
 
-        기본값: 서버 실행 폴더 기준 'uploads/'. 환경변수 UPLOAD_ROOT로 재정의 가능.
+        우선순위: UPLOAD_ROOT 환경변수 → 저장소 구조 기준 기본값.
+        기본값은 실행 폴더가 아니라 이 모듈 파일 위치에서 계산한다:
+        ingest/studio_ingest/worker.py → 본 디렉터리의 ../.. = 저장소 루트 →
+        server/uploads. 서버 기본값(저장소 루트/server/uploads)과 같은 폴더를
+        가리킨다 (테스트: test_upload_root_default_matches_server).
         """
         import os
 
-        return os.environ.get("UPLOAD_ROOT", os.path.join(".", "uploads"))
+        env = os.environ.get("UPLOAD_ROOT")
+        if env:
+            return os.path.abspath(env)
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.abspath(os.path.join(here, "..", ".."))
+        return os.path.join(repo_root, "server", "uploads")
 
     def _enqueue_review_items(self, job: IngestJob, preview: dict[str, Any]) -> None:
         """검수 큐에 적재한다 — review_item 테이블."""
