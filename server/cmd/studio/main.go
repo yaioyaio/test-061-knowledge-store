@@ -20,22 +20,23 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/authmw"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backuphandler"
-	"github.com/yaioyaio/knowledge-studio/server/internal/buckethandler"
-	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/buckethandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfhandler"
-	"github.com/yaioyaio/knowledge-studio/server/internal/reviewhandler"
-	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
-	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/openapi"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reviewhandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
+	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
 )
 
 // 버전은 빌드 시 ldflags로 삽입한다.
@@ -77,10 +78,10 @@ func main() {
 		auth := authhandler.New(authStore, log)
 
 		api.Route("/auth", func(a chi.Router) {
-			a.Post("/setup", auth.Setup)      // 최초 1회
-			a.Post("/login", auth.Login)      // 로그인
-			a.Post("/logout", auth.Logout)    // 로그아웃
-			a.Get("/session", auth.CurrentSession) // 현재 세션
+			a.Post("/setup", auth.Setup)             // 최초 1회
+			a.Post("/login", auth.Login)             // 로그인
+			a.Post("/logout", auth.Logout)           // 로그아웃
+			a.Get("/session", auth.CurrentSession)   // 현재 세션
 			a.Post("/password", auth.ChangePassword) // 비밀번호 변경
 		})
 
@@ -152,6 +153,16 @@ func main() {
 			rv.Get("/queue/stats", review.Stats)
 			rv.Post("/items/{gid}/approve", review.Approve)
 			rv.Post("/items/{gid}/reject", review.Reject)
+		})
+
+		// 태그 라우트 (API 명세 §4.9)
+		tagHandler := taghandler.New(pool, log)
+
+		api.Route("/tags", func(tg chi.Router) {
+			tg.Get("/", tagHandler.List)
+			tg.Post("/", tagHandler.Create)
+			tg.Patch("/{tagId}", tagHandler.Update)
+			tg.Delete("/{tagId}", tagHandler.Delete)
 		})
 
 		// 설정 라우트 (API 명세 §4.10)
@@ -252,6 +263,7 @@ func requestLogging(log *logging.Logger) func(http.Handler) http.Handler {
 // problem.New을 초기화할 때 사용 — 컴파일 시 미사용 경고 방지.
 var _ = problem.New
 var _ = fmt.Sprintf
+
 // bucketServiceAdapter는 bucketstore.Store를 graphhandler.BucketService로 어댑팅한다.
 type bucketServiceAdapter struct {
 	store *bucketstore.Store
