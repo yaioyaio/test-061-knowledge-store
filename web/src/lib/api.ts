@@ -155,6 +155,40 @@ export const notifications = {
     request<void>('/notifications/read-all', { method: 'POST' }),
 };
 
+// ── 태그 (API 명세 §4.9) ────────────────────────────────────────────
+
+/** 태그 항목 (GET /tags 응답의 items[]). */
+export interface TagItem {
+  id: string;
+  name: string;
+  color?: string;
+  description?: string;
+  usageCount: number;
+}
+
+export const tags = {
+  /** 태그 목록 (사용 수 포함). */
+  list: () => request<{ items: TagItem[]; count: number }>('/tags'),
+
+  /** 태그 정의. */
+  create: (name: string, color?: string) =>
+    request<TagItem>('/tags', {
+      method: 'POST',
+      body: JSON.stringify({ name, color }),
+    }),
+
+  /** 이름·색 변경. */
+  update: (id: string, patch: { name?: string; color?: string }) =>
+    request<void>(`/tags/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  /** 삭제 (부여는 해제). */
+  remove: (id: string) =>
+    request<void>(`/tags/${id}`, { method: 'DELETE' }),
+};
+
 // ── 인제스트 (API 명세 §4.5) ────────────────────────────────────────
 
 /** 인제스트 잡 항목. */

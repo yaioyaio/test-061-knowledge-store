@@ -68,6 +68,9 @@ export default function OverviewPage() {
           <Link href="/ingest">
             <Button label="인제스트" />
           </Link>
+          <Link href="/tags">
+            <Button label="태그" />
+          </Link>
           <Link href="/notifications">
             <Button label="알림" />
           </Link>
