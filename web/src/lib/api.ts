@@ -120,15 +120,17 @@ export const search = {
 
 // ── 알림 (API 명세 §4.9) ────────────────────────────────────────────
 
-/** 알림 항목 (GET /notifications 응답의 items[]). */
+/** 알림 항목 (GET /notifications 응답의 items[] — 명세 §4.9). */
 export interface NotificationItem {
   id: string;
-  level: string;
+  severity: string;
   title: string;
   body?: string;
   targetScreen?: string;
+  targetParams?: Record<string, unknown>;
   read: boolean;
   createdAt: string;
+  expiresAt?: string;
 }
 
 /** 알림 목록 응답. */
