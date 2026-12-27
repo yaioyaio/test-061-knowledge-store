@@ -94,7 +94,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Backup, error) {
 }
 
 // Create는 백업 레코드를 생성한다 (POST /backups).
-// 실제 백업 파일 생성은 후속 — 레코드만 queued로 적재.
+// 레코드는 queued 상태로 생성되고, 실제 백업은 별도 실행기(Execute)가 처리.
 func (s *Store) Create(ctx context.Context, kind string, includesGraph bool) (*Backup, error) {
 	id := "bkp-" + ulid.New()
 	path := fmt.Sprintf("backups/%s/", id)
@@ -133,7 +133,7 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// MarkFinished는 백업 완료를 기록한다 (후속: 실제 백업 실행기 연동 지점).
+// MarkFinished는 백업 완료를 기록한다 (실제 백업 실행기 결과 기록 지점).
 func (s *Store) MarkFinished(ctx context.Context, id string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE backup SET state = 'succeeded', finished_at = now() WHERE id = $1`,

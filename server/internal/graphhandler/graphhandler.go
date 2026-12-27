@@ -615,7 +615,7 @@ func extractBucketFromGID(gid string) string {
 // ── 커뮤니티 · 조건 검색 (§4.3·4.4 보강) ────────────────────────────────
 
 // Communities는 커뮤니티(서브시스템) 목록을 반환한다 (GET /graph/communities — R-VIS-2).
-// 커뮤니티 파생(클러스터링)은 후속 — 현재는 노드 유형 분포 기반 최소 목록.
+// Louvain 모듈러리티 클러스터링으로 커뮤니티를 나눈다 (지시 13·14). 노드 상한 초과 시 유형 분포 대체.
 func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 	buckets, err := h.bucketSvc.ListBuckets(r.Context())
 	if err != nil {
