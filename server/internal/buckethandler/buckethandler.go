@@ -4,15 +4,18 @@
 package buckethandler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
@@ -21,27 +24,35 @@ import (
 type Handler struct {
 	pool *pgxpool.Pool
 	log  *logging.Logger
+	// graphStores는 버킷 통계의 그래프 통계(노드·엣지 수) 조회용 — nil이면 생략.
+	graphStores GraphStore
 	// PurgeTokens는 완전 삭제 확인 토큰 발급소 — 서버 메모리에 유지.
 	PurgeTokens map[string]string
 }
 
-// New는 버킷 핸들러를 생성한다.
-func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
+// GraphStore는 그래프 통계 조회 인터페이스다. 구현체: graphstore.StoreManager.
+type GraphStore interface {
+	GetStats(ctx context.Context, bucketID string) (*graphstore.Stats, error)
+}
+
+// New는 버킷 핸들러를 생성한다. graphStores는 선택 (nil 허용).
+func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
 	return &Handler{
 		pool:        pool,
 		log:         log,
+		graphStores: graphStores,
 		PurgeTokens: map[string]string{},
 	}
 }
 
 type bucketResponse struct {
-	ID                   string  `json:"id"`
-	Name                 string  `json:"name"`
-	IngestMode           string  `json:"ingestMode"`
-	SortOrder            int     `json:"sortOrder"`
-	IntegrationException bool    `json:"integrationException"`
-	State                string  `json:"state"`
-	CreatedAt            string  `json:"createdAt"`
+	ID                   string `json:"id"`
+	Name                 string `json:"name"`
+	IngestMode           string `json:"ingestMode"`
+	SortOrder            int    `json:"sortOrder"`
+	IntegrationException bool   `json:"integrationException"`
+	State                string `json:"state"`
+	CreatedAt            string `json:"createdAt"`
 }
 
 // List는 버킷 목록을 반환한다 (GET /buckets) — 활성 버킷, 순서 포함 (R-CONF).
@@ -340,6 +351,28 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 		 WHERE b.id = $1 AND ri.state = 'pending'`, bucketID).
 		Scan(&reviewCount)
 
+	// 그래프 통계 (노드·엣지 수) — 스토어 연동
+	graphStats := map[string]any{}
+	if h.graphStores != nil {
+		// 스토어 파일 존재 여부로 가용성 판단 (Relate는 없는 경도 빈 결과 반환)
+		storePath := "stores/" + bucketID + ".rl"
+		if _, statErr := os.Stat(storePath); statErr != nil {
+			graphStats = map[string]any{"available": false}
+		} else {
+			st, err := h.graphStores.GetStats(r.Context(), bucketID)
+			if err != nil {
+				h.log.Error("그래프 통계 조회 실패", err)
+				graphStats = map[string]any{"available": false}
+			} else {
+				graphStats = map[string]any{
+					"available": true,
+					"nodeCount": st.NodeCount,
+					"relCount":  st.RelCount,
+				}
+			}
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"bucketId": bucketID,
 		"name":     name,
@@ -352,8 +385,9 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 		"review": map[string]any{
 			"pendingCount": reviewCount,
 		},
+		"graph": graphStats,
 		"meta": map[string]any{
-			"note": "그래프 통계(노드·엣지 수)는 스토어 연동 후속",
+			"note": "그래프 통계는 스토어에서 실시간 조회 — 미기동 스토어는 available=false",
 		},
 	})
 }
