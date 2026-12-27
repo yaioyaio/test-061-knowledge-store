@@ -191,6 +191,8 @@ func main() {
 		api.Route("/tags", func(tg chi.Router) {
 			tg.Get("/", tagHandler.List)
 			tg.Post("/", tagHandler.Create)
+			tg.Post("/bulk", tagHandler.Bulk)
+			tg.Post("/recalculate", tagHandler.Recalculate)
 			tg.Patch("/{tagId}", tagHandler.Update)
 			tg.Delete("/{tagId}", tagHandler.Delete)
 		})
