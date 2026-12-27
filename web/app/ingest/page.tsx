@@ -7,21 +7,18 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
   Heading,
   Stack,
   Text,
-  TextInput,
 } from '@astryxdesign/core';
 import {
   buckets,
   BucketItem,
   ingest,
   IngestJob,
-  ApiError,
 } from '@/src/lib/api';
 
 const STATE_LABEL: Record<string, string> = {
@@ -39,7 +36,6 @@ export default function IngestPage() {
   const [jobs, setJobs] = useState<IngestJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
     buckets
