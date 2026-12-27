@@ -85,16 +85,31 @@ func TestUpdateOK(t *testing.T) {
 	h, pool := setup(t)
 	ctx := context.Background()
 
+	// sessionTimeoutMinutes의 원래 값을 읽어 두고 t.Cleanup에서 되돌린다.
+	// 사용자가 다른 값을 쓰고 있으면 테스트가 설정을 바꿔선 안 된다.
+	var originalValue []byte
+	err := pool.QueryRow(ctx,
+		"SELECT value FROM setting WHERE key = 'sessionTimeoutMinutes'").Scan(&originalValue)
+	rowExisted := err == nil
+
 	// 테스트 키 생성 + 정리
 	testKey := "testSettingHandler" + strings.ToUpper(t.Name())
-	_, err := pool.Exec(ctx,
+	_, err = pool.Exec(ctx,
 		"INSERT INTO setting (key, value) VALUES ($1, '\"test\"') ON CONFLICT (key) DO NOTHING",
 		testKey)
 	if err != nil {
 		t.Fatalf("테스트 설정 생성 실패: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM setting WHERE key = $1", testKey)
+		bg := context.Background()
+		if rowExisted {
+			_, _ = pool.Exec(bg,
+				"UPDATE setting SET value = $1 WHERE key = 'sessionTimeoutMinutes'",
+				originalValue)
+		} else {
+			_, _ = pool.Exec(bg, "DELETE FROM setting WHERE key = 'sessionTimeoutMinutes'")
+		}
+		_, _ = pool.Exec(bg, "DELETE FROM setting WHERE key = $1", testKey)
 	})
 
 	// 허용되지 않은 키는 무시되므로, 기존 키를 수정한다.
@@ -116,9 +131,6 @@ func TestUpdateOK(t *testing.T) {
 	if resp.Updated < 1 {
 		t.Errorf("업데이트 수 = %d, 기대 1 이상", resp.Updated)
 	}
-
-	// 원복
-	_, _ = pool.Exec(ctx, "UPDATE setting SET value = '30' WHERE key = 'sessionTimeoutMinutes'")
 }
 
 // TestUpdateInvalidJSON은 잘못된 JSON이 400인지 확인한다.
