@@ -41,6 +41,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/wikihandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/wikitrigger"
 	"github.com/yaioyaio/knowledge-studio/server/internal/workspacehandler"
 )
 
@@ -73,6 +74,9 @@ func main() {
 	r.Use(requestLogging(log))
 
 	authStore := authstore.New(pool)
+
+	// 위키 자동 재생성 트리거 변수 — 라우트 블록 안에서 초기화 (지시 12-B)
+	var wikiTrigger *wikitrigger.Trigger
 
 	// 전역 인증 미들웨어 — 인증 라우트와 헬스체크 외 전부 세션 필요
 	// (보안 가이드: API 명세 §5 인증 세션 필요)
@@ -119,7 +123,7 @@ func main() {
 		bucketStore := bucketstore.New(pool)
 		graphStores := graphstore.NewStoreManager("stores", 0)
 		bucketSvc := newBucketServiceAdapter(bucketStore)
-		graph := graphhandler.New(graphStores, log, bucketSvc)
+		graph := graphhandler.New(graphStores, log, bucketSvc, nil) // 위키 트리거는 아래에서 주입
 
 		api.Get("/search", graph.Search)
 		api.Post("/search", graph.SearchComplex)
@@ -150,6 +154,10 @@ func main() {
 			wk.Post("/generate", wiki.Generate)
 		})
 
+		// 위키 자동 재생성 트리거 (지시 12-B) — 서버 수명 컨텍스트 사용
+		wikiTrigger = wikitrigger.New(wiki, log, ctx)
+		graph.SetWikiTrigger(wikiTrigger)
+
 		// 스토어 관리 라우트 (API 명세 §4.8) — 착수 6단계
 		storeSvc := storesvc.New(pool, "stores", "relate")
 		store := storehandler.New(storeSvc, log)
@@ -166,6 +174,7 @@ func main() {
 		// 버킷 관리 라우트 (API 명세 §4.2)
 		bucketHandler := buckethandler.New(pool, log, graphStores)
 		ingestHandler := ingesthandler.New(pool, log)
+		ingestHandler.SetWikiTrigger(wikiTrigger)
 
 		api.Route("/buckets", func(bk chi.Router) {
 			bk.Get("/", bucketHandler.List)
@@ -207,7 +216,7 @@ func main() {
 
 		// 검수 큐 라우트 (API 명세 §4.6)
 		reviewStore := reviewstore.New(pool)
-		review := reviewhandler.New(reviewStore, log, graphStores)
+		review := reviewhandler.New(reviewStore, log, graphStores, wikiTrigger)
 
 		api.Route("/review", func(rv chi.Router) {
 			rv.Get("/queue", review.List)
@@ -301,6 +310,10 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Error("우아한 종료 실패", err)
 	}
+
+	// 위키 자동 재생성 트리거 종료 (지시 12-B 조건 d) — 고루틴 누수 방지
+	wikiTrigger.Shutdown()
+
 	log.Info("서버 종료 완료")
 }
 

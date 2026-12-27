@@ -25,9 +25,15 @@ import (
 
 // Handler는 검색·노드·그래프 라우트를 처리한다.
 type Handler struct {
-	stores    *graphstore.StoreManager
-	log       *logging.Logger
-	bucketSvc BucketService // 버킷 목록 조회 (스토어 키 → 이름 매핑)
+	stores      *graphstore.StoreManager
+	log         *logging.Logger
+	bucketSvc   BucketService // 버킷 목록 조회 (스토어 키 → 이름 매핑)
+	wikiTrigger WikiTrigger   // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+}
+
+// WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
+type WikiTrigger interface {
+	Request(bucketID string)
 }
 
 // BucketService는 버킷 메타데이터 조회 인터페이스다.
@@ -47,8 +53,13 @@ type BucketInfo struct {
 }
 
 // New는 그래프 핸들러를 만든다.
-func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketService) *Handler {
-	return &Handler{stores: stores, log: log, bucketSvc: bucketSvc}
+func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketService, wikiTrigger WikiTrigger) *Handler {
+	return &Handler{stores: stores, log: log, bucketSvc: bucketSvc, wikiTrigger: wikiTrigger}
+}
+
+// SetWikiTrigger는 위키 트리거를 주입한다 (순환 의존 방지 — 생성 후 주입).
+func (h *Handler) SetWikiTrigger(t WikiTrigger) {
+	h.wikiTrigger = t
 }
 
 // ── 검색 (API 명세 §4.3) ──────────────────────────────────────────────────
@@ -732,6 +743,11 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := f.Close(); err != nil {
 		h.log.Error("링크 파일 닫기 실패", err)
+	}
+
+	// 위키 자동 재생성 트리거 (지시 12-B) — 수동 링크 생성은 그래프 변경
+	if h.wikiTrigger != nil {
+		h.wikiTrigger.Request(bucketID)
 	}
 
 	w.WriteHeader(http.StatusCreated)

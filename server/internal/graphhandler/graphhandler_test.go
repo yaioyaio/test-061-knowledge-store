@@ -30,7 +30,7 @@ func (d *dummyBucketService) BucketName(bucketID string) string {
 
 // TestSearchRejectsEmptyQuery는 빈 q 파라미터 거부를 검증한다.
 func TestSearchRejectsEmptyQuery(t *testing.T) {
-	h := New(nil, logging.WithWriter(nil), &dummyBucketService{})
+	h := New(nil, logging.WithWriter(nil), &dummyBucketService{}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/search", nil)
 	rec := httptest.NewRecorder()
@@ -66,7 +66,7 @@ func TestNewHandlerDefaults(t *testing.T) {
 	stores := graphstore.NewStoreManager("", 0)
 	svc := &dummyBucketService{buckets: []BucketInfo{{ID: "b1", Name: "버킷1"}}}
 
-	h := New(stores, logging.WithWriter(nil), svc)
+	h := New(stores, logging.WithWriter(nil), svc, nil)
 
 	if h == nil {
 		t.Fatal("핸들러가 nil")
@@ -78,7 +78,7 @@ func TestNewHandlerDefaults(t *testing.T) {
 
 // TestGetNeighborsRejectsEmptyGID는 빈 gid 거부를 검증한다.
 func TestGetNeighborsRejectsEmptyGID(t *testing.T) {
-	h := New(nil, logging.WithWriter(nil), &dummyBucketService{})
+	h := New(nil, logging.WithWriter(nil), &dummyBucketService{}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/graph/neighbors", nil)
 	rec := httptest.NewRecorder()
@@ -92,7 +92,7 @@ func TestGetNeighborsRejectsEmptyGID(t *testing.T) {
 
 // TestGetNodeRejectsInvalidGID는 잘못된 gid 거부를 검증한다.
 func TestGetNodeRejectsInvalidGID(t *testing.T) {
-	h := New(nil, logging.WithWriter(nil), &dummyBucketService{})
+	h := New(nil, logging.WithWriter(nil), &dummyBucketService{}, nil)
 
 	// 유효하지 않은 gid 형식
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/nodes/invalid-gid", nil)

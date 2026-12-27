@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 )
 
@@ -129,5 +130,106 @@ func TestGenerateNoGraphStore(t *testing.T) {
 	}
 	if got := problemType(t, rec); !strings.HasSuffix(got, "/store-unavailable") {
 		t.Errorf("problem type = %s, store-unavailable 기대", got)
+	}
+}
+
+// fakeGraphStore는 테스트용 그래프 스토어다.
+type fakeGraphStore struct {
+	nodes []graphstore.NodeResult
+	err   error
+}
+
+func (f *fakeGraphStore) Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]graphstore.NodeResult, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.nodes, nil
+}
+
+// TestGenerateForBucketOK는 서비스 함수가 위키 페이지를 생성하는지 확인한다 (지시 12-B).
+func TestGenerateForBucketOK(t *testing.T) {
+	h := setup(t)
+	pool := h.pool
+
+	// 테스트 버킷 생성 — 실제 버킷이 있어야 위키 페이지의 bucket_id 외래 키 통과
+	// 버킷 ID 형식: bkt-{26자 Crockford Base32 대문자} — 체크 제약: ^bkt-[0-9A-HJKMNPQRSTVWXYZ]{26}$
+	bucketID := "bkt-5JF8VJPSXMV5X80MRQ8YFAP2T5" // 정확히 26자, 실측 검증됨
+	var workspaceID string
+	err := pool.QueryRow(context.Background(),
+		"SELECT id FROM workspace LIMIT 1").Scan(&workspaceID)
+	if err != nil {
+		t.Skipf("워크스페이스 조회 실패 (스킵): %v", err)
+	}
+	_, err = pool.Exec(context.Background(),
+		`INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, $3, 'active', 999)
+		 ON CONFLICT (id) DO NOTHING`, bucketID, workspaceID, "위키 테스트 버킷")
+	if err != nil {
+		t.Skipf("버킷 생성 실패 (스킵): %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(),
+			"DELETE FROM wiki_page WHERE bucket_id = $1", bucketID)
+		_, _ = pool.Exec(context.Background(),
+			"DELETE FROM bucket WHERE id = $1", bucketID)
+	})
+
+	// 목 그래프 스토어 주입
+	h.graphStores = &fakeGraphStore{
+		nodes: []graphstore.NodeResult{
+			{GID: "ws1:bkt-wiki-test-1:node1", Label: "개념 A", Type: "concept"},
+			{GID: "ws1:bkt-wiki-test-1:node2", Label: "개념 B", Type: "concept"},
+		},
+	}
+
+	count, slugs, err := h.GenerateForBucket(context.Background(), bucketID)
+	if err != nil {
+		t.Fatalf("GenerateForBucket 실패: %v", err)
+	}
+	if count == 0 {
+		t.Error("생성된 페이지 수 = 0")
+	}
+	if len(slugs) != count {
+		t.Errorf("슬러그 수 = %d, 생성 수 = %d — 불일치", len(slugs), count)
+	}
+
+	// DB에 페이지가 생성됐는지 확인
+	var pageCount int
+	err = pool.QueryRow(context.Background(),
+		"SELECT COUNT(*) FROM wiki_page WHERE bucket_id = $1", bucketID).Scan(&pageCount)
+	if err != nil {
+		t.Fatalf("페이지 수 조회 실패: %v", err)
+	}
+	if pageCount != count {
+		t.Errorf("DB 페이지 수 = %d, 반환된 생성 수 = %d — 불일치", pageCount, count)
+	}
+}
+
+// TestGenerateForBucketEmptyGraph는 빈 그래프일 때 0개를 반환하는지 확인한다.
+func TestGenerateForBucketEmptyGraph(t *testing.T) {
+	h := setup(t)
+
+	h.graphStores = &fakeGraphStore{nodes: []graphstore.NodeResult{}}
+
+	count, slugs, err := h.GenerateForBucket(context.Background(), "bkt-nonexistent")
+	if err != nil {
+		t.Fatalf("GenerateForBucket 실패: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("생성 수 = %d, 기대 0 (빈 그래프)", count)
+	}
+	if len(slugs) != 0 {
+		t.Errorf("슬러그 수 = %d, 기대 0", len(slugs))
+	}
+}
+
+// TestGenerateForBucketQueryError는 노드 조회 실패 시 오류를 반환하는지 확인한다.
+func TestGenerateForBucketQueryError(t *testing.T) {
+	h := setup(t)
+
+	h.graphStores = &fakeGraphStore{err: context.DeadlineExceeded}
+
+	_, _, err := h.GenerateForBucket(context.Background(), "bkt-test")
+	if err == nil {
+		t.Fatal("오류 기대 — nil 반환됨")
 	}
 }
