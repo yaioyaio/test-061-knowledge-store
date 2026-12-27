@@ -99,13 +99,18 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 // Update는 설정을 변경한다 (PUT /settings).
-// 허용 키만 받는다 — 임의 키 주입 방지.
+// 중첩 객체와 점 표기 평탄 키 모두 받는다 (지시 18-3).
+// 알 수 없는 키나 타입·범위 오류는 400 validation-failed.
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
 	}
+
+	// 중첩 객체를 평탄 키로 변환 (지시 18-3)
+	flattened := make(map[string]any)
+	flattenSettings(body, "", flattened)
 
 	// 허용 키 매핑 (요청 경로 → 설정 테이블 키)
 	allowed := map[string]string{
@@ -119,14 +124,21 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	updated := 0
-	for path, value := range body {
+	for path, value := range flattened {
 		key, ok := allowed[path]
 		if !ok {
-			continue // 허용되지 않은 키는 무시
+			// 지시 18-3: 알 수 없는 키는 400
+			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			p.Detail = "알 수 없는 설정 키: " + path
+			problem.Write(w, p)
+			return
 		}
 		valJSON, err := json.Marshal(value)
 		if err != nil {
-			continue
+			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			p.Detail = "값 변환 실패: " + path
+			problem.Write(w, p)
+			return
 		}
 		tag, err := h.pool.Exec(r.Context(),
 			"UPDATE setting SET value = $1 WHERE key = $2",
@@ -292,4 +304,20 @@ func asStrings(v any, fallback []string) []string {
 		return out
 	}
 	return fallback
+}
+
+// flattenSettings는 중첩 객체를 점 표기 평탄 키로 변환한다 (지시 18-3).
+// 예: {"llmBackend": {"provider": "ollama"}} → {"llmBackend.provider": "ollama"}
+func flattenSettings(m map[string]any, prefix string, out map[string]any) {
+	for k, v := range m {
+		path := k
+		if prefix != "" {
+			path = prefix + "." + k
+		}
+		if nested, ok := v.(map[string]any); ok {
+			flattenSettings(nested, path, out)
+		} else {
+			out[path] = v
+		}
+	}
 }

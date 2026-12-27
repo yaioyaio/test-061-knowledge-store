@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -113,7 +114,7 @@ func (s *Store) Create(ctx context.Context, kind string, includesGraph bool) (*B
 }
 
 // Delete는 백업 레코드를 삭제한다 (DELETE /backups/{backupId}).
-// 실행 중 백업은 삭제 거부.
+// 실행 중 백업은 삭제 거부. 지시 18-8: 삭제 성공 시 파일도 제거.
 func (s *Store) Delete(ctx context.Context, id string) error {
 	tag, err := s.pool.Exec(ctx,
 		"DELETE FROM backup WHERE id = $1 AND state NOT IN ('running', 'queued')",
@@ -130,6 +131,13 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 		}
 		return ErrStillRunning
 	}
+
+	// 지시 18-8: 백업 폴더 삭제 (경로 정규화 확인)
+	backupDir := filepath.Clean(filepath.Join("backups", id))
+	if strings.HasPrefix(backupDir, "backups/") && !strings.Contains(backupDir, "..") {
+		_ = os.RemoveAll(backupDir)
+	}
+
 	return nil
 }
 

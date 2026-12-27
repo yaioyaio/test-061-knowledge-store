@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -16,12 +17,13 @@ import (
 // Handler는 백업 라우트를 처리한다.
 type Handler struct {
 	store *backupstore.Store
+	pool  *pgxpool.Pool
 	log   *logging.Logger
 }
 
 // New는 백업 핸들러를 만든다.
-func New(store *backupstore.Store, log *logging.Logger) *Handler {
-	return &Handler{store: store, log: log}
+func New(store *backupstore.Store, pool *pgxpool.Pool, log *logging.Logger) *Handler {
+	return &Handler{store: store, pool: pool, log: log}
 }
 
 // backupResponse는 백업 응답이다.
@@ -154,24 +156,33 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 }
 
 // Archives는 아카이브 조회를 반환한다 (GET /backups/archives).
-// R-BKT-4: 버킷 복원 원본 조회 — 현재는 전체 완료 백업 목록.
+// R-BKT-4: 아카이브된 버킷 목록 (지시 18-4).
 func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
-	items, err := h.store.List(r.Context())
+	rows, err := h.pool.Query(r.Context(),
+		`SELECT id, name, archived_at FROM bucket WHERE state = 'archived' ORDER BY archived_at DESC`)
 	if err != nil {
 		h.log.Error("아카이브 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
+	defer rows.Close()
 
-	resps := make([]backupResponse, 0, len(items))
-	for i := range items {
-		if items[i].State == "succeeded" {
-			resps = append(resps, toResponse(&items[i]))
+	type archiveItem struct {
+		BucketID   string `json:"bucketId"`
+		Name       string `json:"name"`
+		ArchivedAt string `json:"archivedAt"`
+	}
+	items := []archiveItem{}
+	for rows.Next() {
+		var item archiveItem
+		if err := rows.Scan(&item.BucketID, &item.Name, &item.ArchivedAt); err != nil {
+			continue
 		}
+		items = append(items, item)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": resps,
-		"count": len(resps),
+		"items": items,
+		"count": len(items),
 	})
 }

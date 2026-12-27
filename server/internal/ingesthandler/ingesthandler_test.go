@@ -81,7 +81,7 @@ func seedJob(t *testing.T, pool *pgxpool.Pool, bucketID string, state string, pr
 	if previewNeeded {
 		_, err = pool.Exec(context.Background(),
 			"INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, preview) "+
-				"VALUES ($1, $2, 'document', $3::job_state, 'test.md', '[{\"label\":\"개념\"}]'::jsonb)",
+				"VALUES ($1, $2, 'document', $3::job_state, 'test.md', '{\"nodes\":[{\"label\":\"개념\"}]}'::jsonb)",
 			id, bucketID, state)
 	} else {
 		_, err = pool.Exec(context.Background(),
@@ -395,8 +395,10 @@ func TestPreviewAndCommit(t *testing.T) {
 		t.Fatalf("미리보기 상태 = %d, 기대 200", rec.Code)
 	}
 	var preview struct {
-		State   string           `json:"state"`
-		Preview []map[string]any `json:"preview"`
+		State   string `json:"state"`
+		Preview struct {
+			Nodes []map[string]any `json:"nodes"`
+		} `json:"preview"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &preview); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
@@ -404,7 +406,7 @@ func TestPreviewAndCommit(t *testing.T) {
 	if preview.State != "preview_ready" {
 		t.Errorf("state = %s, 기대 preview_ready", preview.State)
 	}
-	if len(preview.Preview) == 0 {
+	if len(preview.Preview.Nodes) == 0 {
 		t.Error("미리보기 데이터가 비어 있음")
 	}
 

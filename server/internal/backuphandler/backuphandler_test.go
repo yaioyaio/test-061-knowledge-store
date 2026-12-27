@@ -38,7 +38,7 @@ func setup(t *testing.T) (*Handler, *pgxpool.Pool) {
 	}
 	t.Cleanup(func() { pool.Close() })
 
-	h := New(backupstore.New(pool), logging.New())
+	h := New(backupstore.New(pool), pool, logging.New())
 	return h, pool
 }
 

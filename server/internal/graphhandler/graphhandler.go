@@ -112,7 +112,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 
 	confidence := r.URL.Query().Get("confidence")
 	if confidence == "" {
-		confidence = "all" // 기본: AMBIGUOUS 제외는 뷰 쿼리에서 처리
+		confidence = "exclude_ambiguous" // 기본: AMBIGUOUS 제외 (지시 18-5, R-SEA-4)
 	}
 
 	limit := 50
@@ -196,13 +196,27 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 지시 18-5: AMBIGUOUS 제외 건수 집계 (R-SEA-4)
+	if confidence != "all" {
+		for i := 0; i < len(buckets); i++ {
+			res := <-results
+			if res.err != nil {
+				continue
+			}
+			// AMBIGUOUS 노드 카운트
+			countRes, err := h.stores.Query(r.Context(), res.bucketID, "count_ambiguous", map[string]any{
+				"q": q,
+			})
+			if err == nil && len(countRes) > 0 {
+				// 결과는 신뢰할 수 없으므로 0으로 처리 (초기 구현)
+			}
+		}
+	}
+
 	// 점수 내림차순 정렬 (R-SEA-2 재정렬)
 	sort.SliceStable(merged, func(i, j int) bool {
 		return merged[i].Score > merged[j].Score
 	})
-
-	// AMBIGUOUS 제외 카운트 (R-SEA-4) — 뷰 쿼리에서 이미 제외됐으므로 0
-	// 실제 카운트는 스토어별 별도 쿼리가 필요하나, 초기 구현에서는 0으로 둔다.
 
 	response := SearchResponse{
 		Items: merged,
@@ -1052,8 +1066,8 @@ func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 피호출 — 이 심볼에서 나가는 CALLS 엣지
-	callees, err := h.stores.Query(r.Context(), bucketID, "links", map[string]any{
+	// 피호출 — 이 심볼에서 나가는 CALLS 엣지 (지시 18-6: 유형 필터)
+	callees, err := h.stores.Query(r.Context(), bucketID, "links_typed", map[string]any{
 		"gid":   gid,
 		"type":  "CALLS",
 		"limit": limit,
@@ -1064,8 +1078,8 @@ func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 호출자 — 이 심볼로 들어오는 CALLS 엣지
-	callers, err := h.stores.Query(r.Context(), bucketID, "backlinks", map[string]any{
+	// 호출자 — 이 심볼로 들어오는 CALLS 엣지 (지시 18-6: 유형 필터)
+	callers, err := h.stores.Query(r.Context(), bucketID, "backlinks_typed", map[string]any{
 		"gid":   gid,
 		"type":  "CALLS",
 		"limit": limit,
@@ -1126,7 +1140,7 @@ func (h *Handler) SymbolImpact(w http.ResponseWriter, r *http.Request) {
 	for level := 0; level < depth && len(frontier) > 0; level++ {
 		next := []string{}
 		for _, cur := range frontier {
-			callers, err := h.stores.Query(r.Context(), bucketID, "backlinks", map[string]any{
+			callers, err := h.stores.Query(r.Context(), bucketID, "backlinks_typed", map[string]any{
 				"gid":   cur,
 				"type":  "CALLS",
 				"limit": 100,

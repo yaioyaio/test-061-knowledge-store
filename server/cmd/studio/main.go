@@ -264,7 +264,7 @@ func main() {
 
 		// 백업 라우트 (API 명세 §4.10)
 		backupStore := backupstore.New(pool)
-		backup := backuphandler.New(backupStore, log)
+		backup := backuphandler.New(backupStore, pool, log)
 
 		api.Route("/backups", func(b chi.Router) {
 			b.Get("/", backup.List)
