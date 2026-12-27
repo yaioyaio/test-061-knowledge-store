@@ -139,6 +139,8 @@ func main() {
 			bk.Delete("/{bucketId}/purge", bucketHandler.Purge)
 			// 버킷별 인제스트 상태 (화면 05)
 			bk.Get("/{bucketId}/ingest/status", ingestHandler.BucketStatus)
+			// 버킷 통계 (화면 02·03 대시보드)
+			bk.Get("/{bucketId}/stats", bucketHandler.Stats)
 		})
 
 		// 인제스트 라우트 (API 명세 §4.5) — 상태 조회/취소만 (실행은 워커)
