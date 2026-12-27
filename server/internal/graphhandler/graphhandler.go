@@ -783,3 +783,141 @@ func defaultString(s, def string) string {
 	}
 	return s
 }
+
+// ── 코드 심볼 (§4.4 — R-VIS-4) ────────────────────────────────────────────
+
+// SymbolCalls는 심볼의 호출 체인을 반환한다 (GET /code/symbols/{gid}/calls).
+// 호출자(이 심볼을 부르는 대상)와 피호출(이 심볼이 부르는 대상)을 CALLS 엣지 기준 반환.
+// 각 홉의 해소 방식(tree-sitter·LSP 결정적 해소 / 추론 계약 매칭)은 후속 — 현재는 엣지 메타만.
+func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	// 피호출 — 이 심볼에서 나가는 CALLS 엣지
+	callees, err := h.stores.Query(r.Context(), bucketID, "links", map[string]any{
+		"gid":   gid,
+		"type":  "CALLS",
+		"limit": limit,
+	})
+	if err != nil {
+		h.log.Error("피호출 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+
+	// 호출자 — 이 심볼로 들어오는 CALLS 엣지
+	callers, err := h.stores.Query(r.Context(), bucketID, "backlinks", map[string]any{
+		"gid":   gid,
+		"type":  "CALLS",
+		"limit": limit,
+	})
+	if err != nil {
+		h.log.Error("호출자 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+	if callers == nil {
+		callers = []graphstore.NodeResult{}
+	}
+	if callees == nil {
+		callees = []graphstore.NodeResult{}
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"gid":     gid,
+		"callers": callers,
+		"callees": callees,
+		"count":   len(callers) + len(callees),
+		"meta": map[string]any{
+			"note": "호출자=이 심볼을 부르는 대상, 피호출=이 심볼이 부르는 대상. 해소 방식 구분 표시는 후속 (R-VIS-4)",
+		},
+	})
+}
+
+// SymbolImpact는 심볼의 영향 범위(blast radius)를 반환한다 (GET /code/symbols/{gid}/impact).
+// 호출자 체인을 재귀 탐색해 영향을 받는 심볼 집합을 반환한다.
+// 깊이는 depth 파라미터로 제한 (기본 2, 최대 5).
+func (h *Handler) SymbolImpact(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+
+	depth := 2
+	if d := r.URL.Query().Get("depth"); d != "" {
+		if parsed, err := strconv.Atoi(d); err == nil && parsed > 0 && parsed <= 5 {
+			depth = parsed
+		}
+	}
+
+	// 호출자 체인 재귀 수집 — 방문 집합으로 순환 방지
+	visited := map[string]bool{gid: true}
+	frontier := []string{gid}
+	impacted := []map[string]any{}
+
+	for level := 0; level < depth && len(frontier) > 0; level++ {
+		next := []string{}
+		for _, cur := range frontier {
+			callers, err := h.stores.Query(r.Context(), bucketID, "backlinks", map[string]any{
+				"gid":   cur,
+				"type":  "CALLS",
+				"limit": 100,
+			})
+			if err != nil {
+				h.log.Error("영향 범위 조회 실패", err)
+				continue
+			}
+			for _, c := range callers {
+				if visited[c.GID] {
+					continue
+				}
+				visited[c.GID] = true
+				impacted = append(impacted, map[string]any{
+					"gid":       c.GID,
+					"label":     c.Label,
+					"depth":     level + 1,
+					"viaCaller": true,
+				})
+				next = append(next, c.GID)
+			}
+		}
+		frontier = next
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"gid":      gid,
+		"impacted": impacted,
+		"count":    len(impacted),
+		"depth":    depth,
+		"meta": map[string]any{
+			"note": "호출자 체인 재귀 탐색 결과 — 깊이는 depth 파라미터 (기본 2, 최대 5)",
+		},
+	})
+}
