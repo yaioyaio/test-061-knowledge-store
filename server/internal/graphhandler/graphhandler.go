@@ -375,6 +375,84 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GetLinks는 나가는 링크를 반환한다 (GET /nodes/{gid}/links).
+func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	results, err := h.stores.Query(r.Context(), bucketID, "links", map[string]any{
+		"gid":   gid,
+		"limit": limit,
+	})
+	if err != nil {
+		h.log.Error("나가는 링크 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": results,
+		"count": len(results),
+	})
+}
+
+// GetBacklinks는 역링크를 반환한다 (GET /nodes/{gid}/backlinks — 화면 27).
+func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
+	gid := chi.URLParam(r, "gid")
+	if gid == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "gid가 필요합니다."
+		problem.Write(w, p)
+		return
+	}
+
+	bucketID := extractBucketFromGID(gid)
+	if bucketID == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	results, err := h.stores.Query(r.Context(), bucketID, "backlinks", map[string]any{
+		"gid":   gid,
+		"limit": limit,
+	})
+	if err != nil {
+		h.log.Error("역링크 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items": results,
+		"count": len(results),
+	})
+}
+
 // ── 내부 헬퍼 ─────────────────────────────────────────────────────────────
 
 // extractBucketFromGID는 gid에서 버킷 ID를 추출한다.
