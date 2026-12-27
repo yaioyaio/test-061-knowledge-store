@@ -498,8 +498,8 @@ POST /api/v1/notifications/rebuild
 {
   "id": "ntf-01J8ZK8S4X",
   "severity": "action-required",
-  "title": "검수 큐 12건 임계 초과",
-  "body": "AMBIGUOUS 12건이 기준(10건)을 넘었습니다.",
+  "title": "검수 큐 임계 초과",
+  "body": "AMBIGUOUS 11건이 기준(10건)을 넘었습니다. 기본 쿼리에서 제외 중입니다.",
   "targetScreen": "review-queue",
   "targetParams": { "confidence": "AMBIGUOUS" },
   "read": false,
