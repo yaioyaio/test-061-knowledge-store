@@ -38,11 +38,11 @@ const (
 
 // Input은 점수 계산 입력이다.
 type Input struct {
-	ConfidenceTag string    // "EXTRACTED" | "INFERRED" | 기타
-	Confidence    float64   // 0.0~1.0 (노드 저장값)
-	CreatedAt     time.Time // 노드 생성 시각
-	BucketSortOrder int     // 버킷 정렬 순서 (0부터)
-	TotalBuckets  int       // 전체 버킷 수 (정규화 기준)
+	ConfidenceTag   string    // "EXTRACTED" | "INFERRED" | 기타
+	Confidence      float64   // 0.0~1.0 (노드 저장값)
+	CreatedAt       time.Time // 노드 생성 시각
+	BucketSortOrder int       // 버킷 정렬 순서 (0부터)
+	TotalBuckets    int       // 전체 버킷 수 (정규화 기준)
 }
 
 // Compute는 종합 점수를 반환한다 (0.0~1.0).

@@ -24,9 +24,9 @@ const maxBodyBytes = 1024 * 1024 // 1MiB (D6)
 
 // Handler는 노트 요청을 처리한다.
 type Handler struct {
-	pool      *pgxpool.Pool
-	log       *logging.Logger
-	notesDir  string // 마크다운 원본 루트 (예: ws-local/notes)
+	pool     *pgxpool.Pool
+	log      *logging.Logger
+	notesDir string // 마크다운 원본 루트 (예: ws-local/notes)
 }
 
 // New는 노트 핸들러를 생성한다.

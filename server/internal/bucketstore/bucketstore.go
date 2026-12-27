@@ -12,13 +12,13 @@ import (
 
 // Bucket은 버킷 도메인 모델이다.
 type Bucket struct {
-	ID          string
-	Name        string
-	SortOrder   int
-	State       string
-	Exception   bool // integration_exception — 예외 버킷 여부 (R-INT-1)
-	CreatedAt   string
-	UpdatedAt   string
+	ID        string
+	Name      string
+	SortOrder int
+	State     string
+	Exception bool // integration_exception — 예외 버킷 여부 (R-INT-1)
+	CreatedAt string
+	UpdatedAt string
 }
 
 // Store는 PostgreSQL 접근을 캡슐화한다.

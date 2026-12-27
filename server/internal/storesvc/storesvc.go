@@ -29,27 +29,27 @@ var (
 
 // 상태 상수 — store_state 열거형과 동일.
 const (
-	StateRunning = "running"
-	StateStopped = "stopped"
+	StateRunning  = "running"
+	StateStopped  = "stopped"
 	StateArchived = "archived"
-	StateError   = "error"
+	StateError    = "error"
 )
 
 // StoreInfo는 스토어 상태 행이다.
 type StoreInfo struct {
-	BucketID   string
-	StorePath  string
-	State      string
-	PID        *int
-	LastSeenAt *time.Time
+	BucketID    string
+	StorePath   string
+	State       string
+	PID         *int
+	LastSeenAt  *time.Time
 	ErrorDetail *string
-	StartedAt  *time.Time
+	StartedAt   *time.Time
 }
 
 // Service는 스토어 수명주를 관리한다.
 type Service struct {
-	pool     *pgxpool.Pool
-	storeDir string
+	pool      *pgxpool.Pool
+	storeDir  string
 	relateBin string
 }
 

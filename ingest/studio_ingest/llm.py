@@ -187,6 +187,6 @@ def health_check(endpoint: str, timeout_seconds: float = 5.0) -> bool:
             urllib.request.Request(f"{endpoint.rstrip('/')}/api/tags"),
             timeout=timeout_seconds,
         ) as res:
-            return res.status == 200
+            return bool(res.status == 200)
     except (urllib.error.URLError, TimeoutError, OSError):
         return False
