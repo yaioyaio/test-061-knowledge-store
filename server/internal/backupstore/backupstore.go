@@ -5,9 +5,13 @@
 package backupstore
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,16 +29,16 @@ var (
 
 // 백업 도메인 모델.
 type Backup struct {
-	ID           string
-	Kind         string
+	ID            string
+	Kind          string
 	IncludesGraph bool
-	Path         string
-	ContentHash  *string
-	ByteSize     *int64
-	State        string
-	ErrorDetail  *string
-	CreatedAt    time.Time
-	FinishedAt   *time.Time
+	Path          string
+	ContentHash   *string
+	ByteSize      *int64
+	State         string
+	ErrorDetail   *string
+	CreatedAt     time.Time
+	FinishedAt    *time.Time
 }
 
 // Store는 PostgreSQL 접근을 캡슐화한다.
@@ -93,7 +97,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Backup, error) {
 // 실제 백업 파일 생성은 후속 — 레코드만 queued로 적재.
 func (s *Store) Create(ctx context.Context, kind string, includesGraph bool) (*Backup, error) {
 	id := "bkp-" + ulid.New()
-	path := fmt.Sprintf("backups/%s.dump", id)
+	path := fmt.Sprintf("backups/%s/", id)
 
 	var b Backup
 	err := s.pool.QueryRow(ctx,
@@ -132,10 +136,112 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 // MarkFinished는 백업 완료를 기록한다 (후속: 실제 백업 실행기 연동 지점).
 func (s *Store) MarkFinished(ctx context.Context, id string) error {
 	_, err := s.pool.Exec(ctx,
-		`UPDATE backup SET state = 'finished', finished_at = now() WHERE id = $1`,
+		`UPDATE backup SET state = 'succeeded', finished_at = now() WHERE id = $1`,
 		id)
 	if err != nil {
 		return fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
 	}
 	return nil
+}
+
+// Execute는 백업을 실제로 실행한다 — 스토어 파일을 backups/{id}/ 아래 복사.
+// 그래프 포함백업(includes_graph)만 스토어 파일을 복사하고, 아니면 빈 백업으로 마무리한다.
+// 복사: relate clone (원본은 읽기만 — 스토어 무변경).
+// 상태 전이: 시작 시 running, 성공 시 succeeded + byte_size, 실패 시 failed + error_detail.
+// 반환: 복사된 바이트 수.
+func (s *Store) Execute(ctx context.Context, id string, includesGraph bool, storesDir string) (int64, error) {
+	// 시작: running
+	if _, err := s.pool.Exec(ctx,
+		`UPDATE backup SET state = 'running' WHERE id = $1`, id); err != nil {
+		return 0, fmt.Errorf("backupstore: 상태 갱신 실패 (running): %w", err)
+	}
+
+	if !includesGraph {
+		// 그래프 제외 백업 — 메타데이터만 (스토어 파일 없음)
+		if _, err := s.pool.Exec(ctx,
+			`UPDATE backup SET state = 'succeeded', finished_at = now(), byte_size = 0 WHERE id = $1`, id); err != nil {
+			return 0, fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
+		}
+		return 0, nil
+	}
+
+	backupDir := filepath.Join("backups", id)
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
+		s.markFailed(ctx, id, err)
+		return 0, fmt.Errorf("backupstore: 백업 디렉토리 생성 실패: %w", err)
+	}
+
+	// 활성 버킷의 스토어 파일을 모두 복사
+	rows, err := s.pool.Query(ctx,
+		"SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order")
+	if err != nil {
+		s.markFailed(ctx, id, err)
+		return 0, fmt.Errorf("backupstore: 버킷 목록 조회 실패: %w", err)
+	}
+	bucketIDs := []string{}
+	for rows.Next() {
+		var bkt string
+		if err := rows.Scan(&bkt); err != nil {
+			rows.Close()
+			s.markFailed(ctx, id, err)
+			return 0, fmt.Errorf("backupstore: 행 스캔 실패: %w", err)
+		}
+		bucketIDs = append(bucketIDs, bkt)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.markFailed(ctx, id, err)
+		return 0, fmt.Errorf("backupstore: 버킷 목록 순회 실패: %w", err)
+	}
+
+	var total int64
+	for _, bkt := range bucketIDs {
+		src := filepath.Join(storesDir, bkt+".rl")
+		if _, err := os.Stat(src); err != nil {
+			continue // 스토어 없는 버킷은 건너뜀
+		}
+		dest := filepath.Join(backupDir, bkt+".rl")
+		if err := cloneStore(ctx, src, dest); err != nil {
+			s.markFailed(ctx, id, err)
+			return total, fmt.Errorf("backupstore: 스토어 복사 실패 (%s): %w", bkt, err)
+		}
+		if info, err := os.Stat(dest); err == nil {
+			total += info.Size()
+		}
+	}
+
+	// 성공: 상태와 크기 기록
+	_, err = s.pool.Exec(ctx,
+		`UPDATE backup SET state = 'succeeded', finished_at = now(), byte_size = $2
+		 WHERE id = $1`, id, total)
+	if err != nil {
+		return total, fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
+	}
+	return total, nil
+}
+
+// markFailed는 백업 실패를 기록한다.
+func (s *Store) markFailed(ctx context.Context, id string, cause error) {
+	_, _ = s.pool.Exec(ctx,
+		`UPDATE backup SET state = 'failed', finished_at = now(), error_detail = $2 WHERE id = $1`,
+		id, truncate(cause.Error(), 200))
+}
+
+// cloneStore는 relate clone으로 스토어를 복사한다 — 원본은 읽기만.
+func cloneStore(ctx context.Context, src, dest string) error {
+	cmd := exec.CommandContext(ctx, "relate", "clone", src, dest)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("relate clone: %w: %s", err, truncate(stderr.String(), 200))
+	}
+	return nil
+}
+
+// truncate는 문자열을 최대 길이로 자른다.
+func truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return s[:max] + "…"
 }
