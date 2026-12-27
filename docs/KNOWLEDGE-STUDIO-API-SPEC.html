@@ -316,7 +316,7 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
   &quot;traceId&quot;: &quot;01J8ZK7R9W&quot;
 }
 </code></pre>
-<div class="tbl-wrap"><table><thead><tr><th>HTTP</th><th>용도</th><th>주요 에러 코드</th></tr></thead><tbody><tr><td>400</td><td>잘못된 요청</td><td><code>validation-failed</code>, <code>invalid-gid</code></td></tr><tr><td>401</td><td>인증 실패</td><td><code>session-expired</code></td></tr><tr><td>403</td><td>권한 없음</td><td><code>single-user-locked</code></td></tr><tr><td>404</td><td>없음</td><td><code>bucket-not-found</code>, <code>node-not-found</code></td></tr><tr><td>409</td><td>충돌</td><td><code>store-busy</code>, <code>bucket-not-empty</code>, <code>migration-in-progress</code></td></tr><tr><td>413</td><td>페이드 초과</td><td><code>upload-too-large</code></td></tr><tr><td>422</td><td>의미상 불가</td><td><code>physical-integration-forbidden</code></td></tr><tr><td>429</td><td>요청 한도</td><td><code>rate-limited</code></td></tr><tr><td>500</td><td>서버 오류</td><td><code>internal-error</code></td></tr><tr><td>503</td><td>의존성 없음</td><td><code>store-unavailable</code>, <code>llm-backend-unavailable</code></td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>HTTP</th><th>용도</th><th>주요 에러 코드</th></tr></thead><tbody><tr><td>400</td><td>잘못된 요청</td><td><code>validation-failed</code>, <code>invalid-gid</code></td></tr><tr><td>401</td><td>인증 실패</td><td><code>session-expired</code></td></tr><tr><td>403</td><td>권한 없음</td><td><code>single-user-locked</code></td></tr><tr><td>404</td><td>없음</td><td><code>bucket-not-found</code>, <code>node-not-found</code></td></tr><tr><td>409</td><td>충돌</td><td><code>store-busy</code>, <code>bucket-not-empty</code>, <code>bucket-archived</code>, <code>migration-in-progress</code></td></tr><tr><td>413</td><td>페이드 초과</td><td><code>upload-too-large</code></td></tr><tr><td>422</td><td>의미상 불가</td><td><code>physical-integration-forbidden</code></td></tr><tr><td>429</td><td>요청 한도</td><td><code>rate-limited</code></td></tr><tr><td>500</td><td>서버 오류</td><td><code>internal-error</code></td></tr><tr><td>503</td><td>의존성 없음</td><td><code>store-unavailable</code>, <code>llm-backend-unavailable</code></td></tr></tbody></table></div>
 <blockquote>
 <p><code>requirement</code> 필드는 에러가 어느 요구사항에서 비롯됐는지를 드러낸다.
 예: <code>physical-integration-forbidden</code>은 R-INT-2(기본값 논리적)에서,
@@ -499,8 +499,8 @@ Content-Type: multipart/form-data
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;ntf-01J8ZK8S4X&quot;,
   &quot;severity&quot;: &quot;action-required&quot;,
-  &quot;title&quot;: &quot;검수 큐 12건 임계 초과&quot;,
-  &quot;body&quot;: &quot;AMBIGUOUS 12건이 기준(10건)을 넘었습니다.&quot;,
+  &quot;title&quot;: &quot;검수 큐 임계 초과&quot;,
+  &quot;body&quot;: &quot;AMBIGUOUS 11건이 기준(10건)을 넘었습니다. 기본 쿼리에서 제외 중입니다.&quot;,
   &quot;targetScreen&quot;: &quot;review-queue&quot;,
   &quot;targetParams&quot;: { &quot;confidence&quot;: &quot;AMBIGUOUS&quot; },
   &quot;read&quot;: false,

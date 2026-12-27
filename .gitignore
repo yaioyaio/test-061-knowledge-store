@@ -75,6 +75,8 @@ temp/
 store-data/
 *.relate
 *.gortex
+# 로컬 개발용 PostgreSQL 데이터 디렉토리 (프로젝트 전용, 5433 포트)
+.pgdata/
 
 # ── OS · 편집기 ──────────────────────────────────────
 .DS_Store
@@ -101,4 +103,8 @@ htmlcov/
 *.local
 *.local.json
 .env.local
-.env.*.local
+.env.*.localserver/studio
+
+# 서버 실행 잔여물
+server/studio
+server/stores/

@@ -145,7 +145,7 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 | 401 | 인증 실패 | `session-expired` |
 | 403 | 권한 없음 | `single-user-locked` |
 | 404 | 없음 | `bucket-not-found`, `node-not-found` |
-| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `migration-in-progress` |
+| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress` |
 | 413 | 페이드 초과 | `upload-too-large` |
 | 422 | 의미상 불가 | `physical-integration-forbidden` |
 | 429 | 요청 한도 | `rate-limited` |
@@ -498,8 +498,8 @@ POST /api/v1/notifications/rebuild
 {
   "id": "ntf-01J8ZK8S4X",
   "severity": "action-required",
-  "title": "검수 큐 12건 임계 초과",
-  "body": "AMBIGUOUS 12건이 기준(10건)을 넘었습니다.",
+  "title": "검수 큐 임계 초과",
+  "body": "AMBIGUOUS 11건이 기준(10건)을 넘었습니다. 기본 쿼리에서 제외 중입니다.",
   "targetScreen": "review-queue",
   "targetParams": { "confidence": "AMBIGUOUS" },
   "read": false,

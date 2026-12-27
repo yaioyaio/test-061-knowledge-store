@@ -1,0 +1,4 @@
+-- golang-migrate 마이그레이션 디렉토리 (확정 D4).
+-- 규칙: {시퀀스}_{제목}.up.sql / {시퀀스}_{제목}.down.sql 한 쌍.
+-- 원본: docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md v0.5 §4 DDL.
+-- 주의: 이 디렉토리의 파일은 DB 스키마 문서 개정과 같은 커밋 체인에서 함께 변경한다.

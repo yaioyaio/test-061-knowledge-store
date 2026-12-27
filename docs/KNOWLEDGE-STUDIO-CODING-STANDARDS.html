@@ -181,6 +181,7 @@
         <li><a class="d3" href="#1.2-보안-보안-가이드-v0.4가-ssot-여기서는-발췌">1.2 보안 (보안 가이드 v0.4가 SSOT, 여기서는 발췌)</a></li>
         <li><a class="d3" href="#1.3-에러-처리">1.3 에러 처리</a></li>
         <li><a class="d3" href="#1.4-주석-이름">1.4 주석·이름</a></li>
+        <li><a class="d3" href="#1.5-로깅-컨벤션-구조화-로그">1.5 로깅 컨벤션 (구조화 로그)</a></li>
         <li><a class="d2" href="#2.-go-규칙-api-서버">2. Go 규칙 (API 서버)</a></li>
         <li><a class="d2" href="#3.-python-규칙-인제스트-워커">3. Python 규칙 (인제스트 워커)</a></li>
         <li><a class="d2" href="#4.-rust-규칙-고성능-쿼리-t-7-병목-확인-후-도입">4. Rust 규칙 (고성능 쿼리 — T-7: 병목 확인 후 도입)</a></li>
@@ -204,7 +205,7 @@
   <main>
 <h1 id="지식-스튜디오-코딩-규칙-coding-standards">지식 스튜디오 코딩 규칙 (Coding Standards)</h1>
 <ul>
-<li>문서 버전: 0.5</li>
+<li>문서 버전: 0.8</li>
 <li>작성일: 2026-12-27</li>
 <li>상위 문서: 요구사항 v1.2 · API 명세 v0.7 · 기술 스택 v0.4 · 착수 전 가이드 v0.4</li>
 <li>성격: <strong>구현 규칙 SSOT</strong> — 모든 언어의 코드 작성 규칙과 검증 방법을 담는다. 모순 시 이 문서가 우선하고, 이 문서에 없는 규칙은 언어별 관례를 따른다.</li>
@@ -245,6 +246,25 @@
 <li><strong>MUST</strong> 공개 API(핸들러·서비스 메서드·공용 유틸)에는 문서 주석을 단다.</li>
 <li><strong>SHOULD</strong> 이름은 도메인 용어를 쓴다 — 버킷은 <code>bucket</code>, 검수 큐는 <code>review</code>, 약어 남발 금지.</li>
 </ul>
+<h3 id="1.5-로깅-컨벤션-구조화-로그">1.5 로깅 컨벤션 (구조화 로그)</h3>
+<p>세 백엔드 프로세스(Go API · Python 워커 · 차후 Rust 쿼리)의 로그를 하나의 장애로 분석하려면 필드 이름과 형식이 같아야 한다. <strong>형식은 JSON 한 줄 1이벤트</strong>로 통일한다.</p>
+<p><strong>공통 필수 필드 (모든 이벤트):</strong></p>
+<div class="tbl-wrap"><table><thead><tr><th>필드</th><th>의미</th><th>예시</th></tr></thead><tbody><tr><td><code>ts</code></td><td>ISO 8601 UTC 타임스탬프 (밀리초)</td><td><code>2026-12-27T09:14:03.512Z</code></td></tr><tr><td><code>level</code></td><td><code>debug</code> | <code>info</code> | <code>warn</code> | <code>error</code></td><td><code>info</code></td></tr><tr><td><code>svc</code></td><td>프로세스 식별자 — <code>api</code> | <code>ingest</code> | <code>query</code></td><td><code>api</code></td></tr><tr><td><code>msg</code></td><td>사람용 한 줄 요약 (변수 없음)</td><td><code>bucket created</code></td></tr></tbody></table></div>
+<p><strong>요청 상관 필드 (요청을 처리하는 계층에서만):</strong></p>
+<div class="tbl-wrap"><table><thead><tr><th>필드</th><th>의미</th><th>비고</th></tr></thead><tbody><tr><td><code>traceId</code></td><td>요청 단위 상관 ID — API 서버가 생성해 응답 헤더와 에러 본문(<code>traceId</code>, API 명세 §2.4)에 싣는다</td><td>워커에 전파 시 동일 값 재사용</td></tr><tr><td><code>req</code></td><td>메서드 + 경로</td><td><code>POST /api/v1/buckets</code></td></tr><tr><td><code>status</code></td><td>HTTP 상태 코드</td><td>핸들러 응답 시에만</td></tr><tr><td><code>elapsedMs</code></td><td>처리 시간</td><td>정수</td></tr></tbody></table></div>
+<p><strong>잡 상관 필드 (인제스트·재구축 등 장시간 작업):</strong></p>
+<div class="tbl-wrap"><table><thead><tr><th>필드</th><th>의미</th><th>비고</th></tr></thead><tbody><tr><td><code>jobId</code></td><td>잡 식별자 — 인제스트 잡 모델 공용 (확정 D8)</td><td>잡 시작·진전·종료 이벤트에 동일 값</td></tr><tr><td><code>bucketId</code></td><td>대상 버킷 ULID</td><td>없으면 생략</td></tr></tbody></table></div>
+<p><strong>규칙:</strong></p>
+<ul>
+<li><strong>MUST</strong> 로그 값은 JSON 문자열로 직렬화한다 — 문자열 결합·<code>printf</code> 형식 로그 금지.</li>
+<li><strong>MUST</strong> 세션 토큰·비밀번호·API 키는 어떤 필드에도 싣지 않는다. 마스킹 대상은 §1.2를 따른다.</li>
+<li><strong>MUST</strong> <code>error</code> 레벨에는 스택 트레이스 또는 원인을 담는다(<code>err</code> 필드) — 응답에는 싣지 않는다(§1.3).</li>
+<li><strong>MUST</strong> 필드 이름은 위 표를 그대로 쓴다 — 언어별 약어·대소문자 변형 금지.</li>
+<li><strong>SHOULD</strong> 워커는 잡 단위 요약 이벤트를 최소 1개 남긴다(시작·종료, 실패 시 <code>err</code>).</li>
+<li><strong>SHOULD</strong> 로그 출력은 stdout으로만 한다 — 파일 직접 쓰기는 프로세스 관리자에게 맡긴다.</li>
+</ul>
+<p><strong>언어별 구현 위치:</strong></p>
+<div class="tbl-wrap"><table><thead><tr><th>언어</th><th>위치</th></tr></thead><tbody><tr><td>Go</td><td><code>log/slog</code> JSON 핸들러 — <code>svc=api</code> 고정, 미들웨어가 <code>traceId</code>·<code>req</code>·<code>status</code>·<code>elapsedMs</code> 주입</td></tr><tr><td>Python</td><td><code>logging</code> + <code>python-json-logger</code> 포매터 — <code>svc=ingest</code> 고정</td></tr><tr><td>Rust (도입 시)</td><td><code>tracing</code> + <code>tracing-subscriber</code> JSON 레이어 — <code>svc=query</code> 고정</td></tr></tbody></table></div>
 <h2 id="2.-go-규칙-api-서버">2. Go 규칙 (API 서버)</h2>
 <ul>
 <li><strong>MUST</strong> 프레임워크는 <strong>Chi</strong> (확정 T-5). 미들웨어는 표준 <code>net/http</code> 호환 체인으로 조립.</li>
@@ -352,7 +372,7 @@
 </ul>
 <h3 id="7.2-브랜치-전략">7.2 브랜치 전략</h3>
 <p><strong>3단계 브랜치 전략 (사용자 확정 2026-12-27): Feature → Develop → Main.</strong> 모든 변경은 PR로만 반영하고, 직접 커밋·직접 푸시는 금지다.</p>
-<div class="tbl-wrap"><table><thead><tr><th>브랜치</th><th>용도</th><th>수명</th><th>규칙</th></tr></thead><tbody><tr><td><code>main</code></td><td>릴리스 진실 — 항상 동작</td><td>영구</td><td><code>develop</code> PR로만 반영. 태깅·배포 기준</td></tr><tr><td><code>develop</code></td><td>통합 브랜치 — 다음 릴리스 조립</td><td>영구</td><td><code>feature/*</code> PR로만 반영. 직접 커밋 금지</td></tr><tr><td><code>feature/*</code></td><td>기능·문서·수정 작업</td><td>단기</td><td><code>develop</code>에서 분기 → 커밋 → PR → <code>develop</code> 머지 후 삭제</td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>브랜치</th><th>용도</th><th>수명</th><th>규칙</th></tr></thead><tbody><tr><td><code>main</code></td><td>릴리스 진실 — 항상 동작</td><td>영구</td><td><code>develop</code> PR로만 반영. 태깅·배포 기준</td></tr><tr><td><code>develop</code></td><td>통합 브랜치 — 다음 릴리스 조립</td><td>영구</td><td><code>feature/*</code> PR로만 반영. 직접 커밋 금지</td></tr><tr><td><code>feature/*</code></td><td>기능·문서·수정 작업</td><td>유지</td><td><code>develop</code>에서 분기 → 커밋 → PR → <code>develop</code> 머지. <strong>브랜치는 삭제하지 않고 보존</strong></td></tr></tbody></table></div>
 <p><strong>브랜치 이름 규칙 (사용자 확정):</strong> <code>feature/{오늘날짜}-{기능|요약영문명}</code></p>
 <ul>
 <li>날짜는 <code>YYYYMMDD</code> (예: <code>20261227</code>)</li>
@@ -371,9 +391,12 @@ feature/…      ●──●                    ●  (작업 커밋, 테스트 
 <li><code>feature/{오늘날짜}-{요약}</code> 분기 (<code>git switch -c feature/20261227-이름</code>)</li>
 <li>커밋 — 의도 1개, 테스트 포함 (§7.3)</li>
 <li>푸시 → PR → 체크 통과(빌드·테스트·정적 분석) → <strong><code>develop</code>에 PR 머지</strong></li>
-<li>로컬·원격 피처 브랜치 삭제</li>
 <li>릴리스 시점에 <code>develop</code> → <code>main</code> PR을 열어 머지 (체크 통과 후)</li>
 </ol>
+<p><strong>브랜치 보존 원칙 (사용자 확정 2026-12-27):</strong> 피처 브랜치는 머지 후에도 <strong>삭제하지 않는다</strong>. 브랜치는 작업 이력의 보존 단위이며, 삭제는 되돌릴 수 없는 작업이므로 금지한다. 로컬·원격 모두 동일하다.</p>
+<p><strong>위험 명령어 금지 (사용자 확정 2026-12-27):</strong> 아래 명령은 이 저장소에서 <strong>어떤 경우에도 실행하지 않는다</strong> — 사용자 지시가 있어도 먼저 확인하고 진행한다:</p>
+<div class="tbl-wrap"><table><thead><tr><th>금지 명령</th><th>이유</th></tr></thead><tbody><tr><td><code>git branch -D</code> / <code>git push origin --delete</code></td><td>브랜치 삭제 — 이력 소실</td></tr><tr><td><code>git reset --hard</code></td><td>워킹 트리·커밋 소실</td></tr><tr><td><code>git clean -fd</code> / <code>-fdx</code></td><td>추적 안 되는 파일 소실</td></tr><tr><td><code>git push --force</code> / <code>--force-with-lease</code></td><td>원격 이력 덮어쓰기</td></tr><tr><td><code>git rebase</code> (이미 푸시한 브랜치)</td><td>공개 이력 재작성</td></tr><tr><td><code>git filter-branch</code> / <code>git filter-repo</code></td><td>전체 이력 재작성</td></tr><tr><td><code>git checkout -- &lt;파일&gt;</code> (되돌릴 수 없는 변경)</td><td>로컬 변경 소실</td></tr><tr><td><code>git stash drop</code> / <code>git stash clear</code></td><td>스태시 소실</td></tr><tr><td><code>git update-ref -d</code></td><td>참조 삭제</td></tr><tr><td><code>gh pr merge --delete-branch</code></td><td>PR 도구가 브랜치를 함께 삭제</td></tr></tbody></table></div>
+<p><strong>허용 명령:</strong> <code>git switch</code> / <code>git switch -c</code> / <code>git pull</code> / <code>git fetch</code> / <code>git add</code> / <code>git commit</code> / <code>git push</code> (일반) / <code>gh pr create</code> / <code>gh pr merge</code> (<code>--delete-branch</code> 없이) / <code>git log</code> / <code>git diff</code> / <code>git status</code> / <code>git branch</code> (조회) 등.</p>
 <p><strong>머지 방식:</strong></p>
 <ul>
 <li>피처 → develop: <strong>squash merge</strong> — 피처 안의 WIP 커밋을 단일 커밋으로 정리해 <code>develop</code> 히스토리를 &quot;의도 1커밋 = 1변경&quot;으로 유지</li>
@@ -391,10 +414,10 @@ feature/…      ●──●                    ●  (작업 커밋, 테스트 
 </ul>
 <h2 id="8.-구현-검증-방법-구현-내용-문서-대조">8. 구현 검증 방법 (구현 내용 ↔ 문서 대조)</h2>
 <p>문서 SSOT 체인(요구사항→API→DB→내비→목업)을 코드에도 적용한다. 각 구현 단계의 완료 기준:</p>
-<div class="tbl-wrap"><table><thead><tr><th>계층</th><th>검증 방법</th><th>통과 기준</th></tr></thead><tbody><tr><td>스키마</td><td><code>golang-migrate</code> 적용 후 DB 스키마 v0.4의 제약 대조 스크립트 재실행</td><td>제약 49건 + 개정분 전부 일치</td></tr><tr><td>엔드포인트</td><td>OpenAPI 스캐폴드 ↔ 실제 핸들러 계약 테스트(스냅샷)</td><td>73종 엔드포인트의 경로·메서드·응답 형식 일치</td></tr><tr><td>화면</td><td>SDD 시나리오의 행동 단위를 API 호출로 대조</td><td>시나리오의 각 동작이 실제 엔드포인트 시퀀스로 재현</td></tr><tr><td>목업 대조</td><td>화면 요소 ↔ 렌더 결과 구조 대조(기존 목업 검증 관례 재사용)</td><td>카드·배지·내비 규격 일치</td></tr><tr><td>보안</td><td>보안 가이드 §6 체크리스트 항목별 테스트</td><td>세션 3속성·해시 저장·상수 시간 비교 등 전부 테스트로 증명</td></tr><tr><td>문서 무손실</td><td>기존 <code>node tools/BUILD-DOCS.js</code></td><td>8/8 변환 + 링크 그래프 0건</td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>계층</th><th>검증 방법</th><th>통과 기준</th></tr></thead><tbody><tr><td>스키마</td><td><code>golang-migrate</code> 적용 후 DB 스키마 v0.4의 제약 대조 스크립트 재실행</td><td>제약 49건 + 개정분 전부 일치</td></tr><tr><td>엔드포인트</td><td>OpenAPI 스캐폴드 ↔ 실제 핸들러 계약 테스트(스냅샷)</td><td>77종 엔드포인트의 경로·메서드·응답 형식 일치 (API 명세 §4 실측 72종 + §5 인증 5종)</td></tr><tr><td>화면</td><td>SDD 시나리오의 행동 단위를 API 호출로 대조</td><td>시나리오의 각 동작이 실제 엔드포인트 시퀀스로 재현</td></tr><tr><td>목업 대조</td><td>화면 요소 ↔ 렌더 결과 구조 대조(기존 목업 검증 관례 재사용)</td><td>카드·배지·내비 규격 일치</td></tr><tr><td>보안</td><td>보안 가이드 §6 체크리스트 항목별 테스트</td><td>세션 3속성·해시 저장·상수 시간 비교 등 전부 테스트로 증명</td></tr><tr><td>문서 무손실</td><td>기존 <code>node tools/BUILD-DOCS.js</code></td><td>8/8 변환 + 링크 그래프 0건</td></tr></tbody></table></div>
 <p><strong>증명 원칙:</strong> 검증하지 않은 것을 &quot;통과&quot;라고 보고하지 않는다 — 구조 검증과 시각(런타임) 검증의 범위를 매번 명시한다(기존 프로젝트 관례 유지).</p>
 <h2 id="부록.-변경-이력">부록. 변경 이력</h2>
-<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-27</td><td>최초 작성 — 언어 공통(계약 우선·보안·에러·주석) + Go(Chi·레이어드) + Python(워커·mypy strict·bandit) + Rust(sqlx·unwrap 금지, T-7 조건부) + Next.js(공식 문서 준수: App Router·RSC 기본·Cache Components·Proxy·strict TS) 규칙을 MUST/SHOULD/MAY로 명문화. 테스트 규칙 5건, 커밋·리뷰 규칙 4건, 구현 검증 방법 6계층 대조표</td></tr><tr><td>0.2</td><td>2026-12-27</td><td><strong>pnpm 스토어 규칙 반영 (사용자 확정 2026-12-27)</strong> — §5.6 패키지 관리(pnpm 워크스페이스) 신설: 전역 콘텐츠-addressable 스토어 공유, 루트 단일 lockfile 커밋, 프로젝트 <code>.npmrc</code> 금지, <code>packageManager</code> 버전 고정(10.34.7), 전역 스토어 v10 대응. 상세는 기술 스택 v0.3 §2.1.1</td></tr><tr><td>0.3</td><td>2026-12-27</td><td><strong>디자인 시스템 Astryx 반영 (사용자 확정 2026-12-27)</strong> — §5.7 디자인 시스템(Astryx) 신설: UI/UX 작업은 <code>@astryxdesign/core</code> 우선 사용, 초기화 <code>astryx init</code>(AGENTS.md 가이드 저장), 테마는 CSS 커스텀 프로퍼티 오버라이드(포크·래핑 금지), 스타일 오버라이드는 <code>className</code>, 접근성 내장 의존, 차트 컴포넌트(canary) 제외, Beta 버전 고정. 기술 스택 §2.1.1 참조</td></tr><tr><td>0.4</td><td>2026-12-27</td><td><strong>저장소 연동 + 브랜치 전략·깃 작업 규칙 반영 (사용자 확정 2026-12-27)</strong> — 원격 저장소 <code>yaioyaio/test-061-knowledge-store</code> 연동 확인. §7을 &quot;저장소·브랜치 전략·커밋 규칙&quot;으로 확장: §7.1 저장소(단일 원격·기본 브랜치 main·GitHub noreply 이메일·github-email-guard 확인), §7.2 브랜치 전략(경량 GitHub Flow — main + feat/fix/docs/chore, squash merge, 브랜치 이름 규칙), §7.3 커밋 규칙(기존 + noreply·검증 방법 본문). 상위 문서 참조를 기술 스택 v0.4·착수 전 가이드 v0.4로 갱신</td></tr><tr><td>0.5</td><td>2026-12-27</td><td><strong>브랜치 전략을 3단계로 전환 + .gitignore 보강 (사용자 확정 2026-12-27)</strong> — §7.2를 경량 GitHub Flow에서 <strong>Feature → Develop → Main 3단계 PR 머지</strong>로 재작성: `feature/{오늘날짜}-{기능</td></tr></tbody></table></div>
+<div class="tbl-wrap"><table><thead><tr><th>버전</th><th>날짜</th><th>내용</th></tr></thead><tbody><tr><td>0.1</td><td>2026-12-27</td><td>최초 작성 — 언어 공통(계약 우선·보안·에러·주석) + Go(Chi·레이어드) + Python(워커·mypy strict·bandit) + Rust(sqlx·unwrap 금지, T-7 조건부) + Next.js(공식 문서 준수: App Router·RSC 기본·Cache Components·Proxy·strict TS) 규칙을 MUST/SHOULD/MAY로 명문화. 테스트 규칙 5건, 커밋·리뷰 규칙 4건, 구현 검증 방법 6계층 대조표</td></tr><tr><td>0.2</td><td>2026-12-27</td><td><strong>pnpm 스토어 규칙 반영 (사용자 확정 2026-12-27)</strong> — §5.6 패키지 관리(pnpm 워크스페이스) 신설: 전역 콘텐츠-addressable 스토어 공유, 루트 단일 lockfile 커밋, 프로젝트 <code>.npmrc</code> 금지, <code>packageManager</code> 버전 고정(10.34.7), 전역 스토어 v10 대응. 상세는 기술 스택 v0.3 §2.1.1</td></tr><tr><td>0.3</td><td>2026-12-27</td><td><strong>디자인 시스템 Astryx 반영 (사용자 확정 2026-12-27)</strong> — §5.7 디자인 시스템(Astryx) 신설: UI/UX 작업은 <code>@astryxdesign/core</code> 우선 사용, 초기화 <code>astryx init</code>(AGENTS.md 가이드 저장), 테마는 CSS 커스텀 프로퍼티 오버라이드(포크·래핑 금지), 스타일 오버라이드는 <code>className</code>, 접근성 내장 의존, 차트 컴포넌트(canary) 제외, Beta 버전 고정. 기술 스택 §2.1.1 참조</td></tr><tr><td>0.4</td><td>2026-12-27</td><td><strong>저장소 연동 + 브랜치 전략·깃 작업 규칙 반영 (사용자 확정 2026-12-27)</strong> — 원격 저장소 <code>yaioyaio/test-061-knowledge-store</code> 연동 확인. §7을 &quot;저장소·브랜치 전략·커밋 규칙&quot;으로 확장: §7.1 저장소(단일 원격·기본 브랜치 main·GitHub noreply 이메일·github-email-guard 확인), §7.2 브랜치 전략(경량 GitHub Flow — main + feat/fix/docs/chore, squash merge, 브랜치 이름 규칙), §7.3 커밋 규칙(기존 + noreply·검증 방법 본문). 상위 문서 참조를 기술 스택 v0.4·착수 전 가이드 v0.4로 갱신</td></tr><tr><td>0.5</td><td>2026-12-27</td><td><strong>브랜치 전략을 3단계로 전환 + .gitignore 보강 (사용자 확정 2026-12-27)</strong> — §7.2를 경량 GitHub Flow에서 <strong>Feature → Develop → Main 3단계 PR 머지</strong>로 재작성: <code>feature/{오늘날짜}-{기능|요약영문명}</code> 네이밍(날짜 YYYYMMDD), 피처→develop squash·develop→main merge commit, 초기 부트스트랩 예외 명기. <code>.gitignore</code>를 시크릿(환경·키·토큰·자격증명·.npmrc)·의존성·빌드 산출물·임시·데이터·OS·테스트 캐시 7분류로 보강하고 인라인 주석으로 매칭이 깨지던 버그를 수정(주석을 별도 줄로 분리)</td></tr><tr><td>0.6</td><td>2026-12-27</td><td><strong>브랜치 삭제 금지 + 위험 명령어 금지 반영 (사용자 확정 2026-12-27)</strong> — 피처 브랜치는 머지 후 삭제하지 않고 보존(로컬·원격 동일). 금지 명령어 10종 명문화: 브랜치 삭제(<code>branch -D</code>·<code>push --delete</code>), 이력 소실(<code>reset --hard</code>·<code>clean -fd</code>), 강제 푸시(<code>--force</code>), 공개 이력 재작성(<code>rebase</code>·<code>filter-branch</code>), 로컬 변경 소실(<code>checkout --</code>), 스태시 소실, 참조 삭제, PR 도구 브랜치 삭제(<code>--delete-branch</code>). 허용 명령 목록 명기</td></tr><tr><td>0.7</td><td>2026-12-27</td><td><strong>로깅 컨벤션 §1.5 신설</strong> — 선행 산출물이나 문서 공백이던 구조화 로그 규격을 명문화: 공통 필수 필드 4종(<code>ts</code>·<code>level</code>·<code>svc</code>·<code>msg</code>), 요청 상관 4종(<code>traceId</code>·<code>req</code>·<code>status</code>·<code>elapsedMs</code> — <code>traceId</code>는 API 명세 §2.4 에러 본문과 동일 값), 잡 상관 3종(<code>jobId</code>·<code>bucketId</code> — 확정 D8 인제스트 잡 모델 공용). JSON 한 줄 1이벤트 강제, 필드 이름 변형 금지, 시크릿 금지. 언어별 구현 위치(Go <code>log/slog</code>·Python <code>python-json-logger</code>·Rust <code>tracing</code>) 명기</td></tr><tr><td>0.8</td><td>2026-12-27</td><td><strong>엔드포인트 수 정정 (72종 → 77종)</strong> — §8 검증 계층 표의 계약 테스트 행을 실측에 맞게 정정: API 명세 §4(72종) + §5 인증(5종) = 총 77종. OpenAPI 스캐폴드가 이 기준으로 생성됨(<code>server/internal/openapi</code>, 오퍼레이션 77개). 이전 정정(73→72)은 §4만 세고 §5 인증표를 제외한 것으로 확인됨</td></tr></tbody></table></div>
 
   </main>
 </div>

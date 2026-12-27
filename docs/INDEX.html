@@ -94,8 +94,8 @@
   <a class="card l-db-h" href="KNOWLEDGE-STUDIO-DB-SCHEMA.html">
     <div class="label l-db">DB 스키마</div>
     <h2>지식 스튜디오 DB 스키마</h2>
-    <div class="ver">v0.4 · 2026-12-27</div>
-    <p>메타데이터 테이블 17개(app_user 신설)·열거형 14종·인덱스 44종. 접근 계층 Go `pgx`/Rust `sqlx`로 갱신. 그래프 미러 없음·마크다운 본문 미저장 경계를 명시하고, PostgreSQL 18.7 적용 검증을 제약을 49건 대조로 기록.</p>
+    <div class="ver">v0.5 · 2026-12-27</div>
+    <p>메타데이터 테이블 17개(app_user 신설)·열거형 14종·인덱스 44종. 접근 계층 Go `pgx`/Rust `sqlx`로 갱신. 그래프 미러 없음·마크다운 본문 미저장 경계를 명시하고, PostgreSQL 18.7 적용 검증을 제약을 49건 대조로 기록. 미결정 D1~D10 상태 열 추가(9건 확정·D7 보류).</p>
     <div class="files"><code>docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md</code> → <code>.html</code></div>
   </a>
 
@@ -126,16 +126,16 @@
   <a class="card l-pre-h" href="KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.html">
     <div class="label l-pre">착수 전 가이드</div>
     <h2>구현 착수 전 게이트</h2>
-    <div class="ver">v0.4 · 2026-12-27</div>
-    <p>코드 작성 전 통과해야 할 게이트. 차단 항목 4종 <strong>전부 확정</strong>, 미결정 D1~D10·T-1~7 확정, 모노레포 스캐폴딩(pnpm 워크스페이스·스토어·<strong>Astryx 디자인 시스템 포함</strong>), 선행 산출물 10종, 리스크 7건, 검증 전략, 착수 순서 6단계.</p>
+    <div class="ver">v0.5 · 2026-12-27</div>
+    <p>코드 작성 전 통과해야 할 게이트. 차단 항목 4종 <strong>전부 확정</strong>, 미결정 D1~D10·T-1~7 확정, 모노레포 스캐폴딩(pnpm 워크스페이스·스토어·<strong>Astryx 디자인 시스템 포함</strong>), 선행 산출물 10종(<strong>각 행에 규격 SSOT 문서 연결</strong>), 리스크 7건, 검증 전략, 착수 순서 6단계.</p>
     <div class="files"><code>docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md</code> → <code>.html</code></div>
   </a>
 
   <a class="card l-cod-h" href="KNOWLEDGE-STUDIO-CODING-STANDARDS.html">
     <div class="label l-cod">코딩 규칙</div>
     <h2>구현 규칙 SSOT</h2>
-    <div class="ver">v0.5 · 2026-12-27</div>
-    <p>언어 공통(계약 우선·보안·에러) + Go(Chi)·Python(워커)·Rust(sqlx) + Next.js(공식 문서 준수: RSC 기본·Cache Components·Proxy) 규칙을 MUST/SHOULD로 명문화. <strong>저장소·브랜치 전략(Feature → Develop → Main 3단계 PR 머지)·깃 작업 규칙(§7)</strong>, 디자인 시스템 Astryx(§5.7), pnpm 스토어(§5.6), 테스트·커밋 규칙과 검증 방법 6계층 대조표.</p>
+    <div class="ver">v0.8 · 2026-12-27</div>
+    <p>언어 공통(계약 우선·보안·에러·<strong>로깅 컨벤션 §1.5</strong>) + Go(Chi)·Python(워커)·Rust(sqlx) + Next.js(공식 문서 준수: RSC 기본·Cache Components·Proxy) 규칙을 MUST/SHOULD로 명문화. <strong>저장소·브랜치 전략(Feature → Develop → Main 3단계 PR 머지)·브랜치 보존·위험 명령어 금지(§7)</strong>, 디자인 시스템 Astryx(§5.7), pnpm 스토어(§5.6), 테스트·커밋 규칙과 검증 방법 6계층 대조표.</p>
     <div class="files"><code>docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md</code> → <code>.html</code></div>
   </a>
 
