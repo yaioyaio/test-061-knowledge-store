@@ -5,6 +5,7 @@
 package ingesthandler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -14,8 +15,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -57,6 +60,8 @@ type Handler struct {
 
 	wikiTrigger WikiTrigger // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
 	runner      JobRunner   // 워커 실행기 (지시 22) — nil이면 실행 안 함
+	graphWriter GraphWriter // 그래프 적재 (지시 23 B1) — nil이면 커밋 시 그래프 적재 생략
+	storeLoader StoreLoader // 커밋 전 스토어 초기화 (지시 23 B2) — nil이면 생략
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
@@ -67,6 +72,30 @@ type WikiTrigger interface {
 // JobRunner는 워커 실행 인터페이스다. 구현체: ingestrunner.ExecRunner.
 type JobRunner interface {
 	Start(jobID string)
+}
+
+// GraphWriter는 커밋 시점 그래프 적재 인터페이스다 (지시 23 B1).
+// 구현체: graphstore.StoreManager.
+type GraphWriter interface {
+	UpsertNodes(ctx context.Context, bucketID string, nodes []NodeInput) error
+}
+
+// NodeInput은 커밋 시점에 적재할 노드 입력이다 (지시 23 B1).
+// graphstore.NodeInput과 동일 형태 — 인터페이스 분리 유지.
+type NodeInput struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Kind          string  `json:"kind"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
+	CreatedAt     string  `json:"createdAt"`
+}
+
+// StoreLoader는 커밋 전 스토어 초기화 인터페이스다 (지시 23 B2).
+// 구현체: ingesthandler의 storeLoaderAdapter가 storesvc를 감싼다.
+type StoreLoader interface {
+	EnsureStore(ctx context.Context, bucketID string) error
 }
 
 // New는 인제스트 핸들러를 생성한다.
@@ -89,6 +118,16 @@ func (h *Handler) SetRunner(r JobRunner) {
 // SetWikiTrigger는 위키 트리거를 주입한다 (지시 12-B).
 func (h *Handler) SetWikiTrigger(t WikiTrigger) {
 	h.wikiTrigger = t
+}
+
+// SetGraphWriter는 커밋 시점 그래프 적재기를 주입한다 (지시 23 B1).
+func (h *Handler) SetGraphWriter(gw GraphWriter) {
+	h.graphWriter = gw
+}
+
+// SetStoreLoader는 커밋 전 스토어 초기화기를 주입한다 (지시 23 B2).
+func (h *Handler) SetStoreLoader(sl StoreLoader) {
+	h.storeLoader = sl
 }
 
 // DefaultUploadRoot는 업로드 루트를 반환한다 — 지시 11-B.
@@ -644,44 +683,180 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// gidShapeRe는 전역 gid 형식 정규식이다 — DB 스키마 is_gid와 동일 (지시 23 B3 ②).
+// 미리보기의 gid가 어긋나면 400이고 아무것도 쓰지 않는다.
+var gidShapeRe = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$`)
+
+// commitPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...]}.
+type commitPreview struct {
+	Nodes []previewNode `json:"nodes"`
+}
+
+// previewNode는 미리보기 노드 한 건이다.
+type previewNode struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Type          string  `json:"type"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
+	Excerpt       string  `json:"excerpt"`
+}
+
 // CommitJob은 미리보기를 확정해 적재한다 (POST /ingest/jobs/{jobId}/commit — R-ING-1).
-// preview_ready 상태에서만 커밋 가능.
+// 지시 23 B3 순서:
+//  1. 잡이 preview_ready인지 확인 (아니면 409/404)
+//  2. 미리보기 gid 전부 is_gid 검사 — 어긋나면 400, 아무것도 쓰지 않음
+//  3. 그래프에 UpsertNodes (멱등 — 실패 시 잡은 preview_ready 유지, 502/500)
+//  4. DB 트랜잭션: AMBIGUOUS 노드의 review_item 삽입 + 잡 committed
+//  5. 위키 트리거
+//
+// ③이 실패해도 ④는 안 했으므로 다시 커밋하면 된다. ④가 실패해도 ③은 멱등.
 func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	jobID := chi.URLParam(r, "jobId")
 
-	tag, err := h.pool.Exec(r.Context(),
-		`UPDATE ingest_job SET state = 'committed', finished_at = now()
-		 WHERE id = $1 AND state = 'preview_ready'`, jobID)
+	// ① 잡 조회 — preview_ready 확인
+	var bucketID string
+	var previewRaw []byte
+	err := h.pool.QueryRow(r.Context(),
+		"SELECT bucket_id, preview FROM ingest_job WHERE id = $1", jobID).
+		Scan(&bucketID, &previewRaw)
 	if err != nil {
-		h.log.Error("잡 커밋 실패", err)
-		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		// 잡 없음
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		// 잡 없음 또는 미리보기 미준비 상태
-		var state string
-		err := h.pool.QueryRow(r.Context(),
-			"SELECT state::text FROM ingest_job WHERE id = $1", jobID).Scan(&state)
-		if err != nil {
-			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
-			return
-		}
+
+	var state string
+	err = h.pool.QueryRow(r.Context(),
+		"SELECT state::text FROM ingest_job WHERE id = $1", jobID).Scan(&state)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		return
+	}
+	if state != "preview_ready" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusConflict)
 		p.Detail = "미리보기 준비(preview_ready) 상태에서만 커밋할 수 있습니다."
 		problem.Write(w, p)
 		return
 	}
 
-	// 위키 자동 재생성 트리거 (지시 12-B) — 인제스트 커밋은 그래프 변경 경로
-	// 단, 버킷 ID를 알아야 하므로 조인 필요
-	var bucketID string
-	err = h.pool.QueryRow(r.Context(),
-		"SELECT bucket_id FROM ingest_job WHERE id = $1", jobID).Scan(&bucketID)
-	if err == nil && bucketID != "" && h.wikiTrigger != nil {
+	// 미리보기 파싱
+	var preview commitPreview
+	if len(previewRaw) > 0 {
+		if err := json.Unmarshal(previewRaw, &preview); err != nil {
+			h.log.Error("미리보기 파싱 실패 (커밋)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+	}
+
+	// ② gid 검사 — 하나라도 어긋나면 400, 아무것도 쓰지 않음
+	for _, n := range preview.Nodes {
+		if !gidShapeRe.MatchString(n.GID) {
+			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			p.Detail = "미리보기에 전역 gid 형식(is_gid)에 어긋나는 노드가 있습니다."
+			problem.Write(w, p)
+			return
+		}
+	}
+
+	// 지시 23 B2: 커밋 전에 버킷 스토어가 없으면 만든다 — 그래프 적재 여부와 별개.
+	if h.storeLoader != nil {
+		if err := h.storeLoader.EnsureStore(r.Context(), bucketID); err != nil {
+			h.log.Error("스토어 초기화 실패 (커밋)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+	}
+
+	// ③ 그래프 적재 — UpsertNodes (멱등)
+	if h.graphWriter != nil && len(preview.Nodes) > 0 {
+		nodes := make([]NodeInput, 0, len(preview.Nodes))
+		for _, n := range preview.Nodes {
+			nodes = append(nodes, NodeInput{
+				GID:           n.GID,
+				Label:         n.Label,
+				Kind:          n.Type,
+				ConfidenceTag: n.ConfidenceTag,
+				Confidence:    n.Confidence,
+				Source:        n.Source,
+				CreatedAt:     nowISO(),
+			})
+		}
+		if err := h.graphWriter.UpsertNodes(r.Context(), bucketID, nodes); err != nil {
+			h.log.Error("그래프 적재 실패 (커밋)", err)
+			// 잡은 preview_ready 그대로 — 다시 커밋 가능 (멱등)
+			problem.Write(w, problem.New(problem.CodeStoreBusy, http.StatusBadGateway))
+			return
+		}
+	}
+
+	// ④ DB 트랜잭션: AMBIGUOUS 노드 검수 큐 삽입 + 잡 committed
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		h.log.Error("커밋 트랜잭션 시작 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+
+	// 지시 23 D-4: 검수 큐에는 AMBIGUOUS 노드만 올린다 (R-SEA-4).
+	for _, n := range preview.Nodes {
+		if n.ConfidenceTag != "AMBIGUOUS" {
+			continue
+		}
+		reviewID, err := newReviewID()
+		if err != nil {
+			h.log.Error("검수 항목 ID 생성 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if _, err := tx.Exec(r.Context(),
+			`INSERT INTO review_item (id, bucket_id, target_gid, target_kind,
+			 confidence_at_submit, promoted_tag)
+			 VALUES ($1, $2, $3, 'node', $4, 'EXTRACTED')`,
+			reviewID, bucketID, n.GID, n.Confidence); err != nil {
+			h.log.Error("검수 큐 적재 실패 (커밋)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+	}
+
+	// 잡 상태 전이 — 조건부 UPDATE로 동시 커밋 방지
+	tag, err := tx.Exec(r.Context(),
+		`UPDATE ingest_job SET state = 'committed', finished_at = now()
+		 WHERE id = $1 AND state = 'preview_ready'`, jobID)
+	if err != nil {
+		h.log.Error("잡 커밋 전이 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		// 동시에 다른 요청이 커밋함 — 409
+		p := problem.New(problem.CodeValidationFailed, http.StatusConflict)
+		p.Detail = "미리보기 준비(preview_ready) 상태에서만 커밋할 수 있습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		h.log.Error("커밋 트랜잭션 커밋 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// ⑤ 위키 자동 재생성 트리거 (지시 12-B)
+	if bucketID != "" && h.wikiTrigger != nil {
 		h.wikiTrigger.Request(bucketID)
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// nowISO는 현재 시각을 ISO-8601 문자열로 반환한다.
+func nowISO() string {
+	return time.Now().UTC().Format(time.RFC3339)
 }
 
 // DisconnectRepo는 저장소 연결을 해제한다 (POST /ingest/repositories).
@@ -730,4 +905,18 @@ func newJobID() (string, error) {
 		out[i] = crockford[int(b)%32]
 	}
 	return "job-" + string(out), nil
+}
+
+// newReviewID는 검수 항목 ID를 생성한다 — 스키마 제약: rev- + 크록포드 26자 (지시 23).
+func newReviewID() (string, error) {
+	const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	buf := make([]byte, 26)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	out := make([]byte, 26)
+	for i, b := range buf {
+		out[i] = crockford[int(b)%32]
+	}
+	return "rev-" + string(out), nil
 }

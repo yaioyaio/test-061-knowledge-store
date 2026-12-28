@@ -58,10 +58,15 @@ func seedBucket(t *testing.T, pool *pgxpool.Pool) string {
 	}
 
 	bktID := "bkt-71HFE865V215DE1CTEWH0AVNH9"
+	// 잔여물이 있으면 정리하고 다시 만든다 (이전 실패 테스트의 고아 행 대응)
+	_, _ = pool.Exec(ctx, "DELETE FROM review_item WHERE bucket_id = $1", bktID)
+	_, _ = pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
+	_, _ = pool.Exec(ctx, "DELETE FROM bucket_store WHERE bucket_id = $1", bktID)
+	_, err = pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bktID)
 	_, err = pool.Exec(ctx,
 		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, $3, 902)",
 		bktID, wsID, "인제스트핸들러테스트")
-	if err != nil && !strings.Contains(err.Error(), "duplicate key") {
+	if err != nil {
 		t.Fatalf("테스트 버킷 생성 실패: %v", err)
 	}
 	t.Cleanup(func() {
@@ -74,16 +79,19 @@ func seedBucket(t *testing.T, pool *pgxpool.Pool) string {
 // seedJob은 지정 상태의 잡을 만들고 ID를 반환한다.
 // previewNeeded는 커밋 가능 상태(preview_ready)에 미리보기 데이터를 넣을 때 쓴다
 // (스키마 제약 ingest_job_preview_gate: committed는 preview NOT NULL).
+// 지시 23 B3 ②: 미리보기 노드에는 유효한 3마디 gid가 있어야 커밋된다.
 func seedJob(t *testing.T, pool *pgxpool.Pool, bucketID string, state string, previewNeeded bool) string {
 	t.Helper()
 
 	id := "job-" + ulid.New()
 	var err error
 	if previewNeeded {
+		// 유효한 3마디 gid — 워크스페이스:버킷:유형-ULID (정규식 통과)
+		preview := `{"nodes":[{"gid":"ws-test:` + bucketID + `:node-01H2ZK8S4X0000000000000000","label":"개념","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.9,"source":"test.md","excerpt":"테스트"}]}`
 		_, err = pool.Exec(context.Background(),
 			"INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, preview) "+
-				"VALUES ($1, $2, 'document', $3::job_state, 'test.md', '{\"nodes\":[{\"label\":\"개념\"}]}'::jsonb)",
-			id, bucketID, state)
+				"VALUES ($1, $2, 'document', $3::job_state, 'test.md', $4::jsonb)",
+			id, bucketID, state, preview)
 	} else {
 		_, err = pool.Exec(context.Background(),
 			"INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref) "+

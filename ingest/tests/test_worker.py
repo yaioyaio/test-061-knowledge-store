@@ -317,20 +317,61 @@ def test_database_url_required(monkeypatch: pytest.MonkeyPatch) -> None:
     assert code == 2
 
 
-def test_enqueue_review_failure_marks_failed() -> None:
-    """검수 큐 적재 실패 시 잡 failed (지시 22-2)."""
-    # 이 테스트는 통합 테스트 범위 — 단위 테스트에서는 스킵
-    # 실제 DB 연동 없이 확인하려면 모킹이 필요하지만,
-    # 여기서는 코드 구조만 확인한다 (예외가 전파되는지)
-    from studio_ingest.worker import IngestWorker
+def test_safe_error_message_hides_dsn() -> None:
+    """접속 문자열 모양이 든 예외는 error_detail에 '://'가 없어야 함 (지시 23 A3)."""
+    from studio_ingest.worker import safe_error_message
 
-    # 워커 생성 (더미 DSN)
-    worker = IngestWorker("postgresql://invalid@localhost/db")
+    # DB 드라이버 스타일 예외 — 접속 문자열이 메시지에 섞임
+    class DriverError(Exception):
+        pass
 
-    # _enqueue_review_items가 예외를 삼키지 않는지 코드 확인
-    # (실제 실행은 DB가 필요하므로 이 테스트에서는 스킵)
-    import inspect
+    e = DriverError("connection failed: postgresql://user:pass@db:5432/knowledge")
+    msg = safe_error_message(e)
+    assert "://" not in msg, f"접속 문자열 노출: {msg}"
+    assert "user" not in msg
+    assert "DriverError" in msg
 
-    source = inspect.getsource(worker._enqueue_review_items)
-    # try-except로 감싸져 있지 않아야 함
-    assert "except Exception" not in source, "검수 큐 적재에서 예외를 삼키면 안 됨"
+
+def test_safe_error_message_keeps_our_exceptions() -> None:
+    """우리 예외(SourceReadError)의 메시지는 그대로 허용 (지시 23 A3)."""
+    from studio_ingest.worker import SourceReadError, safe_error_message
+
+    e = SourceReadError("소스 참조 없음")
+    msg = safe_error_message(e)
+    assert "소스 참조 없음" in msg
+    assert "://" not in msg
+
+
+def test_run_job_failed_detail_no_dsn(monkeypatch) -> None:
+    """실행 중 접속 문자열 모양 예외가 나면 error_detail에 '://'가 없음 (지시 23 A3)."""
+    from studio_ingest import worker as worker_mod
+
+    captured: dict[str, str] = {}
+
+    class DriverError(Exception):
+        pass
+
+    def fake_load_job(self, job_id):  # type: ignore[no-untyped-def]
+        return worker_mod.IngestJob(
+            id=job_id,
+            bucket_id="bkt-01H2ZK8S4X00000000000001",
+            kind=worker_mod.JobKind.DOCUMENT,
+        )
+
+    def fake_extract(self, job):  # type: ignore[no-untyped-def]
+        # 접속 문자열이 섞인 드라이버 예외를 던진다
+        raise DriverError("connection failed: postgresql://user:pass@db:5432/knowledge")
+
+    def fake_transition(self, job_id, state, error=""):  # type: ignore[no-untyped-def]
+        if state == worker_mod.JobState.FAILED:
+            captured["error"] = error
+
+    monkeypatch.setattr(worker_mod.IngestWorker, "_load_job", fake_load_job)
+    monkeypatch.setattr(worker_mod.IngestWorker, "_extract", fake_extract)
+    monkeypatch.setattr(worker_mod.IngestWorker, "_transition", fake_transition)
+
+    worker = worker_mod.IngestWorker("postgresql://invalid@localhost/db")
+    code = worker.run_job("job-test-a3")
+
+    assert code == 1
+    assert "://" not in captured.get("error", ""), f"접속 문자열 노출: {captured.get('error')}"

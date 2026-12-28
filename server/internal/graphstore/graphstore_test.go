@@ -185,3 +185,62 @@ func TestFormatParam(t *testing.T) {
 		}
 	}
 }
+
+// TestUpsertNodesIdempotent은 지시 23 T1 — UpsertNodes 2개 적재 후 같은 입력으로
+// 다시 호출해도 노드 수 2가 유지되는지 검증한다 (멱등).
+func TestUpsertNodesIdempotent(t *testing.T) {
+	if _, err := exec.LookPath("relate"); err != nil {
+		t.Skip("relate CLI 없음 — 스킵")
+	}
+
+	dir := t.TempDir()
+	m := NewStoreManager(dir, 10*time.Second)
+	ctx := context.Background()
+
+	nodes := []NodeInput{
+		{
+			GID:           "ws-test:bkt-test:node-01H2ZK8S4X0000000000000001",
+			Label:         "노드A",
+			Kind:          "Concept",
+			ConfidenceTag: "EXTRACTED",
+			Confidence:    0.9,
+			Source:        "a.md",
+			CreatedAt:     "2026-12-28T00:00:00Z",
+		},
+		{
+			GID:           "ws-test:bkt-test:node-01H2ZK8S4X0000000000000002",
+			Label:         "노드B",
+			Kind:          "Concept",
+			ConfidenceTag: "AMBIGUOUS",
+			Confidence:    0.4,
+			Source:        "b.md",
+			CreatedAt:     "2026-12-28T00:00:00Z",
+		},
+	}
+
+	// 첫 적재
+	if err := m.UpsertNodes(ctx, "bkt-test", nodes); err != nil {
+		t.Fatalf("UpsertNodes 1차 실패: %v", err)
+	}
+
+	stats, err := m.GetStats(ctx, "bkt-test")
+	if err != nil {
+		t.Fatalf("GetStats 실패: %v", err)
+	}
+	if stats.NodeCount != 2 {
+		t.Fatalf("노드 수 = %d, 기대 2", stats.NodeCount)
+	}
+
+	// 같은 입력으로 재호출 — 멱등
+	if err := m.UpsertNodes(ctx, "bkt-test", nodes); err != nil {
+		t.Fatalf("UpsertNodes 2차 실패: %v", err)
+	}
+
+	stats2, err := m.GetStats(ctx, "bkt-test")
+	if err != nil {
+		t.Fatalf("GetStats 2차 실패: %v", err)
+	}
+	if stats2.NodeCount != 2 {
+		t.Fatalf("재호출 후 노드 수 = %d, 기대 2 (멱등 실패)", stats2.NodeCount)
+	}
+}

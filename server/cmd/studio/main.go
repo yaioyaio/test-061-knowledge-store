@@ -26,6 +26,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ingestrunner"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/migrationhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/notehandler"
@@ -164,6 +165,26 @@ func main() {
 		storeSvc := storesvc.New(pool, "stores", "relate")
 		store := storehandler.New(storeSvc, log)
 
+		// 지시 23 B2: 버킷 생성 시 스토어도 함께 생성 — 같은 함수를 쓴다
+		storePathFn := func(bucketID string) string {
+			return graphStores.StorePath(bucketID)
+		}
+		bucketHandler := buckethandler.New(pool, log, graphStores)
+		bucketHandler.StoreCreator = storeSvc
+		bucketHandler.StorePathFn = storePathFn
+
+		ingestHandler := ingesthandler.New(pool, log)
+		ingestHandler.SetWikiTrigger(wikiTrigger)
+		ingestHandler.SetGraphWriter(&graphWriterAdapter{mgr: graphStores})
+		ingestHandler.SetStoreLoader(ingesthandler.NewStoreLoaderAdapter(storeSvc, "stores", storePathFn))
+
+		// 지시 22: 워커 실행기 조립 — 잡 생성 시 Runner.Start 호출.
+		// 지시 23 A2: 서버 수명 컨텍스트에서 파생 — 서버 종료 시 자식 워커도 끝난다.
+		runnerPool := ingestrunner.NewPGPool(pool)
+		ingestRunner := ingestrunner.NewFromEnvCtx(runnerPool, log, ctx)
+		ingestHandler.SetRunner(ingestRunner)
+		defer ingestRunner.Shutdown()
+
 		api.Route("/stores", func(s chi.Router) {
 			s.Get("/", store.List)
 			s.Get("/{bucketId}", store.Get)
@@ -172,11 +193,6 @@ func main() {
 			s.Post("/{bucketId}/stop", store.Stop)
 			s.Post("/{bucketId}/restart", store.Restart)
 		})
-
-		// 버킷 관리 라우트 (API 명세 §4.2)
-		bucketHandler := buckethandler.New(pool, log, graphStores)
-		ingestHandler := ingesthandler.New(pool, log)
-		ingestHandler.SetWikiTrigger(wikiTrigger)
 
 		api.Route("/buckets", func(bk chi.Router) {
 			bk.Get("/", bucketHandler.List)

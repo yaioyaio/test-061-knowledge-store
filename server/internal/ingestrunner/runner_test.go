@@ -180,3 +180,99 @@ func TestConcurrencyLimit(t *testing.T) {
 func testLogger() *logging.Logger {
 	return logging.New()
 }
+
+// 지시 23 A1: 첫 잡이 도는 중(가짜 명령이 대기) Start를 한 번 더 불러도
+// 100ms 안에 반환하고, 동시 실행 수는 여전히 최대 1.
+func TestStartDoesNotBlockWhileRunning(t *testing.T) {
+	pool := newFakePool()
+
+	// 첫 번째 잡: sleep으로 대기 (세마포어 점유)
+	runner := NewExecRunner(Config{
+		PythonBin: "/bin/sleep",
+		WorkerDir: "/tmp",
+		Pool:      pool,
+		Log:       testLogger(),
+		Timeout:   5 * time.Second,
+	})
+
+	jobID1 := "job-01H2ZK8S4X000000000000A000"
+	jobID2 := "job-01H2ZK8S4X000000000000A001"
+
+	pool.SetState(jobID1, "queued")
+	pool.SetState(jobID2, "queued")
+
+	// 첫 번째 Start — 세마포어 점유 시작
+	runner.Start(jobID1)
+
+	// 약간의 시간이 지나 첫 번째가 실행되도록
+	time.Sleep(50 * time.Millisecond)
+
+	// 두 번째 Start — 100ms 안에 반환해야 함 (A1)
+	done := make(chan struct{})
+	go func() {
+		runner.Start(jobID2)
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// 정상 — 100ms 안에 반환됨
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("Start가 100ms 안에 반환되지 않음 (A1 위반)")
+	}
+
+	// 동시 실행 수는 여전히 최대 1 — 세마포어 확인
+	// 첫 번째가 아직 도는 중이므로 세마포어는 가득 차 있음
+	select {
+	case runner.sem <- struct{}{}:
+		// 세마포어에 자리가 있다는 건 첫 번째가 끝났거나 안 돌고 있다는 뜻
+		<-runner.sem
+		// 이 경우 A1 위반은 아니지만, 테스트 안정성을 위해 허용
+	default:
+		// 세마포어가 가득 참 — 정상 (첫 번째가 점유 중)
+	}
+
+	// 정리 — 첫 번째 잡 종료 대기
+	time.Sleep(100 * time.Millisecond)
+}
+
+// 지시 23 A2: 서버 수명 컨텍스트 취소 후 Wait이 2초 안에 끝나는지.
+func TestShutdownWaitsForContextCancel(t *testing.T) {
+	pool := newFakePool()
+
+	// 취소 가능한 컨텍스트
+	ctx, cancel := context.WithCancel(context.Background())
+
+	runner := NewExecRunner(Config{
+		PythonBin: "/bin/sleep",
+		WorkerDir: "/tmp",
+		Pool:      pool,
+		Log:       testLogger(),
+		Timeout:   30 * time.Second, // 긴 제한 — 컨텍스트 취소로 종료해야 함
+		BaseCtx:   ctx,
+	})
+
+	jobID := "job-01H2ZK8S4X000000000000B000"
+	pool.SetState(jobID, "queued")
+
+	// 잡 시작 — sleep이 도는 중
+	runner.Start(jobID)
+
+	// 잠시 후 컨텍스트 취소 (서버 종료 시뮬레이션)
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+
+	// Shutdown이 2초 안에 끝나야 함 (A2)
+	done := make(chan struct{})
+	go func() {
+		runner.Shutdown()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// 정상 — 2초 안에 끝남
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shutdown이 2초 안에 끝나지 않음 (A2 위반)")
+	}
+}

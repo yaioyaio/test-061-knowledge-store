@@ -394,3 +394,85 @@ func TestUpdateIntegrationExceptionPreserved(t *testing.T) {
 		t.Error("이름만 수정 후 integrationException = false, 기대 true (기존 값 유지)")
 	}
 }
+
+// 지시 23 T6: 버킷 생성 → 스토어 행 존재. 스토어 생성 실패 → 버킷 행 없음.
+
+// 가짜 StoreCreator — 호출 기록과 실패 주입.
+type fakeStoreCreator struct {
+	called   []string
+	failNext bool
+}
+
+func (f *fakeStoreCreator) CreateStore(_ context.Context, bucketID, storePath string) error {
+	f.called = append(f.called, bucketID)
+	if f.failNext {
+		f.failNext = false
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+// T6a: 버킷 생성 시 스토어 행이 함께 생성되는지.
+func TestBucketCreateMakesStore(t *testing.T) {
+	h, pool := setup(t)
+
+	creator := &fakeStoreCreator{}
+	h.StoreCreator = creator
+	h.StorePathFn = func(b string) string { return "stores/" + b + ".rl" }
+
+	body := `{"name":"스토어테스트"}`
+	rec := do(t, h, "POST", "/buckets", "", "", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("버킷 생성 상태 = %d, 기대 201", rec.Code)
+	}
+
+	var resp bucketResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+
+	// StoreCreator가 호출되어야 함
+	if len(creator.called) != 1 {
+		t.Fatalf("CreateStore 호출 수 = %d, 기대 1", len(creator.called))
+	}
+	if creator.called[0] != resp.ID {
+		t.Errorf("CreateStore 인자 = %s, 기대 버킷 ID %s", creator.called[0], resp.ID)
+	}
+
+	// 실제 DB에 스토어 행이 생기는지 확인 — storesvc는 여기 없지만,
+	// 트랜잭션 커밋 후이므로 버킷 행은 존재
+	var count int
+	pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM bucket WHERE id = $1", resp.ID).Scan(&count)
+	if count != 1 {
+		t.Errorf("버킷 행 수 = %d, 기대 1", count)
+	}
+
+	t.Cleanup(func() {
+		pool.Exec(context.Background(), "DELETE FROM bucket_store WHERE bucket_id = $1", resp.ID)
+		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", resp.ID)
+	})
+}
+
+// T6b: 스토어 생성 실패 시 버킷 행이 남지 않는지 (트랜잭션 롤백).
+func TestBucketCreateStoreFailureRollsBack(t *testing.T) {
+	h, pool := setup(t)
+
+	creator := &fakeStoreCreator{failNext: true} // 다음 호출 실패
+	h.StoreCreator = creator
+	h.StorePathFn = func(b string) string { return "stores/" + b + ".rl" }
+
+	body := `{"name":"롤백테스트"}`
+	rec := do(t, h, "POST", "/buckets", "", "", body)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("버킷 생성 상태 = %d, 기대 500 (스토어 실패로 롤백)", rec.Code)
+	}
+
+	// 버킷 행이 없어야 함 — 이름으로 조회
+	var count int
+	pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM bucket WHERE name = $1", "롤백테스트").Scan(&count)
+	if count != 0 {
+		t.Errorf("버킷 행 수 = %d, 기대 0 (롤백됨)", count)
+	}
+}
