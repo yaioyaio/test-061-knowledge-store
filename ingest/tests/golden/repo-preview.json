@@ -1,49 +1,74 @@
 {
   "nodes": [
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:function-AAA",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Function-1YFE21QV32J4HFX07GKMMV3PH4",
       "label": "개념A",
       "type": "Function",
       "confidenceTag": "EXTRACTED",
-      "confidence": 0.9,
+      "confidence": 1.0,
       "source": "src/a.ts",
       "sourceId": "a"
     },
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:class-BBB",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Class-4WA4AWRYPRFT10K17TMMR2K5C0",
       "label": "개념B",
       "type": "Class",
-      "confidenceTag": "INFERRED",
-      "confidence": 0.6,
-      "source": "",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 1.0,
+      "source": "repos/myrepo",
       "sourceId": "b"
     },
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:unknown-CCC",
-      "label": "개념C",
-      "type": "",
-      "confidenceTag": "AMBIGUOUS",
-      "confidence": 0.3,
-      "source": "",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-3J3KAH5YXJWJ7NDM5RXRJKNMHW",
+      "label": "c",
+      "type": "node",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 1.0,
+      "source": "repos/myrepo",
       "sourceId": "c"
+    },
+    {
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Method-0Q0TCG27R5MY0BH5X1XV91QS9M",
+      "label": "개념D",
+      "type": "Method",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 1.0,
+      "source": "src/d.ts",
+      "sourceId": "d"
     }
   ],
   "edges": [
     {
-      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:function-AAA",
-      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:class-BBB",
+      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Function-1YFE21QV32J4HFX07GKMMV3PH4",
+      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Class-4WA4AWRYPRFT10K17TMMR2K5C0",
       "edgeType": "CALLS",
       "confidenceTag": "EXTRACTED",
       "confidence": 0.9,
-      "source": "src/a.ts"
+      "source": "repos/myrepo"
     },
     {
-      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:class-BBB",
-      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:unknown-CCC",
+      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Class-4WA4AWRYPRFT10K17TMMR2K5C0",
+      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-3J3KAH5YXJWJ7NDM5RXRJKNMHW",
       "edgeType": "USES",
       "confidenceTag": "INFERRED",
-      "confidence": 0.6,
-      "source": ""
+      "confidence": 0.5,
+      "source": "repos/myrepo"
+    },
+    {
+      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-3J3KAH5YXJWJ7NDM5RXRJKNMHW",
+      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Method-0Q0TCG27R5MY0BH5X1XV91QS9M",
+      "edgeType": "CALLS",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 1.0,
+      "source": "repos/myrepo"
+    },
+    {
+      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Function-1YFE21QV32J4HFX07GKMMV3PH4",
+      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:Method-0Q0TCG27R5MY0BH5X1XV91QS9M",
+      "edgeType": "USES",
+      "confidenceTag": "AMBIGUOUS",
+      "confidence": 0.3,
+      "source": "repos/myrepo"
     }
   ]
 }

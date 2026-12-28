@@ -84,9 +84,8 @@ func TestGoldenPreviewParsesWithCommitParser(t *testing.T) {
 			}
 
 			// 서버가 쓰는 값이 비어 있지 않아야 한다 (노드).
-			// 단, 저장소 ETL 미리보기의 노드는 type 이 빈 문자열일 수 있다 —
-			// 기준 파일의 세 번째 노드(개념C)가 그래프에 유형 없이 와 워커가
-			// 내보내는 그대로다(지시 82 (마): 실제 형식이므로 테스트가 반영한다).
+			// 유형 키가 없는 입력 노드는 convert_graph 가 'node' 기본값을 준다
+			// (지시 83 D-69 — 빈 문자열이 아니다). 모든 노드에 유형이 있다.
 			for i, n := range preview.Nodes {
 				if n.GID == "" {
 					t.Errorf("노드 %d: gid 가 비어 있음", i)
@@ -94,7 +93,7 @@ func TestGoldenPreviewParsesWithCommitParser(t *testing.T) {
 				if n.Label == "" {
 					t.Errorf("노드 %d: label 이 비어 있음", i)
 				}
-				if n.Type == "" && name != "repo-preview.json" {
+				if n.Type == "" {
 					t.Errorf("노드 %d: type 이 비어 있음", i)
 				}
 				if n.ConfidenceTag == "" {
@@ -168,6 +167,7 @@ func TestGoldenPreviewParsesWithResponseShape(t *testing.T) {
 					}
 				}
 			}
+
 		})
 	}
 }
