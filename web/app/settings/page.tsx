@@ -25,6 +25,7 @@ import {
   LlmBackendTestResult,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -57,7 +58,7 @@ export default function SettingsPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('설정을 불러오지 못했습니다.');
+          setError(userMessage(err, '설정을 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));
@@ -86,7 +87,7 @@ export default function SettingsPage() {
       if (err instanceof ApiError) {
         setLlmError(err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.');
       } else {
-        setLlmError('연결 확인에 실패했습니다.');
+        setLlmError(userMessage(err, '연결 확인에 실패했습니다.'));
       }
     } finally {
       setLlmTesting(false);
@@ -106,8 +107,8 @@ export default function SettingsPage() {
         llmBackend: cfg.llmBackend,
       });
       setSaved(true);
-    } catch {
-      setError('저장에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '저장에 실패했습니다.'));
     } finally {
       setSaving(false);
     }
@@ -131,7 +132,7 @@ export default function SettingsPage() {
       if (err instanceof ApiError) {
         setReplayError(err.problem.detail ?? err.problem.title ?? '온보딩을 열지 못했습니다.');
       } else {
-        setReplayError('온보딩을 열지 못했습니다.');
+        setReplayError(userMessage(err, '온보딩을 열지 못했습니다.'));
       }
     } finally {
       setReplayBusy(false);
@@ -161,7 +162,7 @@ export default function SettingsPage() {
       if (err instanceof ApiError && err.problem.status === 401) {
         setPwError('현재 비밀번호가 올바르지 않습니다.');
       } else {
-        setPwError('비밀번호 변경에 실패했습니다.');
+        setPwError(userMessage(err, '비밀번호 변경에 실패했습니다.'));
       }
       // 실패 시에도 새 비밀번호 칸 비우기 (보안)
       setNewPw('');

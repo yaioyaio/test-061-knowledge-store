@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { graph, ApiError, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -59,7 +60,7 @@ export default function BacklinksPage() {
         } else if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('역링크를 불러오지 못했습니다.');
+          setError(userMessage(err, '역링크를 불러오지 못했습니다.'));
         }
       } finally {
         if (active) setLoading(false);

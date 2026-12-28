@@ -23,6 +23,7 @@ import {
   BucketStats,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function BucketDashboardPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -45,7 +46,7 @@ export default function BucketDashboardPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('버킷 목록을 불러오지 못했습니다.');
+          setError(userMessage(err, '버킷 목록을 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));
@@ -67,8 +68,8 @@ export default function BucketDashboardPage() {
         }
         setStats(res);
       })
-      .catch(() => {
-        if (!cancelled) setError('버킷 통계를 불러오지 못했습니다.');
+      .catch((err) => {
+        if (!cancelled) setError(userMessage(err, '버킷 통계를 불러오지 못했습니다.'));
       });
     return () => {
       cancelled = true;

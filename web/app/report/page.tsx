@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Heading, Stack, Text } from '@astryxdesign/core';
 import { report, ReportResponse, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function ReportPage() {
   const [data, setData] = useState<ReportResponse | null>(null);
@@ -33,7 +34,7 @@ export default function ReportPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('리포트를 불러오지 못했습니다.');
+          setError(userMessage(err, '리포트를 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));

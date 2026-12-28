@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, review, ApiError, NodeContextResponse } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -49,7 +50,7 @@ export default function NodeContextPage() {
         } else if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('맥락을 불러오지 못했습니다.');
+          setError(userMessage(err, '맥락을 불러오지 못했습니다.'));
         }
       } finally {
         if (active) setLoading(false);
@@ -74,8 +75,8 @@ export default function NodeContextPage() {
         await review.reject(gid);
         setJudgeMessage('거부했습니다. 큐에서 제외되며 원본 데이터는 보존됩니다 (F6).');
       }
-    } catch {
-      setJudgeMessage('판정에 실패했습니다.');
+    } catch (err) {
+      setJudgeMessage(userMessage(err, '판정에 실패했습니다.'));
     } finally {
       setJudging(false);
     }

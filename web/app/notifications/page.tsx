@@ -17,6 +17,7 @@ import {
   NotificationRebuildResult,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -40,7 +41,7 @@ export default function NotificationsPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('알림을 불러오지 못했습니다.');
+          setError(userMessage(err, '알림을 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));
@@ -92,7 +93,7 @@ export default function NotificationsPage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '재구축에 실패했습니다.');
       } else {
-        setError('재구축에 실패했습니다.');
+        setError(userMessage(err, '재구축에 실패했습니다.'));
       }
     } finally {
       setBusy(false);
@@ -129,7 +130,7 @@ export default function NotificationsPage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '정리에 실패했습니다.');
       } else {
-        setError('정리에 실패했습니다.');
+        setError(userMessage(err, '정리에 실패했습니다.'));
       }
     } finally {
       setBusy(false);

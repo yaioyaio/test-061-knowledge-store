@@ -24,6 +24,7 @@ import {
   BucketItem,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 
 /** 인제스트 모드 표기 (버킷 목록 행). */
@@ -73,10 +74,10 @@ export default function OverviewPage() {
             if (err instanceof ApiError && err.problem.status === 401) {
               router.replace('/login');
             } else if (err instanceof ApiError && err.problem.detail) {
-              // 지시 63 D-49: 서버가 보낸 안내 문구를 보여준다.
-              setStatsError(err.problem.detail);
+              // 지시 65 D-51: 서버 detail 자리도 userMessage 로 합친다.
+              setStatsError(userMessage(err, err.problem.detail));
             } else {
-              setStatsError('통계를 불러오지 못했습니다.');
+              setStatsError(userMessage(err, '통계를 불러오지 못했습니다.'));
             }
           });
         // 워크스페이스 조회 (지시 39 H8) — 실패해도 나머지 화면은 쓸 수 있다.
@@ -113,10 +114,10 @@ export default function OverviewPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else if (err instanceof ApiError && err.problem.detail) {
-          // 지시 63 D-49: 서버가 보낸 안내 문구(호스트 가드 거부 등)를 보여준다.
-          setBucketError(err.problem.detail);
+          // 지시 65 D-51: 서버 detail 자리도 userMessage 로 합친다.
+          setBucketError(userMessage(err, err.problem.detail));
         } else {
-          setBucketError('버킷 목록을 불러오지 못했습니다.');
+          setBucketError(userMessage(err, '버킷 목록을 불러오지 못했습니다.'));
         }
       });
     return () => {
@@ -146,7 +147,8 @@ export default function OverviewPage() {
       if (err instanceof ApiError) {
         setWsError(err.problem.detail ?? err.problem.title ?? '이름을 저장하지 못했습니다.');
       } else {
-        setWsError('이름을 저장하지 못했습니다.');
+        // 지시 65 D-51: 호스트 거부·스토어 잠김은 조치 문구를 보여 준다.
+        setWsError(userMessage(err, '이름을 저장하지 못했습니다.'));
       }
       // 저장 실패 시 현재 값을 되돌린다.
       if (wsInfo) setWsName(asText(wsInfo.name));

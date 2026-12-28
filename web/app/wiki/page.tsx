@@ -16,6 +16,7 @@ import {
   WikiPageDetail,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function WikiPage() {
   const [items, setItems] = useState<WikiPageListItem[]>([]);
@@ -36,7 +37,7 @@ export default function WikiPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('위키 페이지 목록을 불러오지 못했습니다.');
+          setError(userMessage(err, '위키 페이지 목록을 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));
@@ -48,8 +49,8 @@ export default function WikiPage() {
     try {
       const page = await wiki.getPage(slug);
       setSelected(page);
-    } catch {
-      setError('위키 본문을 불러오지 못했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '위키 본문을 불러오지 못했습니다.'));
     } finally {
       setBodyLoading(false);
     }
@@ -70,7 +71,7 @@ export default function WikiPage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '위키 생성에 실패했습니다.');
       } else {
-        setError('위키 생성에 실패했습니다.');
+        setError(userMessage(err, '위키 생성에 실패했습니다.'));
       }
     } finally {
       setGenerating(false);

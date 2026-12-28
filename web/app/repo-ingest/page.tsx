@@ -30,6 +30,7 @@ import {
   IngestJob,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function RepoIngestPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -57,7 +58,7 @@ export default function RepoIngestPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('버킷 목록을 불러오지 못했습니다.');
+          setError(userMessage(err, '버킷 목록을 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));
@@ -72,8 +73,8 @@ export default function RepoIngestPage() {
       .then((res) => {
         if (!cancelled) setJobs(res.items);
       })
-      .catch(() => {
-        if (!cancelled) setError('인제스트 소스를 불러오지 못했습니다.');
+      .catch((err) => {
+        if (!cancelled) setError(userMessage(err, '인제스트 소스를 불러오지 못했습니다.'));
       });
     return () => {
       cancelled = true;

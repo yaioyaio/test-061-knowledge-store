@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { graph, NodeDetail, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function DataBrowserPage() {
   const [gid, setGid] = useState('');
@@ -32,10 +33,10 @@ export default function DataBrowserPage() {
         } else if (err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('노드 조회에 실패했습니다.');
+          setError(userMessage(err, '노드 조회에 실패했습니다.'));
         }
       } else {
-        setError('노드 조회에 실패했습니다.');
+        setError(userMessage(err, '노드 조회에 실패했습니다.'));
       }
       setNode(null);
     } finally {

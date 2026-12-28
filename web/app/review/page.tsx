@@ -21,6 +21,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { review, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
@@ -56,7 +57,7 @@ export default function ReviewQueuePage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('검수 큐를 불러오지 못했습니다.');
+          setError(userMessage(err, '검수 큐를 불러오지 못했습니다.'));
         }
       } finally {
         setLoading(false);
@@ -72,8 +73,8 @@ export default function ReviewQueuePage() {
       setStats((prev) =>
         prev ? { ...prev, pending: Math.max(0, prev.pending - 1), overThreshold: Math.max(0, prev.pending - 1) > prev.threshold } : prev,
       );
-    } catch {
-      setError('승인에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '승인에 실패했습니다.'));
     }
   }
 
@@ -84,8 +85,8 @@ export default function ReviewQueuePage() {
       setStats((prev) =>
         prev ? { ...prev, pending: Math.max(0, prev.pending - 1), overThreshold: Math.max(0, prev.pending - 1) > prev.threshold } : prev,
       );
-    } catch {
-      setError('거부에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '거부에 실패했습니다.'));
     }
   }
 
@@ -128,7 +129,7 @@ export default function ReviewQueuePage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '수정 승인에 실패했습니다.');
       } else {
-        setError('수정 승인에 실패했습니다.');
+        setError(userMessage(err, '수정 승인에 실패했습니다.'));
       }
     } finally {
       setSaving(false);
