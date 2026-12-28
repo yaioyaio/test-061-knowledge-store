@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.60
+- 문서 버전: 0.61
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -168,6 +168,8 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
   `Idempotency-Key` 헤더를 선택 지원한다. 같은 키로 재전송하면 새 잡을 만들지 않고
   기존 잡을 반환한다.
 - `DELETE`는 멱등한다. 이미 삭제된 리소스는 404가 아니라 204를 반환한다.
+  예외: 본문을 돌려주는 삭제(버킷 아카이브)는 이미 아카이브된 대상에 200과 현재 상태를,
+  없는 대상에 404를 낸다 (지시 90 D-76).
 
 ### 2.6 시간대
 
@@ -843,7 +845,7 @@ POST /api/v1/migration/physical
   문제 응답 `detail` 에 어느 부분이 틀렸는지 싣는다.
 - `tagId` 가 없는 태그를 참조하면 **422** (validation-failed — 형식은 맞지만 참조가 잘못됨).
 - 이름 중복은 **409** (tag_rule_name_unique).
-- 없는 `ruleId` 는 **404** (not-found).
+- 없는 `ruleId` 삭제는 **204** (멱등 — 지시 90 D-76, §2.5).
 - id 는 스키마 제약대로 `trr-` + ULID(크록포드 26자).
 - 생성·수정·삭제 성공 뒤에는 태그 재계산을 한 번 요청한다 (D-15 트리거 재사용 — 비동기, 실패는 로그만).
 - 세션 인증은 다른 변경 엔드포인트와 동일하게 적용된다 (세션 없으면 401).
@@ -1608,3 +1610,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.58 | 2026-12-29 | 지시 87 D-73 — 전역 상태를 바꾸는 연산 여섯 개를 격리 스키마 통합 테스트 흐름 G(`cmd/studio/e2e_flow_g_test.go`)로 실행 검증하고 검증 열을 '실행'으로 고쳤다: `POST /auth/setup` 201·같은 요청 409, `POST /auth/login` 200(세션 쿠키), `PUT /settings` 200·잘못된 본문 400, 알림 직접 심기 후 `POST /notifications/read-all` 200·`DELETE /notifications/purge` 200·목록 재조회, `POST /settings/llm-backend/test` 200(가짜 서버 주소 — 외부 호출 없음), `DELETE /buckets/{bucketId}/purge` 아카이브(200) 뒤 확인 절차 422·실행 204. 부르지 않는 것은 `POST /backups/{backupId}/restore`·`DELETE /backups/{backupId}` 하나씩 남아 있다(복원은 파일·DB 전체 — 다음 지시 근거로 restore.go 조사 결과를 §6.2에 적었다). 명세 본문과 서버가 어긋난 곳은 없었다(아카이브 200이 표와 일치). 새 오픈API 스키마·엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
 | 0.59 | 2026-12-29 | 지시 88 D-74 — 서버가 시작 때 워크스페이스 행을 보장한다: 행이 하나도 없으면 이름 '기본 워크스페이스'·id `ws-`+ULID·통합 모드 열 기본값으로 한 행을 만들고, 있으면 아무것도 하지 않는다(기존 값 보호). 유일 인덱스가 동시 시작을 막는다(ON CONFLICT DO NOTHING). §4.1에 사실 3줄을 추가했다. 워크스페이스 행을 만드는 곳은 `db/seeds/001_workspace.sql` 한 곳뿐이었고 그 파일은 문서 절차(D4)에 없었다 — 문서대로 설치한 새 DB에서 버킷 생성이 500이 되던 첫 실행 결함을 서버가 스스로 메운다. 새 통합 테스트 흐름 H(`e2e_flow_h_test.go`)가 빈 스키마 첫 실행 경로를 검증한다. 새 오픈API 스키마·엔드포인트·테이블·열·설정 키 추가 없음 |
 | 0.60 | 2026-12-29 | 지시 89 D-75 — 백업 복원·삭제를 격리 스키마 + 임시 폴더에서 실행 검증하고 검증 열을 '실행'으로 고쳤다: 새 통합 테스트 흐름 I(`cmd/studio/e2e_flow_i_test.go`)가 버킷 생성 후 노트·업로드·링크·스토어 파일 심기 → 백업 생성(succeeded 확인) → 파일 수정·삭제·추가 → 복원 202 + 파일 단언(수정본 되돌아옴·삭제본 복원됨·새 파일은 제자리) → 없는 id 404 → 스토어 실행 중 409 → 매니페스트 불일치 422 → 삭제 204 + 목록에서 사라짐 + 폴더 삭제. 명세 본문과 서버가 다른 한 건을 발견했다 — 없는 백업 삭제 시 서버는 404를 내지만 명세 §2.5는 멱등(204)을 말한다(보고만 하고 고치지 않음). 백업 뒤에 새로 생긴 파일은 매니페스트에 없으므로 제자리에 남는다(복원이 지우지 않음)는 사실을 §4.10에 한 줄 추가했다. 검증 열을 '실행'으로 바꾼 것은 `POST /backups/{backupId}/restore`·`DELETE /backups/{backupId}` 둘이다. 오픈API에 `DELETE /backups/{backupId}`의 404가 없는데 서버가 내므로 계약 검사가 미문서 코드로 잡을 수 있어 직접 요청으로 우회했다(호출 기록에 남기지 않음 — 보고 대상). 새 오픈API 스키마·엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
+| 0.61 | 2026-12-29 | 지시 90 D-76 — DELETE 연산을 명세 §2.5(멱등)에 맞췄다: 없는 대상을 지우는 DELETE는 성공 코드를 그대로 낸다(본문 없는 연산은 204). 고친 서버 — 태그 삭제·태그 규칙 삭제·백업 삭제·인제스트 잡 취소가 없는 id에 204를 낸다(이전 404). 버킷 아카이브(본문 있는 삭제)는 이미 아카이브된 버킷에 200과 현재 상태 본문을, 아예 없는 버킷에 404를 낸다 — 이 예외를 §2.5에 한 줄로 적었다. purge는 확인 토큰 2단계 연산이라 고치지 않고 보고만 했다(없는 버킷 404, 토큰 재사용 422 — 기존과 동일). 오픈API — `DELETE /buckets/{bucketId}`에 404를 추가했다(없는 버킷), `DELETE /tags/rules/{ruleId}`에서 404를 뺐다(멱등). 기존 단위 테스트 중 삭제 404를 기대하던 넷을 204로 바꿨다(`backuphandler_test.go` TestDeleteNotFound, `ingesthandler_test.go` TestCancelJobNotFound, `taghandler_test.go` TestDeleteNotFound, `taghandler/rules_test.go` TestDeleteRuleNotFound) — 지시 (라)에서 허용한 기대값 변경이다. 새 통합 테스트 흐름 J(`e2e_flow_j_test.go`)가 연산별 멱등성을 확인한다(있는 대상 삭제 → 성공 코드, 같은 id 다시 삭제 → 같은 성공 코드, 없는 id 삭제 → 규칙대로). 조립에 백업 스토어 루트 주입(`SetBackupRoot`)은 v0.108에서 추가한 운영 결함 수정이다 — 백업 루트를 환경으로 바꾸면 삭제가 다른 폴더를 봤다. 새 오픈API 스키마 컴포넌트·엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
