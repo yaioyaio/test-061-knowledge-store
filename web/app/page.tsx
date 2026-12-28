@@ -72,6 +72,9 @@ export default function OverviewPage() {
           .catch((err) => {
             if (err instanceof ApiError && err.problem.status === 401) {
               router.replace('/login');
+            } else if (err instanceof ApiError && err.problem.detail) {
+              // 지시 63 D-49: 서버가 보낸 안내 문구를 보여준다.
+              setStatsError(err.problem.detail);
             } else {
               setStatsError('통계를 불러오지 못했습니다.');
             }
@@ -109,6 +112,9 @@ export default function OverviewPage() {
         setBucketsLoaded(true);
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
+        } else if (err instanceof ApiError && err.problem.detail) {
+          // 지시 63 D-49: 서버가 보낸 안내 문구(호스트 가드 거부 등)를 보여준다.
+          setBucketError(err.problem.detail);
         } else {
           setBucketError('버킷 목록을 불러오지 못했습니다.');
         }

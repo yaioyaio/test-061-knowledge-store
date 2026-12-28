@@ -99,6 +99,9 @@ function LoginForm() {
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) {
         setError('비밀번호가 올바르지 않습니다.');
+      } else if (err instanceof ApiError && err.problem.detail) {
+        // 지시 63 D-49: 서버가 보낸 안내 문구(호스트 가드 거부 등)를 그대로 보여준다.
+        setError(err.problem.detail);
       } else {
         setError('로그인 중 오류가 발생했습니다.');
       }

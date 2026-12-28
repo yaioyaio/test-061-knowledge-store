@@ -90,6 +90,9 @@ const (
 	// CodeNotImplemented는 아직 구현되지 않은 기능 (지시 24 D-6) — 501.
 	// 아무 일도 하지 않으면서 성공을 돌려주는 거짓 성공 응답을 막는다.
 	CodeNotImplemented = "not-implemented"
+	// CodeHostNotAllowed는 호스트 가드 거부 (지시 63 D-49, R-AUTH-4) — 403.
+	// 다른 403(single-user-locked)과 구분한다. 본문에 요청이 보낸 Host·Origin 값을 싣지 않는다.
+	CodeHostNotAllowed = "host-not-allowed"
 )
 
 // baseURL은 type 필드의 접두사다 (API 명세 §2.4 예시 기준).

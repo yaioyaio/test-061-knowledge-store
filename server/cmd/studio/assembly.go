@@ -16,7 +16,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -94,6 +93,10 @@ type AppConfig struct {
 	// 빈 값이면 환경변수 INGEST_PYTHON·INGEST_DIR.
 	WorkerPythonBin string
 	WorkerDir       string
+	// AllowedHosts — 호스트 가드 허용 목록 추가분 (지시 63 D-49).
+	// 이미 검증·정규화된 목록을 받는다 — 환경변수 읽기는 main.go가 한다
+	// (조립이 직접 읽으면 통합 테스트가 실행 환경에 좌우된다). 비어 있으면 기본 목록만.
+	AllowedHosts []string
 }
 
 // App은 조립 결과다.
@@ -154,15 +157,9 @@ func buildApp(cfg AppConfig) (*App, error) {
 	// 라우터 구성 — 분리 전과 같은 미들웨어 순서
 	r := chi.NewRouter()
 	// 지시 62 D-48: 호스트·Origin 검사 미들웨어를 맨 앞에 건다 (R-AUTH-4).
-	// 기본 허용 목록 + 환경변수 ALLOWED_HOSTS.
+	// 지시 63 D-49: 기본 허용 목록 + AppConfig.AllowedHosts (환경변수 읽기는 main.go).
 	allowedHosts := []string{"localhost", "127.0.0.1", "[::1]"}
-	if extra := os.Getenv("ALLOWED_HOSTS"); extra != "" {
-		parsed, ok := hostguard.ParseAllowedHosts(extra)
-		if !ok {
-			return nil, fmt.Errorf("환경변수 ALLOWED_HOSTS 형식 오류")
-		}
-		allowedHosts = append(allowedHosts, parsed...)
-	}
+	allowedHosts = append(allowedHosts, cfg.AllowedHosts...)
 	r.Use(hostguard.Middleware(allowedHosts, log))
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)

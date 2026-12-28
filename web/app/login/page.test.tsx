@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LoginPage, { resolvePostLoginPath } from './page';
+import { watchUnhandledErrors } from '@/src/test-utils/unhandled';
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
@@ -224,5 +225,79 @@ describe('로그인 후 진입 판정 — 설정 완료 값 (지시 50 D-39)', (
     // localStorage·sessionStorage에 온보딩 표시를 쓰지 않는다.
     const stored = JSON.stringify({ ...localStorage, ...sessionStorage });
     expect(stored).not.toContain('onboarding');
+  });
+});
+describe('호스트 가드 거부 안내 (지시 63 D-49)', () => {
+  /** 로그인이 403 host-not-allowed 로 실패하도록 하는 스텁. */
+  function stubFetchHostGuard() {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            type: 'https://knowledge-studio.dev/errors/host-not-allowed',
+            title: 'Host Not Allowed',
+            status: 403,
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/problem+json' } }
+        );
+      }
+      return new Response(JSON.stringify({ items: [], count: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  it('403 host-not-allowed — ALLOWED_HOSTS 안내 문구가 보인다', async () => {
+    const watch = watchUnhandledErrors();
+    stubFetchHostGuard();
+    try {
+      render(<LoginPage />);
+      await submitLogin();
+      await waitFor(() =>
+        expect(screen.getByText(/ALLOWED_HOSTS/)).toBeTruthy()
+      );
+      expect(screen.getByText(/이 주소로는 서버에 요청할 수 없습니다/)).toBeTruthy();
+      expect(watch.errors()).toEqual([]);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('다른 403 (단일 사용자 잠금) — 서버 detail 문구를 보여준다', async () => {
+    const watch = watchUnhandledErrors();
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            type: 'https://knowledge-studio.dev/errors/single-user-locked',
+            title: 'Single User Locked',
+            status: 403,
+            detail: '계정이 잠겼습니다.',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/problem+json' } }
+        );
+      }
+      return new Response(JSON.stringify({ items: [], count: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fn);
+    try {
+      render(<LoginPage />);
+      await submitLogin();
+      await waitFor(() =>
+        expect(screen.getByText('계정이 잠겼습니다.')).toBeTruthy()
+      );
+      expect(screen.queryByText(/ALLOWED_HOSTS/)).toBeNull();
+      expect(watch.errors()).toEqual([]);
+    } finally {
+      watch.restore();
+    }
   });
 });

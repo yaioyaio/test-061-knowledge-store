@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/hostguard"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 )
 
@@ -58,11 +59,20 @@ func main() {
 		os.Exit(2)
 	}
 
+	// 지시 63 D-49: 환경변수 읽기는 main.go 한 곳에서만 한다.
+	// ALLOWED_HOSTS 형식 오류면 시작을 거부한다 (값은 문구·로그에 싣지 않음).
+	extraHosts, err := hostguard.ParseAllowedHosts(os.Getenv("ALLOWED_HOSTS"))
+	if err != nil {
+		log.Error("환경변수 ALLOWED_HOSTS 형식 오류", err)
+		os.Exit(2)
+	}
+
 	app, err := buildApp(AppConfig{
-		Pool:    pool,
-		Log:     log,
-		BaseCtx: ctx,
-		Paths:   roots,
+		Pool:         pool,
+		Log:          log,
+		BaseCtx:      ctx,
+		Paths:        roots,
+		AllowedHosts: extraHosts,
 	})
 	if err != nil {
 		log.Error("조립 실패", err)
