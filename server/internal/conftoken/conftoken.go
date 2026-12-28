@@ -2,12 +2,14 @@
 // 규격: API 명세 §4.3(통합 모드 변경)·§4.7(마이그레이션) — "physical는 confirmToken 없으면 422".
 // 정책: 서버 메모리 유지, 유효 5분, 한 번 쓰면 폐기(일회용),
 // 요청의 sourceBuckets·targetBucket 조합에 묶인다 (조합이 다르면 거부).
+// 조합 규칙: 소스 버킷 목록은 정렬 후 비교한다 — 순서만 다른 요청은 같은 조합으로 본다.
 // 토큰 발급 경로는 새 엔드포인트를 만들지 않고 기존 엔드포인트의 422 문제 응답
 // 확장 필드(confirmToken + 미리보기)로만 제공한다.
 package conftoken
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"sort"
 	"sync"
@@ -59,7 +61,7 @@ func (s *Store) SetNow(fn func() time.Time) {
 // Issue는 확인 토큰을 발급한다. 조합에 묶이고 미리보드를 싣는다.
 // 같은 조합으로 다시 발급하면 이전 토큰은 무효해진다 (최신 발급만 유효).
 func (s *Store) Issue(sources []string, target string, preview any) string {
-	buf := make([]byte, 16)
+	buf := make([]byte, 32) // 32바이트 무작위 — 지시 33 (hex 64자)
 	_, _ = rand.Read(buf)
 	tok := hex.EncodeToString(buf)
 
@@ -108,8 +110,9 @@ func (s *Store) Consume(tok string, sources []string, target string) (bool, stri
 	if len(v.key.Sources) != len(want.Sources) || v.key.Target != want.Target {
 		return false, "mismatch"
 	}
+	// 상수 시간 비교 — 조합 문자열 대입 비교는 타이밍 노출을 피한다 (지시 33).
 	for i := range want.Sources {
-		if v.key.Sources[i] != want.Sources[i] {
+		if subtle.ConstantTimeCompare([]byte(v.key.Sources[i]), []byte(want.Sources[i])) != 1 {
 			return false, "mismatch"
 		}
 	}
@@ -125,7 +128,7 @@ func (s *Store) Invalidate(sources []string, target string) {
 		if len(v.key.Sources) == len(key.Sources) && v.key.Target == key.Target {
 			same := true
 			for i := range key.Sources {
-				if v.key.Sources[i] != key.Sources[i] {
+				if subtle.ConstantTimeCompare([]byte(v.key.Sources[i]), []byte(key.Sources[i])) != 1 {
 					same = false
 					break
 				}
