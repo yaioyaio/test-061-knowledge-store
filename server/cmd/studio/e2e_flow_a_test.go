@@ -777,6 +777,9 @@ func TestE2EFlowADocument(t *testing.T) {
 			t.Errorf("재업로드 후 통계 노드 수 = %v, 기대 정확히 3 (결정적 gid면 중복 없음)", got)
 		}
 	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
 }
 
 // e2eWantStr은 단계 라벨을 붙여 문자열 칸을 단언한다.

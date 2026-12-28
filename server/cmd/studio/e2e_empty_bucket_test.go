@@ -127,4 +127,7 @@ func TestE2EEmptyBucket(t *testing.T) {
 			t.Errorf("위키 응답에 스토어 폴더 경로가 있음")
 		}
 	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
 }
