@@ -315,14 +315,32 @@ func (r *Reader) resolveAndValidate(path string) (string, error) {
 
 	// 허용 루트 아래인지 검사
 	// 지시 47 ③: 루트가 비어 있으면 아무 경로도 허용하지 않는다 (빈 루트를 '전체 허용'으로 취급하지 않음).
-	noteRootAbs, _ := filepath.Abs(r.noteRoot)
-	uploadRootAbs, _ := filepath.Abs(r.uploadRoot)
-
-	if isUnderRoot(resolvedPath, r.noteRoot, noteRootAbs) || isUnderRoot(resolvedPath, r.uploadRoot, uploadRootAbs) {
+	// 지시 48 K2: 루트도 심볼릭 링크를 해소해서 비교한다 — 대상 경로는 이미 해소한 상태이므로
+	// 루트만 그대로 두면(예: macOS 임시 폴더는 /var → /private/var 로 심링크)
+	// 정상 파일이 '루트 밖'으로 거부된다. 루트가 없으면 그 루트는 '없음'으로 보고 거부한다.
+	if r.rootContains(r.noteRoot, resolvedPath) || r.rootContains(r.uploadRoot, resolvedPath) {
 		return resolvedPath, nil
 	}
 
 	return "", ErrNotUnderAllowedRoot
+}
+
+// rootContains는 루트 아래에 경로가 있는지 검사한다.
+// 지시 48 K2: 빈 루트·없는 루트는 false (허용하지 않는다).
+func (r *Reader) rootContains(root, resolvedPath string) bool {
+	if root == "" {
+		return false
+	}
+	rootAbs, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	// 루트 자체의 심볼릭 링크를 해소한다 — 루트가 없으면 거부.
+	rootResolved, err := filepath.EvalSymlinks(rootAbs)
+	if err != nil {
+		return false
+	}
+	return isUnderRoot(resolvedPath, rootResolved)
 }
 
 // isAllowedExtension은 확장자가 허용되는지 검사한다.
@@ -338,11 +356,12 @@ func isAllowedExtension(ext string) bool {
 
 // isUnderRoot는 경로가 루트 아래인지 검사한다.
 // 지시 47 ③: 루트가 빈 문자열이면 어떤 경로도 허용하지 않는다.
-func isUnderRoot(path, root string, rootAbs string) bool {
-	if root == "" || rootAbs == "" {
+// 지시 48 K2: 두 값은 이미 절대 경로이고 루트는 심볼릭 링크가 해소된 값이어야 한다.
+func isUnderRoot(path, root string) bool {
+	if root == "" {
 		return false
 	}
-	rel, err := filepath.Rel(rootAbs, path)
+	rel, err := filepath.Rel(root, path)
 	if err != nil {
 		return false
 	}

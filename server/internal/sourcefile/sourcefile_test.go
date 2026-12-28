@@ -156,6 +156,56 @@ func TestResolveAndValidateEmptyRootRejectsAll(t *testing.T) {
 	}
 }
 
+// TestResolveAndValidateRootIsSymlink는 루트가 심볼릭 링크인 폴더일 때
+// 그 아래 정상 파일을 읽는지 확인한다 (지시 48 K2 — macOS 임시 폴더가 그렇다).
+func TestResolveAndValidateRootIsSymlink(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	realRoot := filepath.Join(tmpDir, "real-root")
+	if err := os.MkdirAll(realRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	noteFile := filepath.Join(realRoot, "note.md")
+	if err := os.WriteFile(noteFile, []byte("내용"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 루트를 가리키는 심볼릭 링크를 만든다 — 루트를 이쪽으로 넘긴다.
+	linkRoot := filepath.Join(tmpDir, "link-root")
+	if err := os.Symlink(realRoot, linkRoot); err != nil {
+		t.Fatalf("심볼릭 링크 생성 실패: %v", err)
+	}
+
+	r := NewReader(linkRoot, "")
+	got, err := r.FindSourceFile("note.md")
+	if err != nil {
+		t.Fatalf("심링크 루트에서 정상 파일 읽기 실패: %v", err)
+	}
+	data, err := r.ReadSourceFile(got)
+	if err != nil {
+		t.Fatalf("읽기 실패: %v", err)
+	}
+	if string(data) != "내용" {
+		t.Errorf("내용 = %q, 기대 '내용'", string(data))
+	}
+}
+
+// TestResolveAndValidateMissingRootIsRejected는 루트가 존재하지 않으면 거부 확인 (지시 48 K2).
+func TestResolveAndValidateMissingRootIsRejected(t *testing.T) {
+	tmpDir := t.TempDir()
+	file := filepath.Join(tmpDir, "note.md")
+	if err := os.WriteFile(file, []byte("내용"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 없는 루트 — 그 아래로 있는 것처럼 보이는 파일도 거부돼야 한다.
+	missingRoot := filepath.Join(tmpDir, "no-such-dir")
+	r := NewReader(missingRoot, "")
+	if _, err := r.resolveAndValidate(file); err != ErrNotUnderAllowedRoot {
+		t.Errorf("없는 루트 에러 = %v, 기대 ErrNotUnderAllowedRoot", err)
+	}
+}
+
 // TestIsAllowedExtension은 확장자 검사 확인.
 func TestIsAllowedExtension(t *testing.T) {
 	tests := []struct {

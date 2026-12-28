@@ -615,7 +615,7 @@ var allowedViews = map[string]string{
 	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
 	"graph_stats":     `MATCH (n) WHERE n.external IS NULL RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
-	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
+	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt LIMIT $limit`,
 	// 지시 28: 태그 재계산용 — AMBIGUOUS 포함 전체 노드 속성 (gid·유형·신뢰도·source).
 	"tag_nodes": `MATCH (n) WHERE n.external IS NULL RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
 }
@@ -641,7 +641,9 @@ type NodeResult struct {
 	Confidence    float64 `json:"confidence,omitempty"`
 	Source        string  `json:"source,omitempty"`
 	Excerpt       string  `json:"excerpt,omitempty"`
-	EdgeType      string  `json:"edgeType,omitempty"` // 간선 조회 시 간선 타입
+	// 지시 48 K1: 생성 시각 — 물리 병합 복사가 소스 속성을 빠짐없이 옮길 때 쓴다.
+	CreatedAt string `json:"createdAt,omitempty"`
+	EdgeType  string `json:"edgeType,omitempty"` // 간선 조회 시 간선 타입
 	// 지시 37 D-27: 대상 버킷 아카이브·삭제로 대상을 못 찾으면 true (links 조회 전용).
 	Dangling bool `json:"dangling,omitempty"`
 }
