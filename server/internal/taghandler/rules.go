@@ -254,6 +254,7 @@ func (h *Handler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 // DeleteRule은 태그 규칙을 삭제한다 (DELETE /tags/rules/{ruleId} — 지시 30).
 // 그 규칙의 auto 부여는 FK CASCADE 로 사라진다 (스키마: rule_id REFERENCES tag_rule ON DELETE CASCADE).
 // manual 부여는 불변. 성공 시 재계산 요청.
+// 지시 90 D-76: 멱등 — 없는 규칙도 204를 낸다 (명세 §2.5).
 func (h *Handler) DeleteRule(w http.ResponseWriter, r *http.Request) {
 	ruleID := chi.URLParam(r, "ruleId")
 
@@ -263,15 +264,11 @@ func (h *Handler) DeleteRule(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		p := problem.New(problem.CodeValidationFailed, http.StatusNotFound)
-		p.Detail = "규칙을 찾을 수 없습니다: " + ruleID
-		problem.Write(w, p)
-		return
+	// 지시 90 D-76: RowsAffected가 0이어도(없거나 이미 삭제됨) 204를 낸다.
+	// 재계산 요청은 실제 삭제였을 때만 의미 있으므로 건너뛴다.
+	if tag.RowsAffected() > 0 {
+		h.requestRecalc()
 	}
-
-	// 성공 뒤 재계산 요청.
-	h.requestRecalc()
 
 	w.WriteHeader(http.StatusNoContent)
 }

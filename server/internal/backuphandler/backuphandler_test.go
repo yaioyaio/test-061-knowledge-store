@@ -219,16 +219,14 @@ func TestDeleteOK(t *testing.T) {
 	}
 }
 
-// TestDeleteNotFound는 없는 백업 삭제가 404인지 확인한다.
+// TestDeleteNotFound는 없는 백업 삭제가 204인지 확인한다.
+// 지시 90 D-76: 멱등 — 없는 백업도 204를 낸다 (명세 §2.5).
 func TestDeleteNotFound(t *testing.T) {
 	h, _ := setup(t)
 
 	rec := do(t, h, "DELETE", "/backups/bkp-NOTFOUND0000000000000000", "bkp-NOTFOUND0000000000000000", "")
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("상태 = %d, 기대 404", rec.Code)
-	}
-	if got := problemType(t, rec); !strings.HasSuffix(got, "/bucket-not-found") {
-		t.Errorf("problem type = %s, bucket-not-found 기대", got)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("상태 = %d, 기대 204", rec.Code)
 	}
 }
 

@@ -155,15 +155,15 @@ func TestCreateEmptyName(t *testing.T) {
 	problemType(t, rec)
 }
 
-// TestDeleteNotFound는 없는 태그 삭제가 404인지 확인한다.
+// TestDeleteNotFound는 없는 태그 삭제가 204인지 확인한다.
+// 지시 90 D-76: 멱등 — 없는 태그도 204를 낸다 (명세 §2.5).
 func TestDeleteNotFound(t *testing.T) {
 	h, _ := setup(t)
 
 	rec := do(t, h, "DELETE", "/tags/tag-NOTFOUND000000000000000", "tagId", "tag-NOTFOUND000000000000000", "")
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("상태 = %d, 기대 404", rec.Code)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("상태 = %d, 기대 204", rec.Code)
 	}
-	problemType(t, rec)
 }
 
 // TestUpdateOK는 태그 수정이 204인지 확인한다.
