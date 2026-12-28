@@ -1,0 +1,174 @@
+/**
+ * 인제스트 화면 컴포넌트 테스트 (지시 39 H2).
+ * 미리보기(POST /ingest/jobs/{jobId}/preview) → 커밋(POST /ingest/jobs/{jobId}/commit)
+ * 흐름과 확인 대화를 검증한다. fetch 는 전부 가짜.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import IngestPage from './page';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** fetch 스텁 — 경로별 응답을 정하고 호출을 기록한다. */
+/** 경로 매칭: 구체적 경로 우선 — 버킷 인제스트 상태는 '/buckets/…/ingest/status'. */
+function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const order = ['/ingest/status', '/preview', '/commit'];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    for (const path of order) {
+      const res = routes[path];
+      if (res && url.includes(path)) {
+        if (res.status === 204) return new Response(null, { status: 204 });
+        return new Response(JSON.stringify(res.body), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+    // 버킷 목록 — '/api/v1/buckets' 로 정확히 끝나는 경로만 (버킷 하위 경로와 구분).
+    if (routes['/buckets'] && url.split('?')[0].endsWith('/api/v1/buckets')) {
+      return new Response(JSON.stringify(routes['/buckets'].body), {
+        status: routes['/buckets'].status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+const bucketList = {
+  items: [{ id: 'bkt-1', name: '지식 / 문서', ingestMode: 'semi_auto', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-01-01T00:00:00Z' }],
+  count: 1,
+};
+
+const previewReadyJob = {
+  id: 'job-1',
+  state: 'preview_ready',
+  kind: 'document',
+  createdAt: '2026-12-28T00:00:00Z',
+};
+
+const previewBody = {
+  jobId: 'job-1',
+  state: 'preview_ready',
+  preview: {
+    nodes: [
+      { gid: 'ws01:bkt-1:n1', label: 'Decision: 스토어 분할 규칙', confidenceTag: 'EXTRACTED' },
+      { gid: 'ws01:bkt-1:n2', label: 'Concept: 통합 모드 파사드', confidenceTag: 'AMBIGUOUS' },
+    ],
+  },
+  meta: { note: '추출 결과는 워커가 생성' },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('인제스트 화면 — 미리보기 → 커밋 (지시 39 H2)', () => {
+  it('미리보기 준비 잡에 미리보기·적재 버튼이 보인다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    expect(screen.getByText('적재')).toBeInTheDocument();
+  });
+
+  it('미리보기 클릭 시 추출 결과 노드를 표시한다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+    // 서버가 준 노드만 표시한다.
+    expect(screen.getByText(/Decision: 스토어 분할 규칙/)).toBeInTheDocument();
+    expect(screen.getByText(/Concept: 통합 모드 파사드/)).toBeInTheDocument();
+  });
+
+  it('적재 확인 후 POST /ingest/jobs/{jobId}/commit 이 나간다', async () => {
+    const { calls } = stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+      '/commit': { status: 204, body: null },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    await waitFor(() => {
+      const commit = calls.find(
+        (c) => c.init?.method === 'POST' && c.url.includes('/ingest/jobs/job-1/commit'),
+      );
+      expect(commit).toBeTruthy();
+    });
+  });
+
+  it('적재 확인을 취소하면 commit 호출이 없다', async () => {
+    const { calls } = stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    expect(calls.filter((c) => c.url.includes('/commit'))).toHaveLength(0);
+  });
+
+  it('커밋 409 — 서버 detail 을 표시한다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/commit': {
+        status: 409,
+        body: {
+          type: 'about:blank',
+          title: 'conflict',
+          status: 409,
+          detail: '미리보기 준비(preview_ready) 상태에서만 커밋할 수 있습니다.',
+        },
+      },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('미리보기 준비(preview_ready) 상태에서만'),
+    );
+  });
+});

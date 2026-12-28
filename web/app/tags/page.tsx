@@ -125,6 +125,98 @@ export default function TagsPage() {
     }
   }
 
+  // 자동 태그 재계산 (지시 39 H3) — 확인 없이 눌러도 되돌릴 수 있는 파생물 작업이지만
+  // 규칙이 많으면 오래 걸려 결과를 바로 표시한다.
+  const [recalcBusy, setRecalcBusy] = useState(false);
+  const [recalcResult, setRecalcResult] = useState<string | null>(null);
+  const [recalcError, setRecalcError] = useState<string | null>(null);
+
+  async function handleRecalculate() {
+    setRecalcBusy(true);
+    setRecalcError(null);
+    setRecalcResult(null);
+    try {
+      const res = await tags.recalculate();
+      // 서버가 준 수만 표시한다 — 지어내지 않는다.
+      const failed = res.results.filter((r) => r.error);
+      const added = res.results.reduce((sum, r) => sum + r.added, 0);
+      const removed = res.results.reduce((sum, r) => sum + r.removed, 0);
+      setRecalcResult(
+        `규칙 ${res.ruleCount}개 재계산 — 추가 ${added}건 · 제거 ${removed}건` +
+          (failed.length > 0 ? ` (표현식 오류 ${failed.length}개)` : ''),
+      );
+      const rl = await tags.listRules();
+      setRules(rl.rules);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setRecalcError(err.problem.detail ?? err.problem.title ?? '재계산에 실패했습니다.');
+      } else {
+        setRecalcError('재계산에 실패했습니다.');
+      }
+    } finally {
+      setRecalcBusy(false);
+    }
+  }
+
+  // 태그 일괄 부여·해제 (지시 39 H3) — 대상 gid를 직접 받는다.
+  // 목업 11에 '일괄 부여 · 해제' 칸이 있어 그 자리를 쓴다. 대상 노드 선택 위젯은
+  // 없어 gid 목록을 붙여넣는 최소 형태다 — 서버 요청 필드(targetGids)와 1:1이다.
+  const [bulkTagId, setBulkTagId] = useState('');
+  const [bulkGids, setBulkGids] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState<string | null>(null);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+
+  /** 붙여넣은 gid 목록을 정규화한다 — 빈 줄·공백 제거. */
+  function parseGids(raw: string): string[] {
+    return raw
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+  }
+
+  async function handleBulk(action: 'assign' | 'unassign') {
+    const targetGids = parseGids(bulkGids);
+    if (!bulkTagId || targetGids.length === 0) {
+      setBulkError('태그와 대상 gid를 모두 입력해야 합니다.');
+      return;
+    }
+    // 되돌리기 번거로운 작업(해제 포함) — 대상 수를 먼저 확인한다 (R-TAG-5 dryRun).
+    const verb = action === 'assign' ? '부여' : '해제';
+    let confirmText = `노드 ${targetGids.length}개에 태그를 ${verb}할까요?`;
+    try {
+      const dry = await tags.bulk(
+        { action, tagId: bulkTagId, targetGids },
+        true,
+      );
+      if (dry.targetCount != null) {
+        confirmText = `노드 ${dry.targetCount}개에 태그를 ${verb}할까요?`;
+      }
+    } catch {
+      // dryRun 실패가 실제 실행을 막지는 않는다 — 확인 문구는 일반 문구를 쓴다.
+    }
+    if (!window.confirm(confirmText)) return;
+
+    setBulkBusy(true);
+    setBulkError(null);
+    setBulkResult(null);
+    try {
+      const res = await tags.bulk({ action, tagId: bulkTagId, targetGids });
+      setBulkResult(`${verb} 완료 — 반영 ${res.affected ?? 0}건`);
+      // 사용 수 표시를 갱신한다.
+      const list = await tags.list();
+      setItems(list.items);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setBulkError(err.problem.detail ?? err.problem.title ?? '일괄 작업에 실패했습니다.');
+      } else {
+        setBulkError('일괄 작업에 실패했습니다.');
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
@@ -193,6 +285,25 @@ export default function TagsPage() {
           자동 태그는 규칙이 바뀌면 재계산됩니다. 규칙 변경은 다음 인제스트부터 적용됩니다.
         </Text>
 
+        {/* 자동 태그 재계산 (지시 39 H3) — 결과를 서버가 준 수로 표시한다. */}
+        <Stack direction="horizontal" gap={2}>
+          <Button
+            label={recalcBusy ? '재계산 중…' : '규칙 재계산'}
+            isDisabled={recalcBusy}
+            clickAction={handleRecalculate}
+          />
+        </Stack>
+        {recalcResult && (
+          <Text color="secondary" size="xsm">
+            {recalcResult}
+          </Text>
+        )}
+        {recalcError && (
+          <Text color="accent" role="alert">
+            {recalcError}
+          </Text>
+        )}
+
         {ruleError && (
           <Text color="accent" role="alert">
             {ruleError}
@@ -256,6 +367,52 @@ export default function TagsPage() {
               ruleTagId.trim().length === 0
             }
             clickAction={handleCreateRule}
+          />
+        </Stack>
+      </Stack>
+
+      {/* 일괄 부여 · 해제 (지시 39 H3) — 목업 11의 '일괄 부여 · 해제' 자리.
+          대상 노드 선택 위젯이 없어 gid 목록을 붙여넣는 최소 형태다.
+          해제는 되돌리기가 번거로워 확인 대화를 거친다. */}
+      <Stack gap={2}>
+        <Text weight="semibold">일괄 부여 · 해제</Text>
+        <Text color="secondary" size="xsm">
+          대상 노드 gid를 줄바꿈 또는 쉼표로 구분해 넣습니다. 실행 전 대상 수를 확인합니다.
+        </Text>
+
+        {bulkError && (
+          <Text color="accent" role="alert">
+            {bulkError}
+          </Text>
+        )}
+        {bulkResult && (
+          <Text color="secondary" size="xsm">
+            {bulkResult}
+          </Text>
+        )}
+
+        <TextInput
+          label="일괄 태그 ID"
+          value={bulkTagId}
+          onChange={setBulkTagId}
+          placeholder="부여·해제할 태그의 ID"
+        />
+        <TextInput
+          label="대상 gid"
+          value={bulkGids}
+          onChange={setBulkGids}
+          placeholder="여러 개는 쉼표 또는 줄바꿈으로"
+        />
+        <Stack direction="horizontal" gap={2}>
+          <Button
+            label={bulkBusy ? '처리 중…' : '일괄 부여'}
+            isDisabled={bulkBusy}
+            clickAction={() => handleBulk('assign')}
+          />
+          <Button
+            label={bulkBusy ? '처리 중…' : '일괄 해제'}
+            isDisabled={bulkBusy}
+            clickAction={() => handleBulk('unassign')}
           />
         </Stack>
       </Stack>

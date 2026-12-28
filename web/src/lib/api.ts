@@ -130,9 +130,27 @@ export interface WorkspaceStats {
   graph: { nodeCount: number; edgeCount: number };
 }
 
+/** 워크스페이스 (GET /workspace 응답 — 지시 39 H8). */
+export interface WorkspaceInfo {
+  id: string;
+  name: string;
+  /** 통합 모드 — 변경은 전용 엔드포인트(R-INT-1/2)만 쓴다. */
+  integrationMode: string;
+}
+
 export const workspace = {
   /** 워크스페이스 통계. */
   stats: () => request<WorkspaceStats>('/workspace/stats'),
+
+  /** 워크스페이스 조회 (현재 1개 — API 명세 §4.1). 지시 39 H8. */
+  get: () => request<WorkspaceInfo>('/workspace'),
+
+  /** 워크스페이스 설정 변경 — 이름만 받는다 (서버가 이름 외 필드를 무시). 지시 39 H8. */
+  update: (name: string) =>
+    request<WorkspaceInfo>('/workspace', {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
 };
 
 // ── 검색 (API 명세 §4.3) ────────────────────────────────────────────
@@ -170,6 +188,13 @@ export interface NotificationListResponse {
   count: number;
 }
 
+/** 알림 재구축 결과 (지시 39 H5). 서버는 세 개 수만 돌려준다. */
+export interface NotificationRebuildResult {
+  scanned: number;
+  created: number;
+  skipped: number;
+}
+
 export const notifications = {
   /** 알림 목록. */
   list: (limit = 50) =>
@@ -186,6 +211,24 @@ export const notifications = {
   /** 전체 읽음. */
   markAllRead: () =>
     request<void>('/notifications/read-all', { method: 'POST' }),
+
+  /**
+   * 알림 재구축 (POST /notifications/rebuild — R-NTF-3, 지시 31 D-20).
+   * 멱등 — 이미 있는 이벤트 키는 건너뛴다. 파생물이라 언제든 다시 만들 수 있다.
+   */
+  rebuild: () =>
+    request<NotificationRebuildResult>('/notifications/rebuild', {
+      method: 'POST',
+    }),
+
+  /**
+   * 보관 기간 경과분 정리 (DELETE /notifications/purge — R-NTF-4).
+   * 서버는 `expires_at IS NOT NULL AND expires_at <= now()` 인 행만 지운다 —
+   * 만료분이 아니라 전체 삭제가 아니다 (ntfstore.PurgeExpired 실측).
+   */
+  purge: () => request<{ purged: number }>('/notifications/purge', {
+    method: 'DELETE',
+  }),
 };
 
 // ── 그래프 탐색 (API 명세 §4.4) ─────────────────────────────────────
@@ -489,7 +532,24 @@ export const wiki = {
   /** 위키 페이지 본문 조회. */
   getPage: (slug: string) =>
     request<WikiPageDetail>(`/wiki/pages/${encodeURIComponent(slug)}`),
+
+  /**
+   * 위키 생성 (POST /wiki/generate — R-VIS-3). 지시 39 H7.
+   * bucketId를 생략하면 활성 버킷 전체를 생성한다. 위키는 파생물(P1)이다.
+   */
+  generate: (bucketId?: string) =>
+    request<WikiGenerateResult>('/wiki/generate', {
+      method: 'POST',
+      body: JSON.stringify(bucketId ? { bucketId } : {}),
+    }),
 };
+
+/** 위키 생성 결과 (서버가 실은 필드만). 지시 39 H7. */
+export interface WikiGenerateResult {
+  generated: number;
+  pages: string[];
+  meta: { note?: string };
+}
 
 // ── 태그 (API 명세 §4.9) ────────────────────────────────────────────
 
@@ -555,7 +615,52 @@ export const tags = {
   /** 규칙 삭제 — auto 부여는 CASCADE 로 사라진다. */
   deleteRule: (id: string) =>
     request<void>(`/tags/rules/${id}`, { method: 'DELETE' }),
+
+  /**
+   * 태그 일괄 부여·해제 (POST /tags/bulk — R-TAG-5). 지시 39 H3.
+   * dryRun 이면 실제 바꾸지 않고 대상 수만 돌려받는다 (확인 대화에 쓴다).
+   */
+  bulk: (body: {
+    action: 'assign' | 'unassign';
+    tagId: string;
+    targetGids: string[];
+  }, dryRun = false) =>
+    request<TagBulkResult>(`/tags/bulk${dryRun ? '?dryRun=true' : ''}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  /** 자동 태그 재계산 (POST /tags/recalculate — R-TAG-2). 지시 39 H3. */
+  recalculate: () =>
+    request<TagRecalculateResult>('/tags/recalculate', { method: 'POST' }),
 };
+
+/** 태그 일괄 작업 결과 (서버가 실은 필드만). 지시 39 H3. */
+export interface TagBulkResult {
+  batchId?: string;
+  action?: string;
+  affected?: number;
+  /** dryRun 응답일 때만 있다. */
+  dryRun?: boolean;
+  targetCount?: number;
+}
+
+/** 규칙별 재계산 결과. 표현식이 틀린 규칙은 error 만 찬다. */
+export interface TagRecalcRuleResult {
+  ruleId: string;
+  matched: number;
+  added: number;
+  removed: number;
+  skippedManual: number;
+  error?: string;
+}
+
+/** 태그 재계산 결과 (지시 39 H3). */
+export interface TagRecalculateResult {
+  ruleCount: number;
+  recalculated: boolean;
+  results: TagRecalcRuleResult[];
+}
 
 // ── 인제스트 (API 명세 §4.5) ────────────────────────────────────────
 
@@ -630,7 +735,35 @@ export const ingest = {
       method: 'POST',
       body: JSON.stringify({ path }),
     }),
+
+  /**
+   * 시맨틱 추출 결과 미리보기 (POST /ingest/jobs/{jobId}/preview — 화면 21).
+   * 지시 39 H2. 추출 파이프라인은 워커 소관이고 이 호출은 잡 상태와 미리보기를 돌려준다.
+   */
+  previewJob: (jobId: string) =>
+    request<IngestPreviewResponse>(
+      `/ingest/jobs/${encodeURIComponent(jobId)}/preview`,
+      { method: 'POST' },
+    ),
+
+  /**
+   * 미리보기 확정 → 적재 (POST /ingest/jobs/{jobId}/commit — R-ING-1). 지시 39 H2.
+   * 성공 시 204(본문 없음). 미리보기 준비 상태가 아니면 409, gid 형식 오류는 400.
+   * 되돌리기 어려운 작업이므로 확인 단계를 거친다.
+   */
+  commitJob: (jobId: string) =>
+    request<void>(`/ingest/jobs/${encodeURIComponent(jobId)}/commit`, {
+      method: 'POST',
+    }),
 };
+
+/** 인제스트 미리보기 응답 (지시 39 H2). 서버가 실은 필드만 담는다. */
+export interface IngestPreviewResponse {
+  jobId: string;
+  state: string;
+  preview: { nodes: Record<string, unknown>[] };
+  meta?: { note?: string };
+}
 
 /** 문서 업로드 응답 (202, API 명세 §4.5 v0.11). */
 export interface UploadResponse {
@@ -685,7 +818,35 @@ export const stores = {
   /** 재시작. */
   restart: (bucketId: string) =>
     request<StoreItem>(`/stores/${bucketId}/restart`, { method: 'POST' }),
+
+  /**
+   * 그래프 재구축 (POST /stores/rebuild — 지시 31 D-21). 지시 39 H4.
+   * 경로는 버킷 단위지만 요청 본문으로 버킷을 고른다 (서버가 그렇게 받는다).
+   * 기존 스토어를 보관 후 다시 만드는 작업이라 확인 대화를 거친다.
+   * 스토어가 실행 중이면 409, 없는 버킷이면 404.
+   */
+  rebuild: (bucketId: string) =>
+    request<StoreRebuildResult>('/stores/rebuild', {
+      method: 'POST',
+      body: JSON.stringify({ bucketId }),
+    }),
 };
+
+/** 스토어 재구축 결과 (서버가 실은 필드만 — 지시 39 H4). */
+export interface StoreRebuildResult {
+  bucketId: string;
+  /** 재적재한 잡 수. */
+  jobs: number;
+  nodes: number;
+  /** 2마디 gid 등 건너뛴 잡 수. */
+  skippedJobs: number;
+  /** 검수 승인 반영 수. */
+  promoted: number;
+  /** 수동 링크 다시 넣은 수. */
+  links: number;
+  /** 링크 기록에서 건너뛴 깨진 줄 수. */
+  skippedLinks: number;
+}
 
 // ── 버킷 (API 명세 §4.2) ────────────────────────────────────────────
 
@@ -795,6 +956,18 @@ export const review = {
   /** 거부 — 큐 제외, 원본 보존. */
   reject: (gid: string) =>
     request<void>(`/review/items/${gid}/reject`, { method: 'POST' }),
+
+  /**
+   * 신뢰도·유형을 고쳐서 승인 (POST /review/items/{gid}/edit — F6). 지시 39 H1.
+   * 요청 필드는 세 개뿐이다 (서버 editRequest 실측): confidenceTag·confidence·note.
+   * 그래프 반영 실패는 502이고 항목은 대기 상태로 롤백된다 (지시 25 — 거짓 성공 없음).
+   * 이미 판정된 항목은 409.
+   */
+  edit: (gid: string, body: { confidenceTag: string; confidence: number; note?: string }) =>
+    request<{ gid: string; confidenceTag: string; confidence: number }>(
+      `/review/items/${encodeURIComponent(gid)}/edit`,
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
 };
 
 // ── 백업 (API 명세 §4.10) ───────────────────────────────────────────
@@ -863,7 +1036,38 @@ export const settings = {
       method: 'PUT',
       body: JSON.stringify(patch),
     }),
+
+  /**
+   * LLM 백엔드 상태 (GET /settings/llm-backend — R-ING-2). 지시 39 H6.
+   * 설정 여부와 도달 가능성을 구분해 준다. 모델명은 지시 38 D-31부터 있다.
+   */
+  llmBackend: () => request<LlmBackendStatus>('/settings/llm-backend'),
+
+  /**
+   * LLM 백엔드 연결 시험 (POST /settings/llm-backend/test — R-ING-2). 지시 39 H6.
+   * 주소를 콘솔·저장소에 남기지 않는다 — 화면에도 상태를 표시만 한다.
+   */
+  llmBackendTest: () =>
+    request<LlmBackendTestResult>('/settings/llm-backend/test', {
+      method: 'POST',
+    }),
 };
+
+/** LLM 백엔드 상태 (GET /settings/llm-backend 응답). 지시 39 H6. */
+export interface LlmBackendStatus {
+  provider: string;
+  endpoint: string;
+  model: string;
+  configured: boolean;
+  reachable: boolean;
+}
+
+/** LLM 백엔드 연결 시험 결과 (지시 39 H6). */
+export interface LlmBackendTestResult {
+  provider: string;
+  endpoint: string;
+  reachable: boolean;
+}
 
 // ── 통합 모드 (API 명세 §4.1 — 지시 34) ─────────────────────────────
 

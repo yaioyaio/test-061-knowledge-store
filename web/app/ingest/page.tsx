@@ -5,6 +5,8 @@
  * 규격: 목업 SCREEN-05-INGEST-STATUS, API 명세 §4.5.
  * 잡 실행은 Python 워커 담당 — 화면은 상태 조회와 취소만 (확정 T-6).
  * 지시 15-C: 문서 업로드 섹션 추가 (화면 21, API 명세 §4.5).
+ * 지시 39 H2: 미리보기 → 커밋 흐름 연결. 업로드된 잡이 미리보기 준비 상태이면
+ * 미리보기를 열고 확인 단계 뒤 커밋한다 (R-ING-1 — 적재 전 검수).
  */
 
 import { useEffect, useState } from 'react';
@@ -20,7 +22,9 @@ import {
   BucketItem,
   ingest,
   IngestJob,
+  IngestPreviewResponse,
   UploadResponse,
+  ApiError,
 } from '@/src/lib/api';
 
 const STATE_LABEL: Record<string, string> = {
@@ -44,6 +48,12 @@ export default function IngestPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // 미리보기 → 커밋 상태 (지시 39 H2)
+  const [preview, setPreview] = useState<IngestPreviewResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [committing, setCommitting] = useState<string | null>(null);
 
   useEffect(() => {
     buckets
@@ -76,6 +86,55 @@ export default function IngestPage() {
       );
     } catch {
       setError('잡 취소에 실패했습니다.');
+    }
+  }
+
+  /** 미리보기 열기 (지시 39 H2) — 추출 결과를 적재 전에 본다 (R-ING-1). */
+  async function handlePreview(jobId: string) {
+    setPreviewLoading(jobId);
+    setPreviewError(null);
+    setPreview(null);
+    try {
+      const res = await ingest.previewJob(jobId);
+      setPreview(res);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setPreviewError(err.problem.detail ?? err.problem.title ?? '미리보기를 불러오지 못했습니다.');
+      } else {
+        setPreviewError('미리보기를 불러오지 못했습니다.');
+      }
+    } finally {
+      setPreviewLoading(null);
+    }
+  }
+
+  /**
+   * 커밋 (지시 39 H2) — 미리보기를 검수한 뒤 적재한다. 되돌리기 어려운 작업이라
+   * 확인 대화를 거친다. 서버는 미리보기 준비 상태가 아니면 409로 막는다.
+   */
+  async function handleCommit(jobId: string) {
+    const ok = window.confirm(
+      '미리보기 결과를 적재할까요? 노드가 그래프에 들어가고 AMBIGUOUS 항목은 검수 큐로 갑니다.',
+    );
+    if (!ok) return;
+    setCommitting(jobId);
+    setPreviewError(null);
+    try {
+      await ingest.commitJob(jobId);
+      setPreview(null);
+      // 커밋 뒤 잡 목록을 다시 읽는다 (상태가 committed로 바뀐다).
+      if (selectedBucket) {
+        const jobsRes = await ingest.bucketStatus(selectedBucket);
+        setJobs(jobsRes.items);
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setPreviewError(err.problem.detail ?? err.problem.title ?? '적재에 실패했습니다.');
+      } else {
+        setPreviewError('적재에 실패했습니다.');
+      }
+    } finally {
+      setCommitting(null);
     }
   }
 
@@ -254,6 +313,47 @@ export default function IngestPage() {
                   label="취소"
                   clickAction={() => handleCancel(job.id)}
                 />
+              )}
+              {/* 미리보기 → 커밋 (지시 39 H2, R-ING-1) — 워커가 추출을 마친 잡만. */}
+              {job.state === 'preview_ready' && (
+                <Stack direction="horizontal" gap={2}>
+                  <Button
+                    label={previewLoading === job.id ? '여는 중…' : '미리보기'}
+                    isDisabled={previewLoading === job.id}
+                    clickAction={() => handlePreview(job.id)}
+                  />
+                  <Button
+                    label={committing === job.id ? '적재 중…' : '적재'}
+                    isDisabled={committing === job.id}
+                    clickAction={() => handleCommit(job.id)}
+                  />
+                </Stack>
+              )}
+
+              {/* 미리보기 본문 (지시 39 H2) — 서버가 준 노드만 표시한다. */}
+              {preview?.jobId === job.id && (
+                <Stack gap={1} style={{ padding: 'var(--spacing-2)' }}>
+                  <Text weight="semibold" size="sm">
+                    추출 결과 미리보기 — 노드 {preview.preview.nodes.length}건
+                    {preview.meta?.note ? ` · ${preview.meta.note}` : ''}
+                  </Text>
+                  {preview.preview.nodes.map((node, idx) => (
+                    <Text key={idx} color="secondary" size="xsm">
+                      {String(node.label ?? node.gid ?? '(이름 없음)')}
+                      {node.confidenceTag ? ` · ${String(node.confidenceTag)}` : ''}
+                    </Text>
+                  ))}
+                  <Button
+                    label={committing === job.id ? '적재 중…' : '미리보기 검수 후 적재'}
+                    isDisabled={committing === job.id}
+                    clickAction={() => handleCommit(job.id)}
+                  />
+                </Stack>
+              )}
+              {previewError && (preview?.jobId === job.id || preview === null) && (
+                <Text color="accent" size="xsm" role="alert">
+                  {previewError}
+                </Text>
               )}
             </Stack>
           ))}
