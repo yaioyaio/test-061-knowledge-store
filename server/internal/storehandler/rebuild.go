@@ -199,6 +199,7 @@ func (h *Handler) runRebuild(ctx context.Context, bucketID string) (RebuildResul
 				ConfidenceTag: n.ConfidenceTag,
 				Confidence:    n.Confidence,
 				Source:        n.Source,
+				Excerpt:       n.Excerpt, // 지시 45 D-38: 재구축도 발췌를 다시 적재한다
 			})
 		}
 		if skip {

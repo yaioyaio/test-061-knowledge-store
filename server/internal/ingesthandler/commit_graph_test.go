@@ -34,6 +34,7 @@ func (a *graphWriterAdapter) UpsertNodes(ctx context.Context, bucketID string, n
 			Confidence:    n.Confidence,
 			Source:        n.Source,
 			CreatedAt:     n.CreatedAt,
+			Excerpt:       n.Excerpt, // 지시 45 D-38: 발췌도 전달
 		})
 	}
 	return a.mgr.UpsertNodes(ctx, bucketID, gsnodes)
