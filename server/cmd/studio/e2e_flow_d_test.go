@@ -13,6 +13,7 @@ package main
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -162,16 +163,45 @@ const (
 		"나중 다시 올리면 같은 gid로 합쳐진다.\n"
 )
 
-// TestE2EFlowDReview는 검수 큐 통계·편집·거부를 부른다 (자기 버킷 항목만).
+// 검수 판정 전후의 노드 상태 — 02단계가 읽고 03·04단계가 비교한다.
+type reviewNodeBefore struct {
+	tag        string
+	confidence float64
+}
+
+// e2eReadReviewNode는 노드 상세에서 신뢰도 태그·신뢰도를 읽는다 (지시 69 D-55).
+// 판정 전 값을 잡아 두어야 '거부가 원본을 보존'하는지 비교할 수 있다.
+func e2eReadReviewNode(t *testing.T, env *e2eEnv, gid string) reviewNodeBefore {
+	t.Helper()
+
+	res := env.client.get("/api/v1/nodes/" + gid)
+	res.wantStatus(t, http.StatusOK, "노드 상세 조회")
+	body := res.JSON(t)
+	return reviewNodeBefore{
+		tag:        str(t, body, "confidenceTag"),
+		confidence: num(t, body, "confidence"),
+	}
+}
+
+// TestE2EFlowDReview는 검수 큐 통계·편집·거부를 부르고 판정이 그래프 스토어에
+// 반영되는지까지 확인한다 (자기 버킷 항목만).
 //
 // 검수 항목은 준비 단계에서 만든다 — 문서 2개를 커밋하면 문서마다 AMBIGUOUS 노드
 // 1개씩 검수 큐에 오르고, 개수를 정확히 단언한 뒤 첫째는 편집·둘째는 거부에 쓴다.
 // 대상이 없으면 건너뛰지 않고 실패시킨다 (지시 68 D-54: 조건부 건너뛰기 금지).
+//
+// 판정 뒤 노드 상태를 명세 §4.6·요구사항 F6대로 고정한다 (지시 69 D-55):
+//
+//	(가) 편집 승인 뒤 노드 상세는 200 · 신뢰도 태그 EXTRACTED · 신뢰도 0.9
+//	(나) 거부 뒤 노드 상세는 200(노드가 살아 있음) · 판정 전 값 그대로
+//	(다) 이미 판정된 항목에 다시 보내면 409
+//	(라) 없는 gid 에 거부를 보내면 404
 func TestE2EFlowDReview(t *testing.T) {
 	env, st := newFlowAEnv(t)
 
-	// 검수 항목의 targetGid — 02단계가 채우고 03·04단계가 쓴다.
+	// 검수 항목의 targetGid와 판정 전 노드 상태 — 02단계가 채우고 나중 단계가 쓴다.
 	var reviewGIDs []string
+	var before [2]reviewNodeBefore
 
 	t.Run("01 검수 큐 통계를 조회한다", func(t *testing.T) {
 		res := env.client.get("/api/v1/review/queue/stats")
@@ -179,7 +209,7 @@ func TestE2EFlowDReview(t *testing.T) {
 	})
 
 	t.Run("02 자기 버킷에 검수 항목 두 개를 만든다", func(t *testing.T) {
-		st.bucketID = env.e2eCreateBucket(t, "지시67 검수 D-"+e2eUniqueSuffix(t), 971)
+		st.bucketID = env.e2eCreateBucket(t, "지시69 검수 D-"+e2eUniqueSuffix(t), 971)
 
 		for _, doc := range []struct{ name, body string }{
 			{"검수편집원본.md", e2eReviewDocA},
@@ -213,6 +243,18 @@ func TestE2EFlowDReview(t *testing.T) {
 		if reviewGIDs[0] == reviewGIDs[1] {
 			t.Errorf("검수 항목 두 개의 targetGid가 같음: %s", reviewGIDs[0])
 		}
+
+		// 판정 전 노드 상태를 읽어 둔다 — (나)의 '보존' 비교 기준이다.
+		for i, gid := range reviewGIDs {
+			before[i] = e2eReadReviewNode(t, env, gid)
+		}
+		// 두 노드 모두 검수 대상이므로 판정 전 태그는 AMBIGUOUS여야 한다.
+		// 가짜 실행기가 만드는 값이라 여기까지 오면 성립해야 한다.
+		for i, b := range before {
+			if b.tag != "AMBIGUOUS" {
+				t.Errorf("검수 대상 노드 %d의 판정 전 태그 = %q, 기대 AMBIGUOUS", i, b.tag)
+			}
+		}
 	})
 
 	t.Run("03 첫째 검수 항목을 편집한다", func(t *testing.T) {
@@ -224,9 +266,28 @@ func TestE2EFlowDReview(t *testing.T) {
 		res := env.client.post("/api/v1/review/items/"+reviewGIDs[0]+"/edit", map[string]any{
 			"confidenceTag": "EXTRACTED",
 			"confidence":    0.9,
-			"note":          "지시68 편집",
+			"note":          "지시69 편집",
 		})
 		res.wantStatus(t, http.StatusOK, "검수 편집")
+
+		// (가) 편집은 노드 신뢰도 태그와 신뢰도를 갱신한다 (명세 §4.6, 요구사항 F6 —
+		// reviewhandler가 graphStores.Promote를 부름). 큐 상태가 아니라 스토어에서 확인한다.
+		after := env.client.get("/api/v1/nodes/" + reviewGIDs[0])
+		after.wantStatus(t, http.StatusOK, "편집 뒤 노드 상세")
+
+		body := after.JSON(t)
+		if got := str(t, body, "confidenceTag"); got != "EXTRACTED" {
+			t.Errorf("편집 뒤 신뢰도 태그 = %q, 기대 EXTRACTED (본문: %s)",
+				got, truncate(string(after.Body), 300))
+		}
+		if got := num(t, body, "confidence"); got != 0.9 {
+			t.Errorf("편집 뒤 신뢰도 = %v, 기대 0.9 (본문: %s)",
+				got, truncate(string(after.Body), 300))
+		}
+		// 판정 전과 달라졌다는 것 자체가 반영의 증거다.
+		if before[0].tag == "EXTRACTED" && before[0].confidence == 0.9 {
+			t.Errorf("판정 전 값이 이미 (EXTRACTED, 0.9)라 반영을 확인할 수 없음: %v", before[0])
+		}
 	})
 
 	t.Run("04 둘째 검수 항목을 거부한다", func(t *testing.T) {
@@ -247,6 +308,61 @@ func TestE2EFlowDReview(t *testing.T) {
 		if got := num(t, queue.JSON(t), "count"); got != 0 {
 			t.Errorf("판정 후 검수 항목 = %v개, 기대 0개: %s",
 				got, truncate(string(queue.Body), 300))
+		}
+
+		// (나) 거부는 큐에서만 제외하고 원본 데이터는 보존한다 (요구사항 F6 —
+		// reviewhandler.Reject는 스토어를 건드리지 않음). 노드가 살아 있고 값은 그대로.
+		after := env.client.get("/api/v1/nodes/" + reviewGIDs[1])
+		after.wantStatus(t, http.StatusOK, "거부 뒤 노드 상세")
+
+		body := after.JSON(t)
+		if got := str(t, body, "confidenceTag"); got != before[1].tag {
+			t.Errorf("거부 뒤 신뢰도 태그 = %q, 기대 판정 전 값 %q: %s",
+				got, before[1].tag, truncate(string(after.Body), 300))
+		}
+		if got := num(t, body, "confidence"); got != before[1].confidence {
+			t.Errorf("거부 뒤 신뢰도 = %v, 기대 판정 전 값 %v: %s",
+				got, before[1].confidence, truncate(string(after.Body), 300))
+		}
+	})
+
+	t.Run("05 이미 판정된 항목에 다시 보내면 409다 (다)", func(t *testing.T) {
+		// 명세: 이미 판정된 검수 항목은 409 (지시 18-2·24 A3).
+		edited := env.client.post("/api/v1/review/items/"+reviewGIDs[0]+"/edit", map[string]any{
+			"confidenceTag": "INFERRED",
+			"confidence":    0.5,
+		})
+		if edited.Status != http.StatusConflict {
+			t.Errorf("편집 재요청: 상태 = %d, 기대 409 (본문: %s)",
+				edited.Status, truncate(string(edited.Body), 300))
+		}
+
+		rejected := env.client.post("/api/v1/review/items/"+reviewGIDs[1]+"/reject", nil)
+		if rejected.Status != http.StatusConflict {
+			t.Errorf("거부 재요청: 상태 = %d, 기대 409 (본문: %s)",
+				rejected.Status, truncate(string(rejected.Body), 300))
+		}
+
+		// 재요청이 스토어를 다시 건드리면 안 된다 — 판정 결과를 유지해야 한다.
+		after := env.client.get("/api/v1/nodes/" + reviewGIDs[0])
+		after.wantStatus(t, http.StatusOK, "재요청 뒤 노드 상세")
+		if got := str(t, after.JSON(t), "confidenceTag"); got != "EXTRACTED" {
+			t.Errorf("재요청 뒤 신뢰도 태그 = %q, 기대 EXTRACTED (재시도 반영 금지)", got)
+		}
+	})
+
+	t.Run("06 없는 gid 에 거부를 보내면 404다 (라)", func(t *testing.T) {
+		// 자기 버킷 접두를 가진 존재하지 않는 gid — 다른 버킷을 건드리지 않는다.
+		parts := strings.SplitN(reviewGIDs[1], ":", 3)
+		if len(parts) != 3 {
+			t.Fatalf("gid 형식이 3칸이 아님: %s", reviewGIDs[1])
+		}
+		missing := parts[0] + ":" + parts[1] + ":" + parts[2] + "-지시69없는노드"
+
+		res := env.client.post("/api/v1/review/items/"+missing+"/reject", nil)
+		if res.Status != http.StatusNotFound {
+			t.Errorf("없는 gid 거부: 상태 = %d, 기대 404 (본문: %s)",
+				res.Status, truncate(string(res.Body), 300))
 		}
 	})
 
