@@ -266,3 +266,119 @@ describe('인제스트 화면 — 백엔드 표시·자동 새로 고침 (지시
     vi.useRealTimers();
   });
 });
+
+describe('인제스트 화면 — 선택 적재 (지시 41 D-33)', () => {
+  it('미리보기에 체크박스가 보인다 (기본 전부 선택)', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+    // 체크박스 2개 — 기본 전부 선택.
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(2);
+    expect(checkboxes[0]).toBeChecked();
+    expect(checkboxes[1]).toBeChecked();
+  });
+
+  it('체크 해제 후 선택 항목 적재 — excludedGids 본문으로 커밋', async () => {
+    const { calls } = stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+      '/commit': { status: 204, body: null },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+
+    // 첫 번째 체크박스 해제.
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    expect(checkboxes[0]).not.toBeChecked();
+
+    // 선택 항목 적재 버튼 (남은 1개).
+    fireEvent.click(screen.getByText('선택 항목 적재 (1)'));
+
+    await waitFor(() => {
+      const commit = calls.find(
+        (c) => c.init?.method === 'POST' && c.url.includes('/ingest/jobs/job-1/commit'),
+      );
+      expect(commit).toBeTruthy();
+      const body = JSON.parse(String(commit?.init?.body));
+      expect(body.excludedGids).toEqual(['ws01:bkt-1:n1']);
+    });
+  });
+
+  it('전체 적재 버튼 — 빈 배열(또는 본문 없음)로 커밋', async () => {
+    const { calls } = stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+      '/commit': { status: 204, body: null },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+
+    // 첫 체크박스 해제 후에도 '전체 적재'는 전체 적재.
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(screen.getByText('전체 적재'));
+
+    await waitFor(() => {
+      const commit = calls.find(
+        (c) => c.init?.method === 'POST' && c.url.includes('/ingest/jobs/job-1/commit'),
+      );
+      expect(commit).toBeTruthy();
+      // 빈 배열이면 본문 없거나 빈 배열 — 서버는 전체 적재.
+      const body = commit?.init?.body ? JSON.parse(String(commit.init.body)) : {};
+      expect(body.excludedGids ?? []).toEqual([]);
+    });
+  });
+
+  it('확인 대화에 적재·제외 수 표시', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+    });
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(screen.getByText('선택 항목 적재 (1)'));
+
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalled();
+      const msg = confirmSpy.mock.calls[0][0];
+      expect(msg).toContain('1개 적재');
+      expect(msg).toContain('1개 제외');
+    });
+  });
+});
