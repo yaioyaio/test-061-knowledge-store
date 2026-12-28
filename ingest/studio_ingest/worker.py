@@ -13,14 +13,14 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
 from studio_ingest.llm import LlmClient
 from studio_ingest.logging import Logger
-from studio_ingest.repo_etl import RepoEtlError, RepoEtlResult, load_and_convert
-from studio_ingest.ulid import new as new_ulid
+from studio_ingest.repo_etl import RepoEtlError, RepoEtlResult, load_and_convert, make_etl_gid
 
 
 # 지시 22 D-1: gid 형식 — '{워크스페이스ID}:{버킷ID}:{유형}-{ULID}'
@@ -47,16 +47,47 @@ def safe_error_message(e: BaseException) -> str:
     return f"{type_name}: 내부 오류 (사유 미기록 — 접속 정보 보호)"
 
 
-def make_gid(workspace_id: str, bucket_id: str, node_type: str = "node") -> str:
-    """gid를 만든다 (지시 22 D-1).
+def normalize_label(label: str) -> str:
+    """라벨을 정규화한다 — 결정적 gid의 근거로 쓴다 (지시 60 D-46).
 
-    형식: '{워크스페이스ID}:{버킷ID}:{유형}-{ULID}'
-    만들기 직후 정규식으로 검사하고 어긋나면 예외를 낸다.
+    유니코드 NFC + 앞뒤 공백 제거 + 연속 공백 한 칸 + casefold.
+    같은 개념을 가리키는 라벨의 표기 차이(대소문자·공백·유니코드 합성/분해)를
+    같은 값으로 맞춘다.
     """
-    gid = f"{workspace_id}:{bucket_id}:{node_type}-{new_ulid()}"
-    if not GID_PATTERN.match(gid):
-        raise ValueError(f"gid 형식 불일치: 워크스페이스/버킷/유형 값 확인 필요")
-    return gid
+    text = unicodedata.normalize("NFC", label)
+    text = " ".join(text.split())
+    return text.casefold()
+
+
+def doc_source_id(kind: str, source_ref: str, node_type: str, label: str) -> str:
+    """문서·노트 추출 노드의 source_id를 만든다 (지시 60 D-46).
+
+    형식: '{kind}\\n{원본 식별자}\\n{유형}\\n{정규화한 라벨}'
+    - 노트: 원본 식별자는 source_ref 그대로('{bucketId}/{noteId}.md' — 노트마다 고정).
+    - 문서: source_ref('{jobId}/{파일명}')에서 잡 ID 부분을 뺀 파일명 —
+      업로드마다 잡 ID가 달라지므로 파일명만 써야 같은 파일을 다시 올려도
+      같은 source_id가 된다.
+    """
+    if kind == "document":
+        original = source_ref.rsplit("/", 1)[-1]
+    else:
+        original = source_ref
+    return f"{kind}\n{original}\n{node_type}\n{normalize_label(label)}"
+
+
+def make_doc_gid(workspace_id: str, bucket_id: str, kind: str, source_ref: str,
+                 node_type: str, label: str) -> str:
+    """문서·노트 추출 노드의 gid를 만든다 — 결정적 (지시 60 D-46).
+
+    해시·인코딩은 저장소 ETL의 make_etl_gid를 그대로 재사용한다(새 구현 금지).
+    같은 노트를 다시 재색인하거나 같은 문서를 다시 올려도 같은 문장·같은
+    유형·같은 라벨이면 같은 gid가 된다 — 재인제스트 중복 방지(D-35의 원리를
+    문서·노트 잡으로 넓힌다).
+    """
+    return make_etl_gid(
+        workspace_id, bucket_id, node_type,
+        doc_source_id(kind, source_ref, node_type, label),
+    )
 
 
 class JobState(str, Enum):
@@ -374,10 +405,23 @@ class IngestWorker:
         nodes: list[SemanticNode] = []
         # 지시 22 D-1: gid에 워크스페이스 ID와 버킷 ID 포함
         workspace_id = self._get_workspace_id(job.bucket_id)
+        # 지시 60 D-46: 결정적 gid — 한 결과 안에서 같은 gid가 둘 이상 나오면
+        # 첫 번째만 남긴다(로그에는 건수만).
+        kind_value = job.kind.value  # 'note' 또는 'document'
+        seen_gids: set[str] = set()
+        duplicate_count = 0
         for en in result.nodes:
+            gid = make_doc_gid(
+                workspace_id, job.bucket_id, kind_value,
+                job.source_ref, en.node_type, en.label,
+            )
+            if gid in seen_gids:
+                duplicate_count += 1
+                continue
+            seen_gids.add(gid)
             nodes.append(
                 SemanticNode(
-                    gid=make_gid(workspace_id, job.bucket_id),
+                    gid=gid,
                     label=en.label,
                     node_type=en.node_type,
                     confidence_tag=en.confidence_tag,
@@ -385,6 +429,12 @@ class IngestWorker:
                     source=en.source,
                     excerpt=en.excerpt,
                 )
+            )
+        if duplicate_count:
+            self.log.info(
+                "추출 결과 내 중복 gid 제거",
+                jobId=job.id,
+                removed=duplicate_count,
             )
         return nodes
 

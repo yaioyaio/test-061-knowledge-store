@@ -351,35 +351,181 @@ def test_job_fails_on_source_read_error(monkeypatch, tmp_path) -> None:
         assert "/etc/passwd" not in err
         assert err  # 사유가 비어 있지 않음
 
-# ── 지시 22: gid 형식 테스트 ─────────────────────────────────────────────
+# ── 지시 22: gid 형식 테스트 / 지시 60 D-46: 문서·노트 결정적 gid ───────────
 
 
-def test_make_gid_format() -> None:
-    """gid가 3마디이고 가운데가 버킷 ID인지 (지시 22 D-1)."""
-    from studio_ingest.worker import make_gid
+def test_make_doc_gid_format() -> None:
+    """gid가 3마디이고 가운데가 버킷 ID인지 (지시 22 D-1, 지시 60 D-46)."""
+    from studio_ingest.worker import make_doc_gid
 
     ws_id = "ws-01H2ZK8S4X"
     bkt_id = "bkt-01H2ZK8S4Y"
-    gid = make_gid(ws_id, bkt_id)
+    gid = make_doc_gid(ws_id, bkt_id, "note", f"{bkt_id}/note-X.md", "개념", "스토어 분할")
 
     parts = gid.split(":")
     assert len(parts) == 3, f"gid가 3마디가 아님: {gid}"
     assert parts[0] == ws_id
     assert parts[1] == bkt_id  # 가운데는 버킷 ID
-    assert parts[2].startswith("node-")
+    assert parts[2]  # 결정적 26자 붙음
 
 
-def test_make_gid_invalid_raises() -> None:
-    """정규식 불일치 시 예외 (지시 22 D-1)."""
-    from studio_ingest.worker import make_gid
+def test_make_doc_gid_invalid_raises() -> None:
+    """정규식 불일치 시 예외 (지시 22 D-1) — make_etl_gid가 검사한다."""
+    from studio_ingest.repo_etl import RepoEtlError
+    from studio_ingest.worker import make_doc_gid
 
-    # 콜론이 3개인 경우 (4마디)
-    with pytest.raises(ValueError):
-        make_gid("ws:extra", "bkt", "node")
+    # 워크스페이스에 콜론 (4마디가 됨)
+    with pytest.raises(RepoEtlError):
+        make_doc_gid("ws:extra", "bkt", "note", "b/n.md", "개념", "라벨")
 
     # 빈 문자열
-    with pytest.raises(ValueError):
-        make_gid("", "bkt")
+    with pytest.raises(RepoEtlError):
+        make_doc_gid("", "bkt", "note", "b/n.md", "개념", "라벨")
+
+
+def test_make_doc_gid_same_note_twice_same_gid() -> None:
+    """같은 노트·같은 추출 결과를 두 번 처리하면 gid가 모두 같다 (지시 60 D-46)."""
+    from studio_ingest.worker import make_doc_gid
+
+    ws_id, bkt_id = "ws-test", "bkt-test"
+    ref = f"{bkt_id}/note-ABC.md"
+    first = make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "스토어 분할 규칙")
+    second = make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "스토어 분할 규칙")
+    assert first == second
+
+
+def test_make_doc_gid_label_normalization() -> None:
+    """라벨의 대소문자·공백·NFC 차이는 같은 gid (지시 60 D-46)."""
+    from studio_ingest.worker import make_doc_gid
+
+    ws_id, bkt_id = "ws-test", "bkt-test"
+    ref = f"{bkt_id}/note-ABC.md"
+    base = make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "Store Split")
+
+    # 대소문자 차이 (casefold)
+    assert make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "store split") == base
+    # 앞뒤 공백·연속 공백
+    assert make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "  store   split ") == base
+    # 유니코드 NFC — 분해형(e + ◌́)과 합성형(é)은 같은 글자로 본다
+    decomposed = make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "cafe\u0301 split")
+    composed = make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "café split")
+    assert decomposed == composed
+
+
+def test_make_doc_gid_different_type_different_gid() -> None:
+    """유형이 다르면 다른 gid (지시 60 D-46)."""
+    from studio_ingest.worker import make_doc_gid
+
+    ws_id, bkt_id = "ws-test", "bkt-test"
+    ref = f"{bkt_id}/note-ABC.md"
+    concept = make_doc_gid(ws_id, bkt_id, "note", ref, "개념", "스토어 분할")
+    decision = make_doc_gid(ws_id, bkt_id, "note", ref, "결정", "스토어 분할")
+    assert concept != decision
+
+
+def test_make_doc_gid_different_note_different_gid() -> None:
+    """다른 노트(다른 source_ref)는 다른 gid (지시 60 D-46)."""
+    from studio_ingest.worker import make_doc_gid
+
+    ws_id, bkt_id = "ws-test", "bkt-test"
+    first = make_doc_gid(ws_id, bkt_id, "note", f"{bkt_id}/note-AAA.md", "개념", "스토어 분할")
+    second = make_doc_gid(ws_id, bkt_id, "note", f"{bkt_id}/note-BBB.md", "개념", "스토어 분할")
+    assert first != second
+
+
+def test_make_doc_gid_document_same_filename_same_gid() -> None:
+    """문서는 잡 ID가 달라도 파일명이 같으면 같은 gid (지시 60 D-46).
+
+    문서 source_ref는 '{jobId}/{파일명}' — 업로드마다 잡 ID가 달라지므로
+    파일명만 source_id에 쓴다.
+    """
+    from studio_ingest.worker import make_doc_gid
+
+    ws_id, bkt_id = "ws-test", "bkt-test"
+    first = make_doc_gid(ws_id, bkt_id, "document", "job-AAAA/spec.md", "개념", "게이트웨이 설계")
+    second = make_doc_gid(ws_id, bkt_id, "document", "job-BBBB/spec.md", "개념", "게이트웨이 설계")
+    assert first == second
+
+    # 다른 파일명이면 다른 gid
+    other = make_doc_gid(ws_id, bkt_id, "document", "job-AAAA/other.md", "개념", "게이트웨이 설계")
+    assert other != first
+
+
+def test_make_doc_gid_matches_etl_gid_hash() -> None:
+    """해시·인코딩은 make_etl_gid를 그대로 쓴다 — 같은 입력이면 같은 결과 (지시 60 D-46)."""
+    from studio_ingest.repo_etl import make_etl_gid
+    from studio_ingest.worker import doc_source_id, make_doc_gid
+
+    ws_id, bkt_id = "ws-test", "bkt-test"
+    gid = make_doc_gid(ws_id, bkt_id, "note", f"{bkt_id}/note-ABC.md", "개념", "스토어 분할")
+    expected = make_etl_gid(
+        ws_id, bkt_id, "개념",
+        doc_source_id("note", f"{bkt_id}/note-ABC.md", "개념", "스토어 분할"),
+    )
+    assert gid == expected
+
+
+def test_doc_gid_passes_gid_pattern() -> None:
+    """결정적 gid가 GID_PATTERN을 통과한다 (지시 22 D-1)."""
+    from studio_ingest.worker import GID_PATTERN, make_doc_gid
+
+    for label, kind, ref in [
+        ("스토어 분할", "note", "bkt-X/note-A.md"),
+        ("GateWay 설계", "document", "job-Z/spec.md"),
+        ("이름 없는", "note", "bkt-X/note-B.md"),
+    ]:
+        gid = make_doc_gid("ws-01H2ZK8S4X", "bkt-01H2ZK8S4Y", kind, ref, "개념", label)
+        assert GID_PATTERN.match(gid), f"정규식 불일치: {kind} {label}"
+
+
+def test_extract_dedups_gid_within_one_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    """한 추출 결과 안에서 같은 gid가 둘 이상이면 첫 번째만 남는다 (지시 60 D-46)."""
+    from studio_ingest.llm import ExtractionNode, ExtractionResult
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    monkeypatch.setattr(worker, "_transition", lambda job_id, state, error="": None)
+    monkeypatch.setattr(worker, "_save_preview", lambda job_id, preview: None)
+    monkeypatch.setattr(
+        worker, "_load_llm_setting", lambda: ("ollama", "http://localhost:11434", ""),
+    )
+
+    class _FakeClient:
+        enabled = True
+
+        def extract(self, text, source):
+            # 같은 라벨·유형·문장 — 결정적 gid라 완전히 같은 노드가 두 개 나온다
+            node = ExtractionNode(
+                label="스토어 분할", node_type="개념", confidence_tag="EXTRACTED",
+                confidence=0.9, source="본문", excerpt="문장",
+            )
+            return ExtractionResult(nodes=[node, node], skipped=[])
+
+    monkeypatch.setattr("studio_ingest.worker.LlmClient", lambda p, e, m="": _FakeClient())
+    monkeypatch.setattr(
+        worker, "_get_workspace_id", lambda bucket_id: "ws-test",
+    )
+    monkeypatch.setattr(
+        worker, "_read_source_text", lambda job: "문장",
+    )
+    monkeypatch.setattr(
+        worker, "_load_job",
+        lambda job_id: IngestJob(
+            id=job_id, bucket_id="bkt-test", kind=JobKind.NOTE,
+            source_ref="bkt-test/note-ABC.md",
+        ),
+    )
+
+    # 저장된 미리보기를 가로챈다 — 가로채기 전에 실행하면 노드를 볼 수 없다
+    saved: list[dict] = []
+    monkeypatch.setattr(worker, "_save_preview", lambda job_id, preview: saved.append(preview))
+
+    code = worker.run_job("job-dedup-test")
+    assert code == 0
+    assert saved, "미리보기가 저장되지 않음"
+    nodes = saved[-1]["nodes"]
+    assert len(nodes) == 1, f"중복 gid 제거 후 노드 수 = {len(nodes)}, 기대 1"
+    assert nodes[0]["gid"]
 
 
 def test_database_url_required(monkeypatch: pytest.MonkeyPatch) -> None:

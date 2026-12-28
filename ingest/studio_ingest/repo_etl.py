@@ -107,7 +107,8 @@ def make_etl_gid(workspace_id: str, bucket_id: str, node_type: str, source_id: s
     (재인제스트 중복 방지).
 
     유형에 정규식 허용 문자가 없으면 'node'로 대체한다.
-    문서·노트 잡의 gid(worker.make_gid, 무작위 ULID)는 건드리지 않는다.
+    문서·노트 잡의 gid도 이제 결정적이다 (지시 60 D-46) — worker의
+    make_doc_gid가 이 함수를 그대로 재사용한다(source_id 규칙만 다름).
     """
     import hashlib
 
