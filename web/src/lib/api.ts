@@ -18,6 +18,8 @@ export interface Problem {
   /** 서버가 실은 확장 필드 (확인 토큰 2단계의 confirmToken·preview 등). */
   confirmToken?: string;
   expiresIn?: number;
+  /** 지시 51 D-40: 완전 삭제 1차의 만료 시각 (RFC3339). */
+  expiresAt?: string;
   preview?: unknown;
 }
 
@@ -889,6 +891,22 @@ export interface BucketStats {
   meta: { note: string };
 }
 
+/** 완전 삭제 1차 응답의 미리보기 (지시 51 D-40 — 한계 L8 해소). */
+export interface PurgePreview {
+  bucketName: string;
+  nodeCount: number;
+  linkCount: number;
+  notesPreserved: boolean;
+  warning: string;
+}
+
+/** 완전 삭제 1차(422) 응답의 확장 멤버 — 토큰은 메모리에만 둔다. */
+export interface PurgeChallenge {
+  confirmToken: string;
+  expiresAt: string;
+  preview: PurgePreview;
+}
+
 export const buckets = {
   /** 버킷 목록 (활성, 순서 포함). */
   list: () =>
@@ -928,6 +946,22 @@ export const buckets = {
   restore: (id: string) =>
     request<{ id: string; status: string }>(`/buckets/${id}/restore`, {
       method: 'POST',
+    }),
+
+  /**
+   * 완전 삭제 1차 — 확인 토큰 없이 부르면 422 + 미리보기가 온다 (지시 51 D-40).
+   * 아무것도 바꾸지 않는다. 422가 정상이므로 호출측에서 확장 멤버를 읽는다.
+   */
+  purgeChallenge: (id: string) =>
+    request<never>(`/buckets/${id}/purge`, { method: 'DELETE' }),
+  /**
+   * 완전 삭제 2차 — 1차의 토큰 + 사용자가 다시 입력한 버킷 이름으로 실행한다.
+   * 이름 불일치·토큰 불일치·만료는 422이고 아무것도 바꾸지 않는다.
+   */
+  purge: (id: string, confirmToken: string, bucketName: string) =>
+    request<never>(`/buckets/${id}/purge`, {
+      method: 'DELETE',
+      body: JSON.stringify({ confirmToken, bucketName }),
     }),
 };
 

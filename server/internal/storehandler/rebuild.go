@@ -88,15 +88,19 @@ func (h *Handler) Rebuild(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 버킷 존재 확인.
-	var bucketExists bool
+	// 지시 51 D-40: 완전 삭제(purged)된 버킷은 재구축 대상이 아니다 —
+	// 행은 남아 있으나 스토어 파일은 보관 폴더로 옮겨졌으므로 재구축하면 안 된다.
+	var bucketState string
 	if err := h.pool.QueryRow(r.Context(),
-		"SELECT EXISTS(SELECT 1 FROM bucket WHERE id = $1)", req.BucketID).Scan(&bucketExists); err != nil {
+		"SELECT state::text FROM bucket WHERE id = $1", req.BucketID).Scan(&bucketState); err != nil {
 		h.log.Error("버킷 존재 확인 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
-	if !bucketExists {
-		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+	if bucketState == "purged" {
+		p := problem.New(problem.CodeBucketNotFound, http.StatusNotFound)
+		p.Detail = "완전 삭제된 버킷은 재구축할 수 없습니다."
+		problem.Write(w, p)
 		return
 	}
 

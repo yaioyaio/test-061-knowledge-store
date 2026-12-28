@@ -224,6 +224,11 @@ func main() {
 		bucketHandler := buckethandler.New(pool, log, graphStores)
 		bucketHandler.StoreCreator = storeSvc
 		bucketHandler.StorePathFn = storePathFn
+		// 지시 51 D-40: 완전 삭제 보관 이동 경로·알림 — 한계 L8 해소.
+		bucketHandler.StoreDir = "stores"
+		bucketHandler.LinksDir = "ws-local/links"
+		bucketHandler.PurgeNotifier = ntfStore
+		bucketHandler.RetentionDays = retentionDays
 
 		// 태그 라우트 (API 명세 §4.9) — 인제스트·검수 핸들러보다 먼저 생성해
 		// 태그 재계산 트리거를 두 핸들러에 주입한다 (지시 28 D-15).
