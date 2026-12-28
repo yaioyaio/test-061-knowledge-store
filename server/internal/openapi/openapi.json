@@ -210,6 +210,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       },
@@ -219,9 +229,6 @@
           "workspace"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -234,6 +241,36 @@
           },
           "422": {
             "description": "확인 토큰 필요/유효하지 않음 (확장 필드 confirmToken+미리보기, 지시 32 D-22)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmTokenProblem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "전환 잡 생성 — 비동기 (명세 §4.3)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·mode 값이 logical/physical 아님",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1789,11 +1826,68 @@
           "migration"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "병합 잡 생성 — 비동기 (명세 §4.7)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·소스 버킷 2개 미만",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 소스 버킷 (bucket-not-found)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "진행 중 마이그레이션 (migration-in-progress) 또는 원본 스토어 실행 중 (store-busy)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "확인 토큰 (physical-integration-forbidden) — 1차 미리보기, 토큰 불일치·만료, 통합 예외 버킷",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmTokenProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1812,11 +1906,68 @@
           "migration"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "복원 잡 생성 — 비동기 (명세 §4.7)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·migrationId 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 마이그레이션 (validation-failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "완료되지 않은 잡 또는 진행 중 잡 있음 (migration-in-progress)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "확인 토큰 (physical-integration-forbidden) — 1차 미리보기, 토큰 불일치·만료, 스냅샷 없음 (validation-failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmTokenProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1877,6 +2028,26 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 마이그레이션 (validation-failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5613,6 +5784,88 @@
           "confirmToken",
           "expiresAt",
           "preview"
+        ]
+      },
+      "ConfirmTokenProblem": {
+        "type": "object",
+        "description": "확인 토큰 2단계의 문제 응답 (지시 32 D-22) — 문제 응답 표준 필드에 확장 멤버 세 개를 싣는다. 1차(토큰 없음)는 세 멤버를 모두 싣고, 2차의 토큰 불일치·만료는 싣지 않는다.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "confirmToken": {
+            "type": "string",
+            "description": "일회용 확인 토큰 — 서버 메모리, 유효 5분, 1회용. 발급 조합(소스 버킷·대상)에 묶인다"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "토큰 유효 초 — 항상 300 (지시 72에서 실측)"
+          },
+          "preview": {
+            "type": "object",
+            "description": "실행 전에 보여주는 미리보기 — 연산마다 내부가 다르다. 물리 통합은 sources·targetName·targetExists, 워크스페이스 물리 분기는 sources, 복원은 migrationId·snapshotId·notice를 싣는다",
+            "properties": {
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "bucketId": {
+                      "type": "string"
+                    },
+                    "nodeName": {
+                      "type": "string"
+                    },
+                    "nodeCount": {
+                      "type": "integer"
+                    },
+                    "edgeCount": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "targetName": {
+                "type": "string"
+              },
+              "targetExists": {
+                "type": "boolean"
+              },
+              "migrationId": {
+                "type": "string"
+              },
+              "snapshotId": {
+                "type": "string"
+              },
+              "notice": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
         ]
       }
     }
