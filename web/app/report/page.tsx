@@ -103,7 +103,10 @@ export default function ReportPage() {
           <Stack gap={2}>
             <Heading level={2}>추천 질문</Heading>
             {data.questions.length === 0 ? (
-              <Text color="secondary">데이터 없음</Text>
+              // 지시 38 D-30: 추천 질문은 LLM이 있어야 하므로 만들지 않았다.
+              // 서버가 미지원/plaint 플래그를 주므로 '데이터 없음'보다 정확히 알린다.
+              // 지어낸 질문·고정 문구 질문은 쓰지 않는다.
+              <Text color="secondary">추천 질문은 아직 지원하지 않습니다</Text>
             ) : (
               <Stack gap={1}>
                 {data.questions.map((q, idx) => (

@@ -123,9 +123,10 @@ func (s *Service) Start(ctx context.Context, bucketID string) (*StoreInfo, error
 		return nil, ErrStoreAlreadyRunning
 	}
 
-	// 기동: Relate 프로세스 시작 — 실제 구현은 스토어 파일을 열고 리스닝.
-	// 초기 구현: 스토어 파일 존재 확인 후 상태만 전이.
-	// (Relate는 임베디드 — 별도 프로세스 없이 파일 열기만 해도 "기동"으로 볼 수 있음)
+	// 기동: 스토어 파일 존재 확인 후 상태만 전이한다 (D10 — 기동 성공 시에만 running).
+	// relate 는 단발 명령줄 도구라 따로 띄우는 프로세스가 없고(지시 38 G2 실측),
+	// 쿼리는 호출 때마다 `relate query` 로 스토어 파일을 연다. 따라서 기동·중지는
+	// 상태 전이이고, 아래 PID 는 별도 프로세스가 아니라 API 서버 자기 자신이다.
 	pid := s.assumeRunningPID()
 
 	_, err = s.pool.Exec(ctx,
@@ -153,7 +154,12 @@ func (s *Service) Stop(ctx context.Context, bucketID string) (*StoreInfo, error)
 		return nil, ErrStoreNotRunning
 	}
 
-	// 중지: 프로세스 종료 시도 — 실패해도 상태는 전이 (고아 프로세스 정리는 후속)
+	// 중지: 상태만 전이한다. 기록된 PID는 기동 시점의 현재 프로세스 PID라
+	// 대개 자기 자신이므로 신호를 보내지 않는다 (아래 가드).
+	// relate 는 파일 기반 명령줄 도구라 상주 프로세스가 없고
+	// (지시 38 G2 실측 — `relate serve` 는 별개의 상주 모드지만 이 서비스는 쓰지 않는다),
+	// DB 제약 store_running_needs_pid 는 running 행의 pid 를 NOT NULL 로 강제한다
+	// (지시 38 G2 — 스키마 변경 없이 NULL 로 돌려줄 수는 없다).
 	// 지시 18-7: 자기 자신을 종료하지 않도록 안전장치 — 지시 19-T7: 테스트 주입 가능
 	killFn := s.killFn
 	if killFn == nil {
@@ -198,8 +204,13 @@ func (s *Service) Restart(ctx context.Context, bucketID string) (*StoreInfo, err
 // ── 내부 헬퍼 ─────────────────────────────────────────────────────────────
 
 // assumeRunningPID는 기동 PID를 반환한다.
-// 초기 구현: 현재 프로세스 PID (Relate 임베디드 — 별도 프로세스 없음).
-// 후속: 실제 리스닝 프로세스 PID로 교체.
+// 실측(지시 38 G2): relate 는 파일 기반 명령줄 도구라 상주 리스닝 프로세스가 없다.
+// `relate serve` 는 상주 HTTP/MCP 모드를 제공하지만 이 서비스는 쓰지 않는다 —
+// 쿼리는 모두 `relate query` 단발 실행으로 수행한다. 그래서 기동은 상태 전이일 뿐이고,
+// 여기 적히는 PID 는 별도 프로세스의 PID가 아니라 API 서버 자기 자신이다.
+// 이 값을 지우지 못하는 이유는 DB 제약이다:
+// store_running_needs_pid CHECK (state <> 'running' OR pid IS NOT NULL)
+// — 스키마 변경 없이는 running 상태의 pid 를 NULL 로 둘 수 없다(지시 38 G2: 열·DDL 변경 금지).
 func (s *Service) assumeRunningPID() int {
 	return syscall.Getpid()
 }

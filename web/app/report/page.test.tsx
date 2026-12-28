@@ -1,0 +1,97 @@
+/**
+ * 리포트 화면 컴포넌트 테스트 (지시 38 D-30).
+ * 놀라운 연결 표시·추천 질문 미지원 안내를 검증한다. fetch 는 전부 가짜.
+ */
+
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import ReportPage from '../../app/report/page';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** fetch 스텁 — 리포트 응답을 정한다. */
+function stubReport(body: unknown) {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/graph/report')) {
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+beforeEach(() => {
+  replaceMock.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('리포트 화면 (10)', () => {
+  it('놀라운 연결 항목을 표시한다 (지시 38 D-30)', async () => {
+    stubReport({
+      keyConcepts: ['아키텍처 규칙'],
+      subsystems: ['Concept'],
+      surprisingLinks: ['개념1B — 개념2A (REFERENCES)'],
+      questions: [],
+      meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 4, questionsSupported: false },
+    });
+    render(<ReportPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('개념1B — 개념2A (REFERENCES)')).toBeInTheDocument();
+    });
+  });
+
+  it('추천 질문은 빈 배열이면 미지원 안내를 보여 준다 (지어낸 질문 금지)', async () => {
+    stubReport({
+      keyConcepts: [],
+      subsystems: [],
+      surprisingLinks: [],
+      questions: [],
+      meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 0, questionsSupported: false },
+    });
+    render(<ReportPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('추천 질문은 아직 지원하지 않습니다')).toBeInTheDocument();
+    });
+    // 추천 질문 영역이 '데이터 없음'으로 뭉뚱그리지 않는지 확인한다.
+    // (놀라운 연결이 비어 있어도 그쪽 '데이터 없음'은 따로 존재한다.)
+    const questionsHeading = screen.getByRole('heading', { name: '추천 질문' });
+    const questionsSection = questionsHeading.parentElement;
+    expect(questionsSection?.textContent).not.toContain('데이터 없음');
+  });
+
+  it('서버가 질문을 주면 그 목록을 그대로 보여 준다', async () => {
+    stubReport({
+      keyConcepts: [],
+      subsystems: [],
+      surprisingLinks: [],
+      questions: ['질문1', '질문2'],
+      meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 0, questionsSupported: true },
+    });
+    render(<ReportPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('질문1')).toBeInTheDocument();
+    });
+    expect(screen.getByText('질문2')).toBeInTheDocument();
+    expect(screen.queryByText('추천 질문은 아직 지원하지 않습니다')).not.toBeInTheDocument();
+  });
+});

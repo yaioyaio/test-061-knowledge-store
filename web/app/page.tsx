@@ -4,20 +4,39 @@
  * 개요 화면 (화면 01) — 워크스페이스 홈.
  * 규격: 목업 SCREEN-01-WORKSPACE-OVERVIEW.
  * 세션 확인 후 미인증이면 로그인으로 이동.
- * 현재 버전: 검색 진입 + 로그아웃만 — 버킷 카드는 백엔드 버킷 API 연동 후속.
+ * 버킷 목록은 GET /buckets, 통계 패널은 GET /workspace/stats 에 연결돼 있다 (지시 38 G5).
  */
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Heading, Stack, Text } from '@astryxdesign/core';
-import { auth, workspace, SessionStatus, WorkspaceStats, ApiError } from '@/src/lib/api';
+import {
+  auth,
+  buckets,
+  workspace,
+  SessionStatus,
+  WorkspaceStats,
+  BucketItem,
+  ApiError,
+} from '@/src/lib/api';
+
+/** 인제스트 모드 표기 (버킷 목록 행). */
+const INGEST_LABEL: Record<string, string> = {
+  manual: '수동',
+  semi_auto: '반자동',
+  auto: '자동',
+};
 
 export default function OverviewPage() {
   const [session, setSession] = useState<SessionStatus | null>(null);
   const [stats, setStats] = useState<WorkspaceStats | null>(null);
   const [checking, setChecking] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
+  // 지시 38 G5 — 버킷 목록은 GET /buckets 로 붙인다.
+  const [bucketList, setBucketList] = useState<BucketItem[]>([]);
+  const [bucketError, setBucketError] = useState<string | null>(null);
+  const [bucketsLoaded, setBucketsLoaded] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -43,6 +62,31 @@ export default function OverviewPage() {
       })
       .catch(() => router.replace('/login'))
       .finally(() => setChecking(false));
+  }, [router]);
+
+  // 버킷 목록 — 세션 확인과 별개로 불러온다 (지시 38 G5).
+  // 응답은 콜백에서만 setState한다 (이펙트 본체 동기 setState 금지).
+  useEffect(() => {
+    let cancelled = false;
+    buckets
+      .list()
+      .then((res) => {
+        if (cancelled) return;
+        setBucketList(res.items);
+        setBucketsLoaded(true);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setBucketsLoaded(true);
+        if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setBucketError('버킷 목록을 불러오지 못했습니다.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   if (checking) {
@@ -77,6 +121,29 @@ export default function OverviewPage() {
           </Stack>
         ) : !statsError ? (
           <Text color="secondary">통계 불러오는 중…</Text>
+        ) : null}
+      </Stack>
+
+      {/* 버킷 목록 (화면 01 — 목업의 버킷 카드). GET /buckets 로 연결한다 (지시 38 G5).
+          목업의 버킷별 노드 수(1,204 등)는 이 응답에 없는 값이라 표시하지 않는다 —
+          버킷 수만큼 통계 API를 추가로 부르는 것은 이 화면 범위가 아니다. */}
+      <Stack gap={2}>
+        <Heading level={2}>버킷</Heading>
+        {bucketError && (
+          <Text color="accent" role="alert">{bucketError}</Text>
+        )}
+        {bucketList.length > 0 ? (
+          <Stack gap={1}>
+            {bucketList.map((b) => (
+              <Text key={b.id}>
+                {b.name} · 인제스트 {INGEST_LABEL[b.ingestMode] ?? b.ingestMode}
+              </Text>
+            ))}
+          </Stack>
+        ) : !bucketError ? (
+          <Text color="secondary">
+            {bucketsLoaded ? '등록된 버킷이 없습니다.' : '버킷 불러오는 중…'}
+          </Text>
         ) : null}
       </Stack>
 

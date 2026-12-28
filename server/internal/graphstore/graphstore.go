@@ -227,6 +227,10 @@ MERGE (a)-[r:RELATED]->(b)
 SET r.edgeType = $edgeType, r.confidenceTag = 'EXTRACTED', r.confidence = 1.0,
     r.source = 'manual', r.createdAt = $createdAt`
 
+	// upsertPlainEdgeQuery는 신뢰도 속성 없는 간선 MERGE다 (지시 38 F1 — 병합 보존 경로).
+	upsertPlainEdgeQuery = `MATCH (a {gid: $srcGid}), (b {gid: $dstGid})
+MERGE (a)-[r:RELATED]->(b)`
+
 	// listEdgesQuery는 스토어의 전체 간선을 gid 쌍으로 읽는다.
 	listEdgesQuery = `MATCH (a)-[r]->(b) RETURN a.gid AS srcGid, b.gid AS dstGid, type(r) AS edgeType`
 
@@ -255,6 +259,85 @@ func (m *StoreManager) UpsertManualEdges(ctx context.Context, bucketID string, e
 		if err := m.upsertManualEdge(ctx, bucketID, e); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// EnsureExternalRef는 스토어에 외부 참조 간선 하나를 만든다 (지시 38 F1 — 병합 보존용).
+// 대상 노드가 없으면 외부 참조 노드(external=true)를 만들고 srcGID→dstGID 간선을 잇는다.
+// 대상 노드가 이미 있으면 간선만 잇는다. 멱등 — 두 번 불러도 노드·간선이 하나.
+// 수동 링크(upsertManualEdge)와 달리 신뢰도 속성을싣지 않는다 (마이그레이션 복사 경로).
+func (m *StoreManager) EnsureExternalRef(ctx context.Context, bucketID, srcGID, dstGID string) error {
+	storePath := m.StorePath(bucketID)
+
+	// ① 대상 노드 존재 확인.
+	countArgs := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", "gid=" + jsonQuote(dstGID),
+		nodeExistsQuery,
+	}
+	countCmd := exec.CommandContext(ctx, "relate", countArgs...)
+	var countStdout, countStderr bytes.Buffer
+	countCmd.Stdout = &countStdout
+	countCmd.Stderr = &countStderr
+	if err := countCmd.Run(); err != nil {
+		errStr := countStderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		return fmt.Errorf("graphstore: 대상 노드 확인 실패: %w: %s", err, truncate(errStr, 200))
+	}
+	targetExists := parseCountResult(countStdout.String()) > 0
+
+	// ② 대상이 없으면 외부 참조 노드 + 간선 생성.
+	if !targetExists {
+		refArgs := []string{
+			"query",
+			"--database", storePath,
+			"--mode", "json",
+			"--max-rows", "0",
+			"--timeout", m.timeout.String(),
+			"--param", "srcGid=" + jsonQuote(srcGID),
+			"--param", "dstGid=" + jsonQuote(dstGID),
+			upsertExternalRefQuery,
+		}
+		refCmd := exec.CommandContext(ctx, "relate", refArgs...)
+		var refStderr bytes.Buffer
+		refCmd.Stderr = &refStderr
+		if err := refCmd.Run(); err != nil {
+			errStr := refStderr.String()
+			if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+				return ErrStoreBusy
+			}
+			return fmt.Errorf("graphstore: 외부 참조 노드 생성 실패: %w: %s", err, truncate(errStr, 200))
+		}
+		return nil
+	}
+
+	// ③ 대상이 있으면 간선만 잇는다 (MERGE 멱등).
+	edgeArgs := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", "srcGid=" + jsonQuote(srcGID),
+		"--param", "dstGid=" + jsonQuote(dstGID),
+		upsertPlainEdgeQuery,
+	}
+	edgeCmd := exec.CommandContext(ctx, "relate", edgeArgs...)
+	var edgeStderr bytes.Buffer
+	edgeCmd.Stderr = &edgeStderr
+	if err := edgeCmd.Run(); err != nil {
+		errStr := edgeStderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		return fmt.Errorf("graphstore: 간선 적재 실패: %w: %s", err, truncate(errStr, 200))
 	}
 	return nil
 }

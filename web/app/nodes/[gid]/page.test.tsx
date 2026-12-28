@@ -278,4 +278,16 @@ describe('노드 상세 화면 (17)', () => {
       screen.getByText(/대상 버킷이 아카이브·삭제되어 정보를 읽을 수 없습니다/),
     ).toBeInTheDocument();
   });
+  // 지시 38 G6 — 코드 그래프 뷰(화면 28)로 가는 링크.
+  it('코드 그래프 보기 버튼이 /code-graph?gid= 로 이동한다 (지시 38 G6)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('코드 그래프 보기')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('코드 그래프 보기'));
+
+    expect(pushMock).toHaveBeenCalledWith(`/code-graph?gid=${ENCODED_GID}`);
+  });
 });

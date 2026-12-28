@@ -357,7 +357,7 @@ func TestArchivesArchivedBuckets(t *testing.T) {
 // 복원 대상 스토어가 실행 중이면 409, 매니페스트가 없으면 422 등 오류 동작은 별도 테스트.
 // 여기서는 성공 백업(임시 폴더)을 만들어 복원하면 202 + restoredFiles가 오는지 확인한다.
 func TestBackupRestoreRestoresFiles(t *testing.T) {
-	h, _ := setup(t)
+	h, pool := setup(t)
 
 	// 임시 폴더 — 실제 작업 폴더(backups·stores·notes·uploads)를 건드리지 않는다.
 	// 지시 27 테스트 규칙: 임시 폴더 사용.
@@ -404,6 +404,11 @@ func TestBackupRestoreRestoresFiles(t *testing.T) {
 	if err := os.WriteFile(notePath, []byte("바뀐 내용"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+
+	// 테스트가 만든 백업 행은 반드시 정리한다 (지시 38 릴리스 관문 — 잔여 증가 방지).
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", resp.ID)
+	})
 
 	// 복원
 	rec = do(t, h, "POST", "/backups/"+resp.ID+"/restore", resp.ID, "")
@@ -513,4 +518,9 @@ func TestBackupCreateGraphExcludedSucceeds(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(backupRoot, resp.ID, "notes")); err != nil {
 		t.Errorf("notes 폴더 없음 — 원본이 담기지 않음")
 	}
+
+	// 테스트가 만든 백업 행은 반드시 정리한다 (지시 38 릴리스 관문 — 잔여 증가 방지).
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", resp.ID)
+	})
 }

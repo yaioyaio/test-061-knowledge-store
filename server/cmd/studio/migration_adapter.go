@@ -109,6 +109,11 @@ func (a *migrationGraphAdapter) CountEdges(ctx context.Context, bucketID string)
 	return a.mgr.CountEdges(ctx, bucketID)
 }
 
+// EnsureExternalRef는 대상 스토어에 외부 참조 간선을 만든다 (지시 38 F1 — 병합 보존).
+func (a *migrationGraphAdapter) EnsureExternalRef(ctx context.Context, bucketID, srcGID, dstGID string) error {
+	return a.mgr.EnsureExternalRef(ctx, bucketID, srcGID, dstGID)
+}
+
 // migrationCreatorAdapter는 대상 버킷(+스토어) 생성을 담당한다 (지시 32 D-22).
 // 버킷 테이블에 행을 만들고 스토어를 함께 생성한다 — 지시 23 B2와 같은 방식.
 type migrationCreatorAdapter struct {

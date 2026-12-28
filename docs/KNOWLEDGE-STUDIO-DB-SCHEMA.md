@@ -1,6 +1,6 @@
 # 지식 스튜디오 DB 스키마 (DB SCHEMA)
 
-- 문서 버전: 0.6
+- 문서 버전: 0.7
 - 작성일: 2026-12-26
 - 상위 문서: [[`KNOWLEDGE-STUDIO-API-SPEC.md`](KNOWLEDGE-STUDIO-API-SPEC.html)](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2
 - 대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자
@@ -297,7 +297,9 @@ CREATE TABLE bucket_store (
 
   CONSTRAINT store_path_unique UNIQUE (store_path),
   CONSTRAINT store_path_not_blank CHECK (length(btrim(store_path)) > 0),
-  -- 실행 중인 스토어는 PID를 가져야 한다 (F5 프로세스 감시 근거)
+  -- 실행 중인 스토어는 pid 값을 가져야 한다. 값은 기동 시점의 API 서버 PID이며
+  -- 상주 스토어 프로세스의 PID가 아니다 (relate 는 단발 명령줄 도구 — 지시 38 G2).
+  -- 제약을 유지하는 동안 running 행의 pid 를 NULL 로 둘 수 없다.
   CONSTRAINT store_running_needs_pid CHECK (state <> 'running' OR pid IS NOT NULL),
   -- 아카이브된 스토어는 프로세스를 갖지 않는다 (R-BKT-2 읽기 전용)
   CONSTRAINT store_archived_no_pid CHECK (state <> 'archived' OR pid IS NULL)
@@ -619,6 +621,7 @@ INSERT INTO setting (key, value) VALUES
   ('notificationsRetentionDays', '30'),          -- R-NTF-4 (API: notifications.retentionDays)
   ('llmBackendProvider',         '"none"'),      -- R-ING-2 (API: llmBackend.provider)
   ('llmBackendEndpoint',         '""'),          -- R-ING-2 (API: llmBackend.endpoint, 기본값 없음)
+  ('llmBackendModel',            '""'),          -- 지시 38 D-31 (API: llmBackend.model, 빈 값이면 기본 모델)
   ('sessionTimeoutMinutes',      '30'),          -- §5 (API: session.timeoutMinutes)
   ('ingestExcludedPatterns',     '["빌드 출력","반복 문서"]');  -- R-ING-1 (API: ingest.excludedPatterns)
 
@@ -702,6 +705,7 @@ COMMIT;
 | `integrationMode` | `integrationMode` | R-INT-2 |
 | `llmBackend.provider` | `llmBackendProvider` | R-ING-2 |
 | `llmBackend.endpoint` | `llmBackendEndpoint` | R-ING-2 |
+| `llmBackend.model` | `llmBackendModel` | 지시 38 D-31 |
 | `notifications.retentionDays` | `notificationsRetentionDays` | R-NTF-4 |
 | `search.excludeAmbiguous` | `searchExcludeAmbiguous` | R-SEA-4 |
 | `session.timeoutMinutes` | `sessionTimeoutMinutes` | §5 |
@@ -950,3 +954,4 @@ COMMIT;
 | 0.4 | 2026-12-27 | 백엔드 스택 개정 반영(사용자 확정 2026-12-27) — §1.2 접근 계층을 "Spring Boot 4.2.1 + JPA"에서 "Go `pgx` / Rust `sqlx`(컴파일 타임 검증)"로 교체, 검증 범위 밖 항목의 JPA 표기를 ORM/쿼리 매핑으로 갱신, 대상 독자 문구 정리. DDL·테이블·시드·검증 기록(§6)은 변경 없음 — 스택과 무관한 PostgreSQL 스키마 그대로 |
 | 0.5 | 2026-12-27 | §8 미결정 표에 **상태 열 추가** — 확정 결정(SSOT는 착수 전 가이드 v0.4 §1)을 역반영해 D1~D6·D8~D10 9건을 "확정"으로, D7을 "미정(요구사항 §6 보류)"으로 표기. D9는 **DDL 개정·재검증이 착수 1단계 잔여**임을 명시(§4 DDL은 아직 64자 hex CHECK 구버전). 쟁점·선택지·영역 원본 텍스트는 그대로 유지 |
 | 0.6 | 2026-12-28 | **gid 예시 추가 (지시 22)** — 전역 gid 형식 주석에 예시 1줄 추가: `ws-01H2ZK8S4X:bkt-01H2ZK8S4Y:node-01H2ZK8S4Z`. D-1 확정 반영 — 가운데 마디는 버킷 ID(이름·슬러그 아님) |
+| 0.7 | 2026-12-28 | 설정 시드 행 1건 추가(지시 38 D-31) — `llmBackendModel` (기본 `""`, 빈 값이면 백엔드 기본 모델). `setting`이 키-값 구조라 열·제약을 바꾸지 않고 시드 행만 늘렸다. §4.1 점 표기 매핑 표에 `llmBackend.model` 행 추가. 스토어 PID 제약 주석 정정(지시 38 G2 — `store_running_needs_pid`는 기동 시 PID가 API 서버 자기 자신을 가리키며 상주 프로세스가 아니다) |

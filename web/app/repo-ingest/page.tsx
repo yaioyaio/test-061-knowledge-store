@@ -132,7 +132,7 @@ export default function RepoIngestPage() {
                 label="저장소 경로"
                 value={repoPath}
                 onChange={setRepoPath}
-                placeholder="저장로 경로 또는 Git URL 입력…"
+                placeholder="저장소 경로 입력…"
               />
               <Stack gap={1}>
                 <Text size="xsm" color="secondary">
