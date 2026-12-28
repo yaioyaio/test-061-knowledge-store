@@ -325,6 +325,71 @@ func TestDeleteRuleNotFound(t *testing.T) {
 	}
 }
 
+// countingRecalc은 재계산 요청 횟수를 세는 가짜 요청기다 (RecalcReq 구현).
+type countingRecalc struct {
+	calls int
+}
+
+func (r *countingRecalc) Request() { r.calls++ }
+
+// TestDeleteRuleIdempotentNoRecalc는 지시 91 D-77 (나) — 실제로 지워진 경우에만
+// 재계산을 요청하는지 확인한다. 없는 규칙 삭제와 이미 없는 규칙의 재호출은
+// 재계산을 일으키지 않는다 (지울 것이 없으므로 다시 계산할 것도 없다).
+func TestDeleteRuleIdempotentNoRecalc(t *testing.T) {
+	h, pool := setup(t)
+
+	fake := &countingRecalc{}
+	h.SetRecalcRequester(fake)
+
+	tagID := seedRuleTag(t, pool, "멱등테스트-태그")
+
+	createdRec := doRule(t, h, "POST", "/tags/rules", "",
+		`{"name":"멱등규칙","expression":"kind=concept","tagId":"`+tagID+`"}`)
+	if createdRec.Code != http.StatusCreated {
+		t.Fatalf("생성 상태 = %d, 기대 201", createdRec.Code)
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(createdRec.Body.Bytes(), &created)
+	if created.ID == "" {
+		t.Fatal("생성 응답에 id 가 없음")
+	}
+	// 생성도 재계산을 요청한다 — 그 횟수를 기준점으로 잡는다.
+	base := fake.calls
+	if base != 1 {
+		t.Fatalf("생성 뒤 재계산 = %d회, 기대 1회 (기준점)", base)
+	}
+
+	// 실제 삭제 — 재계산이 한 번 더 일어나야 한다.
+	rec := doRule(t, h, "DELETE", "/tags/rules/"+created.ID, created.ID, "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("삭제 상태 = %d, 기대 204", rec.Code)
+	}
+	if fake.calls != base+1 {
+		t.Errorf("실제 삭제 뒤 재계산 = %d회, 기대 %d회", fake.calls, base+1)
+	}
+
+	// 같은 id 다시 삭제 — 재계산이 늘면 안 된다.
+	rec2 := doRule(t, h, "DELETE", "/tags/rules/"+created.ID, created.ID, "")
+	if rec2.Code != http.StatusNoContent {
+		t.Fatalf("다시 삭제 상태 = %d, 기대 204", rec2.Code)
+	}
+	if fake.calls != base+1 {
+		t.Errorf("다시 삭제 뒤 재계산 = %d회, 기대 %d회 (증가하면 안 됨)", fake.calls, base+1)
+	}
+
+	// 처음부터 없는 id 삭제 — 재계산이 늘면 안 된다.
+	rec3 := doRule(t, h, "DELETE", "/tags/rules/trr-없음0000000000000000000000",
+		"trr-없음0000000000000000000000", "")
+	if rec3.Code != http.StatusNoContent {
+		t.Fatalf("없는 규칙 삭제 상태 = %d, 기대 204", rec3.Code)
+	}
+	if fake.calls != base+1 {
+		t.Errorf("없는 규칙 삭제 뒤 재계산 = %d회, 기대 %d회 (증가하면 안 됨)", fake.calls, base+1)
+	}
+}
+
 // TestCreateRuleNoSession은 세션 없이 POST 하면 401인지 확인한다 (지시 30).
 // 인증은 전역 미들웨어(authmw)가 담당하므로, 미들웨어를 거친 체인으로 검증한다.
 func TestCreateRuleNoSession(t *testing.T) {
