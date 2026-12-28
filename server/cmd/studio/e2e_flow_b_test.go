@@ -242,4 +242,7 @@ func TestE2EFlowBRepository(t *testing.T) {
 			t.Errorf("재인제스트 후 간선 수 = %v, 기대 3", got)
 		}
 	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
 }

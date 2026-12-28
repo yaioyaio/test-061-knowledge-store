@@ -59,6 +59,8 @@ type e2eEnv struct {
 	root    string
 	token   string
 	client  e2eClient
+	// calls — 호출 기록 (지시 66 H1). 클라이언트가 모든 호출을 남긴다.
+	calls *e2eCallLog
 	// parent은 정리를 등록할 부모 테스트다.
 	// 하위 테스트(t.Run)에 정리를 등록하면 그 단계가 끝날 때 지워지므로
 	// 다음 단계가 읽을 자료가 사라진다 — 부모에 등록해야 흐름 전체가 산다.
@@ -99,15 +101,17 @@ func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
 	}
 	t.Cleanup(app.Cleanup)
 
-	return &e2eEnv{
+	env := &e2eEnv{
 		pool:    pool,
 		handler: app.Handler,
 		paths:   paths,
 		root:    root,
 		token:   token,
-		client:  e2eClient{t: t, handler: app.Handler, token: token},
+		calls:   &e2eCallLog{},
 		parent:  t,
 	}
+	env.client = e2eClient{t: t, handler: app.Handler, token: token, calls: env.calls}
+	return env
 }
 
 // e2eAssembleWithWorker는 실제 워커 실행기를 조립에 넣어 띄운다 (흐름 B, 지시 53 T3).
@@ -164,15 +168,17 @@ func e2eAssembleWithWorker(t *testing.T, pythonBin, workerDir string) *e2eEnv {
 	}
 	t.Cleanup(app.Cleanup)
 
-	return &e2eEnv{
+	env := &e2eEnv{
 		pool:    pool,
 		handler: app.Handler,
 		paths:   paths,
 		root:    root,
 		token:   token,
-		client:  e2eClient{t: t, handler: app.Handler, token: token},
+		calls:   &e2eCallLog{},
 		parent:  t,
 	}
+	env.client = e2eClient{t: t, handler: app.Handler, token: token, calls: env.calls}
+	return env
 }
 
 // e2ePool은 테스트 DB 풀을 반환한다 (연결 실패는 실패로 본다 — 건너뛰지 않는다).
@@ -226,6 +232,35 @@ func e2eSession(t *testing.T, pool *pgxpool.Pool) string {
 	return token
 }
 
+// ── 호출 기록 (지시 66 H1) ────────────────────────────────────────────────
+
+// e2eCall은 클라이언트가 부른 호출 한 건의 기록이다.
+// 패턴은 요청 경로를 그대로 담고, 계약 테스트가 openapi 경로와 매칭한다.
+type e2eCall struct {
+	Method string
+	Path   string
+	Status int
+	Body   []byte
+}
+
+// 호출 기록 모음 — 흐름 테스트 전체가 공유한다 (정렬은 테스트가 한다).
+type e2eCallLog struct {
+	calls []e2eCall
+}
+
+// e2eEnv에 기록을 붙인다.
+func (e *e2eEnv) callLog() *e2eCallLog {
+	if e.calls == nil {
+		e.calls = &e2eCallLog{}
+	}
+	return e.calls
+}
+
+// record는 호출 한 건을 기록한다 (2xx만 아니라 전부 — 비 2xx는 계약 검사가 걸러낸다).
+func (l *e2eCallLog) record(method, path string, status int, body []byte) {
+	l.calls = append(l.calls, e2eCall{Method: method, Path: path, Status: status, Body: body})
+}
+
 // ── HTTP 호출 헬퍼 ──────────────────────────────────────────────────────────
 
 // e2eResp는 응답 상태와 본문을 담는다.
@@ -271,6 +306,8 @@ type e2eClient struct {
 	t       *testing.T
 	handler http.Handler
 	token   string
+	// calls — 호출 기록 (지시 66 H1). nil이면 기록하지 않는다.
+	calls *e2eCallLog
 }
 
 // do는 본문을 보내고 응답을 받는다. body가 빈 문자열이면 본문을 보내지 않는다.
@@ -292,7 +329,11 @@ func (c e2eClient) do(method, path, body string) e2eResp {
 
 	rec := httptest.NewRecorder()
 	c.handler.ServeHTTP(rec, req)
-	return e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	if c.calls != nil {
+		c.calls.record(method, path, rec.Code, resp.Body)
+	}
+	return resp
 }
 
 // get은 본문 없는 조회다.
@@ -348,7 +389,11 @@ func (c e2eClient) upload(path string, files map[string]string) e2eResp {
 
 	rec := httptest.NewRecorder()
 	c.handler.ServeHTTP(rec, req)
-	return e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	if c.calls != nil {
+		c.calls.record(http.MethodPost, path, rec.Code, resp.Body)
+	}
+	return resp
 }
 
 // ── 단언 헬퍼 ───────────────────────────────────────────────────────────────

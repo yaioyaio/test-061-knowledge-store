@@ -255,7 +255,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -287,6 +294,16 @@
                 }
               }
             }
+          },
+          "201": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bucket"
+                }
+              }
+            }
           }
         }
       }
@@ -299,7 +316,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketArchiveResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -470,7 +494,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketStats"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -503,7 +534,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -524,7 +562,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -547,7 +592,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -636,7 +688,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -659,7 +718,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -682,7 +748,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeighborList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -705,7 +778,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -728,7 +808,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Node"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -761,7 +848,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklinkList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -834,7 +928,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeLinkList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -873,6 +974,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateLinkResult"
                 }
               }
             }
@@ -981,47 +1092,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "jobId": {
-                      "type": "string",
-                      "description": "첫 잡 ID (기존 필드 유지)"
-                    },
-                    "status": {
-                      "type": "string",
-                      "example": "queued"
-                    },
-                    "jobs": {
-                      "type": "array",
-                      "description": "잡별 결과 (v0.11)",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "jobId": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "저장된 파일명"
-                          }
-                        }
-                      }
-                    },
-                    "skipped": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "reason": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/UploadDocumentResult"
                 }
               }
             }
@@ -1092,12 +1163,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "jobId": { "type": "string" },
-                    "status": { "type": "string" },
-                    "kind": { "type": "string" }
-                  }
+                  "$ref": "#/components/schemas/RepoIngestResult"
                 }
               }
             }
@@ -1207,7 +1273,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestJob"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1273,7 +1346,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1340,7 +1420,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1459,7 +1546,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueue"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1653,24 +1747,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "bucketId": {
-                      "type": "string"
-                    },
-                    "jobs": {
-                      "type": "integer"
-                    },
-                    "nodes": {
-                      "type": "integer"
-                    },
-                    "skippedJobs": {
-                      "type": "integer"
-                    },
-                    "promoted": {
-                      "type": "integer"
-                    }
-                  }
+                  "$ref": "#/components/schemas/RebuildResult"
                 }
               }
             }
@@ -1716,7 +1793,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1880,6 +1964,16 @@
                 }
               }
             }
+          },
+          "201": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tag"
+                }
+              }
+            }
           }
         }
       }
@@ -1920,41 +2014,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ruleCount": {
-                      "type": "integer"
-                    },
-                    "recalculated": {
-                      "type": "boolean"
-                    },
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "ruleId": {
-                            "type": "string"
-                          },
-                          "matched": {
-                            "type": "integer"
-                          },
-                          "added": {
-                            "type": "integer"
-                          },
-                          "removed": {
-                            "type": "integer"
-                          },
-                          "skippedManual": {
-                            "type": "integer"
-                          },
-                          "error": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/RecalculateResponse"
                 }
               }
             }
@@ -2073,24 +2133,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "expression": {
-                      "type": "string"
-                    },
-                    "tagId": {
-                      "type": "string"
-                    },
-                    "enabled": {
-                      "type": "boolean"
-                    }
-                  }
+                  "$ref": "#/components/schemas/TagRule"
                 }
               }
             }
@@ -2341,7 +2384,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2508,7 +2558,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2537,6 +2594,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
                 }
               }
             }
@@ -2797,10 +2864,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/NoteList"
                 }
               }
             }
@@ -2846,7 +2910,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/NoteCreateResult"
                 }
               }
             }
@@ -2896,7 +2960,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/NoteDetail"
                 }
               }
             }
@@ -2962,7 +3026,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/NoteSaveResult"
                 }
               }
             }
@@ -3022,7 +3086,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ReindexResult"
                 }
               }
             }
@@ -3076,7 +3140,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WikiGenerateResult"
                 }
               }
             }
@@ -3111,15 +3175,37 @@
         "type": "object",
         "description": "노드 원문 맥락 (API 명세 §4.4 원문 확장 컨텍스트, 지시 44 D-37)",
         "properties": {
-          "gid": { "type": "string" },
-          "source": { "type": "string", "description": "노드의 원본 참조 (절대 경로 아님)" },
-          "excerpt": { "type": "string" },
-          "before": { "type": "string", "description": "발췌 앞 문맥 — 최대 600룬" },
-          "after": { "type": "string", "description": "발췌 뒤 문맥 — 최대 600룬" },
-          "contextAvailable": { "type": "boolean" },
-          "reason": { "type": "string", "description": "contextAvailable이 false일 때의 고정 문구 사유" },
-          "truncatedBefore": { "type": "boolean" },
-          "truncatedAfter": { "type": "boolean" }
+          "gid": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "노드의 원본 참조 (절대 경로 아님)"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string",
+            "description": "발췌 앞 문맥 — 최대 600룬"
+          },
+          "after": {
+            "type": "string",
+            "description": "발췌 뒤 문맥 — 최대 600룬"
+          },
+          "contextAvailable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "contextAvailable이 false일 때의 고정 문구 사유"
+          },
+          "truncatedBefore": {
+            "type": "boolean"
+          },
+          "truncatedAfter": {
+            "type": "boolean"
+          }
         }
       },
       "Problem": {
@@ -3153,6 +3239,1411 @@
           "type",
           "title",
           "status"
+        ]
+      },
+      "Bucket": {
+        "type": "object",
+        "description": "버킷 (buckethandler bucketResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ingestMode": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "integrationException": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ingestMode",
+          "sortOrder",
+          "integrationException",
+          "state",
+          "createdAt"
+        ]
+      },
+      "Backup": {
+        "type": "object",
+        "description": "백업 (backuphandler backupResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "includesGraph": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "includesGraph",
+          "path",
+          "state",
+          "createdAt"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "description": "알림 (ntfhandler notificationResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetScreen": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetParams": {
+            "description": "임의 JSON — 검사 제외"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "title",
+          "read",
+          "createdAt"
+        ]
+      },
+      "ReviewItem": {
+        "type": "object",
+        "description": "검수 큐 항목 (reviewhandler itemResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "targetGid": {
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "confidenceAtSubmit": {
+            "type": "number",
+            "nullable": true
+          },
+          "promotedTag": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bucketId",
+          "targetGid",
+          "targetKind",
+          "promotedTag",
+          "createdAt"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "description": "그래프 리포트 (reporthandler reportResponse)",
+        "properties": {
+          "keyConcepts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subsystems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "surprisingLinks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "bucketCount": {
+                "type": "integer"
+              },
+              "wikiCount": {
+                "type": "integer"
+              },
+              "nodeTotal": {
+                "type": "integer"
+              },
+              "note": {
+                "type": "string"
+              },
+              "questionsSupported": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "bucketCount",
+              "wikiCount",
+              "nodeTotal",
+              "note",
+              "questionsSupported"
+            ]
+          }
+        },
+        "required": [
+          "keyConcepts",
+          "subsystems",
+          "surprisingLinks",
+          "questions",
+          "meta"
+        ]
+      },
+      "Store": {
+        "type": "object",
+        "description": "스토어 (storehandler storeResponse)",
+        "properties": {
+          "bucketId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "errorDetail": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "bucketId",
+          "state"
+        ]
+      },
+      "WikiGenerateResult": {
+        "type": "object",
+        "description": "위키 생성 (wikihandler Generate)",
+        "properties": {
+          "generated": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "generated",
+          "pages",
+          "meta"
+        ]
+      },
+      "NoteListItem": {
+        "type": "object",
+        "description": "노트 목록 항목 (notehandler noteListItem)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bucketId",
+          "title",
+          "path",
+          "sizeBytes",
+          "updatedAt"
+        ]
+      },
+      "NoteDetail": {
+        "type": "object",
+        "description": "노트 상세 (notehandler noteDetail)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bucketId",
+          "title",
+          "path",
+          "sizeBytes",
+          "body",
+          "updatedAt"
+        ]
+      },
+      "NoteCreateResult": {
+        "type": "object",
+        "description": "노트 생성 (notehandler Create)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "bucketId",
+          "title",
+          "path",
+          "sizeBytes"
+        ]
+      },
+      "NoteSaveResult": {
+        "type": "object",
+        "description": "노트 수정 (notehandler Save)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bucketId",
+          "title",
+          "path",
+          "saved",
+          "sizeBytes",
+          "updatedAt"
+        ]
+      },
+      "ReindexResult": {
+        "type": "object",
+        "description": "노트 재색인 (notehandler Reindex)",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId",
+          "status",
+          "noteId"
+        ]
+      },
+      "Tag": {
+        "type": "object",
+        "description": "태그 (taghandler tagResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "usageCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "usageCount"
+        ]
+      },
+      "TagRule": {
+        "type": "object",
+        "description": "태그 규칙 (taghandler ruleResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "tagId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastRecalculatedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "expression",
+          "tagId",
+          "enabled",
+          "lastRecalculatedAt"
+        ]
+      },
+      "RecalculateResult": {
+        "type": "object",
+        "description": "태그 재계산 결과 항목 (taghandler RecalculateResult)",
+        "properties": {
+          "ruleId": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "integer"
+          },
+          "added": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "skippedManual": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleId",
+          "matched",
+          "added",
+          "removed",
+          "skippedManual"
+        ]
+      },
+      "RecalculateResponse": {
+        "type": "object",
+        "description": "태그 재계산 (taghandler Recalculate)",
+        "properties": {
+          "ruleCount": {
+            "type": "integer"
+          },
+          "recalculated": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecalculateResult"
+            }
+          }
+        },
+        "required": [
+          "ruleCount",
+          "recalculated",
+          "results"
+        ]
+      },
+      "ApproveResult": {
+        "type": "object",
+        "description": "검수 승인 (reviewhandler Approve)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "confidenceTag": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "gid",
+          "confidenceTag",
+          "confidence"
+        ]
+      },
+      "SearchResponse": {
+        "type": "object",
+        "description": "검색 (graphhandler SearchResponse)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItem"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SearchMeta"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore",
+          "meta"
+        ]
+      },
+      "SearchItem": {
+        "type": "object",
+        "description": "검색 항목 (graphhandler SearchItem)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "bucketName": {
+            "type": "string"
+          },
+          "confidenceTag": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "score": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "communityId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gid",
+          "label",
+          "type",
+          "bucketId",
+          "bucketName",
+          "confidenceTag",
+          "confidence",
+          "score",
+          "source",
+          "excerpt"
+        ]
+      },
+      "SearchMeta": {
+        "type": "object",
+        "description": "검색 메타 (graphhandler SearchMeta)",
+        "properties": {
+          "storesQueried": {
+            "type": "integer"
+          },
+          "tookMs": {
+            "type": "integer"
+          },
+          "excludedAmbiguous": {
+            "type": "integer"
+          },
+          "transitioning": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "storesQueried",
+          "tookMs",
+          "excludedAmbiguous",
+          "transitioning"
+        ]
+      },
+      "SuggestResponse": {
+        "type": "object",
+        "description": "검색어 추천 (graphhandler Suggest)",
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "suggestions"
+        ]
+      },
+      "Node": {
+        "type": "object",
+        "description": "노드 (graphhandler NodeResponse)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "confidenceTag": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gid",
+          "label",
+          "type",
+          "bucketId",
+          "confidenceTag",
+          "confidence",
+          "source",
+          "excerpt"
+        ]
+      },
+      "NodeRef": {
+        "type": "object",
+        "description": "노드 참조 (graphstore NodeResult)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "confidenceTag": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "edgeType": {
+            "type": "string"
+          },
+          "dangling": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "gid",
+          "label",
+          "type"
+        ]
+      },
+      "NodeLinkList": {
+        "type": "object",
+        "description": "노드 링크 목록 (graphhandler GetLinks)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            },
+            "nullable": true
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "BacklinkList": {
+        "type": "object",
+        "description": "백링크 목록 (graphhandler GetBacklinks)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            },
+            "nullable": true
+          },
+          "count": {
+            "type": "integer"
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "storesQueried": {
+                "type": "integer"
+              },
+              "failedStores": {
+                "type": "integer"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "storesQueried",
+              "failedStores",
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "meta"
+        ]
+      },
+      "NeighborList": {
+        "type": "object",
+        "description": "이웃 노드 목록 (graphhandler GetNeighbors)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            },
+            "nullable": true
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "CreateLinkResult": {
+        "type": "object",
+        "description": "링크 생성 (graphhandler CreateLink)",
+        "properties": {
+          "sourceGid": {
+            "type": "string"
+          },
+          "targetGid": {
+            "type": "string"
+          },
+          "linkType": {
+            "type": "string"
+          },
+          "recorded": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceGid",
+          "targetGid",
+          "linkType",
+          "recorded",
+          "note"
+        ]
+      },
+      "ExploreResult": {
+        "type": "object",
+        "description": "그래프 탐색 (graphhandler Explore)",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItem"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExploreEdge"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "storesQueried": {
+                "type": "integer"
+              },
+              "nodeCount": {
+                "type": "integer"
+              },
+              "edgeCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "storesQueried",
+              "nodeCount",
+              "edgeCount"
+            ]
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "meta"
+        ]
+      },
+      "ExploreEdge": {
+        "type": "object",
+        "description": "탐색 간선 (graphhandler ExploreEdge)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "sourceGid": {
+            "type": "string"
+          },
+          "targetGid": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gid",
+          "sourceGid",
+          "targetGid",
+          "type"
+        ]
+      },
+      "CommunityList": {
+        "type": "object",
+        "description": "커뮤니티 목록 (graphhandler Communities)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Community"
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "meta"
+        ]
+      },
+      "Community": {
+        "type": "object",
+        "description": "커뮤니티 (graphhandler communityInfo)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "size"
+        ]
+      },
+      "BucketList": {
+        "type": "object",
+        "description": "버킷 목록 (buckethandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bucket"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "BucketArchiveResult": {
+        "type": "object",
+        "description": "버킷 삭제(아카이브) 결과 (buckethandler Archive)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "BucketStats": {
+        "type": "object",
+        "description": "버킷 통계 (buckethandler Stats)",
+        "properties": {
+          "bucketId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "ingest": {
+            "type": "object",
+            "properties": {
+              "jobCount": {
+                "type": "integer"
+              },
+              "queuedCount": {
+                "type": "integer"
+              },
+              "runningCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "jobCount",
+              "queuedCount",
+              "runningCount"
+            ]
+          },
+          "review": {
+            "type": "object",
+            "properties": {
+              "pendingCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pendingCount"
+            ]
+          },
+          "graph": {
+            "type": "object",
+            "description": "그래프 통계 — available=false면 nodeCount·relCount 생략",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "nodeCount": {
+                "type": "integer"
+              },
+              "relCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "available"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "bucketId",
+          "name",
+          "state",
+          "ingest",
+          "review",
+          "graph",
+          "meta"
+        ]
+      },
+      "UploadDocumentResult": {
+        "type": "object",
+        "description": "문서 업로드 결과 (ingesthandler UploadDocument)",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jobId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "jobId",
+                "name"
+              ]
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "jobId",
+          "status",
+          "kind",
+          "count",
+          "jobs",
+          "skipped"
+        ]
+      },
+      "RepoIngestResult": {
+        "type": "object",
+        "description": "저장소 인제스트 결과 (ingesthandler ConnectRepo)",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId",
+          "status",
+          "kind"
+        ]
+      },
+      "IngestJob": {
+        "type": "object",
+        "description": "인제스트 잡 (ingesthandler jobResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "errorDetail": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "bucketId",
+          "kind",
+          "state",
+          "createdAt"
+        ]
+      },
+      "PreviewResult": {
+        "type": "object",
+        "description": "인제스트 미리보기 (ingesthandler PreviewJob)",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "object",
+            "properties": {
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "nodes",
+              "edges"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "jobId",
+          "state",
+          "preview",
+          "meta"
+        ]
+      },
+      "BackupList": {
+        "type": "object",
+        "description": "백업 목록 (backuphandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Backup"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "NotificationList": {
+        "type": "object",
+        "description": "알림 목록 (ntfhandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "ReviewQueue": {
+        "type": "object",
+        "description": "검수 큐 (reviewhandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "NoteList": {
+        "type": "object",
+        "description": "노트 목록 (notehandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteListItem"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "RebuildResult": {
+        "type": "object",
+        "description": "스토어 재구축 (storehandler RebuildResult)",
+        "properties": {
+          "bucketId": {
+            "type": "string"
+          },
+          "jobs": {
+            "type": "integer"
+          },
+          "nodes": {
+            "type": "integer"
+          },
+          "skippedJobs": {
+            "type": "integer"
+          },
+          "promoted": {
+            "type": "integer"
+          },
+          "links": {
+            "type": "integer"
+          },
+          "skippedLinks": {
+            "type": "integer"
+          },
+          "edges": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucketId",
+          "jobs",
+          "nodes",
+          "skippedJobs",
+          "promoted",
+          "links",
+          "skippedLinks",
+          "edges"
         ]
       }
     }

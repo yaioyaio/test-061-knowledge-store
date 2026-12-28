@@ -20,13 +20,13 @@
 | 문서 | 버전 | 역할 |
 |---|---|---|
 | `docs/KNOWLEDGE-STUDIO-REQUIREMENTS.md` | v1.2 | 최상위 원본 |
-| `docs/KNOWLEDGE-STUDIO-API-SPEC.md` | v0.45 | 엔드포인트 87종 (표 82 + 인증 5) |
+| `docs/KNOWLEDGE-STUDIO-API-SPEC.md` | v0.46 | 엔드포인트 87종 (표 82 + 인증 5) |
 | `docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md` | v0.8 | 테이블 17개 |
 | `docs/KNOWLEDGE-STUDIO-TECH-STACK.md` | v0.15 | 스택 확정 |
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.8 | 화면 시나리오 |
 | `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.10 | 보안 규격 |
 | `docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md` | v0.5 | 확정 결정 SSOT |
-| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.14 | 구현 규칙 SSOT |
+| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.15 | 구현 규칙 SSOT |
 
 ## 3. 깃 규칙 (요약 — 상세는 코딩 규칙 §7)
 
@@ -49,7 +49,7 @@ node tools/CHECK-DOC-VERSIONS.js  # 문서 버전 정합 (기대: 모든 문서 
 pnpm --filter web lint            # 웹 린트 (오류 0 기대, 경고 수 보고)
 pnpm --filter web typecheck       # 웹 타입 체크 (tsc --noEmit)
 pnpm --filter web test            # 웹 테스트 (Vitest — 단위·컴포넌트, 지시 29)
-cd server && go test -count=1 ./cmd/studio/ -run 'E2E|Flow'  # 조립 경로 통합 테스트 (지시 53 — 임시 폴더·httptest, 실제 포트로 띄우지 않음)
+cd server && go test -count=1 ./cmd/studio/ -run 'E2E|Flow'  # 조립 경로 통합 테스트 (지시 53 — 임시 폴더·httptest, 실제 포트로 띄우지 않음). 흐름 정리 단계가 2xx 응답을 openapi 스키마로 검사한다 (지시 66 H4)
 ```
 
 검증하지 않은 것을 "통과"라고 보고하지 않는다. 구조 검증과 시각 검증 범위를 명시한다.
