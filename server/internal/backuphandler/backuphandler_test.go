@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -141,12 +142,36 @@ func TestListOK(t *testing.T) {
 }
 
 // TestCreateOK는 백업 생성(그래프 포함)이 202 + 레코드 생성인지 확인한다.
-// 지시 24 B5: 그래프 제외(includesGraph: false)는 실패(failed)가 되므로 제외.
+// 지시 27: 임시 폴더 스코프 사용 — 실제 작업 폴더(backups·stores·notes·uploads)를 건드리지 않는다.
 // 열거형: backup_kind에 'manual', run_state에 'queued' 또는 이후 상태.
 func TestCreateOK(t *testing.T) {
 	h, pool := setup(t)
 
-	// 지시 24 B5: 그래프 포함만 실제로 파일 씀 — 성공 경로
+	// 임시 폴더 스코프 — 실제 작업 폴더를 더럽히지 않는다.
+	tmp := t.TempDir()
+	notesDir := filepath.Join(tmp, "notes")
+	backupRoot := filepath.Join(tmp, "backups")
+	for _, d := range []string{notesDir, backupRoot} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.SetScope(backupstore.Scope{
+		BackupRoot: backupRoot,
+		StoresDir:  filepath.Join(tmp, "stores"),
+		NotesDir:   notesDir,
+		UploadsDir: filepath.Join(tmp, "uploads"),
+	})
+
+	// 노트 1개 — 담길 원본 (그래프 포함 경로도 원본이 있어야 성공).
+	if err := os.MkdirAll(filepath.Join(notesDir, "bkt-ok"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, "bkt-ok", "a.md"), []byte("원본"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 지시 27: 그래프 포함이든 제외든 원본이 있으면 성공 경로
 	body := `{"kind":"manual","includesGraph":true}`
 	rec := do(t, h, "POST", "/backups", "", body)
 	if rec.Code != http.StatusAccepted {
@@ -326,35 +351,102 @@ func TestArchivesArchivedBuckets(t *testing.T) {
 	}
 }
 
-// 지시 24 B 테스트 — 거짓 성공 제거.
+// 지시 27 B 테스트 — 백업 범위 확대 + 복원 구현.
 
-// B1: 백업 복원(POST /backups/{backupId}/restore) → 501이고 problem+json.
-// 단, 검증(404·409)은 여전히 먼저 동작.
-func TestBackupRestoreNotImplemented(t *testing.T) {
-	h, pool := setup(t)
+// 지시 27: 백업 복원이 실제로 동작한다 (지시 24 B1의 501을 걷어냄).
+// 복원 대상 스토어가 실행 중이면 409, 매니페스트가 없으면 422 등 오류 동작은 별도 테스트.
+// 여기서는 성공 백업(임시 폴더)을 만들어 복원하면 202 + restoredFiles가 오는지 확인한다.
+func TestBackupRestoreRestoresFiles(t *testing.T) {
+	h, _ := setup(t)
 
-	// 성공한 백업 생성 (복원이 가능한 상태)
-	id := seedBackup(t, pool, "manual", "succeeded")
-
-	rec := do(t, h, "POST", "/backups/"+id+"/restore", id, "")
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("복원 상태 = %d, 기대 501", rec.Code)
+	// 임시 폴더 — 실제 작업 폴더(backups·stores·notes·uploads)를 건드리지 않는다.
+	// 지시 27 테스트 규칙: 임시 폴더 사용.
+	tmp := t.TempDir()
+	notesDir := filepath.Join(tmp, "notes")
+	storesDir := filepath.Join(tmp, "stores")
+	uploadsDir := filepath.Join(tmp, "uploads")
+	backupRoot := filepath.Join(tmp, "backups")
+	for _, d := range []string{notesDir, storesDir, uploadsDir, backupRoot} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatalf("임시 폴더 생성 실패: %v", err)
+		}
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+
+	h.SetScope(backupstore.Scope{
+		BackupRoot: backupRoot,
+		StoresDir:  storesDir,
+		NotesDir:   notesDir,
+		UploadsDir: uploadsDir,
+	})
+
+	// 노트 1개 — 백업에 담길 원본.
+	if err := os.MkdirAll(filepath.Join(notesDir, "bkt-rest"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	notePath := filepath.Join(notesDir, "bkt-rest", "note-rest.md")
+	if err := os.WriteFile(notePath, []byte("복원 전 내용"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
-	var prob map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &prob); err != nil {
+	// 백업 생성 (그래프 제외 — 원본만).
+	rec := do(t, h, "POST", "/backups", "", `{"kind":"manual","includesGraph":false}`)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("백업 생성 상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
-	// 지시 24 B6: 본문 코드는 type 필드 (예: .../errors/not-implemented)
-	if typ, ok := prob["type"].(string); !ok || !strings.Contains(typ, "not-implemented") {
-		t.Errorf("본문 type = %v, 기대 not-implemented 포함", prob["type"])
+
+	// 노트를 바꾸고 (복원이 되돌려야 함)
+	if err := os.WriteFile(notePath, []byte("바뀐 내용"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 복원
+	rec = do(t, h, "POST", "/backups/"+resp.ID+"/restore", resp.ID, "")
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("복원 상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var rres struct {
+		ID            string `json:"id"`
+		RestoredFiles int    `json:"restoredFiles"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &rres); err != nil {
+		t.Fatalf("복원 본문 파싱 실패: %v", err)
+	}
+	if rres.RestoredFiles < 1 {
+		t.Errorf("복원 파일 수 = %d, 기대 1 이상", rres.RestoredFiles)
+	}
+
+	// 노트가 백업 시점 내용으로 돌아왔는지
+	got, err := os.ReadFile(notePath)
+	if err != nil {
+		t.Fatalf("복원 후 노트 읽기 실패: %v", err)
+	}
+	if string(got) != "복원 전 내용" {
+		t.Errorf("복원 후 노트 내용 = %q, 기대 %q", got, "복원 전 내용")
+	}
+
+	// 복원 전 보관 폴더가 남았는지 (현재 파일을 지우지 않음)
+	entries, err := os.ReadDir(backupRoot + "/" + resp.ID)
+	if err != nil {
+		t.Fatalf("백업 폴더 조회 실패: %v", err)
+	}
+	var hasPre bool
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "pre-restore-") {
+			hasPre = true
+		}
+	}
+	if !hasPre {
+		t.Errorf("복원 전 보관 폴더(pre-restore-*)가 없음")
 	}
 }
 
-// 없는 백업 복원 → 404 (검증이 여전히 먼저 동작).
+// 지시 27: 없는 백업 복원 → 404.
 func TestBackupRestoreNotFound(t *testing.T) {
 	h, _ := setup(t)
 
@@ -364,23 +456,61 @@ func TestBackupRestoreNotFound(t *testing.T) {
 	}
 }
 
-// B5: 백업 생성(그래프 제외) → 실패(failed)로 표시.
-// 실제로 파일을 쓰지 않는 경로이므로 0바이트 성공이 아니라 실패여야 함.
-func TestBackupCreateGraphExcludedFails(t *testing.T) {
+// 지시 27: 백업 생성(그래프 제외) → 원본(노트·업로드)만 담고 succeeded.
+// 지시 24 B5에서는 '그래프 제외 = 실패'였으나, 지시 27 D-10으로 원본을 실제로 담으므로 성공이다.
+func TestBackupCreateGraphExcludedSucceeds(t *testing.T) {
 	h, pool := setup(t)
+
+	// 임시 폴더 — 실제 작업 폴더를 건드리지 않는다.
+	tmp := t.TempDir()
+	notesDir := filepath.Join(tmp, "notes")
+	backupRoot := filepath.Join(tmp, "backups")
+	for _, d := range []string{notesDir, backupRoot} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.SetScope(backupstore.Scope{
+		BackupRoot: backupRoot,
+		StoresDir:  filepath.Join(tmp, "stores"),
+		NotesDir:   notesDir,
+		UploadsDir: filepath.Join(tmp, "uploads"),
+	})
+
+	// 노트 1개 — 담길 원본.
+	if err := os.MkdirAll(filepath.Join(notesDir, "bkt-x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, "bkt-x", "a.md"), []byte("내용"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	body := `{"kind":"manual","includesGraph":false}`
 	rec := do(t, h, "POST", "/backups", "", body)
-	// 500 또는 400 등 오류 응답 (성공 아님)
-	if rec.Code == http.StatusAccepted {
-		t.Fatalf("백업 생성 상태 = %d, 기대 2xx 아님 (실패여야 함)", rec.Code)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("백업 생성 상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
 	}
 
-	// 실패한 백업이 DB에 기록되는지 확인 (state = failed)
+	// 상태 확인 — succeeded
 	var state string
 	pool.QueryRow(context.Background(),
-		"SELECT state::text FROM backup ORDER BY created_at DESC LIMIT 1").Scan(&state)
-	if state != "failed" {
-		t.Errorf("백업 상태 = %s, 기대 failed", state)
+		"SELECT state::text FROM backup WHERE id = $1", resp.ID).Scan(&state)
+	if state != "succeeded" {
+		t.Errorf("백업 상태 = %s, 기대 succeeded (지시 27 D-10)", state)
+	}
+
+	// 그래프 폴더가 없는지 (includesGraph=false)
+	if _, err := os.Stat(filepath.Join(backupRoot, resp.ID, "graph")); err == nil {
+		t.Errorf("graph 폴더가 존재 — includesGraph=false인데 포함됨")
+	}
+	// 노트 폴더가 있는지
+	if _, err := os.Stat(filepath.Join(backupRoot, resp.ID, "notes")); err != nil {
+		t.Errorf("notes 폴더 없음 — 원본이 담기지 않음")
 	}
 }
