@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from studio_ingest.llm import LlmClient
+from studio_ingest.llm import ExtractionResult, LlmClient
 from studio_ingest.logging import Logger
 from studio_ingest.repo_etl import RepoEtlError, RepoEtlResult, load_and_convert, make_etl_gid
 
@@ -144,6 +144,50 @@ def build_repo_preview(result: RepoEtlResult) -> dict[str, Any]:
             for e in result.edges
         ],
     }
+
+
+def extract_to_nodes(
+    result: ExtractionResult,
+    workspace_id: str,
+    bucket_id: str,
+    kind: str,
+    source_ref: str,
+) -> list[SemanticNode]:
+    """추출 결과 → SemanticNode 변환 — 순수 함수 (지시 83 D-69).
+
+    LLM 응답(ExtractionResult)을 워커의 실제 변환 경로(gid 계산·중복 제거)로
+    SemanticNode 목록으로 바꾼다. _extract 에서 이 함수를 호출한다 — 기준 파일
+    테스트가 이 실제 경로를 거치게 하려고다.
+    """
+    nodes: list[SemanticNode] = []
+    # 지시 60 D-46: 결정적 gid — 한 결과 안에서 같은 gid가 둘 이상 나오면
+    # 첫 번째만 남긴다(로그에는 건수만).
+    seen_gids: set[str] = set()
+    duplicate_count = 0
+    for en in result.nodes:
+        gid = make_doc_gid(
+            workspace_id, bucket_id, kind,
+            source_ref, en.node_type, en.label,
+        )
+        if gid in seen_gids:
+            duplicate_count += 1
+            continue
+        seen_gids.add(gid)
+        nodes.append(
+            SemanticNode(
+                gid=gid,
+                label=en.label,
+                node_type=en.node_type,
+                confidence_tag=en.confidence_tag,
+                confidence=en.confidence,
+                source=en.source,
+                excerpt=en.excerpt,
+            )
+        )
+    if duplicate_count:
+        # 중복 건수는 로그에만 남긴다 — 반환값에 싣지 않는다 (기존 동작 그대로).
+        pass
+    return nodes
 
 
 class JobState(str, Enum):
@@ -421,39 +465,21 @@ class IngestWorker:
         for reason in result.skipped:
             self.log.info("추출 배제", jobId=job.id, reason=reason)
 
-        nodes: list[SemanticNode] = []
+        # 지시 83 D-69: 실제 변환 경로는 순수 함수 extract_to_nodes 가 한다 —
+        # 기준 파일 테스트가 이 경로를 거치게 하려고다.
         # 지시 22 D-1: gid에 워크스페이스 ID와 버킷 ID 포함
         workspace_id = self._get_workspace_id(job.bucket_id)
-        # 지시 60 D-46: 결정적 gid — 한 결과 안에서 같은 gid가 둘 이상 나오면
-        # 첫 번째만 남긴다(로그에는 건수만).
         kind_value = job.kind.value  # 'note' 또는 'document'
-        seen_gids: set[str] = set()
-        duplicate_count = 0
-        for en in result.nodes:
-            gid = make_doc_gid(
-                workspace_id, job.bucket_id, kind_value,
-                job.source_ref, en.node_type, en.label,
-            )
-            if gid in seen_gids:
-                duplicate_count += 1
-                continue
-            seen_gids.add(gid)
-            nodes.append(
-                SemanticNode(
-                    gid=gid,
-                    label=en.label,
-                    node_type=en.node_type,
-                    confidence_tag=en.confidence_tag,
-                    confidence=en.confidence,
-                    source=en.source,
-                    excerpt=en.excerpt,
-                )
-            )
-        if duplicate_count:
+        nodes = extract_to_nodes(
+            result, workspace_id, job.bucket_id, kind_value, job.source_ref,
+        )
+        # 중복 gid 제거 건수 — 결과 노드 수와 입력 노드 수 차이 (지시 60 D-46).
+        removed = len(result.nodes) - len(nodes)
+        if removed > 0:
             self.log.info(
                 "추출 결과 내 중복 gid 제거",
                 jobId=job.id,
-                removed=duplicate_count,
+                removed=removed,
             )
         return nodes
 

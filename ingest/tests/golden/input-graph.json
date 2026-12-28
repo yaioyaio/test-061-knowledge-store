@@ -1,0 +1,54 @@
+{
+  "nodes": [
+    {
+      "id": "a",
+      "label": "개념A",
+      "file_type": "Function",
+      "source_file": "src/a.ts"
+    },
+    {
+      "id": "b",
+      "label": "개념B",
+      "type": "Class"
+    },
+    {
+      "id": "c"
+    },
+    {
+      "id": "d",
+      "label": "개념D",
+      "file_type": "Method",
+      "source_file": "src/d.ts"
+    }
+  ],
+  "links": [
+    {
+      "source": "a",
+      "target": "b",
+      "relation": "CALLS",
+      "confidence": "EXTRACTED",
+      "confidence_score": 0.9
+    },
+    {
+      "source": "b",
+      "target": "c",
+      "relation": "USES",
+      "confidence": "INFERRED",
+      "confidence_score": 0.5
+    },
+    {
+      "source": "c",
+      "target": "d",
+      "relation": "CALLS",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "source": "a",
+      "target": "d",
+      "relation": "USES",
+      "confidence": "AMBIGUOUS",
+      "confidence_score": 0.3
+    }
+  ]
+}

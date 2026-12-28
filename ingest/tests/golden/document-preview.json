@@ -1,30 +1,30 @@
 {
   "nodes": [
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:concept-AAA",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-1VX80S596D4T7Y704J33M436JR",
       "label": "스토어 분할 규칙",
       "type": "개념",
       "confidenceTag": "EXTRACTED",
       "confidence": 0.9,
-      "source": "본문 L1",
+      "source": "job-001/spec.md",
       "excerpt": "프로젝트당 Relate 스토어는 1개로 고정한다."
     },
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:concept-BBB",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-4T3EGXP6Y45AGEWQ6ZS3WCKMJM",
       "label": "검수 큐 임계",
       "type": "개념",
       "confidenceTag": "INFERRED",
-      "confidence": 0.6,
-      "source": "본문 L2",
+      "confidence": 0.5,
+      "source": "job-001/spec.md",
       "excerpt": "임계는 기본 10건이다."
     },
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:decision-CCC",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-3J6VXE5V4VZXTEJ8XZPRGQYXHW",
       "label": "백업 주기 미정",
       "type": "결정",
       "confidenceTag": "AMBIGUOUS",
-      "confidence": 0.3,
-      "source": "본문 L3",
+      "confidence": 0.2,
+      "source": "job-001/spec.md",
       "excerpt": "백업 주기는 운영 결정으로 미룬다."
     }
   ]
