@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.44
+- 문서 버전: 0.45
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -157,6 +157,10 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 > `requirement` 필드는 에러가 어느 요구사항에서 비롯됐는지를 드러낸다.
 > 예: `physical-integration-forbidden`은 R-INT-2(기본값 논리적)에서,
 > `store-busy`는 Relate 단일 프로세스 제약에서 유래한다.
+> 지시 64 D-50: 스토어 연산은 잠김(ErrStoreBusy)에 대해 짧게 재시도한다
+> (횟수·대기는 기존 값 유지). `store-busy`는 **짧은 재시도 뒤에도 잠겨 있을 때**만
+> 사용자에게 돌려준다 — 검수 승인(Promote)·외부 참조 간선(EnsureExternalRef)·
+> 간선 조회(ListEdges·CountEdges) 등 재시도가 빠졌던 경로도 모두 같은 규칙을 따른다.
 
 ### 2.5 멱등성
 
@@ -1351,3 +1355,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.42 | 2026-12-28 | 지시 60 D-46 — 문서·노트 추출 노드 gid 결정적화: 같은 문서를 다시 올리거나 같은 노트를 다시 재색인해도 같은 문장·유형·라벨이면 같은 gid가 나와 MERGE가 중복을 막는다(D-35의 원리를 문서·노트 잡으로 넓힘). source_id는 `'{kind}\n{원본 식별자}\n{유형}\n{정규화한 라벨}'` — 노트는 source_ref 그대로, 문서는 파일명(잡 ID 제외). 라벨 정규화는 NFC·공백 압축·casefold. 해시·인코딩은 저장소 ETL(make_etl_gid) 재사용. 한 추출 결과 안 중복은 첫 번째만(로그에 건수만). 기존 무작위 gid 노드는 변환·삭제하지 않고 원본에서 사라진 개념도 재색인으로 지워지지 않는다 — 알려진 한계 L11로 명기. 인제스트 절(§4.5)에 gid 규칙 명문화. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.43 | 2026-12-28 | 지시 62 D-48 — 호스트·Origin 검사(R-AUTH-4): 모든 요청에 대해 `Host`·`Origin` 헤더를 검사하는 미들웨어를 추가했다. 기본 허용 목록은 `localhost`·`127.0.0.1`·`[::1]`(대소문자 무시)이고 환경변수 `ALLOWED_HOSTS`(쉼표 구분, 포트 없이, 스킴·경로·와일드카드 금지)로 더할 수 있다. `Host`가 비었거나 허용 목록에 없으면, 또는 `Origin`이 있되 같은 목록에 없으면(스킴은 `http`·`https`만) `403 forbidden`을 반환한다 — 응답 본문에 요청이 보낸 Host·Origin 값을 싣지 않는다. 루프백 바인딩만으로는 DNS 리바인딩을 막지 못하므로 리버스 프록시를 쓰는 경우를 대비한 검사다. §5에 명기, 오류 표에 `forbidden` 추가. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.44 | 2026-12-29 | 지시 63 D-49 — 호스트 가드 마무리: ① 거부 응답이 문제 패키지의 표준 형식이 되고 코드가 `host-not-allowed`(403)다 — 다른 403(`single-user-locked`)과 구분된다. 본문에 요청이 보낸 Host·Origin 값은 여전히 싣지 않는다. 오류 표 갱신 ② 웹을 `localhost`가 아닌 주소로 열면 브라우저의 Origin 헤더가 백엔드까지 전달되므로 그 호스트 이름을 `ALLOWED_HOSTS`에 넣어야 한다(§5에 주의 명기, 웹은 이 경우 안내 문구를 보여준다) ③ `ALLOWED_HOSTS` 읽기는 `main.go` 한 곳으로 옮겼다 — 조립은 검증된 목록을 설정으로 받는다(통합 테스트가 실행 환경에 좌우되지 않는다). 엔드포인트 87 유지, DDL 변경 없음 |
+| 0.45 | 2026-12-29 | 지시 64 D-50 — 검수 승인 등 스토어 연산의 잠김 재시도 누락 수정: 스토어에 닿는 공개 메서드 전부(Promote·EnsureExternalRef·ListEdges·CountEdges)가 잠김(ErrStoreBusy)에 대해 같은 재시도를 거치게 했다 — 커밋 직후 비동기 태그 재계산·위키 재생성이 스토어를 잡은 동안 검수 승인이 들어오면 502가 되던 결함을 막는다. 각 연산이 멱등임을 확인하고 주석에 근거를 적었다(읽기·MERGE·SET). 재시도 횟수·대기 시간은 바꾸지 않았다. §2.4 오류 표의 `store-busy` 설명을 '짧은 재시도 뒤에도 잠겨 있을 때'로 사실에 맞게 다듬었다. 엔드포인트 87 유지, DDL 변경 없음 |

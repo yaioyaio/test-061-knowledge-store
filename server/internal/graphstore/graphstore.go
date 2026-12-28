@@ -134,7 +134,24 @@ func (m *StoreManager) StorePath(bucketID string) string {
 // Promote는 노드의 신뢰도 태그를 승격한다 (검수 승인 — F6, 화면 22).
 // 고정 쿼리: 화이트리스트 원칙 유지 (확정 T-1) — 임의 Cypher 불가.
 // 승격 규칙: 승인 시 confidenceTag = 'EXTRACTED', confidence = 1.0 (스펙 §4.6).
+// 지시 64 D-50: 잠김(ErrStoreBusy) 재시도를 건다 — SET 이라 멱등이다.
+// 커밋 직후 비동기 태그 재계산·위키 재생성이 스토어를 잡은 동안 승인이
+// 들어오면 잠김으로 바로 실패해 502가 되던 결함을 막는다.
 func (m *StoreManager) Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error {
+	// 재시도 — SET 은 같은 값을 다시 써도 결과가 같으므로 멱등이다.
+	return retryOnBusy(ctx, func() error {
+		return promoteRun(ctx, bucketID, gid, tag, confidence, m)
+	})
+}
+
+// promoteRun은 승격 쿼리를 실행한다 — 재시도 밖에서 한 번만 불린다.
+// 지시 64 F2: 테스트가 잠김을 주입할 수 있게 패키지 변수로 뺐다 (공개 API 아님).
+var promoteRun = func(ctx context.Context, bucketID, gid, tag string, confidence float64, m *StoreManager) error {
+	return m.promoteOnce(ctx, bucketID, gid, tag, confidence)
+}
+
+// promoteOnce는 승격 쿼리를 한 번 실행한다 — 재시도는 밖이 한다 (중첩 금지).
+func (m *StoreManager) promoteOnce(ctx context.Context, bucketID, gid, tag string, confidence float64) error {
 	storePath := m.StorePath(bucketID)
 	query := `MATCH (n) WHERE n.gid = $gid SET n.confidenceTag = $tag, n.confidence = $confidence`
 
@@ -361,7 +378,22 @@ func (m *StoreManager) UpsertManualEdges(ctx context.Context, bucketID string, e
 // 대상 노드가 없으면 외부 참조 노드(external=true)를 만들고 srcGID→dstGID 간선을 잇는다.
 // 대상 노드가 이미 있으면 간선만 잇는다. 멱등 — 두 번 불러도 노드·간선이 하나.
 // 수동 링크(upsertManualEdge)와 달리 신뢰도 속성을싣지 않는다 (마이그레이션 복사 경로).
+// 지시 64 D-50: 잠김 재시도를 건다 — 노드 확인은 읽기, 노드·간선 생성은 MERGE라 멱등이다.
 func (m *StoreManager) EnsureExternalRef(ctx context.Context, bucketID, srcGID, dstGID string) error {
+	// 재시도 — 대상 확인은 읽기, 생성은 MERGE라 둘 다 재시도가 안전하다.
+	return retryOnBusy(ctx, func() error {
+		return externalRefRun(ctx, bucketID, srcGID, dstGID, m)
+	})
+}
+
+// externalRefRun은 외부 참조 간선 하나를 만든다 — 재시도 밖에서 한 번만 불린다.
+// 지시 64 F2: 테스트가 잠김을 주입할 수 있게 패키지 변수로 뺐다 (공개 API 아님).
+var externalRefRun = func(ctx context.Context, bucketID, srcGID, dstGID string, m *StoreManager) error {
+	return m.ensureExternalRefOnce(ctx, bucketID, srcGID, dstGID)
+}
+
+// ensureExternalRefOnce는 외부 참조 간선을 한 번 만든다 — 재시도는 밖이 한다 (중첩 금지).
+func (m *StoreManager) ensureExternalRefOnce(ctx context.Context, bucketID, srcGID, dstGID string) error {
 	storePath := m.StorePath(bucketID)
 
 	// ① 대상 노드 존재 확인.
@@ -580,9 +612,15 @@ type edgeRow struct {
 
 // ListEdges는 스토어의 전체 간선을 읽는다 (지시 32 D-23 ④ — 복사원 수집).
 // 내부 전용 고정 쿼리다 — 화이트리스트 원칙(T-1)상 외부 뷰로 노출하지 않는다.
+// 지시 64 D-50: 잠김 재시도를 건다 — 읽기라 당연히 안전하다.
 func (m *StoreManager) ListEdges(ctx context.Context, bucketID string) ([]EdgeResult, error) {
-	rows, err := m.queryEdgeRows(ctx, bucketID, listEdgesQuery)
-	if err != nil {
+	// 재시도 — 읽기라 재시도가 안전하다.
+	var rows []edgeRow
+	if err := retryOnBusy(ctx, func() error {
+		got, err := edgeRowsRun(ctx, bucketID, listEdgesQuery, m)
+		rows = got
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	out := make([]EdgeResult, 0, len(rows))
@@ -592,8 +630,35 @@ func (m *StoreManager) ListEdges(ctx context.Context, bucketID string) ([]EdgeRe
 	return out, nil
 }
 
+// edgeRowsRun은 간선 쿼리를 실행한다 — 재시도 밖에서 한 번만 불린다.
+// 지시 64 F2: 테스트가 잠김을 주입할 수 있게 패키지 변수로 뺐다 (공개 API 아님).
+var edgeRowsRun = func(ctx context.Context, bucketID, query string, m *StoreManager) ([]edgeRow, error) {
+	return m.queryEdgeRows(ctx, bucketID, query)
+}
+
 // CountEdges는 스토어의 간선 수를 반환한다 (무결성 검증용 — 지시 32 D-23 ⑤).
+// 지시 64 D-50: 잠김 재시도를 건다 — 읽기라 당연히 안전하다.
 func (m *StoreManager) CountEdges(ctx context.Context, bucketID string) (int64, error) {
+	// 재시도 — 읽기라 재시도가 안전하다.
+	var count int64
+	if err := retryOnBusy(ctx, func() error {
+		got, err := countEdgesRun(ctx, bucketID, m)
+		count = got
+		return err
+	}); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// countEdgesRun은 간선 수를 세는 쿼리를 실행한다 — 재시도 밖에서 한 번만 불린다.
+// 지시 64 F2: 테스트가 잠김을 주입할 수 있게 패키지 변수로 뺐다 (공개 API 아님).
+var countEdgesRun = func(ctx context.Context, bucketID string, m *StoreManager) (int64, error) {
+	return m.countEdgesOnce(ctx, bucketID)
+}
+
+// countEdgesOnce는 간선 수 쿼리를 한 번 실행한다 — 재시도는 밖이 한다 (중첩 금지).
+func (m *StoreManager) countEdgesOnce(ctx context.Context, bucketID string) (int64, error) {
 	storePath := m.StorePath(bucketID)
 	// 지시 55 V4: 조회만 하려고 빈 파일을 만들지 않는다 (상세 주석은 statForRead).
 	if err := m.statForRead(storePath); err != nil {
