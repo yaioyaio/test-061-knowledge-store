@@ -54,6 +54,8 @@ export interface SearchResponse {
     storesQueried: number;
     tookMs: number;
     excludedAmbiguous: number;
+    /** 진행 중 마이그레이션이 있으면 true (지시 32 D-26, 화면 25 배너). */
+    transitioning: boolean;
   };
 }
 
@@ -572,6 +574,13 @@ export const buckets = {
       body: JSON.stringify(patch),
     }),
 
+  /** 통합 예외 토글 (지시 34 화면 18 — PATCH /buckets/{id}). */
+  setIntegrationException: (id: string, exception: boolean) =>
+    request<BucketItem>(`/buckets/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ integrationException: exception }),
+    }),
+
   /** 아카이브 (즉시 삭제 아님). */
   archive: (id: string) =>
     request<{ id: string; status: string }>(`/buckets/${id}`, {
@@ -694,4 +703,139 @@ export const settings = {
       method: 'PUT',
       body: JSON.stringify(patch),
     }),
+};
+
+// ── 통합 모드 (API 명세 §4.1 — 지시 34) ─────────────────────────────
+
+/** 통합 모드 조회 응답 (GET /workspace/integration-mode). */
+export interface IntegrationModeResponse {
+  mode: string;
+}
+
+/** 물리적 통합 미리보기 — 원본 버킷별 노드·간선 수, 대상 버킷 이름 (지시 32 D-22). */
+export interface PhysicalPreviewSource {
+  bucketId: string;
+  nodeName: string;
+  nodeCount: number;
+  edgeCount?: number;
+}
+
+export interface PhysicalPreview {
+  sources: PhysicalPreviewSource[];
+  targetName?: string;
+  targetExists?: boolean;
+}
+
+/** 확인 토큰 2단계 미리보기 응답 확장 필드 (422 본문). */
+export interface ConfirmTokenProblem extends Problem {
+  confirmToken?: string;
+  expiresIn?: number;
+  preview?: PhysicalPreview;
+}
+
+/** 물리→논리 복원 미리보기 (지시 32 D-24). */
+export interface RestorePreview {
+  migrationId: string;
+  snapshotId?: string;
+  notice?: string;
+}
+
+export interface RestoreConfirmTokenProblem extends Problem {
+  confirmToken?: string;
+  expiresIn?: number;
+  preview?: RestorePreview;
+}
+
+/** 버킷 통합 예외 응답 (PATCH /buckets/{bucketId}). */
+export interface BucketIntegrationExceptionResponse {
+  id: string;
+  integrationException: boolean;
+}
+
+export const integrationMode = {
+  /** 현재 통합 모드 조회. */
+  get: () => request<IntegrationModeResponse>('/workspace/integration-mode'),
+
+  /** 통합 모드 변경 — 물리적 통합은 확인 토큰 2단계 (지시 32 D-22). */
+  update: (body: {
+    mode: string;
+    targetBuckets?: string[];
+    confirmToken?: string;
+  }) =>
+    request<{ jobId: string; migrationId?: string; status: string; mode: string }>(
+      '/workspace/integration-mode',
+      {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      },
+    ),
+};
+
+// ── 마이그레이션 (API 명세 §4.7 — 지시 32/34) ────────────────────────
+
+/** 마이그레이션 단계. */
+export interface MigrationStep {
+  name: string;
+  state: string;
+}
+
+/** 마이그레이션 진행 상태 (GET /migration/{migrationId}). */
+export interface MigrationStatusResponse {
+  migrationId: string;
+  direction: string;
+  status: string;
+  sourceBuckets: string[];
+  steps: MigrationStep[];
+  requestedAt?: string;
+  targetBucket?: string;
+  snapshotId?: string;
+  errorDetail?: string;
+  finishedAt?: string;
+}
+
+/** 스냅샷 항목 (GET /migration/snapshots). */
+export interface MigrationSnapshot {
+  id: string;
+  state: string;
+  byteSize: number;
+  createdAt: string;
+}
+
+export interface MigrationSnapshotListResponse {
+  items: MigrationSnapshot[];
+  count: number;
+}
+
+export const migration = {
+  /** 물리적 통합 시작 (지시 32 D-22 — 확인 토큰 2단계). */
+  physical: (body: {
+    sourceBuckets: string[];
+    targetBucket?: string;
+    confirmToken?: string;
+  }) =>
+    request<{ migrationId: string; status: string }>(
+      '/migration/physical',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
+
+  /** 물리→논리 복원 시작 (지시 32 D-24 — 같은 확인 토큰 2단계). */
+  restoreLogical: (body: { migrationId: string; confirmToken?: string }) =>
+    request<{ migrationId: string; status: string; snapshotId: string }>(
+      '/migration/restore-logical',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
+
+  /** 마이그레이션 진행 상태 조회. */
+  get: (migrationId: string) =>
+    request<MigrationStatusResponse>(`/migration/${encodeURIComponent(migrationId)}`),
+
+  /** 스냅샷 목록 조회 (지시 32 D-24). */
+  snapshots: () =>
+    request<MigrationSnapshotListResponse>('/migration/snapshots'),
 };

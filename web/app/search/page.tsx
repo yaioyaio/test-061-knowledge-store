@@ -17,6 +17,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { search, ApiError } from '@/src/lib/api';
+import { TransitionBanner } from '@/src/components/TransitionBanner';
 
 // Table 제네릭 제약(Record<string, unknown>)에 맞추어 타입 별칭으로 정의.
 type SearchRow = {
@@ -37,7 +38,7 @@ type SearchRow = {
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<SearchRow[]>([]);
-  const [meta, setMeta] = useState<{ storesQueried: number; tookMs: number } | null>(null);
+  const [meta, setMeta] = useState<{ storesQueried: number; tookMs: number; transitioning: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -67,7 +68,11 @@ export default function SearchPage() {
           scoreText: item.score.toFixed(3),
         })),
       );
-      setMeta({ storesQueried: res.meta.storesQueried, tookMs: res.meta.tookMs });
+      setMeta({
+        storesQueried: res.meta.storesQueried,
+        tookMs: res.meta.tookMs,
+        transitioning: res.meta.transitioning,
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(`검색 실패: ${err.problem.detail ?? err.problem.title}`);
@@ -83,6 +88,9 @@ export default function SearchPage() {
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <Heading level={1}>통합 검색</Heading>
+
+      {/* 전환 중 배너 (화면 25) — meta.transitioning이 true일 때만 표시 */}
+      {meta?.transitioning && <TransitionBanner />}
 
       <Stack
         as="form"

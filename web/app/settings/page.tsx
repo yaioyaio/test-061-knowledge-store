@@ -121,7 +121,13 @@ export default function SettingsPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)', maxWidth: '36rem' }}>
-      <Heading level={1}>설정</Heading>
+      <Stack direction="horizontal" gap={2}>
+        <Heading level={1}>설정</Heading>
+        <Stack direction="horizontal" gap={2} hAlign="end">
+          <Button label="통합 모드 설정" clickAction={() => router.push('/integration')} />
+          <Button label="마이그레이션" clickAction={() => router.push('/migration')} />
+        </Stack>
+      </Stack>
 
       {error && (
         <Text color="accent" role="alert">
