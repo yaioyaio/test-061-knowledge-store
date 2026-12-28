@@ -41,6 +41,8 @@ type settingsResponse struct {
 type llmBackendResp struct {
 	Provider string `json:"provider"`
 	Endpoint string `json:"endpoint"`
+	// 지시 38 D-31: 백엔드 모델명. 빈 값이면 워커가 기본 모델을 쓴다.
+	Model string `json:"model"`
 }
 
 type notifResp struct {
@@ -83,6 +85,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		LlmBackend: llmBackendResp{
 			Provider: asString(values["llmBackendProvider"], "none"),
 			Endpoint: asString(values["llmBackendEndpoint"], ""),
+			Model:    asString(values["llmBackendModel"], ""),
 		},
 		Notifications: notifResp{
 			RetentionDays: asInt(values["notificationsRetentionDays"], 30),
@@ -119,6 +122,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		"integrationMode":             "integrationMode",
 		"llmBackend.provider":         "llmBackendProvider",
 		"llmBackend.endpoint":         "llmBackendEndpoint",
+		"llmBackend.model":            "llmBackendModel",
 		"notifications.retentionDays": "notificationsRetentionDays",
 		"search.excludeAmbiguous":     "searchExcludeAmbiguous",
 		"session.timeoutMinutes":      "sessionTimeoutMinutes",
@@ -181,7 +185,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 // 설정 여부와 도달 가능성을 구분해 반환 (지시 17-B).
 func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.pool.Query(r.Context(),
-		"SELECT key, value FROM setting WHERE key IN ('llmBackendProvider','llmBackendEndpoint')")
+		"SELECT key, value FROM setting WHERE key IN ('llmBackendProvider','llmBackendEndpoint','llmBackendModel')")
 	if err != nil {
 		h.log.Error("LLM 설정 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -189,17 +193,20 @@ func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	provider, endpoint := "none", ""
+	provider, endpoint, model := "none", "", ""
 	for rows.Next() {
 		var key string
 		var val any
 		if err := rows.Scan(&key, &val); err != nil {
 			continue
 		}
-		if key == "llmBackendProvider" {
+		switch key {
+		case "llmBackendProvider":
 			provider = asString(val, "none")
-		} else {
+		case "llmBackendEndpoint":
 			endpoint = asString(val, "")
+		case "llmBackendModel":
+			model = asString(val, "") // 지시 38 D-31
 		}
 	}
 
@@ -216,6 +223,7 @@ func (h *Handler) LlmBackendStatus(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"provider":   provider,
 		"endpoint":   endpoint,
+		"model":      model, // 지시 38 D-31 — 빈 값이면 기본 모델
 		"configured": configured,
 		"reachable":  reachable,
 	})
@@ -235,6 +243,8 @@ func (h *Handler) LlmBackendTest(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
+	// 연결 시험은 도달성만 보므로 모델을 읽지 않는다 — 모델은 인제스트 추출에만 쓰인다
+	// (지시 38 D-31). 상태 조회(LlmBackendStatus)는 모델을 함께 돌려준다.
 	provider, endpoint := "none", ""
 	for rows.Next() {
 		var key string
@@ -333,6 +343,13 @@ func validateSettingValue(path string, value any) bool {
 	case "llmBackend.endpoint":
 		_, ok := value.(string)
 		return ok
+	case "llmBackend.model":
+		// 지시 38 D-31: 모델명 — 문자열 1~200자, 제어문자 거부, 빈 값은 허용(기본값 사용).
+		s, ok := value.(string)
+		if !ok {
+			return false
+		}
+		return validModelSetting(s)
 	case "notifications.retentionDays", "session.timeoutMinutes":
 		n, ok := numericValue(value)
 		return ok && n >= 0
@@ -358,6 +375,27 @@ func validateSettingValue(path string, value any) bool {
 func numericValue(v any) (float64, bool) {
 	n, ok := v.(float64)
 	return n, ok
+}
+
+// maxModelSettingLen은 모델명 최대 길이다 (지시 38 D-31 — 200자).
+const maxModelSettingLen = 200
+
+// validModelSetting은 llmBackend.model 값을 검증한다 (지시 38 D-31).
+// 규칙: 빈 값 허용(빈 값이면 워커가 기본 모델 사용), 1~200자, 제어문자 거부.
+func validModelSetting(s string) bool {
+	if s == "" {
+		return true // 빈 값 = 기본값 사용
+	}
+	if len([]rune(s)) > maxModelSettingLen {
+		return false
+	}
+	for _, r := range s {
+		// 제어문자(개행·탭 포함) 거부 — 설정 값으로 주입하지 않는다.
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // ── LLM 엔드포인트 안전화 (지시 20) ────────────────────────────────────────

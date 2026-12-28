@@ -104,7 +104,8 @@ type createRequest struct {
 }
 
 // Create는 버킷을 생성한다 (POST /buckets — R-BKT-3).
-// 스토어 초기화는 후속 (storesvc 연동 지점) — 여기서는 메타데이터만.
+// 버킷과 스토어를 같은 트랜잭션으로 함께 만든다 (지시 23 B2) — StoreCreator가
+// 연결되어 있으면 스토어 생성 실패 시 버킷 행을 남기지 않고 롤백한다.
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var req createRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

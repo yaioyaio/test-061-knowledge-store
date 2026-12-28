@@ -40,7 +40,7 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
 
 const testSettings = {
   integrationMode: 'standalone',
-  llmBackend: { provider: 'ollama', endpoint: 'http://127.0.0.1:11434' },
+  llmBackend: { provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' },
   notifications: { retentionDays: 30 },
   search: { excludeAmbiguous: true },
   session: { timeoutMinutes: 1440 },

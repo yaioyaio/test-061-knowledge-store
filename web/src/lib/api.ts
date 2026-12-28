@@ -846,7 +846,7 @@ export const backups = {
 /** 설정 응답 (계층 구조). */
 export interface Settings {
   integrationMode: string;
-  llmBackend: { provider: string; endpoint: string };
+  llmBackend: { provider: string; endpoint: string; model: string };
   notifications: { retentionDays: number };
   search: { excludeAmbiguous: boolean };
   session: { timeoutMinutes: number };

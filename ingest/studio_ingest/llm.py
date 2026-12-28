@@ -2,6 +2,7 @@
 
 역할: 텍스트 조각을 받아 노드 후보(라벨·유형·신뢰도)를 추출한다.
 백엔드: 설정의 llmBackendProvider/llmBackendEndpoint로 결정.
+  모델명은 설정 키 llmBackendModel (지시 38 D-31) — 빈 값이면 기본 모델.
   - "ollama": 로컬 Ollama (데이터 레지던시 — 기본 옵션)
   - "none": 추출 비활성 — 빈 결과 (인제스트는 메타데이터만 수집)
 
@@ -53,12 +54,24 @@ _SYSTEM_PROMPT = """당신은 지식 그래프 추출기입니다.
 """
 
 
+# 기본 모델 — 설정에 모델명이 없을 때 쓴다 (지시 38 D-31).
+DEFAULT_MODEL = "llama3.1"
+
+
 class LlmClient:
     """LLM 백엔드 클라이언트 — 프로바이더별 분기는 여기서."""
 
-    def __init__(self, provider: str, endpoint: str, timeout_seconds: float = 120.0) -> None:
+    def __init__(
+        self,
+        provider: str,
+        endpoint: str,
+        model: str = "",
+        timeout_seconds: float = 120.0,
+    ) -> None:
         self.provider = provider
         self.endpoint = endpoint.rstrip("/")
+        # 지시 38 D-31: 모델명은 설정에서 온다. 빈 값이면 기본 모델을 쓴다.
+        self.model = model
         self.timeout = timeout_seconds
 
     @property
@@ -108,13 +121,13 @@ class LlmClient:
         return self._parse_response(response_text, source)
 
     def endpoint_model(self) -> str:
-        """엔드포인트 URL의 모델명 — 관례: 엔드포인트에 모델 포함 또는 별도 설정.
+        """요청에 쓸 모델명 — 설정 키 llmBackendModel 이 있으면 그 값 (지시 38 D-31).
 
-        현재 규칙: endpoint가 URL이면 기본 모델 'llama3.1' 사용.
-        후속: 설정에 llmBackendModel 추가 시 교체.
+        빈 값(또는 미설정·None)이면 기본 모델 'llama3.1' 을 쓴다. 서버 측 검증은
+        settinghandler.validModelSetting (문자열 1~200자, 제어문자 거부) 이 하고,
+        여기서는 빈 값만 기본값으로 대체한다.
         """
-        # endpoint는 베이스 URL — 모델명은 설정 확장 시 추가
-        return "llama3.1"
+        return (self.model or "").strip() or DEFAULT_MODEL
 
     def _parse_response(self, response_text: str, source: str) -> ExtractionResult:
         """LLM 응답 JSON 파싱 — 실패해도 잡은 죽지 않는다 (skipped로)."""

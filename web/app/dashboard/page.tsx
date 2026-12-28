@@ -2,8 +2,10 @@
 
 /**
  * 버킷 대시보드 화면 (화면 02·03) — 버킷 선택 + 통계 표시.
- * 규격: 목업 SCREEN-02-CODE-BUCKET·SCREEN-03-KNOWLEDGE-BUCKET, API 명세 §4.2.
- * 버킷별 인제스트·검수 큐 통계, 그래프 통계는 후속.
+ * 규격: 목업 SCREEN-02-CODE-BUCKET·SCREEN-03-KNOWLEDGE-BUCKET, API 명세 §4.2·§7.3.
+ * 이미 있는 GET /buckets, GET /buckets/{bucketId}/stats 에 연결돼 있다 —
+ * 인제스트 잡 수·검수 큐 대기 수는 그 응답의 ingest·review 절을 쓴다.
+ * 노드·엣지 그래프 통계는 이 응답에 없어 표시하지 않는다 (API 명세 §7.3 대상 아님).
  */
 
 import { useEffect, useState } from 'react';

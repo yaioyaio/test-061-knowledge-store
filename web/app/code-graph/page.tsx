@@ -6,7 +6,8 @@
  * 지시 36 (B): 대응 API — GET /code/symbols/{gid}/calls (호출자·피호출),
  * GET /code/symbols/{gid}/impact (영향 범위). 목업 요소 중 크로스레포 계약·테스트·
  * 경로 뷰·소스 보기·해소 방식 메타는 API가 없어 비활성+보고.
- * 진입: 쿼리 파라미터 ?gid= 로 심볼을 지정한다 (검색 결과 연동은 후속 — 보고).
+ * 진입: 쿼리 파라미터 ?gid= 로 심볼을 지정한다 — 노드 상세의 '코드 그래프 보기'
+ * 버튼이 그 경로로 보낸다 (지시 38 G6). 유형 판정 기준은 없어 유형 조건 없이 링크한다.
  */
 
 import { Suspense, useEffect, useState } from 'react';

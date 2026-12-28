@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.28
+- 문서 버전: 0.29
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -352,7 +352,7 @@ POST /api/v1/buckets
 | GET | `/nodes/{gid}/links` | 나가는 링크 | |
 | POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
 | GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) | R-VIS-1 |
-| GET | `/graph/neighbors` | 인접 노드 (깊이 1~2) | R-VIS-1 |
+| GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) | R-VIS-1 |
 | GET | `/graph/report` | 그래프 리포트 데이터 | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 | R-VIS-2 |
 | GET | `/wiki/pages` | 위키 페이지 목록 | R-VIS-3 |
@@ -381,6 +381,23 @@ GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&depth=2&confidence=all&limit=200
 > 그래프는 파생물이므로(P1) 이 응답은 캐시 후 재구축 가능해야 한다.
 > 뷰어는 필수, 시각적 에디터는 보류(부록 C.3) — 따라서 노드·엣지 **생성/수정 API는 두지 않는다.**
 > 예외는 수동 링크 생성(§4.4 POST)뿐이고, 이는 원본 마크다운에 기록되는 방식이다.
+
+**크로스 버킷 링크·이웃 조회 규칙 (지시 37 D-27, 지시 38 F2)**
+
+간선은 소스 버킷 스토어에 두고, 대상이 다른 버킷이면 소스 스토어에
+`external=true`인 **외부 참조 노드**(gid만, 라벨 없음)를 만들어 간선을 잇는다.
+
+- `/nodes/{gid}/links` · `/nodes/{gid}/backlinks` · `/graph/neighbors`는
+  외부 참조 노드를 **빈 노드로 노출하지 않는다** — 대상 버킷 스토어에서
+  라벨·유형·신뢰도를 읽어 채운다. 대상 버킷이 아카이브·삭제됐으면
+  링크 조회는 `dangling: true`로 `200`을 돌려준다.
+- 백링크는 대상 gid의 버킷 + 아카이브되지 않은 모든 버킷 스토어를 조회한다
+  (병렬 동시 4개 제한, 실패한 스토어는 건너뛰고 `meta.storesQueried`·`meta.failedStores`로 알린다).
+- **한계: 이웃의 크로스 버킷 확장은 1단계만 한다.** 이웃의 이웃(깊이 2)은
+  같은 버킷 안에서만 조회된다. 깊이 2를 크로스 버킷으로 확장하면 버킷 수에
+  비례해 조회 횟선이 늘어나므로 이번 범위에서 제외했다.
+- 외부 참조 노드는 검색·통계·노드 수·그래프 탐색·태그 규칙·데이터 브라우저에서
+  제외된다. 링크 조회 위 세 엔드포인트만 예외로 보여준다.
 
 **수동 링크 생성 — 기록 후 즉시 그래프 반영 (지시 36 A2)**
 
@@ -577,13 +594,19 @@ POST /api/v1/migration/physical
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
 | GET | `/stores` | 스토어 목록 + 프로세스 상태 | F5 |
-| GET | `/stores/{bucketId}` | 스토어 상세 (PID·메모리) | 화면 13 |
+| GET | `/stores/{bucketId}` | 스토어 상세 (상태·저장 경로) | 화면 13 |
 | POST | `/stores/{bucketId}/start` | 기동 | F5 |
 | POST | `/stores/{bucketId}/stop` | 중지 | F5 |
 | POST | `/stores/{bucketId}/restart` | 재시작 | F5 |
 | POST | `/stores/rebuild` | 그래프 재구축 (파생물, 지시 31) | P1 |
 
 - 스토어 제어는 웹 전용이다 (R-APP-2).
+- **기동·중지는 상태 전이다 (지시 38 G2 확정).** relate 는 파일 기반 명령줄 도구라
+  상주 리스닝 프로세스가 없고, 쿼리는 호출 때마다 `relate query` 가 스토어 파일을 연다.
+  따라서 별도 PID가 없고 `pid` 응답 값은 API 서버 자기 자신의 PID다.
+  스키마 제약 `store_running_needs_pid` (`state = 'running'`이면 `pid IS NOT NULL`)
+  때문에 스키마 변경 없이 이 값을 비울 수 없으므로 응답 필드는 그대로 두고,
+  화면은 프로세스가 없음을 표시한다.
 - `rebuild`는 그래프를 다시 만든다. 원본 마크다운(P1)은 건드리지 않는다.
 - **재구축은 버킷 단위다** — 경로에 버킷 ID가 없으므로 요청 본문으로 받는다:
   `{ "bucketId": "bkt-..." }`. 없는 버킷은 404, 스토어 실행 중이면 409.
@@ -792,7 +815,7 @@ PUT /api/v1/settings
   "notifications": { "retentionDays": 45 },
   "search": { "excludeAmbiguous": true },
   "session": { "timeoutMinutes": 30 },
-  "llmBackend": { "provider": "ollama", "endpoint": "http://127.0.0.1:11434" }
+  "llmBackend": { "provider": "ollama", "endpoint": "http://127.0.0.1:11434", "model": "" }
 }
 ```
 
@@ -802,6 +825,7 @@ PUT /api/v1/settings
 {
   "provider": "ollama",
   "endpoint": "http://127.0.0.1:11434",
+  "model": "",
   "configured": true,
   "reachable": true
 }
@@ -856,10 +880,15 @@ PUT /api/v1/settings
 | `integrationMode` | `logical` \| `physical` | `logical` | R-INT-2 |
 | `llmBackend.provider` | `ollama` \| `openai-compatible` \| `none` | `none` | R-ING-2 |
 | `llmBackend.endpoint` | string | — | R-ING-2 |
+| `llmBackend.model` | string (1~200자, 제어문자 불가) | `""` (빈 값) | 지시 38 D-31 |
 | `notifications.retentionDays` | integer (1~365) | `30` | R-NTF-4 |
 | `search.excludeAmbiguous` | boolean | `true` | R-SEA-4 |
 | `session.timeoutMinutes` | integer | `30` | §5 |
 | `ingest.excludedPatterns` | string[] | 빌드 출력·반복 문서 | R-ING-1 |
+
+`llmBackend.model` (지시 38 D-31): 인제스트 시맨틱 추출에 쓸 백엔드 모델명이다.
+빈 값이면 백엔드 기본 모델을 쓴다. 설정 테이블이 키-값 구조라 DDL 변경 없이
+추가했다(시드 행만 추가). 인제스트 워커가 이 키를 읽어 `LlmClient`에 넘긴다.
 
 ### 4.11 노트 (마크다운 원본)
 
@@ -1100,6 +1129,23 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 
 ---
 
+## 10. 알려진 한계
+
+구현에 남아 있는 한계를 코드 위치와 함께 적는다. 고치지 않고 문서로 남긴다 —
+각 항목은 사용자 결정이나 별도 지시를 기다린다.
+
+| # | 한계 | 코드 위치 | 설명 |
+|---|---|---|---|
+| L1 | 원문 확장 컨텍스트 미연동 | `graphhandler.go:576` (`/nodes/{gid}/context`) | 컨텍스트의 `meta.note`에 "마크다운 원본 파싱 연동 후속"이 남는다. 현재 응답은 노드의 `excerpt`만 돌려주고 마크다운 원본 앞뒤 문맥은 붙이지 않는다. 원본은 파일 시스템에 있고(DB에 본문 미저장 — U4) 파싱 연동은 별도 작업이다. |
+| L2 | 심볼 해소 방식 구분 미표시 | `graphhandler.go:1304`·`1363` (`/code/symbols/{gid}/calls`·`impact`) | 각 홉이 tree-sitter·LSP 결정적 해소인지 추론 계약 매칭인지 구분하지 않는다. 호출자·피호출 목록은 `CALLS` 엣지 메타만 반환한다 (R-VIS-4). 해소 방식은 인제스트가 엣지에 실어야 하므로 워커 측 작업이다. |
+| L3 | 저장소 파일 파싱 미지원 | `worker.py:265` (`_extract`) | 저장소(repository) 잡은 소스 참조만 기록하고 파일 내용을 파싱하지 않는다. 코드 구조 그래프화는 자동 경로(R-ING-1)가 담당하며, 저장소 안 문서의 시맨틱 추출은 하지 않는다. |
+| L4 | 화면 28 일부 탭 비활성 | `web/app/code-graph/page.tsx` (경로·테스트·계약 탭) | 경로 뷰·테스트 매칭·크로스레포 계약 탭은 대응 API가 없어 선택해도 본문 안내만 표시한다. 호출자·피호출·영향 범위 탭은 정상 동작한다. |
+
+이 표에 없는 "후속" 표기는 고쳤거나 삭제했다. 남는 표기는 이 절의 항목과
+사용자 결정 대기 항목(`buckethandler.go:332` 영구 삭제 확인 토큰 발급)이다.
+
+---
+
 ## 부록. 변경 이력
 
 | 버전 | 날짜 | 내용 |
@@ -1131,3 +1177,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.25 | 2026-12-28 | 미구현(501) 2종 구현(지시 31) — 알림 재구축(§4.9): 원천 테이블(인제스트 잡·백업)을 훑어 지시 26 이벤트 키로 멱등 재발행, 검수 큐 임계·복원 완료는 대상 아님, 보관 기간 경과 원천 skip, 읽음 상태 보존. 응답을 `202 {jobId,status}` → `200 {scanned,created,skipped}`로 개정(단일 사용자·소량 데이터라 동기 처리). 스토어 재구축(§4.8): 버킷 단위(요청 본문 bucketId), 현재 스토어를 pre-rebuild-{시각}으로 보관 후 committed 잡 미리보기를 시간순 재적재, 검수 승인 반영(promoted_tag 승격), 2마디 gid 잡 skip, 실패 시 롤백, 수정(edit) 신뢰도는 review_item에 없어 태그만 복원하는 한계 명기. 물리적 통합(PUT /workspace/integration-mode의 physical)은 501 유지. 엔드포인트 수 87 유지 |
 | 0.26 | 2026-12-28 | 통합 모드 마이그레이션 실행기 구현(지시 32) — 물리적 통합(§4.1 PUT /workspace/integration-mode의 physical)과 마이그레이션(§4.7)의 확인 토큰 2단계(D-22): 토큰 없으면 422 + 확장 필드(일회용 토큰·미리보기), 있으면 실행(202 + 잡 ID). 물리적 통합 501 제거. 논리→물리 6단계(D-23): 검증·스냅샷·대상 준비·복사(gid 보존·관계 재바인딩)·무결성 검증·확정. 물리→논리 복원(D-24): 스냅샷 복원, 병합 이후 추가 노드는 대상 아카이브에만 남음. 백그라운드 실행(D-25), 검색 meta 전환 중 표시(D-26). 엔드포인트 수 87 유지 |
 | 0.27 | 2026-12-28 | 수동 링크의 그래프 반영(지시 36 A) — §4.4에 '기록 후 즉시 그래프 반영, 실패 시 502 + 재구축으로 수렴' 명문화: 링크 기록 파일에 쓴 뒤 같은 요청 안에서 간선 삽입(속성: 유형·EXTRACTED·1.0·출처 manual·생성 시각), 노드 없으면 404+미기록, 그래프 실패는 파일 유지+502. 링크 기록 줄 형식에 시각 추가(구버전 호환, 깨진 줄 skip). 재구축(§4.8)에 링크 다시 넣기 단계(미리보기 노드→승인→수동 링크 순)·응답 links/skippedLinks 추가. 백업에 링크 기록 포함·복원(§4.10). 물리적 통합은 원본 링크 기록을 대상 버킷으로 이어붙임(§4.7). 엔드포인트 수 87 유지 |
+| 0.29 | 2026-12-28 | 지시 38 정리 — 크로스 버킷 링크·이웃 조회 규칙 명문화(§4.4), 스토어 기동·중지 PID 설명 수정(§4.8), 설정 키 `llmBackend.model` 추가(§4.10 D-31), 리포트 놀라운 연결·추천 질문 규칙(§4.4 D-30), 알려진 한계 절 신설(§10, L1~L4). 엔드포인트 수 87 유지 |

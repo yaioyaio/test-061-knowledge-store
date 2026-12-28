@@ -17,7 +17,7 @@ import {
   NodeDetail,
   NodeLinkItem,
 } from '@/src/lib/api';
-import { nodePath, decodeGid } from '@/src/lib/gid';
+import { nodePath, decodeGid, codeGraphPath } from '@/src/lib/gid';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -225,6 +225,13 @@ export default function NodeDetailPage() {
           <Button
             label="역링크 보기"
             clickAction={() => router.push(nodePath(gid, 'backlinks'))}
+          />
+          {/* 코드 그래프 뷰 (화면 28)로 이동 — 지시 38 G6.
+              유형 판정 기준이 없어(노드 유형은 인제스트가 주는 자유 문자열)
+              유형 조건 없이 링크 단다. */}
+          <Button
+            label="코드 그래프 보기"
+            clickAction={() => router.push(codeGraphPath(gid))}
           />
         </Stack>
       </Stack>

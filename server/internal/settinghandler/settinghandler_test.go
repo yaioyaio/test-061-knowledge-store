@@ -555,3 +555,83 @@ func TestEndpointErrorNoURL(t *testing.T) {
 		t.Error("오류 메시지에 endpoint URL 값이 포함됨")
 	}
 }
+
+// ── 지시 38 D-31: 설정 키 llmBackendModel (모델명) 검증 테스트 ──
+
+// TestModelSettingAccepted는 유효한 모델명이 저장되는지 확인한다.
+// 설정 테이블은 키-값이라 키 추가에 DDL 변경이 필요 없다.
+func TestModelSettingAccepted(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 원래 값을 읽고 되돌린다 (사용자 설정을 테스트가 바꿔선 안 됨).
+	var original []byte
+	err := pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendModel'").Scan(&original)
+	rowExisted := err == nil
+	t.Cleanup(func() {
+		bg := context.Background()
+		if rowExisted {
+			_, _ = pool.Exec(bg, "UPDATE setting SET value = $1 WHERE key = 'llmBackendModel'", original)
+		} else {
+			_, _ = pool.Exec(bg, "DELETE FROM setting WHERE key = 'llmBackendModel'")
+		}
+	})
+
+	// 유효한 모델명 — 저장 성공.
+	body := `{"llmBackend":{"model":"qwen3-coder"}}`
+	req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.Update(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 — 본문: %s", rec.Code, rec.Body.String())
+	}
+
+	// 실제로 저장됐는지 확인한다.
+	var stored string
+	if err := pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = 'llmBackendModel'").Scan(&stored); err != nil {
+		t.Fatalf("저장 확인 실패: %v", err)
+	}
+	if stored != `"qwen3-coder"` {
+		t.Errorf("저장 값 = %s, 기대 \"qwen3-coder\"", stored)
+	}
+
+	// 빈 값은 허용이다 (빈 값이면 워커가 기본 모델을 쓴다).
+	body = `{"llmBackend":{"model":""}}`
+	req = httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.Update(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("빈 값 상태 = %d, 기대 200 (빈 값은 기본값 사용)", rec.Code)
+	}
+}
+
+// TestModelSettingRejected는 잘못된 모델명이 400인지 확인한다.
+// 규칙: 문자열만, 200자 이하, 제어문자 거부.
+func TestModelSettingRejected(t *testing.T) {
+	h, _ := setup(t)
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"제어문자(개행)", `{"llmBackend":{"model":"qwen\n3"}}`},
+		{"200자 초과", `{"llmBackend":{"model":"` + strings.Repeat("a", 201) + `"}}`},
+		{"숫자는 타입 오류", `{"llmBackend":{"model":42}}`},
+		{"null은 타입 오류", `{"llmBackend":{"model":null}}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.Update(rec, req)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("상태 = %d, 기대 400 — 본문: %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}

@@ -612,6 +612,30 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 38 F2: 이웃도 같은 규칙으로 1단계만 크로스 버킷이다.
+	// 이웃이 다른 버킷의 노드(소스 스토어에서는 라벨 없는 외부 참조)면
+	// 대상 버킷 스토어에서 라벨·유형을 읽어 채운다 — 빈 노드로 노출하지 않는다.
+	// 한계: 1단계만 확장한다. 이웃의 이웃(깊이 2)은 같은 버킷 안에서만 조회된다.
+	for i := range results {
+		item := &results[i]
+		if item.Label != "" {
+			continue // 같은 버킷 이웃은 이미 채워짐
+		}
+		dstBucket := extractBucketFromGID(item.GID)
+		if dstBucket == "" || dstBucket == bucketID {
+			continue
+		}
+		dstResults, err := h.stores.Query(r.Context(), dstBucket, "node_detail", map[string]any{"gid": item.GID})
+		if err != nil || len(dstResults) == 0 {
+			// 대상 버킷 아카이브·삭제 — 빈 라벨로 남긴다 (이웃 조회는 dangling을 표현하지 않는다).
+			continue
+		}
+		item.Label = dstResults[0].Label
+		item.Type = dstResults[0].Type
+		item.ConfidenceTag = dstResults[0].ConfidenceTag
+		item.Confidence = dstResults[0].Confidence
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"items": results,
 		"count": len(results),

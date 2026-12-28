@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from studio_ingest.llm import ExtractionResult, LlmClient
+from studio_ingest.llm import DEFAULT_MODEL, ExtractionResult, LlmClient
 
 
 def _client() -> LlmClient:
@@ -133,3 +133,18 @@ def test_unsupported_provider_error() -> None:
     result = client.extract("텍스트", "s.md")
     assert result.error is not None
     assert result.nodes == []
+
+# ── 지시 38 D-31: 모델명은 설정 키 llmBackendModel 에서 온다 ──
+
+
+def test_model_setting_used_when_present() -> None:
+    """설정 모델명이 있으면 그 값으로 요청한다 (하드코딩 아님)."""
+    client = LlmClient(provider="ollama", endpoint="http://127.0.0.1:11434", model="qwen3")
+    assert client.endpoint_model() == "qwen3"
+
+
+def test_model_setting_empty_falls_back_to_default() -> None:
+    """빈 값이면 기본 모델 — 지어낸 모델명을 쓰지 않는다."""
+    for value in ("", "   ", None):
+        client = LlmClient(provider="ollama", endpoint="http://127.0.0.1:11434", model=value)  # type: ignore[arg-type]
+        assert client.endpoint_model() == DEFAULT_MODEL
