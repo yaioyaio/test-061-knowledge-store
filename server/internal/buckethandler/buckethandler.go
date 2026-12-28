@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
@@ -57,8 +58,12 @@ type Notifier interface {
 }
 
 // StoreCreator는 스토어 행 생성 인터페이스다. 구현체: storesvc.Service.
+// 지시 53 결함 수정: 생성기는 버킷 생성 트랜잭션(tx)을 받는다.
+// 예전 시그니처는 풀의 별도 커넥션으로 넣어서 아직 커밋되지 않은 버킷 행을
+// 보지 못했고, 그 결과 bucket_store 참조키 제약(23503)으로 버킷 생성이
+// 항상 500이 됐다. 트랜잭션을 넘겨야 같이 커밋·롤백된다.
 type StoreCreator interface {
-	CreateStore(ctx context.Context, bucketID, storePath string) error
+	CreateStoreTx(ctx context.Context, tx pgx.Tx, bucketID, storePath string) error
 }
 
 // GraphStore는 그래프 통계 조회 인터페이스다. 구현체: graphstore.StoreManager.
@@ -71,6 +76,23 @@ const (
 	defaultStoreDir = "stores"
 	defaultLinksDir = "ws-local/links"
 )
+
+// storeDir은 스토어 파일 루트를 돌려준다 — 비어 있으면 기본값.
+// 지시 53: 통계·보관 이동을 같은 값으로 쓴다 (하드코딩 "stores/" 금지).
+func (h *Handler) storeDir() string {
+	if h.StoreDir == "" {
+		return defaultStoreDir
+	}
+	return h.StoreDir
+}
+
+// linksDir은 링크 기록 파일 루트를 돌려준다 — 비어 있으면 기본값.
+func (h *Handler) linksDir() string {
+	if h.LinksDir == "" {
+		return defaultLinksDir
+	}
+	return h.LinksDir
+}
 
 // New는 버킷 핸들러를 생성한다. graphStores는 선택 (nil 허용).
 func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
@@ -201,10 +223,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 스토어 행 생성 (지시 23 B2) — StoreCreator가 있으면 함께 생성
+	// 스토어 행 생성 (지시 23 B2) — StoreCreator가 있으면 같은 트랜잭션으로 함께 생성
 	if h.StoreCreator != nil {
 		storePath := h.storePathFor(id)
-		if err := h.StoreCreator.CreateStore(r.Context(), id, storePath); err != nil {
+		if err := h.StoreCreator.CreateStoreTx(r.Context(), tx, id, storePath); err != nil {
 			// 스토어 생성 실패 → 버킷 생성도 실패 (트랜잭션 롤백)
 			h.log.Error("스토어 생성 실패 (버킷 생성 함께 실패)", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -548,14 +570,8 @@ func (h *Handler) buildPurgePreview(r *http.Request, bucketID, name string) purg
 // 반환값은 보관 디렉터리 경로 — DB 실패 시 되돌리리에 쓴다.
 // 스토어 파일이 없어도(없을 수 있다) 성공으로 본다. 링크 파일만 있어도 옮긴다.
 func (h *Handler) moveStoreAside(r *http.Request, bucketID string) (string, error) {
-	storeDir := h.StoreDir
-	if storeDir == "" {
-		storeDir = defaultStoreDir
-	}
-	linksDir := h.LinksDir
-	if linksDir == "" {
-		linksDir = defaultLinksDir
-	}
+	storeDir := h.storeDir()
+	linksDir := h.linksDir()
 
 	stamp := time.Now().UTC().Format("20060102T150405")
 	archiveDir := filepath.Join(storeDir, "purged", bucketID+"-"+stamp)
@@ -603,14 +619,8 @@ func (h *Handler) restoreFromArchive(r *http.Request, bucketID, archiveDir strin
 	if archiveDir == "" {
 		return nil
 	}
-	storeDir := h.StoreDir
-	if storeDir == "" {
-		storeDir = defaultStoreDir
-	}
-	linksDir := h.LinksDir
-	if linksDir == "" {
-		linksDir = defaultLinksDir
-	}
+	storeDir := h.storeDir()
+	linksDir := h.linksDir()
 	move := h.moveFn
 	if move == nil {
 		move = os.Rename
@@ -686,7 +696,11 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 	graphStats := map[string]any{}
 	if h.graphStores != nil {
 		// 스토어 파일 존재 여부로 가용성 판단 (Relate는 없는 경도 빈 결과 반환)
-		storePath := "stores/" + bucketID + ".rl"
+		// 지시 53 결함 수정: 경로를 하드코딩("stores/")하지 않고 주입한 StoreDir을 쓴다.
+		// 예전 코드는 조립이 다른 스토어 루트를 주입해도 항상 기본 경로를 봤어서,
+		// 그 루트를 쓰는 서버(또는 임시 루트를 쓰는 테스트)에서는
+		// 파일이 있어도 available=false로 나왔고 노드·엣지 수가 안 나왔다.
+		storePath := filepath.Join(h.storeDir(), bucketID+".rl")
 		if _, statErr := os.Stat(storePath); statErr != nil {
 			graphStats = map[string]any{"available": false}
 		} else {

@@ -242,7 +242,10 @@ func (r *ExecRunner) handleTimeout(jobID string) {
 }
 
 // buildEnv는 자식 프로세스에 넘길 환경변수를 구성한다.
-// DATABASE_URL과 UPLOAD_ROOT만 넘긴다 (지시 22).
+// 지시 53 결함 수정: REPO_ROOT를 통과시켰어야 한다.
+// 예전 목록에는 DATABASE_URL·UPLOAD_ROOT·PATH·HOME만 있어서 저장소 잡이
+// 워커에서 '저장소 루트 미설정'으로 실패했다 — 워커(studio_ingest/worker.py)는
+// 이 값으로 저장소 경로를 검증한다(명세 §4.5: 로컬 경로는 REPO_ROOT 아래만 허용).
 func (r *ExecRunner) buildEnv() []string {
 	env := os.Environ()
 	var filtered []string
@@ -250,6 +253,7 @@ func (r *ExecRunner) buildEnv() []string {
 	allowed := map[string]bool{
 		"DATABASE_URL": true,
 		"UPLOAD_ROOT":  true,
+		"REPO_ROOT":    true,
 		"PATH":         true,
 		"HOME":         true,
 	}

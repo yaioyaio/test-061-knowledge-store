@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -232,8 +234,32 @@ func (s *Service) StoreExists(ctx context.Context, bucketID string) (bool, error
 }
 
 // CreateStore는 버킷 생성 시 스토어 행을 만든다 (기본값 'stopped' — D10).
+// 트랜잭션 밖에서 부르는 경로다 — 트랜잭션 안에서는 CreateStoreTx를 쓴다.
 func (s *Service) CreateStore(ctx context.Context, bucketID, storePath string) error {
-	_, err := s.pool.Exec(ctx,
+	return s.insertStore(ctx, s.pool, bucketID, storePath)
+}
+
+// CreateStoreTx는 주어진 트랜잭션으로 스토어 행을 넣는다.
+//
+// 왜 별도 메서드인가 (지시 53 통합 테스트가 caught한 결함):
+// 버킷 생성은 버킷 행을 트랜잭션에 넣고 커밋하기 전에 스토어 행을 함께
+// 넣어야 한다 (지시 23 B2 — 스토어 생성 실패 시 버킷 행을 남기지 않는다).
+// 그런데 기존 CreateStore는 풀의 별도 커넥션으로 넣었다. 그 커넥션에서는
+// 아직 커밋되지 않은 버킷 행이 보이지 않아 bucket_store_bucket_id_fkey
+// 참조키 제약(23503)에 걸렸고, 버킷 생성 POST가 항상 500으로 실패했다.
+// 같은 트랜잭션을 넘겨야 제약을 통과한다.
+func (s *Service) CreateStoreTx(ctx context.Context, tx pgx.Tx, bucketID, storePath string) error {
+	return s.insertStore(ctx, tx, bucketID, storePath)
+}
+
+// execer는 Exec만 하는 최소 인터페이스다 — *pgxpool.Pool과 pgx.Tx가 모두 맞춘다.
+type execer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// insertStore는 주어진 실행기로 스토어 행을 넣는다 (공통 본문).
+func (s *Service) insertStore(ctx context.Context, ex execer, bucketID, storePath string) error {
+	_, err := ex.Exec(ctx,
 		`INSERT INTO bucket_store (bucket_id, store_path, state)
 		 VALUES ($1, $2, $3)`,
 		bucketID, storePath, StateStopped)

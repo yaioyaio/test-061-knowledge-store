@@ -72,7 +72,10 @@ func newPurgeFixture(t *testing.T, state string) *purgeFixture {
 	}
 
 	bktID := "bkt-" + ulid.New()
-	name := fmt.Sprintf("완전삭제테스트-%s", bktID[4:12])
+	// 이름은 버킷 ID 전체를 쓴다 — bktID[4:12]는 ULID의 하위 4바이트(밀리초
+	// 타임스탬프)라 같은 밀리초에 만든 버킷들이 이름이 전부 같아져
+	// bucket_name_active 제약에 충돌한다 (전체 ID는 무작위 80비트를 포함).
+	name := fmt.Sprintf("완전삭제테스트-%s", bktID)
 
 	// 행은 항상 'archived'로 넣고, 활성 시나리오는 테스트가 직접 active 로 바꾼다.
 	// (DB 제약: archived 인 행은 archived_at 을 가져야 한다.)

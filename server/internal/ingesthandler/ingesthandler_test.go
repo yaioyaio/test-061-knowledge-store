@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -57,20 +58,23 @@ func seedBucket(t *testing.T, pool *pgxpool.Pool) string {
 		t.Skipf("워크스페이스 없음 (스킵): %v", err)
 	}
 
-	bktID := "bkt-71HFE865V215DE1CTEWH0AVNH9"
-	// 잔여물이 있으면 정리하고 다시 만든다 (이전 실패 테스트의 고아 행 대응)
-	_, _ = pool.Exec(ctx, "DELETE FROM review_item WHERE bucket_id = $1", bktID)
-	_, _ = pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
-	_, _ = pool.Exec(ctx, "DELETE FROM bucket_store WHERE bucket_id = $1", bktID)
-	_, err = pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bktID)
+	// 지시 55 V2: 매 실행 고유 ID + 고유 이름 (버킷 이름은 활성 제약이 고유).
+	// 이름은 버킷 ID 전체를 쓴다 — bktID[4:12]는 ULID의 하위 4바이트 = 밀리초
+	// 타임스탬프라 같은 밀리초에 만든 버킷들은 이름이 전부 같아져
+	// bucket_name_active 제약에 충돌한다 (전체 ID는 무작위 80비트를 포함).
+	bktID := ulid.Prefix("bkt", ulid.New())
 	_, err = pool.Exec(ctx,
 		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, $3, 902)",
-		bktID, wsID, "인제스트핸들러테스트")
+		bktID, wsID, "인제스트핸들러테스트 "+bktID)
 	if err != nil {
 		t.Fatalf("테스트 버킷 생성 실패: %v", err)
 	}
 	t.Cleanup(func() {
+		// 자기가 만든 행만 지운다. bucket_store가 먼저다 — 버킷을 가리키는
+		// 외래 키가 RESTRICT라 스토어 행이 남아 있으면 버킷 DELETE가 실패한다.
 		_, _ = pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM review_item WHERE bucket_id = $1", bktID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket_store WHERE bucket_id = $1", bktID)
 		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
 	})
 	return bktID
@@ -764,7 +768,11 @@ func TestUploadDocumentJobsArray(t *testing.T) {
 	if resp.Jobs[0].JobID != resp.JobID {
 		t.Errorf("jobId = %s, jobs[0].jobId = %s — 불일치", resp.JobID, resp.Jobs[0].JobID)
 	}
-	// 잡별 name이 저장된 파일명인지
+	// 잡별 name이 저장된 파일명인지.
+	// 확장자를 보존해야 한다 (지시 53 결함 7) — 명세 §4.5는 경로 구분자·'..'·
+	// 제어 문자만 정리的规定이고 점 치환을 요구하지 않는다.
+	// 점까지 '_'로 치환하면 원문 맥락 조회(지시 44 D-37)의 확장자 검사를
+	// 통과하지 못해 업로드 문서의 원문 맥락이 항상 실패했다.
 	names := map[string]bool{}
 	for _, j := range resp.Jobs {
 		names[j.Name] = true
@@ -772,9 +780,33 @@ func TestUploadDocumentJobsArray(t *testing.T) {
 			t.Errorf("jobs[].jobId 비어 있음")
 		}
 	}
-	for _, want := range []string{"a_md", "b_txt", "c_markdown"} {
+	for _, want := range []string{"a.md", "b.txt", "c.markdown"} {
 		if !names[want] {
 			t.Errorf("jobs[]에 %s 없음 (받은 것: %v)", want, names)
+		}
+	}
+
+	// 저장된 파일명과 source_ref에도 확장자가 그대로 있어야 한다.
+	// 원문 맥락이 이 경로를 그대로 쓰기 때문이다.
+	var refs []string
+	rows, err := pool.Query(context.Background(),
+		"SELECT source_ref FROM ingest_job WHERE bucket_id = $1 AND kind = 'document'", bktID)
+	if err != nil {
+		t.Fatalf("source_ref 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ref string
+		_ = rows.Scan(&ref)
+		refs = append(refs, ref)
+	}
+	for _, ref := range refs {
+		if !strings.HasSuffix(ref, ".md") && !strings.HasSuffix(ref, ".txt") &&
+			!strings.HasSuffix(ref, ".markdown") {
+			t.Errorf("source_ref에 확장자가 없음: %s", ref)
+		}
+		if !e2eFileExistsUnder(tmp, ref) {
+			t.Errorf("source_ref가 가리키는 파일이 없음: %s", ref)
 		}
 	}
 
@@ -935,12 +967,11 @@ func TestPreviewWorkerFormat(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
 		t.Skipf("워크스페이스 없음 (스킵): %v", err)
 	}
-	bucketID := "bkt-7APRV000000000000000000000"
-	pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", bucketID)
-	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
+	// 지시 55 V2: 매 실행 고유 ID + 고유 이름 (ID 전체 — 앞 8자는 밀리초라 충돌).
+	bucketID := ulid.Prefix("bkt", ulid.New())
 	if _, err := pool.Exec(ctx,
-		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, 'T1 테스트', 'active', 903, NULL)",
-		bucketID, wsID); err != nil {
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, $3, 'active', 903, NULL)",
+		bucketID, wsID, "T1 테스트 "+bucketID); err != nil {
 		t.Fatalf("버킷 생성 실패: %v", err)
 	}
 	t.Cleanup(func() {
@@ -994,12 +1025,11 @@ func TestPreviewBrokenJSON(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
 		t.Skipf("워크스페이스 없음 (스킵): %v", err)
 	}
-	bucketID := "bkt-7ARKNSN0000000000000000000"
-	pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", bucketID)
-	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
+	// 지시 55 V2: 매 실행 고유 ID + 고유 이름 (ID 전체 — 앞 8자는 밀리초라 충돌).
+	bucketID := ulid.Prefix("bkt", ulid.New())
 	if _, err := pool.Exec(ctx,
-		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, 'T1b 테스트', 'active', 904, NULL)",
-		bucketID, wsID); err != nil {
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, $3, 'active', 904, NULL)",
+		bucketID, wsID, "T1b 테스트 "+bucketID); err != nil {
 		t.Fatalf("버킷 생성 실패: %v", err)
 	}
 	t.Cleanup(func() {
@@ -1085,4 +1115,53 @@ func TestRunnerStartCalledOnUpload(t *testing.T) {
 	if runner.count() != 1 {
 		t.Errorf("Runner.Start 호출 수 = %d, 기대 1", runner.count())
 	}
+}
+
+// TestSanitizeFilenameKeepsExtension은 파일명 정리 규칙을 직접 확인한다 (지시 53 결함 7).
+//
+// 규칙: 경로 구분자·제어 문자·공백은 '_'로 치환, 확장자의 점은 보존,
+//
+//	연속된 점('..')은 '_'로 접는다.
+//
+// 왜 중요한가: 점까지 지우면 확장자가 사라져 원문 맥락 조회(지시 44 D-37)의
+// 확장자 검사를 통과하지 못한다 — 업로드 문서의 원문 맥락이 전부 실패한다.
+// 동시에 경로 순회는 막아야 하므로 '..' 성분은 반드시 접힌다.
+func TestSanitizeFilenameKeepsExtension(t *testing.T) {
+	// 일반 이름 — 확장자와 글자가 그대로 남아야 한다.
+	kept := []string{"게이트설계.md", "a.markdown", "b.txt", "가나다.md"}
+	for _, name := range kept {
+		if got := sanitizeFilename(name); got != name {
+			t.Errorf("sanitizeFilename(%q) = %q — 일반 이름은 그대로여야 한다", name, got)
+		}
+	}
+
+	// 공백·경로 구분자는 '_'로 치환되고, 결과에 위험 문자가 남아선 안 된다.
+	for _, name := range []string{"my doc.txt", "../../etc/passwd", `a\b.md`, "..", "....", "a..b.md"} {
+		got := sanitizeFilename(name)
+		if strings.ContainsAny(got, "/\\") {
+			t.Errorf("sanitizeFilename(%q) = %q — 경로 구분자가 남음", name, got)
+		}
+		if strings.Contains(got, "..") {
+			t.Errorf("sanitizeFilename(%q) = %q — '..' 성분이 남음 (경로 순회 위험)", name, got)
+		}
+		if got == "" {
+			t.Errorf("sanitizeFilename(%q) = \"\" — 이름이 사라지면 업로드 응답의 파일명을 못 돌려준다", name)
+		}
+	}
+
+	// 확장자가 있는 이름은 정리 후에도 확장자를 유지해야 한다
+	// (원문 맥락 조회의 확장자 검사가 이 값을 쓴다 — 지시 44 D-37).
+	for _, name := range []string{"my doc.md", "../note.txt", "a..b.markdown"} {
+		got := sanitizeFilename(name)
+		ext := path.Ext(got)
+		if ext == "" {
+			t.Errorf("sanitizeFilename(%q) = %q — 확장자가 사라짐", name, got)
+		}
+	}
+}
+
+// e2eFileExistsUnder는 루트 기준 상대 경로에 파일이 있는지 본다.
+func e2eFileExistsUnder(root, rel string) bool {
+	_, err := os.Stat(filepath.Join(root, rel))
+	return err == nil
 }

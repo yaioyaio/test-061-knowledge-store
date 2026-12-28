@@ -10,7 +10,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -24,8 +27,69 @@ var (
 	ErrStoreBusy = fmt.Errorf("graphstore: 스토어 사용 중")
 )
 
+// 잠김 재시도 설정.
+//
+// 왜 재시도가 필요한가 (지시 53 통합 테스트가 caught한 결함 6):
+// 커밋·검수 판정·백업은 끝나면 태그 재계산·위키 재생성·복원을 비동기로 요청한다
+// (지시 28 D-15, 지시 12-B, 지시 27). 그 작업이 스토어 파일을 여는 동안
+// 같은 스토어를 읽으려는 요청이 들어오면 Relate가 "storage locked"로 거부한다.
+// 이 오류를 그대로 올리면 호출자는 '조회 실패'로만 보고, 검색은 그 버킷을
+// 조용히 빠뜨려 부분 결과를 낸다 — 노드가 있어도 결과 0건이 나오고
+// 사용자는 "적재가 실패했다"고 판단한다.
+// 잠김은 트리거 작업이 끝날 때 풀리므로 짧게 몇 번만 기다리면 살아난다.
+
+// busyAttempts는 잠김에 대해 시도하는 횟수다.
+const busyAttempts = 6
+
+// busyBackoff는 각 시도 사이 대기 시간이다 — 합계 1초를 조금 넘는다.
+// [0]은 첫 시도 앞이라 0이다 (지연 없이 바로 한 번 부른다).
+var busyBackoff = [...]time.Duration{
+	0,
+	20 * time.Millisecond,
+	50 * time.Millisecond,
+	100 * time.Millisecond,
+	300 * time.Millisecond,
+	500 * time.Millisecond,
+}
+
+// retryOnBusy는 잠김(ErrStoreBusy)일 때만 짧게 재시도한다.
+// 다른 오류는 즉시 반환하고, 컨텍스트가 끝나면 그 시점에 멈춘다.
+// 마지막 시도까지 잠기면 원래 오류를 그대로 올린다 (호출자의 처리 방식 유지).
+func retryOnBusy(ctx context.Context, fn func() error) error {
+	var lastErr error
+	for i := 0; i < busyAttempts; i++ {
+		lastErr = fn()
+		if lastErr == nil || !errors.Is(lastErr, ErrStoreBusy) {
+			return lastErr
+		}
+		if busyBackoff[i] > 0 {
+			select {
+			case <-ctx.Done():
+				return lastErr // 취소되면 기다리지 않고 지금 오류를 올림
+			case <-time.After(busyBackoff[i]):
+			}
+		}
+	}
+	return lastErr
+}
+
 // 기본 설정.
 const defaultTimeout = 10 * time.Second
+
+// 지시 55 V4: 조회용 스토어 파일 확인.
+// relate는 없는 경로를 주면 새로 만들고 종결시킨다 — 조회만 하려고 남의 폴더에
+// 빈 .rl이 쌓이고, 그 폴더를 정리하는 테스트가 실패한다 (흐름 A 임시 폴더).
+// 쓰기는 호출자가 파일을 만드는 것이라 이 확인을 타지 않는다.
+func (m *StoreManager) statForRead(storePath string) error {
+	_, err := os.Stat(storePath)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("graphstore: 스토어를 찾을 수 없음: %s", storePath)
+	}
+	return fmt.Errorf("graphstore: 스토어 확인 실패: %w", err)
+}
 
 // StoreManager는 버킷별 Relate 스토어를 관리한다.
 type StoreManager struct {
@@ -131,7 +195,9 @@ RETURN n.gid AS gid`
 // 간선 추출은 만들지 않는다 (노드만).
 func (m *StoreManager) UpsertNodes(ctx context.Context, bucketID string, nodes []NodeInput) error {
 	for _, n := range nodes {
-		if err := m.upsertNode(ctx, bucketID, n); err != nil {
+		// 잠김은 짧게 재시도한다 (읽기 경로와 같은 이유) — 커밋이 비동기 태그 재계산·
+		// 위키 재생성과 겹치면 스토어가 잡혀 있고, MERGE라 재시도가 안전하다.
+		if err := retryOnBusy(ctx, func() error { return m.upsertNode(ctx, bucketID, n) }); err != nil {
 			return err
 		}
 	}
@@ -260,7 +326,8 @@ MERGE (a)-[r:RELATED]->(b)`
 // 값은 --param으로 넘긴다.
 func (m *StoreManager) UpsertEdges(ctx context.Context, bucketID string, edges []EdgeInput) error {
 	for _, e := range edges {
-		if err := m.upsertEdge(ctx, bucketID, e); err != nil {
+		// 잠김 재시도 — MERGE라 멱등이다.
+		if err := retryOnBusy(ctx, func() error { return m.upsertEdge(ctx, bucketID, e) }); err != nil {
 			return err
 		}
 	}
@@ -273,7 +340,8 @@ func (m *StoreManager) UpsertEdges(ctx context.Context, bucketID string, edges [
 // 값은 --param으로 넘긴다. 수동 링크가 이 경로를 쓴다.
 func (m *StoreManager) UpsertManualEdges(ctx context.Context, bucketID string, edges []ManualEdgeInput) error {
 	for _, e := range edges {
-		if err := m.upsertManualEdge(ctx, bucketID, e); err != nil {
+		// 잠김 재시도 — 수동 링크도 MERGE라 멱등이다.
+		if err := retryOnBusy(ctx, func() error { return m.upsertManualEdge(ctx, bucketID, e) }); err != nil {
 			return err
 		}
 	}
@@ -518,6 +586,10 @@ func (m *StoreManager) ListEdges(ctx context.Context, bucketID string) ([]EdgeRe
 // CountEdges는 스토어의 간선 수를 반환한다 (무결성 검증용 — 지시 32 D-23 ⑤).
 func (m *StoreManager) CountEdges(ctx context.Context, bucketID string) (int64, error) {
 	storePath := m.StorePath(bucketID)
+	// 지시 55 V4: 조회만 하려고 빈 파일을 만들지 않는다 (상세 주석은 statForRead).
+	if err := m.statForRead(storePath); err != nil {
+		return 0, err
+	}
 	args := []string{
 		"query",
 		"--database", storePath,
@@ -558,6 +630,10 @@ func (m *StoreManager) CountEdges(ctx context.Context, bucketID string) (int64, 
 // queryEdgeRows는 내부 전용 간선 쿼리를 실행한다 — 고정 쿼리만 사용 (T-1).
 func (m *StoreManager) queryEdgeRows(ctx context.Context, bucketID, query string) ([]edgeRow, error) {
 	storePath := m.StorePath(bucketID)
+	// 지시 55 V4: 조회만 하려고 빈 파일을 만들지 않는다 (상세 주석은 statForRead).
+	if err := m.statForRead(storePath); err != nil {
+		return nil, err
+	}
 	args := []string{
 		"query",
 		"--database", storePath,
@@ -656,13 +732,32 @@ type Stats struct {
 
 // QueryCount는 화이트리스트 카운트 뷰를 실행하고 첫 행의 첫 컬럼 카운트를 반환한다.
 // 지시 19-2: 검색 제외 건수 집계에 쓴다 (뷰는 RETURN count(x) AS cnt 형태).
+// 잠김(ErrStoreBusy)은 Query와 같은 이유로 짧게 재시도한다.
 func (m *StoreManager) QueryCount(ctx context.Context, bucketID, viewName string, params map[string]any) (int64, error) {
 	query, ok := allowedViews[viewName]
 	if !ok {
 		return 0, fmt.Errorf("graphstore: 허용되지 않은 뷰: %q (화이트리스트, 확정 T-1)", viewName)
 	}
 
+	var count int64
+	err := retryOnBusy(ctx, func() error {
+		got, err := m.countView(ctx, bucketID, query, params)
+		count = got
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+// countView는 카운트 쿼리 한 번을 실행한다 (재시도 없음).
+func (m *StoreManager) countView(ctx context.Context, bucketID, query string, params map[string]any) (int64, error) {
 	storePath := m.StorePath(bucketID)
+	// 지시 55 V4: 조회만 하려고 빈 파일을 만들지 않는다 (상세 주석은 statForRead).
+	if err := m.statForRead(storePath); err != nil {
+		return 0, err
+	}
 	args := []string{
 		"query",
 		"--database", storePath,
@@ -681,6 +776,11 @@ func (m *StoreManager) QueryCount(ctx context.Context, bucketID, viewName string
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
+		// 잠김을 ErrStoreBusy로 옮겨야 retryOnBusy가 인식한다.
+		// 예전 코드는 잠김을 일반 오류로 감싸서 재시도가 불가능했다.
+		if isLockError(stderr.String()) {
+			return 0, ErrStoreBusy
+		}
 		return 0, fmt.Errorf("graphstore: 카운트 쿼리 실패: %w: %s", err, truncate(stderr.String(), 200))
 	}
 
@@ -698,6 +798,14 @@ func (m *StoreManager) QueryCount(ctx context.Context, bucketID, viewName string
 	return envelope.Data[0].Cnt, nil
 }
 
+// isLockError는 Relate의 잠김 거부 오류인지 본다.
+// 세 패턴 중 하나면 잠김이다 (기존 판정식 — 다른 호출자와 같은 기준을 쓴다).
+func isLockError(stderrText string) bool {
+	return strings.Contains(stderrText, "locked") ||
+		strings.Contains(stderrText, "conflict") ||
+		strings.Contains(stderrText, "Exit code 5")
+}
+
 // ── 쿼리 실행 ─────────────────────────────────────────────────────────────
 
 // QueryNodesForTagging은 태그 재계산용 노드 속성을 조회한다 (지시 28).
@@ -708,18 +816,38 @@ func (m *StoreManager) QueryNodesForTagging(ctx context.Context, bucketID string
 
 // Query는 화이트리스트 뷰 쿼리를 실행한다.
 // 뷰 이름이 화이트리스트에 없으면 오류를 반환한다 (확정 T-1).
+// 잠김(ErrStoreBusy)은 짧게 재시도한다 — 비동기 트리거가 스토어를 쓰는
+// 짧은 창에 읽기가 들어와 '조회 실패 = 결과 없음'으로 보이는 것을 막는다.
 func (m *StoreManager) Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]NodeResult, error) {
 	// 지시 37: 테스트용 실패 주입 — 훅이 있으면 그 결과를 쓴다.
 	if m.queryHook != nil {
 		return m.queryHook(bucketID, viewName)
 	}
 
+	var items []NodeResult
+	err := retryOnBusy(ctx, func() error {
+		got, err := m.queryView(ctx, bucketID, viewName, params)
+		items = got
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// queryView는 뷰 쿼리 한 번을 실행한다 (재시도 없음 — retryOnBusy가 감싼다).
+func (m *StoreManager) queryView(ctx context.Context, bucketID, viewName string, params map[string]any) ([]NodeResult, error) {
 	query, ok := allowedViews[viewName]
 	if !ok {
 		return nil, fmt.Errorf("graphstore: 허용되지 않은 뷰: %q (화이트리스트, 확정 T-1)", viewName)
 	}
 
 	storePath := m.StorePath(bucketID)
+	// 지시 55 V4: 조회만 하려고 빈 파일을 만들지 않는다 (상세 주석은 statForRead).
+	if err := m.statForRead(storePath); err != nil {
+		return nil, err
+	}
 
 	// Relate CLI 인자 구성
 	args := []string{
@@ -788,8 +916,28 @@ func (m *StoreManager) GetStats(ctx context.Context, bucketID string) (*Stats, e
 
 // queryRaw는 내부 전용 원시 쿼리를 실행한다 — 외부 노출 없음 (화이트리스트 원칙 T-1).
 // 호출자는 이 파일 내의 고정 쿼리만 사용할 수 있다.
+// 잠김(ErrStoreBusy)은 짧게 재시도한다 — 통계 조회가 비동기 트리거와 겹쳐
+// available=false로 보이는 것을 막는다 (결함 6과 같은 뿌리).
 func (m *StoreManager) queryRaw(ctx context.Context, bucketID, query string) ([]graphStatsRow, error) {
+	var rows []graphStatsRow
+	err := retryOnBusy(ctx, func() error {
+		got, err := m.queryRawOnce(ctx, bucketID, query)
+		rows = got
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// queryRawOnce는 집계 쿼리 한 번을 실행한다 (재시도 없음).
+func (m *StoreManager) queryRawOnce(ctx context.Context, bucketID, query string) ([]graphStatsRow, error) {
 	storePath := m.StorePath(bucketID)
+	// 지시 55 V4: 조회만 하려고 빈 파일을 만들지 않는다 (상세 주석은 statForRead).
+	if err := m.statForRead(storePath); err != nil {
+		return nil, err
+	}
 
 	args := []string{
 		"query",
@@ -806,6 +954,11 @@ func (m *StoreManager) queryRaw(ctx context.Context, bucketID, query string) ([]
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
+		// 잠김을 ErrStoreBusy로 옮겨야 재시도가 작동한다.
+		// 예전 코드는 잠김을 일반 오류로 감싸 '통계 조회 실패'로만 남겼다.
+		if isLockError(stderr.String()) {
+			return nil, ErrStoreBusy
+		}
 		return nil, fmt.Errorf("graphstore: 집계 쿼리 실패: %w", err)
 	}
 
