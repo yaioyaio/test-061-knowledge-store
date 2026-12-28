@@ -35,6 +35,12 @@ type fakeGraphRebuilder struct {
 
 	promotedGIDs []string
 	promotedTag  string
+
+	// 수동 링크 간선 쓰기 기록 (지시 36 A3).
+	upsertedEdges []RebuildEdgeInput
+	// failOnEdges가 true면 UpsertManualEdges가 실패한다 (롤백 검증용).
+	failOnEdges bool
+	edgeErr     error
 }
 
 func (f *fakeGraphRebuilder) UpsertNodes(ctx context.Context, bucketID string, nodes []RebuildNodeInput) error {
@@ -55,10 +61,27 @@ func (f *fakeGraphRebuilder) Promote(ctx context.Context, bucketID, gid, tag str
 	return nil
 }
 
+// UpsertManualEdges는 수동 링크 간선 쓰기를 기록한다 (지시 36 A3).
+func (f *fakeGraphRebuilder) UpsertManualEdges(ctx context.Context, bucketID string, edges []RebuildEdgeInput) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failOnEdges {
+		return f.edgeErr
+	}
+	f.upsertedEdges = append(f.upsertedEdges, edges...)
+	return nil
+}
+
 func (f *fakeGraphRebuilder) nodeCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.upserted)
+}
+
+func (f *fakeGraphRebuilder) edgeCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.upsertedEdges)
 }
 
 // fakeWikiTrigger는 위키 트리거 호출을 기록한다.
@@ -74,6 +97,7 @@ func (f *fakeWikiTrigger) Request(bucketID string) {
 }
 
 // setupRebuild는 재구축용 핸들러와 풀을 만든다 — 스토어 디렉토리는 임시 폴더.
+// 링크 기록 디렉토리도 임시 폴더로 주입한다 (지시 36 A3 — 실제 작업 폴더 금지).
 func setupRebuild(t *testing.T) (*Handler, *pgxpool.Pool, string, *fakeGraphRebuilder) {
 	t.Helper()
 
@@ -92,6 +116,7 @@ func setupRebuild(t *testing.T) (*Handler, *pgxpool.Pool, string, *fakeGraphRebu
 	h := New(svc, logging.New())
 	h.SetPool(pool)
 	h.storeDir = storeDir
+	h.SetLinksDir(t.TempDir())
 
 	graph := &fakeGraphRebuilder{}
 	h.SetGraphRebuilder(graph)
@@ -398,5 +423,102 @@ func TestRebuildStoreSkipsTwoSegmentGID(t *testing.T) {
 		if strings.Count(n.GID, ":") < 2 {
 			t.Errorf("2마디 gid가 적재됨: %s", n.GID)
 		}
+	}
+}
+
+// 지시 36 A3 — 링크 기록 파일의 수동 링크를 재구축 시 다시 넣는다.
+// 스토어 파일(미리보기)이 비어도 링크 기록 파일만 있으면 링크가 복원된다.
+func TestRebuildRestoresManualLinks(t *testing.T) {
+	h, pool, _, graph := setupRebuild(t)
+	seedRebuildStore(t, pool)
+
+	// 링크 기록 파일을 임시 디렉토리에 쓴다 — 핸들러의 linksDir을 직접 지정.
+	linksDir := t.TempDir()
+	h.SetLinksDir(linksDir)
+	// 링크 기록: 노드A → 노드B (REFERENCES) + 노드C → 노드D (DECIDES, 구버전 형식).
+	linksContent := "- 링크: ing:RNODEA000000001:000000001 → ing:RNODEB000000001:000000001 (REFERENCES) — 근거 있음\n" +
+		"- 링크: " + rebuildRevGID + " → " + rebuildRevGID2 + " (DECIDES)\n"
+	if err := os.WriteFile(filepath.Join(linksDir, rebuildBucketID+".md"), []byte(linksContent), 0o644); err != nil {
+		t.Fatalf("링크 기록 쓰기 실패: %v", err)
+	}
+
+	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp RebuildResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Links != 2 {
+		t.Errorf("links = %d, 기대 2 (지시 36 A3 — 링크 다시 넣기)", resp.Links)
+	}
+	if graph.edgeCount() != 2 {
+		t.Errorf("UpsertManualEdges 간선 수 = %d, 기대 2", graph.edgeCount())
+	}
+	// 첫 간선이 REFERENCES 유형으로 들어갔는지.
+	if graph.upsertedEdges[0].EdgeType != "REFERENCES" {
+		t.Errorf("첫 간선 유형 = %q, 기대 REFERENCES", graph.upsertedEdges[0].EdgeType)
+	}
+	if graph.upsertedEdges[0].SrcGID != "ing:RNODEA000000001:000000001" {
+		t.Errorf("첫 간선 소스 = %q", graph.upsertedEdges[0].SrcGID)
+	}
+}
+
+// 지시 36 A3 — 링크 기록 파일에 깨진 줄이 있으면 건너뛰고 skippedLinks로 센다.
+func TestRebuildSkipsBrokenLinkLines(t *testing.T) {
+	h, pool, _, graph := setupRebuild(t)
+	seedRebuildStore(t, pool)
+
+	linksDir := t.TempDir()
+	h.SetLinksDir(linksDir)
+	// 정상 1줄 + 깨진 줄 2줄 (화살표 없음, 대상 없음).
+	linksContent := "- 링크: ing:RNODEA000000001:000000001 → ing:RNODEB000000001:000000001 (REFERENCES)\n" +
+		"- 링크: 깨진줄 화살표없음\n" +
+		"- 링크: 소스만있음\n"
+	if err := os.WriteFile(filepath.Join(linksDir, rebuildBucketID+".md"), []byte(linksContent), 0o644); err != nil {
+		t.Fatalf("링크 기록 쓰기 실패: %v", err)
+	}
+
+	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+
+	var resp RebuildResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Links != 1 {
+		t.Errorf("links = %d, 기대 1 (깨진 줄 제외)", resp.Links)
+	}
+	if resp.SkippedLinks != 2 {
+		t.Errorf("skippedLinks = %d, 기대 2", resp.SkippedLinks)
+	}
+	if graph.edgeCount() != 1 {
+		t.Errorf("간선 수 = %d, 기대 1", graph.edgeCount())
+	}
+}
+
+// 지시 36 A3 — 링크 파일이 없으면 재구축이 실패하지 않는다 (기존 동작 유지).
+func TestRebuildWithoutLinkFileOK(t *testing.T) {
+	h, pool, _, graph := setupRebuild(t)
+	seedRebuildStore(t, pool)
+
+	// 링크 디렉토리는 비어 있다 — 링크 파일 없음.
+	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp RebuildResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Links != 0 {
+		t.Errorf("links = %d, 기대 0 (링크 파일 없음)", resp.Links)
+	}
+	if graph.edgeCount() != 0 {
+		t.Errorf("간선 수 = %d, 기대 0", graph.edgeCount())
 	}
 }

@@ -178,6 +178,17 @@ type EdgeInput struct {
 	EdgeType string `json:"edgeType"` // 빈 값이면 MERGE 시 기본 타입 사용
 }
 
+// ManualEdgeInput은 수동 링크 간선 한 건이다 (지시 36 A2) — 양 끝 gid에 더해
+// 간선 속성(유형·신뢰도 태그·출처·생성 시각)을 함께 저장한다.
+// 요구사항 §5.5: 모든 노드/엣지에 confidence·source·created_at 속성이 필수다.
+// 수동 링크는 사람이 지정한 확정 관계라 신뢰도 태그는 EXTRACTED, 출처는 "manual"이다.
+type ManualEdgeInput struct {
+	SrcGID    string `json:"srcGid"`
+	DstGID    string `json:"dstGid"`
+	EdgeType  string `json:"edgeType"` // 빈 값이면 RELATED 기본
+	CreatedAt string `json:"createdAt"`
+}
+
 // EdgeResult는 조회된 간선 한 건이다.
 type EdgeResult struct {
 	SrcGID   string `json:"srcGid"`
@@ -191,6 +202,13 @@ const (
 	upsertEdgeQuery = `MATCH (a {gid: $srcGid}), (b {gid: $dstGid})
 MERGE (a)-[r:RELATED]->(b)
 SET r.edgeType = $edgeType`
+
+	// upsertManualEdgeQuery는 수동 링크 간선을 속성까지 멱등 적재한다 (지시 36 A2).
+	// 요구사항 §5.5 — 엣지에 confidence·source·created_at 속성이 필수이므로 함께 저장한다.
+	upsertManualEdgeQuery = `MATCH (a {gid: $srcGid}), (b {gid: $dstGid})
+MERGE (a)-[r:RELATED]->(b)
+SET r.edgeType = $edgeType, r.confidenceTag = 'EXTRACTED', r.confidence = 1.0,
+    r.source = 'manual', r.createdAt = $createdAt`
 
 	// listEdgesQuery는 스토어의 전체 간선을 gid 쌍으로 읽는다.
 	listEdgesQuery = `MATCH (a)-[r]->(b) RETURN a.gid AS srcGid, b.gid AS dstGid, type(r) AS edgeType`
@@ -207,6 +225,54 @@ func (m *StoreManager) UpsertEdges(ctx context.Context, bucketID string, edges [
 		if err := m.upsertEdge(ctx, bucketID, e); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// UpsertManualEdges는 수동 링크 간선을 속성까지 적재한다 (지시 36 A2).
+// 지시 32의 간선 쓰기와 같은 MERGE 멱등 패턴 — 양 끝 gid가 스토어에 없으면 건너뛴다.
+// 간선 속성(유형·신뢰도 EXTRACTED·출처 manual·생성 시각)을 함께 저장한다 (요구사항 §5.5).
+// 값은 --param으로 넘긴다. 수동 링크가 이 경로를 쓴다.
+func (m *StoreManager) UpsertManualEdges(ctx context.Context, bucketID string, edges []ManualEdgeInput) error {
+	for _, e := range edges {
+		if err := m.upsertManualEdge(ctx, bucketID, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// upsertManualEdge는 수동 링크 간선 하나를 MATCH+MERGE로 적재한다.
+func (m *StoreManager) upsertManualEdge(ctx context.Context, bucketID string, e ManualEdgeInput) error {
+	storePath := m.StorePath(bucketID)
+	edgeType := e.EdgeType
+	if edgeType == "" {
+		edgeType = "RELATED"
+	}
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", "srcGid=" + jsonQuote(e.SrcGID),
+		"--param", "dstGid=" + jsonQuote(e.DstGID),
+		"--param", "edgeType=" + jsonQuote(edgeType),
+		"--param", "createdAt=" + jsonQuote(e.CreatedAt),
+		upsertManualEdgeQuery,
+	}
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		return fmt.Errorf("graphstore: 수동 링크 간선 적재 실패: %w: %s", err, truncate(errStr, 200))
 	}
 	return nil
 }

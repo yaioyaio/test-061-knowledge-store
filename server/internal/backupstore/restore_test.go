@@ -28,8 +28,9 @@ func tempScope(t *testing.T) (Scope, string) {
 		StoresDir:  filepath.Join(tmp, "stores"),
 		NotesDir:   filepath.Join(tmp, "notes"),
 		UploadsDir: filepath.Join(tmp, "uploads"),
+		LinksDir:   filepath.Join(tmp, "links"),
 	}
-	for _, d := range []string{scope.BackupRoot, scope.StoresDir, scope.NotesDir, scope.UploadsDir} {
+	for _, d := range []string{scope.BackupRoot, scope.StoresDir, scope.NotesDir, scope.UploadsDir, scope.LinksDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatalf("임시 폴더 생성 실패: %v", err)
 		}
@@ -573,5 +574,79 @@ func runRollbackScenario(t *testing.T, failIndex int) {
 		if len(remain) > 0 {
 			t.Errorf("롤백 완료 후에도 pre-restore 폴더에 파일이 남음 (%s): %v", e.Name(), remain)
 		}
+	}
+}
+
+// 지시 36 A4 — 백업에 링크 기록 파일이 포함되고 복원 시 함께 복원되는지 검증한다.
+// 시나리오: 백업 → 링크 추가 → 복원 → 추가한 링크가 사라진다 (백업 시점 상태로 되돌아감).
+func TestBackupRestoreLinkRecords(t *testing.T) {
+	store, pool := setup(t)
+	ctx := context.Background()
+	seedActiveBucket(t, pool)
+
+	scope, _ := tempScope(t)
+	seedBackupSource(t, scope)
+
+	// 링크 기록 파일 시드 — 링크 디렉토리에 한 줄.
+	if err := os.MkdirAll(scope.LinksDir, 0o755); err != nil {
+		t.Fatalf("링크 디렉토리 생성 실패: %v", err)
+	}
+	linkFile := filepath.Join(scope.LinksDir, testBucketID+".md")
+	initial := "- 링크: ws1:test:n1 → ws1:test:n2 (REFERENCES) [2026-12-28T00:00:00Z] — 초기 링크\n"
+	if err := os.WriteFile(linkFile, []byte(initial), 0o644); err != nil {
+		t.Fatalf("링크 시드 쓰기 실패: %v", err)
+	}
+
+	b, err := store.Create(ctx, "manual", true)
+	if err != nil {
+		t.Fatalf("백업 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", b.ID)
+	})
+
+	if _, err := store.ExecuteScoped(ctx, b.ID, true, scope); err != nil {
+		t.Fatalf("백업 실행 실패: %v", err)
+	}
+
+	// 매니페스트에 links/ 항목이 있어야 한다.
+	m, err := loadManifest(filepath.Join(scope.BackupRoot, b.ID))
+	if err != nil {
+		t.Fatalf("매니페스트 로드 실패: %v", err)
+	}
+	var hasLinks bool
+	for _, f := range m.Files {
+		if strings.HasPrefix(f.Path, "links"+string(filepath.Separator)) {
+			hasLinks = true
+		}
+	}
+	if !hasLinks {
+		t.Errorf("매니페스트에 links/ 항목 없음 — 지시 36 A4 위반: %+v", m.Files)
+	}
+
+	// 백업 후 링크를 추가한다 (덧붙이기).
+	extra := "- 링크: ws1:test:n2 → ws1:test:n3 (DECIDES) [2026-12-28T01:00:00Z] — 추가 링크\n"
+	f, err := os.OpenFile(linkFile, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatalf("링크 파일 열기 실패: %v", err)
+	}
+	if _, err := f.WriteString(extra); err != nil {
+		_ = f.Close()
+		t.Fatalf("링크 추가 실패: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("링크 파일 닫기 실패: %v", err)
+	}
+
+	// 복원 — 백업 시점(초기 링크만)으로 되돌아가야 한다.
+	if _, err := store.Restore(ctx, b.ID, scope); err != nil {
+		t.Fatalf("복원 실패: %v", err)
+	}
+	got, err := os.ReadFile(linkFile)
+	if err != nil {
+		t.Fatalf("복원 후 링크 파일 읽기 실패: %v", err)
+	}
+	if string(got) != initial {
+		t.Errorf("복원 후 링크 내용 = %q, 기대 초기 내용 %q (추가 링크가 사라져야 함)", got, initial)
 	}
 }

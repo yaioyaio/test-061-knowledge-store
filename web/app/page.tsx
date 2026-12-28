@@ -86,6 +86,13 @@ export default function OverviewPage() {
           <Link href="/search">
             <Button label="통합 검색" />
           </Link>
+          {/* 내비 항목 — 내비 모델 표 등재 (지시 36 화면 02·03 버킷 항목). */}
+          <Link href="/code-bucket">
+            <Button label="코드 / 프로젝트" />
+          </Link>
+          <Link href="/knowledge-bucket">
+            <Button label="지식 / 문서" />
+          </Link>
           <Link href="/review">
             <Button label="검수 큐" />
           </Link>
