@@ -1,4 +1,5 @@
-// 통합 테스트 흐름 E (지시 72 D-58) — 통합 모드·마이그레이션의 확인 토큰 1차 단계를 부른다.
+// 통합 테스트 흐름 E (지시 72 D-58, 지시 84 D-70 보강) — 통합 모드·마이그레이션의
+// 확인 토큰 1차 단계와 읽기 전용 조회·같은 값 되쓰기를 부른다.
 //
 // 이 경로는 전역 상태(통합 모드 행)와 마이그레이션 표에 닿는다. 토큰을 실제로
 // 소진해 실행까지 가는 2차 요청은 부르지 않는다 — 통합 모드를 실제로 바꾸고 다른
@@ -6,12 +7,20 @@
 // 안전하다. 핸들러 주석도 "1차: 아무것도 실행하지 않는다 (migration 행 0)"이라고
 // 못박는다(workspacehandler 174행, migrationhandler 133행).
 //
+// 지시 84 D-70에서 둘을 더했다 — 둘 다 값을 바꾸지 않는 범위:
+//   - GET /migration/snapshots: 읽기 전용 목록 조회의 구조 단언 (지시 84 (나)).
+//   - PATCH /workspace: 같은 값 되쓰기. 처리기가 받는 필드는 name 하나이고
+//     UPDATE도 name·updated_at뿐이라 통합 모드 행 등 다른 전역 상태를
+//     건드리지 않는다(workspacehandler 367행 updateWorkspaceRequest).
+//     워크스페이스 값을 실제로 바꾸는 요청은 보내지 않는다.
+//
 // 대상이 없으면 건너뛰지 않는다 (지시 68 D-54) — 준비 실패는 t.Fatalf로 실패시킨다.
 package main
 
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"testing"
 )
 
@@ -50,21 +59,27 @@ func e2eWantConfirmToken(t *testing.T, res e2eResp, when string) map[string]any 
 	return body
 }
 
-// TestE2EFlowEMigrationConfirm은 통합 모드·마이그레이션의 확인 토큰 1차 단계를 부른다.
+// TestE2EFlowEMigrationConfirm은 통합 모드·마이그레이션의 확인 토큰 1차 단계를
+// 부르고, 지시 84에서 읽기 전용 조회와 같은 값 되쓰기를 더했다.
 //
-// 부르는 연산 (전부 1차 — 아무것도 실행하지 않는 요청):
+// 부르는 연산 (01~03은 전부 1차 — 아무것도 실행하지 않는 요청):
 //
 //	PUT  /workspace/integration-mode   물리 통합, 토큰 없음 → 422
 //	POST /migration/physical           토큰 없음 → 422, 틀린 토큰 → 422
 //	POST /migration/restore-logical    없는 ID → 404
 //	GET  /migration/{migrationId}      없는 ID → 404
+//	GET  /migration/snapshots          200 + 구조 단언 (지시 84 (나), 읽기 전용)
+//	GET  /workspace                    현재 이름 읽기 (지시 84 (다)의 전 단계)
+//	PATCH /workspace                   같은 값 되쓰기 → 200, 빈 이름 → 400
 //
 // 부르지 않는 것: 토큰을 소진해 실행하는 2차 요청(통합 모드를 실제로 바꾼다),
-// 완료된 잡을 만드는 물리 통합 실행(버킷 데이터를 옮긴다).
+// 완료된 잡을 만드는 물리 통합 실행(버킷 데이터를 옮긴다), 워크스페이스 값을
+// 실제로 바꾸는 요청(같은 값 되쓰기는 값이 그대로다).
 //
 // 통합 모드는 전역 값이라 '요청 전후 같음'을 확인한다 — 통합 모드를 바꾸는 다른
 // 통합 테스트가 없음을 확인한 뒤 넣었다(지시 72 (라)). 이 테스트 자체는 1차만
-// 부르므로 값을 바꾸지 않는다.
+// 부르므로 값을 바꾸지 않는다. 워크스페이스 되쓰기도 같은 값을 쓰므로 이름은
+// 변하지 않는다(updated_at만 갱신된다).
 func TestE2EFlowEMigrationConfirm(t *testing.T) {
 	env, st := newFlowAEnv(t)
 
@@ -188,6 +203,89 @@ func TestE2EFlowEMigrationConfirm(t *testing.T) {
 		}
 		if str(t, getBody, "type") == "" {
 			t.Error("없는 마이그레이션 조회 응답에 문제 응답 type 이 없음")
+		}
+	})
+
+	// 지시 84 D-70 (나) — 스냅샷 목록의 구조를 단언한다.
+	// 읽기 전용이다. 그동안 흐름 D가 상태만 확인했는데(200만), 여기서는 본문
+	// 구조를 못박는다: 상위 키 items(배열)·count, 항목 키 id·state·byteSize·createdAt
+	// (migrationhandler.go:652 Snapshots — snapshotInfo 구조).
+	// 계약 검사(e2eCheckContract)가 이 응답을 openapi SnapshotList로 검사한다.
+	t.Run("04 스냅샷 목록은 200과 구조 있는 본문을 준다", func(t *testing.T) {
+		res := env.client.get("/api/v1/migration/snapshots")
+		res.wantStatus(t, http.StatusOK, "스냅샷 목록")
+
+		body := res.JSON(t)
+		items, ok := body["items"].([]any)
+		if !ok {
+			t.Fatalf("items 가 배열이 아님 (본문: %s)", truncate(string(res.Body), 300))
+		}
+		if got := num(t, body, "count"); got != float64(len(items)) {
+			t.Errorf("count = %v, items 수 = %d — 같아야 한다", got, len(items))
+		}
+		// 항목 키는 스냅샷이 있을 때만 볼 수 있다 — 이 DB에는 없을 수 있으므로
+		// 있으면 키 세트를 확인한다. 빈 배열이면 상위 키 검사만 끝낸다.
+		for i, raw := range items {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				t.Fatalf("items[%d] 가 객체가 아님 (본문: %s)", i, truncate(string(res.Body), 300))
+			}
+			for _, key := range []string{"id", "state", "byteSize", "createdAt"} {
+				if _, ok := item[key]; !ok {
+					keys := make([]string, 0, len(item))
+					for k := range item {
+						keys = append(keys, k)
+					}
+					sort.Strings(keys)
+					t.Errorf("items[%d] 에 %s 키 없음 (키: %v)", i, key, keys)
+				}
+			}
+		}
+	})
+
+	// 지시 84 D-70 (다) — 워크스페이스는 같은 값 되쓰기로 검증한다.
+	// 처리기가 받는 필드는 name 하나(workspacehandler.go:367)이고 UPDATE도
+	// name·updated_at 뿐이라 다른 전역 상태를 건드리지 않는다. 값을 실제로
+	// 바꾸는 요청은 보내지 않는다 — 현재 이름을 읽어 그대로 되 쓴다.
+	t.Run("05 워크스페이스는 같은 값 되쓰기가 200이고 값은 그대로다", func(t *testing.T) {
+		// 현재 값을 읽는다.
+		get := env.client.get("/api/v1/workspace")
+		get.wantStatus(t, http.StatusOK, "워크스페이스 조회")
+		nameBefore := str(t, get.JSON(t), "name")
+		if nameBefore == "" {
+			t.Fatalf("워크스페이스 이름이 비어 있음 (본문: %s)", truncate(string(get.Body), 200))
+		}
+
+		// 같은 이름을 PATCH — 200 + 응답 이름이 되쓴 값과 같다.
+		// 하네스에 patch 메서드가 없어 본문을 싣는 메서드로 보낸다.
+		// 본문은 json.Marshal로 만든다 — 이름에 따옴표 같은 문자가 있어도 안전하다.
+		body, err := json.Marshal(map[string]string{"name": nameBefore})
+		if err != nil {
+			t.Fatalf("되쓰기 본문을 못 만듦: %v", err)
+		}
+		res := env.client.postBody(http.MethodPatch, "/api/v1/workspace", string(body))
+		res.wantStatus(t, http.StatusOK, "워크스페이스 같은 값 되쓰기")
+		if got := str(t, res.JSON(t), "name"); got != nameBefore {
+			t.Errorf("되쓰기 응답 name = %q, 요청 전 %q 와 같아야 한다", got, nameBefore)
+		}
+
+		// 재조회도 같다.
+		after := env.client.get("/api/v1/workspace")
+		after.wantStatus(t, http.StatusOK, "되쓰기 뒤 워크스페이스 조회")
+		if got := str(t, after.JSON(t), "name"); got != nameBefore {
+			t.Errorf("재조회 name = %q, 요청 전 %q 와 같아야 한다 (같은 값 되쓰기는 값을 바꾸지 않는다)",
+				got, nameBefore)
+		}
+
+		// 잘못된 본문 — 빈 이름은 400 (workspacehandler.go:382).
+		bad := env.client.postBody(http.MethodPatch, "/api/v1/workspace", `{"name":""}`)
+		bad.wantStatus(t, http.StatusBadRequest, "워크스페이스 빈 이름")
+		badBody := bad.JSON(t)
+		if got := num(t, badBody, "status"); got != 400 {
+			t.Errorf("빈 이름 status = %v, 기대 400", got)
+		}
+		if str(t, badBody, "type") == "" {
+			t.Error("빈 이름 응답에 문제 응답 type 이 없음")
 		}
 	})
 
