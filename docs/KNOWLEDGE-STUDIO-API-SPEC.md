@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.23
+- 문서 버전: 0.24
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -516,6 +516,10 @@ POST /api/v1/migration/physical
 | DELETE | `/tags/{tagId}` | 태그 삭제 (노드 부여는 해제) | R-TAG-3 |
 | POST | `/tags/bulk` | 일괄 부여·해제 | R-TAG-5 |
 | POST | `/tags/recalculate` | 자동 태그 재계산 | R-TAG-2 |
+| GET | `/tags/rules` | 태그 규칙 목록 | R-TAG-2 |
+| POST | `/tags/rules` | 태그 규칙 생성 | R-TAG-2 |
+| PATCH | `/tags/rules/{ruleId}` | 규칙 이름·표현식·켜짐 부분 수정 | R-TAG-2 |
+| DELETE | `/tags/rules/{ruleId}` | 규칙 삭제 (auto 부여는 CASCADE 로 사라짐) | R-TAG-2 |
 | GET | `/notifications` | 알림 목록 | R-NTF-1 |
 | GET | `/notifications/unread-count` | 미읽음 수 (내비 배지) | R-NAV-5 |
 | POST | `/notifications/{id}/read` | 읽음 처리 | |
@@ -538,6 +542,28 @@ POST /api/v1/migration/physical
 - 인제스트 실패 본문은 `error_detail`의 짧은 사유만 싣는다 (접속 문자열·경로 금지).
 - 검수 큐 임계는 `GET /review/queue/stats`의 규칙을 재사용한다 (기본 10건). 하루 한 번만 발행 (eventKey에 날짜 포함).
 - 마이그레이션 결과·스토어 프로세스 이상 알림은 만들지 않는다 (원천 기능이 미구현).
+
+**태그 규칙 관리 (지시 30 D-18)**
+
+자동 태그 규칙(tag_rule)의 CRUD다. R-TAG-2 "규칙 변경 시 재계산된다"를 완성한다.
+
+| 메서드 | 경로 | 동작 |
+|---|---|---|
+| GET | `/tags/rules` | 규칙 목록 `{ rules: [{id, name, expression, tagId, enabled, lastRecalculatedAt}] }` |
+| POST | `/tags/rules` | 생성 `{name, expression, tagId, enabled?}` → 201 + 규칙 |
+| PATCH | `/tags/rules/{ruleId}` | name·expression·enabled 부분 수정 → 200 + 규칙 |
+| DELETE | `/tags/rules/{ruleId}` | 삭제 → 204. 그 규칙의 auto 부여는 FK CASCADE 로 사라진다. manual 부여는 불변 |
+
+동작 규칙:
+
+- 생성·수정 시 `expression` 을 §4.9 표현식 문법(D-12)으로 검증한다. 틀리면 **400** —
+  문제 응답 `detail` 에 어느 부분이 틀렸는지 싣는다.
+- `tagId` 가 없는 태그를 참조하면 **422** (validation-failed — 형식은 맞지만 참조가 잘못됨).
+- 이름 중복은 **409** (tag_rule_name_unique).
+- 없는 `ruleId` 는 **404** (not-found).
+- id 는 스키마 제약대로 `trr-` + ULID(크록포드 26자).
+- 생성·수정·삭제 성공 뒤에는 태그 재계산을 한 번 요청한다 (D-15 트리거 재사용 — 비동기, 실패는 로그만).
+- 세션 인증은 다른 변경 엔드포인트와 동일하게 적용된다 (세션 없으면 401).
 
 **태그 자동 규칙 재계산 (지시 28 D-12·D-13)**
 
@@ -991,3 +1017,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.21 | 2026-12-28 | 백업 범위 확대 + 복원 구현(지시 27) — 백업에 원본 노트·업로드 폴더 포함(D-10), 그래프 제외 시에도 원본을 담으므로 succeeded. 복원(POST /backups/{backupId}/restore)은 501을 걷어내고 실제 복원(D-11): 현재 파일을 pre-restore 보관 폴더로 옮긴 뒤 복사, 실패 시 되돌림. 매니페스트 해시 불일치 422, 스토어 실행 중 409. 엔드포인트 83 유지 |
 | 0.22 | 2026-12-28 | 태그 자동 규칙 재계산 구현(지시 28) — 표현식 문법(D-12: kind·confidenceTag·sourcePrefix, AND 연결), 재계산 의미(D-13: auto 부여를 조건 집합과 동기화, manual 불변), AMBIGUOUS 정책(D-14), 인제스트 커밋·검수 판정 뒤 재계산 요청(D-15). §4.9에 재계산 응답·표현식 문법 표 추가. 엔드포인트 83 유지 |
 | 0.23 | 2026-12-28 | 웹 테스트 도구 도입(지시 29 D-16·D-17) — §1.2 스택 표에 Vitest + @testing-library/react(+user-event, jest-dom) + jsdom 행 추가. 단위·컴포넌트 테스트, 브라우저 E2E 제외. 기술 스택 문서 v0.8과 동시 개정 |
+| 0.24 | 2026-12-28 | 태그 규칙 관리 엔드포인트 4종 추가(지시 30 D-18) — GET/POST /tags/rules, PATCH/DELETE /tags/rules/{ruleId}. 생성·수정 시 표현식 검증(틀리면 400), 없는 tagId 422, 이름 중복 409, 없는 ruleId 404. 성공 뒤 재계산 요청(D-15 재사용). 삭제 시 auto 부여는 FK CASCADE, manual 불변. 엔드포인트 83→87종(표 78→82) |

@@ -361,6 +361,16 @@ export interface TagItem {
   usageCount: number;
 }
 
+/** 태그 규칙 항목 (GET /tags/rules 응답의 rules[] — 지시 30 D-18). */
+export interface TagRule {
+  id: string;
+  name: string;
+  expression: string;
+  tagId: string;
+  enabled: boolean;
+  lastRecalculatedAt?: string | null;
+}
+
 export const tags = {
   /** 태그 목록 (사용 수 포함). */
   list: () => request<{ items: TagItem[]; count: number }>('/tags'),
@@ -382,6 +392,28 @@ export const tags = {
   /** 삭제 (부여는 해제). */
   remove: (id: string) =>
     request<void>(`/tags/${id}`, { method: 'DELETE' }),
+
+  /** 태그 규칙 목록 (지시 30 D-18). */
+  listRules: () =>
+    request<{ rules: TagRule[] }>('/tags/rules'),
+
+  /** 태그 규칙 생성. 표현식 오류 400, 없는 tagId 422, 이름 중복 409. */
+  createRule: (body: { name: string; expression: string; tagId: string; enabled?: boolean }) =>
+    request<TagRule>('/tags/rules', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  /** 규칙 이름·표현식·켜짐 부분 수정. 성공 시 재계산 요청된다. */
+  updateRule: (id: string, patch: { name?: string; expression?: string; enabled?: boolean }) =>
+    request<TagRule>(`/tags/rules/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  /** 규칙 삭제 — auto 부여는 CASCADE 로 사라진다. */
+  deleteRule: (id: string) =>
+    request<void>(`/tags/rules/${id}`, { method: 'DELETE' }),
 };
 
 // ── 인제스트 (API 명세 §4.5) ────────────────────────────────────────

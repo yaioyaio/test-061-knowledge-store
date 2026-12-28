@@ -42,9 +42,11 @@ type Backup struct {
 	FinishedAt    *time.Time
 }
 
-// Store는 PostgreSQL 접근을 캡슐화한다.
+// Store는 백업 스토어다.
 type Store struct {
 	pool *pgxpool.Pool
+	// copyFn는 복원 시 파일 복사 함수 (지시 30 — 테스트 주입용). nil이면 실제 복사.
+	copyFn func(src, dst string) (int64, string, error)
 }
 
 // New는 연결 풀을 받아 스토어를 만든다.

@@ -1,0 +1,161 @@
+/**
+ * 태그 화면 규칙 구역 테스트 (지시 30 D-18).
+ * 지시 요건 3종: 목록 표시, 잘못된 표현식 400 메시지 표시, 삭제 확인 취소 시 호출 없음.
+ * fetch 는 전부 가짜 — 실제 서버·네트워크 호출 금지.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import TagsPage from './page';
+
+// 태그 목록 목 — 규칙 폼의 태그 ID 입력과 무관하게 목록 로드에 사용된다.
+const tagItems = [{ id: 'tag-1', name: '보류', usageCount: 2 }];
+
+const ruleList = {
+  rules: [
+    {
+      id: 'trr-1',
+      name: '보류 자동',
+      expression: '.archived=true',
+      tagId: 'tag-1',
+      enabled: true,
+      lastRecalculatedAt: null,
+    },
+    {
+      id: 'trr-2',
+      name: '꺼진 규칙',
+      expression: 'kind=concept',
+      tagId: 'tag-1',
+      enabled: false,
+      lastRecalculatedAt: null,
+    },
+  ],
+};
+
+// 라우터 스텁 — 매 렌더 같은 객체여야 useEffect 무한 루프가 없다.
+const routerStub = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** 응답을 조립해 돌려주는 fetch 스텁. 호출을 기록한다. */
+function stubFetch(responses: Array<{ match: (url: string, init?: RequestInit) => boolean; response: Response }>) {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    for (const r of responses) {
+      if (r.match(url, init)) return r.response;
+    }
+    return new Response(JSON.stringify({ detail: 'stub: 매칭 없음' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function problem(status: number, detail: string): Response {
+  return new Response(
+    JSON.stringify({
+      type: 'https://knowledge-studio.dev/errors/validation-failed',
+      title: 'Validation Failed',
+      status,
+      detail,
+    }),
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('자동 부여 규칙 구역', () => {
+  it('규칙 목록을 표시한다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+
+    render(<TagsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('보류 자동')).toBeInTheDocument();
+    });
+    expect(screen.getByText('.archived=true')).toBeInTheDocument();
+    expect(screen.getByText('꺼진 규칙')).toBeInTheDocument();
+    // 켜짐/꺼짐 배지.
+    expect(screen.getByText('켜짐')).toBeInTheDocument();
+    expect(screen.getByText('꺼짐')).toBeInTheDocument();
+  });
+
+  it('잘못된 표현식은 400 문제 응답의 메시지를 표시한다', async () => {
+    stubFetch([
+      {
+        match: (u, init) => u.includes('/tags/rules') && init?.method === 'POST',
+        response: problem(400, '표현식이 문법에 맞지 않습니다: 모르는 필드 "foo"'),
+      },
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+
+    render(<TagsPage />);
+
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText('규칙 이름'), '오류 규칙');
+    await user.type(screen.getByLabelText('표현식'), 'foo=bar');
+    await user.type(screen.getByLabelText('태그 ID'), 'tag-1');
+    await user.click(screen.getByRole('button', { name: '규칙 추가' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('표현식이 문법에 맞지 않습니다');
+    });
+  });
+
+  it('삭제 확인을 취소하면 DELETE 를 호출하지 않는다', async () => {
+    const { calls } = stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    render(<TagsPage />);
+
+    const user = userEvent.setup();
+    // 목록 로드가 끝날 때까지 기다린 뒤 규칙 삭제 버튼을 클릭한다.
+    await waitFor(() => {
+      expect(screen.getByText('보류 자동')).toBeInTheDocument();
+    });
+    const deleteButtons = screen.getAllByRole('button', { name: '삭제' });
+    // 규칙 구역의 삭제 버튼 (마지막 2개: 켜짐 규칙, 꺼진 규칙).
+    await user.click(deleteButtons[deleteButtons.length - 2]);
+
+    // 확인 취소 → 규칙 경로 DELETE 없음 (태그 삭제 버튼과 구분: 태그 삭제는 /tags/{id}).
+    const ruleDeletes = calls.filter(
+      (c) => c.init?.method === 'DELETE' && c.url.includes('/tags/rules'),
+    );
+    expect(ruleDeletes).toHaveLength(0);
+  });
+});

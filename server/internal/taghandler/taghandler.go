@@ -25,15 +25,21 @@ import (
 
 // Handler는 태그 요청을 처리한다.
 type Handler struct {
-	pool  *pgxpool.Pool
-	log   *logging.Logger
-	graph GraphStore // 그래프 노드 조회 (지시 28) — nil이면 재계산 안 함
+	pool      *pgxpool.Pool
+	log       *logging.Logger
+	graph     GraphStore // 그래프 노드 조회 (지시 28) — nil이면 재계산 안 함
+	recalcReq RecalcReq  // 규칙 변경 뒤 재계산 요청 (지시 30 D-18) — nil이면 요청 안 함
 }
 
 // GraphStore는 태그 재계산에 필요한 그래프 조회 인터페이스다.
 // 구현체: graphstore.StoreManager.
 type GraphStore interface {
 	QueryNodesForTagging(ctx context.Context, bucketID string) ([]graphstore.NodeResult, error)
+}
+
+// RecalcReq는 태그 재계산 요청 인터페이스다. 구현체: tagtrigger.Trigger.
+type RecalcReq interface {
+	Request()
 }
 
 // New는 태그 핸들러를 생성한다.
@@ -44,6 +50,11 @@ func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 // SetGraphStore는 그래프 스토어를 주입한다 (지시 28 재계산용).
 func (h *Handler) SetGraphStore(g GraphStore) {
 	h.graph = g
+}
+
+// SetRecalcRequester는 재계산 요청기를 주입한다 (지시 30 — 규칙 변경 뒤 재계산).
+func (h *Handler) SetRecalcRequester(r RecalcReq) {
+	h.recalcReq = r
 }
 
 type tagResponse struct {
@@ -569,6 +580,20 @@ func newTagID() (string, error) {
 		out[i] = crockford[int(b)%32]
 	}
 	return "tag-" + string(out), nil
+}
+
+// newRuleID는 태그 규칙 ID를 생성한다 — 스키마 제약: trr- + 크록포드 26자.
+func newRuleID() (string, error) {
+	const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	buf := make([]byte, 26)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	out := make([]byte, 26)
+	for i, b := range buf {
+		out[i] = crockford[int(b)%32]
+	}
+	return "trr-" + string(out), nil
 }
 
 // newBulkID는 일괄 작업 ID를 생성한다 — 스키마 제약: tgb- + 크록포드 26자.
