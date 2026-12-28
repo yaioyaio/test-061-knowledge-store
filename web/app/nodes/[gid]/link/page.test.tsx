@@ -1,0 +1,184 @@
+/**
+ * 수동 링크 생성 화면 테스트 (지시 35 화면 23).
+ * 지시 35 요구: 유형·대상 선택 POST 본문 / 409(중복) 메시지 / 성공 후 노드 상세 이동.
+ * fetch 는 전부 가짜.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import LinkCreatePage from './page';
+
+const replaceMock = vi.fn();
+const pushMock = vi.fn();
+const routerStub = { replace: replaceMock, push: pushMock, refresh: vi.fn() };
+
+// 지시 35: gid는 콜론을 포함 — 라우터는 인코딩된 세그먼트를 준다.
+const GID = 'ws-01:test:node-0042';
+const ENCODED_GID = encodeURIComponent(GID);
+
+const paramsStub = { gid: ENCODED_GID };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+  useParams: () => paramsStub,
+}));
+
+const TARGET = {
+  gid: 'ws-01:test:node-0099',
+  label: 'Symbol: RelateStoreRule',
+  type: 'Symbol',
+  bucketId: 'bkt-1',
+  confidenceTag: 'EXTRACTED',
+  confidence: 1.0,
+};
+
+/** 검색·제안 스텁 라우트. 링크 생성 응답은 호출별로 정한다. */
+function stubFetch(linkResponse?: { status: number; body: unknown }) {
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+
+    // 대상 노드 검색
+    if (url.includes('/search') && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          items: [TARGET],
+          nextCursor: null,
+          hasMore: false,
+          meta: { storesQueried: 1, tookMs: 5, excludedAmbiguous: 0, transitioning: false },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    // 링크 생성
+    if (url.includes('/links') && method === 'POST') {
+      return new Response(
+        JSON.stringify(
+          linkResponse?.body ?? {
+            sourceGid: GID,
+            targetGid: TARGET.gid,
+            linkType: 'REFERENCES',
+            recorded: 'bkt-1.md',
+            note: '그래프 재색인 시 반영 예정 (명세 §4.4)',
+          },
+        ),
+        {
+          status: linkResponse?.status ?? 201,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
+    }
+
+    return new Response(
+      JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }),
+      { status: 404, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  global.fetch = fn;
+  return fn;
+}
+
+/** 대상 검색 → 후보 클릭까지 진행. */
+async function pickTarget() {
+  fireEvent.change(screen.getByLabelText('대상 노드 검색'), {
+    target: { value: 'RelateStoreRule' },
+  });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Symbol: RelateStoreRule' })).toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Symbol: RelateStoreRule' }));
+  await waitFor(() => {
+    expect(screen.getByText(/선택됨: Symbol: RelateStoreRule/)).toBeInTheDocument();
+  });
+}
+
+describe('수동 링크 생성 화면 (23)', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('유형·대상·메모를 골라 POST 본문이 맞는지 확인한다', async () => {
+    const fetchMock = stubFetch();
+    render(<LinkCreatePage />);
+
+    // 유형 선택 — 기본값 REFERENCES에서 DECIDES로 변경 (네이티브 <select>)
+    const typeSelect = screen.getByLabelText('관계 타입') as HTMLSelectElement;
+    fireEvent.change(typeSelect, { target: { value: 'DECIDES' } });
+
+    // 대상 선택
+    await pickTarget();
+
+    // 메모 입력
+    fireEvent.change(screen.getByLabelText('링크 메모'), {
+      target: { value: '결정 근거 링크' },
+    });
+
+    // 미리보기 표시
+    expect(screen.getByText(/—DECIDES→/)).toBeInTheDocument();
+
+    // 생성
+    fireEvent.click(screen.getByRole('button', { name: '링크 생성' }));
+
+    // POST 본문 확인 — 유형·대상·메모가 실려 간다
+    await waitFor(() => {
+      const postCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+      );
+      expect(postCall).toBeDefined();
+    });
+    const postCall = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )!;
+    const postUrl = String(postCall[0]);
+    expect(postUrl).toContain(`/nodes/${ENCODED_GID}/links`);
+    const body = JSON.parse(String((postCall[1] as RequestInit).body));
+    expect(body).toMatchObject({
+      targetGid: TARGET.gid,
+      linkType: 'DECIDES',
+      note: '결정 근거 링크',
+    });
+  });
+
+  it('중복 링크(409)면 서버 메시지를 표시한다', async () => {
+    stubFetch({
+      status: 409,
+      body: {
+        type: 'about:blank',
+        title: 'Conflict',
+        status: 409,
+        detail: '같은 링크(소스·대상·유형)가 이미 기록돼 있습니다.',
+      },
+    });
+    render(<LinkCreatePage />);
+
+    await pickTarget();
+    fireEvent.click(screen.getByRole('button', { name: '링크 생성' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '같은 링크(소스·대상·유형)가 이미 기록돼 있습니다.',
+      );
+    });
+    // 이동하지 않는다
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('생성 성공 시 노드 상세로 돌아간다 (목록 갱신은 재조회)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+
+    await pickTarget();
+    fireEvent.click(screen.getByRole('button', { name: '링크 생성' }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}`);
+    });
+  });
+});

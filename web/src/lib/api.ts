@@ -15,6 +15,10 @@ export interface Problem {
   instance?: string;
   requirement?: string;
   traceId?: string;
+  /** 서버가 실은 확장 필드 (확인 토큰 2단계의 confirmToken·preview 등). */
+  confirmToken?: string;
+  expiresIn?: number;
+  preview?: unknown;
 }
 
 /** API 호출 실패 시 발생 — Problem 본문을 담는다. */
@@ -139,6 +143,10 @@ export const search = {
     request<SearchResponse>(
       `/search?q=${encodeURIComponent(q)}&limit=${limit}`,
     ),
+
+  /** 자동완성 제안 (GET /search/suggest — 화면 23 대상 노드 검색). */
+  suggest: (q: string) =>
+    request<{ suggestions: string[] }>(`/search/suggest?q=${encodeURIComponent(q)}`),
 };
 
 // ── 알림 (API 명세 §4.9) ────────────────────────────────────────────
@@ -230,6 +238,43 @@ export interface NodeDetail {
   excerpt: string;
 }
 
+/** 링크·백링크·이웃 조회 항목 (서버 graphstore NodeResult — 간선 조회 시 EdgeType 포함). */
+export interface NodeLinkItem {
+  gid: string;
+  label: string;
+  type: string;
+  bucketId?: string;
+  confidenceTag?: string;
+  confidence?: number;
+  source?: string;
+  excerpt?: string;
+  /** 간선 조회 시 간선 타입 (예: REFERENCES). */
+  edgeType?: string;
+}
+
+/** 링크·백링크·이웃 목록 응답 ({items, count}). */
+export interface NodeListResponse {
+  items: NodeLinkItem[];
+  count: number;
+}
+
+/** 노드 원문 맥락 (GET /nodes/{gid}/context 응답 — 화면 22). */
+export interface NodeContextResponse {
+  gid: string;
+  source: string;
+  excerpt: string;
+  meta: { note: string };
+}
+
+/** 수동 링크 생성 응답 (POST /nodes/{gid}/links). */
+export interface CreateLinkResponse {
+  sourceGid: string;
+  targetGid: string;
+  linkType: string;
+  recorded: string;
+  note: string;
+}
+
 export const graph = {
   /** 그래프 탐색 — 버킷 노드 전체. */
   explore: (buckets?: string[], limit = 200, confidence = 'all') =>
@@ -248,7 +293,32 @@ export const graph = {
   /** 노드 상세 조회 (데이터 브라우저 — 화면 24). */
   getNode: (gid: string) =>
     request<NodeDetail>(`/nodes/${encodeURIComponent(gid)}`),
+
+  /** 나가는 링크 (GET /nodes/{gid}/links — 화면 17 연결 노드). */
+  getLinks: (gid: string, limit = 50) =>
+    request<NodeListResponse>(`/nodes/${encodeURIComponent(gid)}/links?limit=${limit}`),
+
+  /** 역링크 (GET /nodes/{gid}/backlinks — 화면 27). */
+  getBacklinks: (gid: string, limit = 50) =>
+    request<NodeListResponse>(`/nodes/${encodeURIComponent(gid)}/backlinks?limit=${limit}`),
+
+  /** 원문 맥락 (GET /nodes/{gid}/context — 화면 22 검수 컨텍스트). */
+  getContext: (gid: string) =>
+    request<NodeContextResponse>(`/nodes/${encodeURIComponent(gid)}/context`),
+
+  /** 인접 노드 (GET /graph/neighbors?gid= — 화면 17 연결 노드의 양방향). */
+  getNeighbors: (gid: string, limit = 50) =>
+    request<NodeListResponse>(`/graph/neighbors?gid=${encodeURIComponent(gid)}&limit=${limit}`),
+
+  /** 수동 링크 생성 (POST /nodes/{gid}/links — 화면 23, Q5).
+   *  자기 자신 링크는 422, 중복 링크는 409 (지시 35 서버 결함 수정). */
+  createLink: (gid: string, body: { targetGid: string; linkType: string; note?: string }) =>
+    request<CreateLinkResponse>(`/nodes/${encodeURIComponent(gid)}/links`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };
+
 
 // ── 리포트 (API 명세 §4.4) ──────────────────────────────────────────
 
@@ -738,12 +808,6 @@ export interface RestorePreview {
   migrationId: string;
   snapshotId?: string;
   notice?: string;
-}
-
-export interface RestoreConfirmTokenProblem extends Problem {
-  confirmToken?: string;
-  expiresIn?: number;
-  preview?: RestorePreview;
 }
 
 /** 버킷 통합 예외 응답 (PATCH /buckets/{bucketId}). */

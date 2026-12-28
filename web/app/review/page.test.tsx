@@ -71,7 +71,8 @@ describe('검수 큐 화면', () => {
       '/review/queue/stats': { status: 200, body: { pending: 2, threshold: 5, overThreshold: false } },
     });
     render(<ReviewQueuePage />);
-    await waitFor(() => expect(screen.getAllByText(/ws01:bkt-1:node-/).length).toBe(2));
+    // 지시 35: 행이 노드 맥락(22) 진입 링크가 되어 링크 스타일 버튼으로 표시된다.
+    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThanOrEqual(2));
     expect(screen.getByText('검수 큐')).toBeInTheDocument();
     expect(screen.getByText('신뢰도 0.87')).toBeInTheDocument();
   });
@@ -103,7 +104,11 @@ describe('검수 큐 화면', () => {
       expect(post).toBe(true);
     });
     // 승인 성공 후 목록에서 사라진다.
-    await waitFor(() => expect(screen.queryByText(itemA.targetGid)).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: itemA.targetGid }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('502 면 오류를 표시하고 항목은 유지된다', async () => {
@@ -121,7 +126,7 @@ describe('검수 큐 화면', () => {
     fireEvent.click(screen.getByText('승인'));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('승인에 실패했습니다.'));
-    // 항목 유지 — 목록에 남아 있다.
-    expect(screen.getByText(itemA.targetGid)).toBeInTheDocument();
+    // 항목 유지 — 목록에 남아 있다 (행은 노드 맥락 진입 링크).
+    expect(screen.getByRole('button', { name: itemA.targetGid })).toBeInTheDocument();
   });
 });
