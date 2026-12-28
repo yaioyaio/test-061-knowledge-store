@@ -258,14 +258,15 @@ class IngestWorker:
         """시맨틱 추출 — 설정의 LLM 백엔드로 노드 후보를 추출한다 (R-ING-2).
 
         동작:
-        - 설정(llmBackendProvider/llmBackendEndpoint)에서 클라이언트 생성
+        - 설정(llmBackendProvider/llmBackendEndpoint/llmBackendModel)에서
+          클라이언트 생성 — 모델은 지시 38 D-31, 빈 값이면 기본 모델
         - 문서/노트: 본문 텍스트를 읽어 LLM 추출
         - 저장소: R-ING-1 — 구조 그래프화는 자동, 문서는 선별 추출 (여기서는
           소스 참조만 기록 — 저장소 파일 파싱은 후속)
         - 추출 실패는 잡 실패가 아니라 빈 결과 + skipped (R-ING-1 규칙)
         """
-        provider, endpoint = self._load_llm_setting()
-        client = LlmClient(provider, endpoint)
+        provider, endpoint, model = self._load_llm_setting()
+        client = LlmClient(provider, endpoint, model)
 
         if not client.enabled:
             self.log.info(
@@ -332,8 +333,12 @@ class IngestWorker:
             self.log.error("워크스페이스 ID 조회 실패", err=e, bucketId=bucket_id)
             raise
 
-    def _load_llm_setting(self) -> tuple[str, str]:
-        """설정 테이블에서 LLM 백엔드 설정을 읽는다. 없으면 비활성."""
+    def _load_llm_setting(self) -> tuple[str, str, str]:
+        """설정 테이블에서 LLM 백엔드 설정을 읽는다. 없으면 비활성.
+
+        반환: (provider, endpoint, model). 모델은 지시 38 D-31 — 빈 값이면
+        기본 모델을 쓴다. 설정 테이블은 키-값이라 DDL 변경 없이 키를 추가한다.
+        """
         import psycopg
 
         try:
@@ -341,17 +346,19 @@ class IngestWorker:
                 rows: dict[str, Any] = dict(
                     conn.execute(
                         "SELECT key, value FROM setting "
-                        "WHERE key IN ('llmBackendProvider', 'llmBackendEndpoint')"
+                        "WHERE key IN ('llmBackendProvider', 'llmBackendEndpoint', "
+                        "'llmBackendModel')"
                     ).fetchall()
                 )
         except Exception as e:
             self.log.error("LLM 설정 조회 실패", err=e)
-            return "none", ""
+            return "none", "", ""
 
         # psycopg가 jsonb를 이미 파이썬 값으로 디코딩한다 (문자열은 그대로 str)
         provider = str(rows.get("llmBackendProvider") or "none")
         endpoint = str(rows.get("llmBackendEndpoint") or "")
-        return provider, endpoint
+        model = str(rows.get("llmBackendModel") or "")
+        return provider, endpoint, model
 
     def _read_source_text(self, job: IngestJob) -> str:
         """소스 참조에서 본문 텍스트를 읽는다. 읽기 실패 시 SourceReadError.

@@ -449,6 +449,7 @@ INSERT INTO setting (key, value) VALUES
   ('notificationsRetentionDays', '30'),          -- R-NTF-4 (API: notifications.retentionDays)
   ('llmBackendProvider',         '"none"'),      -- R-ING-2 (API: llmBackend.provider)
   ('llmBackendEndpoint',         '""'),          -- R-ING-2 (API: llmBackend.endpoint, 기본값 없음)
+  ('llmBackendModel',            '""'),          -- 지시 38 D-31 (API: llmBackend.model, 빈 값이면 기본 모델)
   ('sessionTimeoutMinutes',      '30'),          -- §5 (API: session.timeoutMinutes)
   ('ingestExcludedPatterns',     '["빌드 출력","반복 문서"]');  -- R-ING-1 (API: ingest.excludedPatterns)
 

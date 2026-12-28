@@ -59,9 +59,15 @@ func seedBuckets(t *testing.T, pool *pgxpool.Pool) []string {
 	}
 
 	ids := []string{}
+	names := []string{}
 	for i := range 3 {
 		bktID := "bkt-" + ulid.New()
-		name := "마이그테스트" + string(rune('A'+i)) + "-" + bktID[4:12]
+		// 이름은 버킷 ID 전체를 쓴다. 예전에는 bktID[4:12]만 썼는데 그 구간은
+		// ULID의 하위 4바이트 = 밀리초 타임스탬프라, 같은 밀리초에 만든 ULID는
+		// 8자가 전부 같다 → 테스트들이 나란히 돌면 bucket_name_active 제약에
+		// 충돌했다 (지시 38 중 릴리스 관문에서 실측). 전체 ID는 무작위 80비트를
+		// 포함하므로 충돌하지 않는다.
+		name := "마이그테스트" + string(rune('A'+i)) + "-" + bktID
 		_, err = pool.Exec(ctx,
 			"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, $3, $4)",
 			bktID, wsID, name, 910+i)
@@ -69,11 +75,20 @@ func seedBuckets(t *testing.T, pool *pgxpool.Pool) []string {
 			t.Fatalf("테스트 버킷 생성 실패: %v", err)
 		}
 		ids = append(ids, bktID)
+		names = append(names, name)
 	}
 	t.Cleanup(func() {
-		for _, bktID := range ids {
-			_, _ = pool.Exec(context.Background(), "DELETE FROM migration WHERE source_bucket_ids @> ARRAY[$1] OR target_bucket_id = $1", bktID)
-			_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+		ctx := context.Background()
+		for i, bktID := range ids {
+			_, _ = pool.Exec(ctx, "DELETE FROM migration WHERE target_bucket_id = $1", bktID)
+			_, _ = pool.Exec(ctx,
+				"DELETE FROM migration m WHERE EXISTS (SELECT 1 FROM unnest(m.source_bucket_ids) s(s) WHERE s = $1)",
+				bktID)
+			_, _ = pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bktID)
+			// 대상 버킷은 실행 중 ID가 개명된다 — 원본 ID로는 지워지지 않는다.
+			// 개명된 행은 이 테스트가 만든 이름(시드 전체 목록)으로 되거둔다.
+			_, _ = pool.Exec(ctx, "DELETE FROM migration WHERE target_bucket_id IN (SELECT id FROM bucket WHERE name = $1)", names[i])
+			_, _ = pool.Exec(ctx, "DELETE FROM bucket WHERE name = $1", names[i])
 		}
 	})
 	return ids
@@ -508,7 +523,16 @@ func (f *fakeGraph) ListNodes(_ context.Context, bucketID string) ([]GraphNodeIn
 	if f.failOn == "list-nodes" {
 		return nil, errors.New("노드 읽기 실패 주입")
 	}
-	return f.nodes[bucketID], nil
+	// 실제 어댑터는 all_nodes 뷰를 쓰므로 외부 참조(라벨 없는 노드)를 제외한다 (지시 37 D-27).
+	// 스텁도 같은 규칙을 따른다 — 무결성 검증이 외부 참조를 세지 않는다.
+	out := make([]GraphNodeInput, 0, len(f.nodes[bucketID]))
+	for _, n := range f.nodes[bucketID] {
+		if n.Label == "" {
+			continue // 외부 참조 노드 — 제외.
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 func (f *fakeGraph) ListEdges(_ context.Context, bucketID string) ([]GraphEdgeInput, error) {
@@ -524,6 +548,21 @@ func (f *fakeGraph) CountNodes(_ context.Context, bucketID string) (int64, error
 
 func (f *fakeGraph) CountEdges(_ context.Context, bucketID string) (int64, error) {
 	return int64(len(f.edges[bucketID])), nil
+}
+
+// EnsureExternalRef는 대상에 외부 참조 노드만 만든다 (지시 38 F1).
+// 간선은 후속 UpsertEdges가 잇는다 — 실제 어댑터(graphstore.EnsureExternalRef)와
+// 분리된 동작을 스텁에서도 유지한다 (노드 생성과 간선 연결의 책임 분리).
+// 실제 스텁 ListNodes는 all_nodes와 달리 외부 참조를 반환할 수 있으므로
+// 무결성 검증과 같은 규칙(라벨 없는 노드 = 외부 참조)을 따른다.
+func (f *fakeGraph) EnsureExternalRef(_ context.Context, bucketID, _, dstGID string) error {
+	for _, n := range f.nodes[bucketID] {
+		if n.GID == dstGID {
+			return nil // 이미 있음 — 멱등.
+		}
+	}
+	f.nodes[bucketID] = append(f.nodes[bucketID], GraphNodeInput{GID: dstGID, Label: ""})
+	return nil
 }
 
 // fakeCreator는 대상 버킷 생성 스텁이다.

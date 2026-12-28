@@ -1660,7 +1660,7 @@
     },
     "/stores/{bucketId}": {
       "get": {
-        "summary": "스토어 상세 (PID·메모리)",
+        "summary": "스토어 상세 (상태·저장 경로)",
         "tags": [
           "stores"
         ],

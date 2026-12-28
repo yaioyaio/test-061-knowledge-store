@@ -72,6 +72,9 @@ type GraphWorker interface {
 	CountNodes(ctx context.Context, bucketID string) (int64, error)
 	// CountEdges는 스토어의 간선 수를 반환한다 (무결성 검증).
 	CountEdges(ctx context.Context, bucketID string) (int64, error)
+	// EnsureExternalRef는 대상 스토어에 외부 참조 노드(srcGID→dstGID)를 만든다
+	// (지시 38 F1 — 단일 버킷 병합 시 크로스 버킷 간선 보존. 멱등).
+	EnsureExternalRef(ctx context.Context, bucketID, srcGID, dstGID string) error
 }
 
 // GraphNodeInput은 복사할 노드 한 건이다.
@@ -578,6 +581,10 @@ func (e *Executor) ensureTargetEmpty(ctx context.Context, target string) error {
 }
 
 // copyGraph는 단계 ④ 복사다. 반환: (노드 수, 간선 수).
+// 지시 38 F1: 간선 재바인딩을 모든 노드 복사 완료 후 별도 단계로 분리한다.
+// 기존 코드는 소스 버킷별로 노드→간선을 순차 처리했는데, 크로스 버킷 간선(a→b)은
+// A 처리 시점에 B 노드가 아직 gidSet에 없어(?) 재바인딩에서 조용히 누락됐다.
+// 지시 37 D-27로 크로스 버킷 링크가 생겼으므로 이 순서 결함이 실제 손실로 이어진다.
 func (e *Executor) copyGraph(ctx context.Context, sourceBuckets []string, target string) (int64, int64, error) {
 	if e.graph == nil {
 		return 0, 0, errors.New("마이그레이션: 그래프 작업기가 없습니다")
@@ -585,6 +592,7 @@ func (e *Executor) copyGraph(ctx context.Context, sourceBuckets []string, target
 	var totalNodes, totalEdges int64
 	gidSet := map[string]bool{}
 
+	// ① 모든 소스의 노드를 복사하고 gid 집합을 완성한다.
 	for _, src := range sourceBuckets {
 		nodes, err := e.graph.ListNodes(ctx, src)
 		if err != nil {
@@ -597,20 +605,38 @@ func (e *Executor) copyGraph(ctx context.Context, sourceBuckets []string, target
 			return totalNodes, totalEdges, fmt.Errorf("복사: 노드 적재 실패 (%s): %w", src, err)
 		}
 		totalNodes += int64(len(nodes))
+	}
 
+	// ② 모든 간선을 모은 뒤 양 끝 gid로 재바인딩한다.
+	//    - 양 끝이 모두 복사된 노드(gidSet) → 대상에 잇는다 (내부 관계로 자연화).
+	//    - 한쪽 끝이 복사 집합에 있고 다른 쪽이 없다 → 외부 참조가 유지돼야 하므로
+	//      대상에도 외부 참조 노드를 만들고 잇는다 (링크 손실 방지 — 지시 38 F1).
+	//      소스 버킷의 간선에 있는 끝점은 소스 집합 안팎을 막론하고 보존한다.
+	for _, src := range sourceBuckets {
 		edges, err := e.graph.ListEdges(ctx, src)
 		if err != nil {
 			return totalNodes, totalEdges, fmt.Errorf("복사: 원본 간선 읽기 실패 (%s): %w", src, err)
 		}
-		// 간선은 양 끝 gid로 다시 잇는다 (관계 재바인딩).
-		// 대상에 없는 끝점을 가진 간선(원본 외부 참조)은 건너뛴다.
 		rebind := make([]GraphEdgeInput, 0, len(edges))
 		for _, ed := range edges {
-			if gidSet[ed.SrcGID] && (gidSet[ed.DstGID] || !e.edgeTargetKnown(ctx, sourceBuckets, ed.DstGID)) {
+			srcIn := gidSet[ed.SrcGID]
+			dstIn := gidSet[ed.DstGID]
+			if srcIn && dstIn {
 				rebind = append(rebind, ed)
 				continue
 			}
-			if gidSet[ed.DstGID] && e.edgeTargetKnown(ctx, sourceBuckets, ed.SrcGID) {
+			if srcIn && !dstIn {
+				// 소스 버킷 간선이고 끝점이 복사 집합 밖 — 외부 참조로 보존한다.
+				if err := e.graph.EnsureExternalRef(ctx, target, ed.SrcGID, ed.DstGID); err != nil {
+					return totalNodes, totalEdges, fmt.Errorf("복사: 외부 참조 유지 실패 (%s): %w", ed.DstGID, err)
+				}
+				rebind = append(rebind, ed)
+				continue
+			}
+			if dstIn && !srcIn {
+				if err := e.graph.EnsureExternalRef(ctx, target, ed.SrcGID, ed.DstGID); err != nil {
+					return totalNodes, totalEdges, fmt.Errorf("복사: 외부 참조 유지 실패 (%s): %w", ed.SrcGID, err)
+				}
 				rebind = append(rebind, ed)
 			}
 		}

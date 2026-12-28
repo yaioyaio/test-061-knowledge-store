@@ -192,6 +192,20 @@ export default function SettingsPage() {
         <Text color="secondary" size="xsm">
           프로바이더: {cfg.llmBackend.provider}
         </Text>
+        {/* 모델명 — 지시 38 D-31. 빈 값이면 백엔드 기본 모델을 쓴다. */}
+        <TextInput
+          label="모델명"
+          value={cfg.llmBackend.model}
+          onChange={(value) =>
+            setCfg({
+              ...cfg,
+              llmBackend: { ...cfg.llmBackend, model: value },
+            })
+          }
+        />
+        <Text color="secondary" size="xsm">
+          비워 두면 백엔드 기본 모델을 씁니다.
+        </Text>
       </Stack>
 
       <Switch

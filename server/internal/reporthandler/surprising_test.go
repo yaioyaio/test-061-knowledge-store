@@ -1,0 +1,374 @@
+// 지시 38 D-30 — 놀라운 연결(서로 다른 커뮤니티를 잇는 간선) 계산 테스트.
+// 요구사항 R-VIS-5 원문: "그래프 리포트: 핵심 개념·서브시스템·놀라운 연결·추천 질문
+// 대시보드를 제공한다 (부록 C N18, 선택)."
+// 결정 D-30: '놀라운 연결'은 LLM 없이 그래프에서 계산한다 — 커뮤니티 2개를 잇는 간선을
+// 고르고, 신뢰도 표기가 INFERRED인 것을 먼저, 그다음 양 끝 차수 합이 작은 순으로 최대 10개.
+// 항목은 "라벨A — 라벨B (간선 유형)" 문자열. AMBIGUOUS 노드와 외부 참조는 제외.
+// '추천 질문'은 LLM이 있어야 하므로 만들지 않는다 — 빈 배열 + meta.questionsSupported=false.
+
+package reporthandler
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+)
+
+// fakeReportStore는 리포트 파생용 그래프 스텁이다 — 인메모리 노드·간선.
+// 실제 핸들러(Report)가 부르는 인터페이스(GraphStore)를 구현한다.
+type fakeReportStore struct {
+	nodes map[string][]graphstore.NodeResult // 버킷 → 노드
+	edges map[string][]graphstore.EdgeResult // 버킷 → 간선
+}
+
+func (f *fakeReportStore) Query(_ context.Context, bucketID, viewName string, _ map[string]any) ([]graphstore.NodeResult, error) {
+	if viewName != "all_nodes" {
+		return nil, nil
+	}
+	return f.nodes[bucketID], nil
+}
+
+func (f *fakeReportStore) ListEdges(_ context.Context, bucketID string) ([]graphstore.EdgeResult, error) {
+	return f.edges[bucketID], nil
+}
+
+// reportResponseTest는 리포트 응답에서 놀라운 연결·질문만 꺼낸다.
+func reportResponseTest(t *testing.T, rec *httptest.ResponseRecorder) (surprising []string, questions []string, meta map[string]any) {
+	t.Helper()
+	var resp struct {
+		SurprisingLinks []string       `json:"surprisingLinks"`
+		Questions       []string       `json:"questions"`
+		Meta            map[string]any `json:"meta"`
+	}
+	if err := jsonUnmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("응답 파싱 실패: %v — 본문: %s", err, rec.Body.String())
+	}
+	return resp.SurprisingLinks, resp.Questions, resp.Meta
+}
+
+// activeBucketIDs는 DB의 활성 버킷 ID를 돌려준다 — 핸들러가 조회하는 키다.
+// 스텁은 이 키로 답해야 하므로 하드코딩하지 않는다.
+func activeBucketIDs(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	rows, err := pool.Query(context.Background(),
+		"SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order")
+	if err != nil {
+		t.Fatalf("활성 버킷 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("행 스캔 실패: %v", err)
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		t.Skip("활성 버킷 없음 (스킵)")
+	}
+	return ids
+}
+
+// 한 버킷에 노드 4개·간선을 심고 핸들러를 돌려준다.
+// 커뮤니티 분할은 핸들러가 Louvain으로 계산한다 — 두 개의 분리된 연결 묶음을 만들어
+// 서로 다른 커뮤니티가 자연스럽게 생기게 한다.
+//
+//	묶음 1: c1a —(REFERENCES)— c1b
+//	묶음 2: c2a —(DECIDES)— c2b
+//
+// 묶음 사이의 다리는 c1b —(REFERENCES, INFERRED)— c2a (놀라운 연결 후보).
+func reportFixture(t *testing.T) *Handler {
+	t.Helper()
+	pool := testPool(t)
+	bkt := activeBucketIDs(t, pool)[0]
+
+	nodes := map[string][]graphstore.NodeResult{
+		bkt: {
+			{GID: "ws1:" + bkt + ":c1a", Label: "개념1A", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+			{GID: "ws1:" + bkt + ":c1b", Label: "개념1B", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+			{GID: "ws1:" + bkt + ":c2a", Label: "개념2A", Type: "Function", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+			{GID: "ws1:" + bkt + ":c2b", Label: "개념2B", Type: "Function", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+		},
+	}
+	edges := map[string][]graphstore.EdgeResult{
+		bkt: {
+			{SrcGID: "ws1:" + bkt + ":c1a", DstGID: "ws1:" + bkt + ":c1b", EdgeType: "REFERENCES"},
+			{SrcGID: "ws1:" + bkt + ":c2a", DstGID: "ws1:" + bkt + ":c2b", EdgeType: "DECIDES"},
+			{SrcGID: "ws1:" + bkt + ":c1b", DstGID: "ws1:" + bkt + ":c2a", EdgeType: "REFERENCES"},
+		},
+	}
+	return New(pool, newLogger(), &fakeReportStore{nodes: nodes, edges: edges})
+}
+
+// callReport는 리포트 핸들러를 호출한다.
+func callReport(t *testing.T, h *Handler) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/graph/report", nil)
+	h.Report(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("리포트 상태 = %d, 기대 200 — 본문: %s", rec.Code, rec.Body.String())
+	}
+	return rec
+}
+
+// TestSurprisingLinksCrossCommunity는 커뮤니티 2개를 잇는 간선이
+// 놀라운 연결로 나오는지 확인한다 (지시 38 D-30).
+func TestSurprisingLinksCrossCommunity(t *testing.T) {
+	h := reportFixture(t)
+	surprising, _, _ := reportResponseTest(t, callReport(t, h))
+
+	if len(surprising) == 0 {
+		t.Fatal("놀라운 연결이 비어 있다 — 서로 다른 커뮤니티를 잇는 간선이 잡혀야 한다")
+	}
+	found := false
+	for _, s := range surprising {
+		// 형식: "라벨A — 라벨B (간선 유형)"
+		if s == "개념1B — 개념2A (REFERENCES)" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("커뮤니티 경계 간선(개념1B — 개념2A)이 없음 — 실제: %v", surprising)
+	}
+	// 같은 커뮤니티 안 간선은 놀라운 연결이 아니다.
+	for _, s := range surprising {
+		if s == "개념1A — 개념1B (REFERENCES)" || s == "개념2A — 개념2B (DECIDES)" {
+			t.Errorf("같은 커뮤니티 간선이 놀라운 연결에 포함됨: %s", s)
+		}
+	}
+}
+
+// TestSurprisingLinksPrefersInferred는 INFERRED 표기 간선이 먼저 나오는지 확인한다.
+func TestSurprisingLinksPrefersInferred(t *testing.T) {
+	pool := testPool(t)
+	bkt := activeBucketIDs(t, pool)[0]
+	g := func(n string) string { return "ws1:" + bkt + ":" + n }
+
+	store := &fakeReportStore{
+		nodes: map[string][]graphstore.NodeResult{
+			bkt: {
+				{GID: g("a1"), Label: "A1", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("b1"), Label: "B1", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("c1"), Label: "C1", Type: "Function", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("d1"), Label: "D1", Type: "Function", ConfidenceTag: "INFERRED", Confidence: 0.5},
+			},
+		},
+		edges: map[string][]graphstore.EdgeResult{
+			bkt: {
+				// 경계 후보 2개 — 아래는 커뮤니티를 가르는 다리.
+				{SrcGID: g("b1"), DstGID: g("c1"), EdgeType: "REFERENCES"},
+				{SrcGID: g("a1"), DstGID: g("d1"), EdgeType: "DECIDES"},
+				// 커뮤니티 형성 — a1·b1 묶음, c1·d1 묶음.
+				{SrcGID: g("a1"), DstGID: g("b1"), EdgeType: "REFERENCES"},
+				{SrcGID: g("c1"), DstGID: g("d1"), EdgeType: "REFERENCES"},
+			},
+		},
+	}
+	h := New(pool, newLogger(), store)
+
+	surprising, _, _ := reportResponseTest(t, callReport(t, h))
+	if len(surprising) == 0 {
+		t.Fatal("놀라운 연결이 비어 있다 — 커뮤니티 경계 간선이 잡혀야 한다")
+	}
+	// INFERRED(d1) 끝점을 잇는 간선이 먼저 나와야 한다 (차수 합보다 우선).
+	if surprising[0] != "A1 — D1 (DECIDES)" {
+		t.Errorf("첫 항목 = %q, 기대 \"A1 — D1 (DECIDES)\" (INFERRED 우선) — 전체: %v",
+			surprising[0], surprising)
+	}
+}
+
+// TestSurprisingLinksEmptyGraph는 간선이 없는 그래프에서 빈 배열인지 확인한다.
+func TestSurprisingLinksEmptyGraph(t *testing.T) {
+	pool := testPool(t)
+	bkt := activeBucketIDs(t, pool)[0]
+
+	store := &fakeReportStore{
+		nodes: map[string][]graphstore.NodeResult{
+			bkt: {
+				{GID: "ws1:" + bkt + ":x1", Label: "고립", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+			},
+		},
+		edges: map[string][]graphstore.EdgeResult{bkt: {}},
+	}
+	h := New(pool, newLogger(), store)
+
+	surprising, questions, meta := reportResponseTest(t, callReport(t, h))
+	if len(surprising) != 0 {
+		t.Errorf("간선 없는 그래프인데 놀라운 연결 = %v", surprising)
+	}
+	// 추천 질문 — LLM 필요, 미지원이므로 빈 배열 + 플래그.
+	if len(questions) != 0 {
+		t.Errorf("추천 질문이 있는데 빈 배열이어야 한다: %v", questions)
+	}
+	if supported, ok := meta["questionsSupported"]; !ok || supported != false {
+		t.Errorf("meta.questionsSupported = %v (없음 또는 true), 기대 false", supported)
+	}
+}
+
+// TestSurprisingLinksExcludesAmbiguous는 AMBIGUOUS 노드가 제외되는지 확인한다.
+func TestSurprisingLinksExcludesAmbiguous(t *testing.T) {
+	pool := testPool(t)
+	bkt := activeBucketIDs(t, pool)[0]
+	g := func(n string) string { return "ws1:" + bkt + ":" + n }
+
+	store := &fakeReportStore{
+		nodes: map[string][]graphstore.NodeResult{
+			bkt: {
+				{GID: g("a1"), Label: "A1", Type: "Concept", ConfidenceTag: "AMBIGUOUS", Confidence: 0.3},
+				{GID: g("b1"), Label: "B1", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("c1"), Label: "C1", Type: "Function", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+			},
+		},
+		edges: map[string][]graphstore.EdgeResult{
+			bkt: {
+				{SrcGID: g("a1"), DstGID: g("b1"), EdgeType: "REFERENCES"},
+				{SrcGID: g("b1"), DstGID: g("c1"), EdgeType: "DECIDES"},
+			},
+		},
+	}
+	h := New(pool, newLogger(), store)
+
+	surprising, _, _ := reportResponseTest(t, callReport(t, h))
+	for _, s := range surprising {
+		if contains(s, "A1") {
+			t.Errorf("AMBIGUOUS 노드(A1)가 놀라운 연결에 포함됨: %s", s)
+		}
+	}
+}
+
+// TestSurprisingLinksExcludesExternalRef는 외부 참조(라벨 없는 끝점)가 제외되는지 확인한다.
+func TestSurprisingLinksExcludesExternalRef(t *testing.T) {
+	pool := testPool(t)
+	bkt := activeBucketIDs(t, pool)[0]
+	g := func(n string) string { return "ws1:" + bkt + ":" + n }
+
+	store := &fakeReportStore{
+		nodes: map[string][]graphstore.NodeResult{
+			bkt: {
+				{GID: g("a1"), Label: "A1", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("b1"), Label: "B1", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				// 외부 참조는 라벨이 없다 (all_nodes가 제외하므로 여기 없다).
+			},
+		},
+		edges: map[string][]graphstore.EdgeResult{
+			bkt: {
+				{SrcGID: g("a1"), DstGID: "ws9:other:ext1", EdgeType: "REFERENCES"},
+				{SrcGID: g("a1"), DstGID: g("b1"), EdgeType: "DECIDES"},
+			},
+		},
+	}
+	h := New(pool, newLogger(), store)
+
+	surprising, _, _ := reportResponseTest(t, callReport(t, h))
+	for _, s := range surprising {
+		if contains(s, "ext1") {
+			t.Errorf("외부 참조 끝점이 놀라운 연결에 포함됨: %s", s)
+		}
+		// 라벨이 비어 새지 않았는지 확인.
+		if contains(s, "  ") || strings.HasPrefix(s, " —") || strings.HasSuffix(s, "— ") {
+			t.Errorf("라벨 없는 항목이 포함됨: %q", s)
+		}
+	}
+}
+
+// TestSurprisingLinksMaxTen은 결과가 10개를 넘지 않는지 확인한다.
+// 커뮤니티 분할(Louvain)은 작은 그래프에서 노드마다 커뮤니티가 갈라지는 특성이 있어
+// 핸들러 전체 경로로 10개를 넘기기 어렵다 — 그래서 계산 함수에 커뮤니티를 직접 넣어
+// 상한 동작을 확인한다 (계산 함수는 순수 함수라 같은 입력에 같은 결과를 낸다).
+func TestSurprisingLinksMaxTen(t *testing.T) {
+	labelOf := map[string]string{}
+	confTagOf := map[string]string{}
+	communityOf := map[string]int{}
+	edges := []graphstore.EdgeResult{}
+
+	// 커뮤니티 0 = a 묶음, 커뮤니티 1 = b 묶음. 경계 간선 25개 — 서로 다른 쌍이어야
+	// 중복 제거 후에도 남는다 (라벨이 겹치면 같은 문장으로 접힌다).
+	for i := 0; i < 25; i++ {
+		name := strconv.Itoa(i)
+		src, dst := "g:a"+name, "g:b"+name
+		labelOf[src] = "A" + name
+		labelOf[dst] = "B" + name
+		confTagOf[src] = "EXTRACTED"
+		confTagOf[dst] = "EXTRACTED"
+		communityOf[src] = 0
+		communityOf[dst] = 1
+		edges = append(edges, graphstore.EdgeResult{
+			SrcGID: src, DstGID: dst, EdgeType: "REFERENCES",
+		})
+	}
+
+	out := surprisingLinksBetween(labelOf, confTagOf, communityOf, edges)
+	t.Logf("상한 테스트 실측: 서로 다른 경계 간선 25개 → 놀라운 연결 %d개", len(out))
+	if len(out) > maxSurprisingLinks {
+		t.Errorf("놀라운 연결 %d개 — 상한 %d개를 넘었다", len(out), maxSurprisingLinks)
+	}
+	if len(out) == 0 {
+		t.Error("경계 간선이 있는데 놀라운 연결이 비어 있다")
+	}
+	// 후보가 25개인데 상한이 걸리지 않았으면 테스트가 상한을 검증하지 못한 것이다.
+	if len(out) != maxSurprisingLinks {
+		t.Errorf("놀라운 연결 %d개 — 25개 후보에서 상한 %d개까지 나와야 한다", len(out), maxSurprisingLinks)
+	}
+}
+
+// TestSurprisingLinksCapViaHandler는 핸들러 경로에서도 상한을 넘지 않는지 확인한다.
+func TestSurprisingLinksCapViaHandler(t *testing.T) {
+	h := reportFixture(t)
+	surprising, _, _ := reportResponseTest(t, callReport(t, h))
+	if len(surprising) > maxSurprisingLinks {
+		t.Errorf("핸들러 경로에서 놀라운 연결 %d개 — 상한 초과", len(surprising))
+	}
+}
+
+// ── 테스트 헬퍼 ──
+// bktFor는 테스트마다 실제 활성 버킷 ID를 돌려준다 — 핸들러는 DB에서 버킷 목록을 읽으므로
+// 스텁 키는 그 값과 일치해야 답이 있다.
+func bktFor(t *testing.T) string {
+	t.Helper()
+	return activeBucketIDs(t, testPool(t))[0]
+}
+
+// gid는 테스트 버킷에 속하는 노드 gid를 만든다.
+func gid(t *testing.T, node string) string {
+	t.Helper()
+	return "ws1:" + bktFor(t) + ":" + node
+}
+
+// testPool은 테스트용 DB 풀을 반환한다 (연결 실패 시 스킵).
+func testPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = testDatabaseURL
+	}
+	pool, err := pgxpool.New(context.Background(), dbURL)
+	if err != nil {
+		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+	}
+	t.Cleanup(func() { pool.Close() })
+	return pool
+}
+
+// newLogger는 테스트용 로거다.
+func newLogger() *logging.Logger { return logging.New() }
+
+// jsonUnmarshal은 encoding/json의 Unmarshal 별칭이다.
+func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+// contains는 부분 문자열 포함 여부를 반환한다.
+func contains(s, sub string) bool { return strings.Contains(s, sub) }
+
+// itoa는 0~9 정수를 문자로 바꾼다 (테스트 노드 이름용).
+func itoa(i int) string { return string(rune('0' + i)) }

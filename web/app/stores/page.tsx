@@ -89,11 +89,15 @@ export default function StoreManagePage() {
             <Stack key={item.bucketId} gap={2}>
               <Stack direction="horizontal" gap={2} hAlign="end">
                 <Badge label={STATE_LABEL[item.state] ?? item.state} />
-                {item.pid !== undefined && (
-                  <Text color="secondary" size="xsm">
-                    PID {item.pid}
-                  </Text>
-                )}
+                {/*
+                  상주 프로세스가 없는 스토어다 — relate 는 파일 기반 단발 도구라
+                  기동·중지는 상태 전이일 뿐이다. 서버는 스키마 제약(running 이면 pid NOT NULL)
+                  때문에 pid 값을 비울 수 없으므로, 프로세스가 없는 사실을 화면으로만 알린다
+                  (지시 38 G2). 서버의 실제 응답 값은 그대로 두고 표시만 바꾼다.
+                */}
+                <Text color="secondary" size="xsm">
+                  상주 프로세스 없음
+                </Text>
               </Stack>
               <Text color="secondary" size="xsm">
                 {item.storePath}

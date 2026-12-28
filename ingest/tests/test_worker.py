@@ -232,7 +232,11 @@ def test_job_fails_on_source_read_error(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(worker, "_transition", fake_transition)
     monkeypatch.setattr(worker, "_save_preview", lambda job_id, preview: None)
-    monkeypatch.setattr(worker, "_load_llm_setting", lambda: ("ollama", "http://localhost:11434"))
+    monkeypatch.setattr(
+        worker,
+        "_load_llm_setting",
+        lambda: ("ollama", "http://localhost:11434", ""),
+    )
 
     # LlmClient가 활성으로 보이게 — 추출 직전 _read_source_text에서 거부된다
     class _FakeClient:
@@ -241,7 +245,8 @@ def test_job_fails_on_source_read_error(monkeypatch, tmp_path) -> None:
         def extract(self, text, source):
             raise AssertionError("읽기 거부 후 추출에 도달하면 안 됨")
 
-    monkeypatch.setattr("studio_ingest.worker.LlmClient", lambda p, e: _FakeClient())
+    # 지시 38 D-31: 클라이언트는 (provider, endpoint, model) 으로 만든다.
+    monkeypatch.setattr("studio_ingest.worker.LlmClient", lambda p, e, m="": _FakeClient())
 
     monkeypatch.setattr(
         worker,
