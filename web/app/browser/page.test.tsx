@@ -74,6 +74,61 @@ describe('데이터 브라우저 화면', () => {
     watch.restore();
   });
 
+  // 지시 81 D-67 — 버킷 표시: 노드 상세 응답에 이름이 없으므로 버킷 목록으로 푼다.
+  it('버킷 목록이 있으면 버킷 이름을 보여 준다', async () => {
+    stubFetch({
+      '/buckets': {
+        status: 200,
+        body: { items: [{ id: 'bkt-1', name: '개인 노트' }], count: 1 },
+      },
+      '/nodes/': { status: 200, body: nodeDetail },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
+    fireEvent.click(screen.getByText('조회'));
+    await waitFor(() => expect(screen.getByText('개인 노트')).toBeInTheDocument());
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('버킷 목록에 없는 버킷은 식별자를 보여 준다', async () => {
+    stubFetch({
+      '/buckets': {
+        status: 200,
+        body: { items: [{ id: 'bkt-9', name: '다른 버킷' }], count: 1 },
+      },
+      '/nodes/': { status: 200, body: nodeDetail },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
+    fireEvent.click(screen.getByText('조회'));
+    // 노드 내용은 뜨고, 버킷 배지는 목록에 없는 bkt-1 이 식별자로 보인다.
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getByText('bkt-1')).toBeInTheDocument();
+    expect(screen.queryByText('다른 버킷')).not.toBeInTheDocument();
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('버킷 목록 조회가 실패해도 노드 내용은 보인다', async () => {
+    stubFetch({
+      '/buckets': { status: 500, body: { type: 'about:blank', title: 'Error', status: 500 } },
+      '/nodes/': { status: 200, body: nodeDetail },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
+    fireEvent.click(screen.getByText('조회'));
+    // 목록 실패가 화면 전체 오류가 되지 않는다 — 노드 내용은 뜨고 배지는 식별자로 대체된다.
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getByText('발췌 문장입니다.')).toBeInTheDocument();
+    expect(screen.getByText('bkt-1')).toBeInTheDocument();
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
   it('GID가 비어 있으면 조회 버튼을 누를 수 없다', async () => {
     stubFetch({});
     render(<DataBrowserPage />);
