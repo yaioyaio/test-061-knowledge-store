@@ -24,6 +24,7 @@ import {
   BucketItem,
   ApiError,
 } from '@/src/lib/api';
+import { asText } from '@/src/lib/text';
 
 /** 인제스트 모드 표기 (버킷 목록 행). */
 const INGEST_LABEL: Record<string, string> = {
@@ -72,8 +73,10 @@ export default function OverviewPage() {
         workspace
           .get()
           .then((info) => {
+            // 지시 49 P2: 서버가 이름을 생략하면 빈 칸으로 둔다 —
+            // 그대로 두면 아래 .trim()에서 화면이 죽는다.
             setWsInfo(info);
-            setWsName(info.name);
+            setWsName(asText(info.name));
           })
           .catch(() => {
             // 조회 실패는 조용히 둔다 — 편집 칸만 나타나지 않는다.
@@ -133,7 +136,7 @@ export default function OverviewPage() {
         setWsError('이름을 저장하지 못했습니다.');
       }
       // 저장 실패 시 현재 값을 되돌린다.
-      if (wsInfo) setWsName(wsInfo.name);
+      if (wsInfo) setWsName(asText(wsInfo.name));
     } finally {
       setWsSaving(false);
     }
@@ -166,7 +169,7 @@ export default function OverviewPage() {
             />
             <Button
               label={wsSaving ? '저장 중…' : '저장'}
-              isDisabled={wsSaving || wsName.trim().length === 0 || wsName === wsInfo.name}
+              isDisabled={wsSaving || wsName.trim().length === 0 || wsName === asText(wsInfo.name)}
               clickAction={handleSaveName}
             />
           </Stack>

@@ -22,6 +22,7 @@ import {
   NoteListItem,
   NoteDetail,
 } from '@/src/lib/api';
+import { asText } from '@/src/lib/text';
 
 export default function NotesPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -63,7 +64,8 @@ export default function NotesPage() {
     try {
       const note = await notes.get(id);
       setSelected(note);
-      setBody(note.body);
+      // 지시 49 P2: 서버가 본문을 생략하면 빈 본문으로 둔다 (그대로 두면 저장에 undefined가 간다).
+      setBody(asText(note.body));
       setDirty(false);
     } catch {
       setError('노트를 열지 못했습니다.');
