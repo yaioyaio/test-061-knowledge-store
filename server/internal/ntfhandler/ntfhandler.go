@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -46,13 +47,13 @@ func toResponse(n *ntfstore.Notification) notificationResponse {
 		Body:         n.Body,
 		TargetScreen: n.TargetScreen,
 		Read:         n.ReadAt != nil,
-		CreatedAt:    n.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		CreatedAt:    apitime.Format(n.CreatedAt),
 	}
 	if len(n.TargetParams) > 0 {
 		resp.TargetParams = json.RawMessage(n.TargetParams)
 	}
 	if n.ExpiresAt != nil {
-		s := n.ExpiresAt.Format("2006-01-02T15:04:05Z07:00")
+		s := apitime.Format(*n.ExpiresAt)
 		resp.ExpiresAt = &s
 	}
 	return resp

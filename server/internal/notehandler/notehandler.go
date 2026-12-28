@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
@@ -106,7 +107,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 			Title:     n.title,
 			Path:      n.path,
 			SizeBytes: n.size,
-			UpdatedAt: n.updated.UTC().Format(time.RFC3339),
+			UpdatedAt: apitime.Format(n.updated),
 		})
 	}
 
@@ -140,7 +141,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		Path:      n.path,
 		SizeBytes: n.size,
 		Body:      string(body),
-		UpdatedAt: n.updated.UTC().Format(time.RFC3339),
+		UpdatedAt: apitime.Format(n.updated),
 	})
 }
 
@@ -187,7 +188,7 @@ func (h *Handler) Save(w http.ResponseWriter, r *http.Request) {
 		"path":      n.path,
 		"saved":     true,
 		"sizeBytes": info.Size(),
-		"updatedAt": time.Now().UTC().Format(time.RFC3339),
+		"updatedAt": apitime.Format(time.Now()),
 	})
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
@@ -124,11 +125,11 @@ func toResponse(st *storesvc.StoreInfo) storeResponse {
 		PID:      st.PID,
 	}
 	if st.StartedAt != nil {
-		s := st.StartedAt.Format("2006-01-02T15:04:05Z07:00")
+		s := apitime.Format(*st.StartedAt)
 		resp.StartedAt = &s
 	}
 	if st.LastSeenAt != nil {
-		s := st.LastSeenAt.Format("2006-01-02T15:04:05Z07:00")
+		s := apitime.Format(*st.LastSeenAt)
 		resp.LastSeenAt = &s
 	}
 	resp.ErrorDetail = st.ErrorDetail

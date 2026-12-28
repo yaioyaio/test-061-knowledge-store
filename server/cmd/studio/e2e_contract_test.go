@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -306,6 +307,9 @@ func e2eCheckContract(t *testing.T) {
 	undocumented := e2eUndocumentedCodes(doc, recorded)
 	problemFailures := e2eCheckProblemBodies(doc, validator, recorded)
 
+	// 지시 93 D-79 (라): 2xx 응답의 모든 시각이 명세 2.6절(UTC ISO-8601 'Z') 형식이어야 한다.
+	timeFailures, emptyTimeCount, emptySamples := e2eCheckTimeFormats(doc, recorded)
+
 	for _, key := range keys {
 		parts := strings.SplitN(key, " ", 2)
 		k := opKey{parts[0], parts[1]}
@@ -356,7 +360,7 @@ func e2eCheckContract(t *testing.T) {
 			len(undocumented), strings.Join(undocumented, "\n"))
 	}
 
-	if len(failures) > 0 || len(problemFailures) > 0 {
+	if len(failures) > 0 || len(problemFailures) > 0 || len(timeFailures) > 0 {
 		if len(failures) > 0 {
 			sort.Strings(failures)
 			t.Errorf("계약 검사 실패 %d건 (검사한 응답 %d개):\n%s",
@@ -366,9 +370,28 @@ func e2eCheckContract(t *testing.T) {
 			t.Errorf("오류 응답 본문 불일치 %d건:\n%s",
 				len(problemFailures), strings.Join(problemFailures, "\n"))
 		}
+		if len(timeFailures) > 0 {
+			sort.Strings(timeFailures)
+			t.Errorf("시각 형식 위반 %d건 (명세 2.6절 — UTC ISO-8601 'Z'):\n%s",
+				len(timeFailures), strings.Join(timeFailures, "\n"))
+		}
 		return
 	}
-	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사, 미문서 응답 코드 0건, 오류 본문 불일치 0건",
+	if emptyTimeCount > 0 {
+		// 지시 93 (가): 빈 문자열로 나가는 시각 필드는 실패가 아니라 보고 대상.
+		uniq := map[string]bool{}
+		var listed []string
+		for _, e := range emptySamples {
+			if !uniq[e] {
+				uniq[e] = true
+				listed = append(listed, e)
+			}
+		}
+		sort.Strings(listed)
+		t.Logf("빈 문자열 시각 필드 %d건 (명세 2.6절 위반 후보 — 보고):\n%s",
+			emptyTimeCount, strings.Join(listed, "\n"))
+	}
+	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사, 미문서 응답 코드 0건, 오류 본문 불일치 0건, 시각 형식 위반 0건",
 		seenOps, checked)
 }
 
@@ -379,4 +402,144 @@ func e2eClip(s string) string {
 		return s
 	}
 	return string(r[:80]) + "…"
+}
+
+// ── 시각 형식 검사 (지시 93 D-79 (라)) ──────────────────────────────────────
+//
+// 명세 2.6절: 모든 시각은 UTC ISO-8601(2026-12-26T09:14:03Z)이다.
+// 초 단위, 소수 초 없음, 오프셋 없음 — 'Z' 로 끝나는 한 가지 모양이다.
+
+// e2eUTCZRegexp는 2.6절이 정한 유일한 모양이다.
+var e2eUTCZRegexp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
+
+// e2eCheckTimeFormats는 2xx 응답 본문을 재귀로 훑어 시각 필드의 형식을 검사한다.
+//
+// 대상은 둘이다:
+//
+//	① 키 이름이 'At' 으로 끝나는 문자열 값
+//	② openapi 스키마가 format: date-time 으로 적은 필드 값
+//
+// 정규식에 맞지 않으면 실패로 집계한다. 빈 문자열은 실패가 아니라 따로 세서
+// 보고에 쓴다 (지시 93 (가) — 빈 문자열로 내보내는 자리를 목록으로).
+// 반환: (실패 목록, 빈 문자열 자리 수)
+func e2eCheckTimeFormats(doc e2eOpenAPIDoc, recorded []e2eCall) ([]string, int, []string) {
+	var failures []string
+	emptyCount := 0
+	var emptySamples []string
+
+	// 이 응답에 format: date-time 인 필드 경로가 있는지 본다.
+	dateTimePaths := e2eDateTimeFieldPaths(doc)
+
+	for _, c := range recorded {
+		if c.Status < 200 || c.Status >= 300 {
+			continue
+		}
+		if len(strings.TrimSpace(string(c.Body))) == 0 {
+			continue
+		}
+		if !json.Valid(c.Body) {
+			continue
+		}
+		var value any
+		if err := json.Unmarshal(c.Body, &value); err != nil {
+			continue
+		}
+
+		var walk func(v any, path string)
+		walk = func(v any, path string) {
+			switch t := v.(type) {
+			case map[string]any:
+				for k, val := range t {
+					child := path + "." + k
+					if s, ok := val.(string); ok {
+						byName := strings.HasSuffix(k, "At")
+						byFormat := e2ePathInSet(dateTimePaths, child)
+						if byName || byFormat {
+							if s == "" {
+								emptyCount++
+								// 지시 93 (가): 빈 문자열로 나가는 자리는 목록으로 보고한다.
+								emptySamples = append(emptySamples, fmt.Sprintf(
+									"%s %s: %s",
+									strings.ToUpper(c.Method), c.Path, e2eClip(child)))
+								continue
+							}
+							if !e2eUTCZRegexp.MatchString(s) {
+								failures = append(failures, fmt.Sprintf(
+									"%s %s: %s = %q",
+									strings.ToUpper(c.Method), c.Path,
+									e2eClip(child), e2eClip(s)))
+							}
+						}
+					}
+					walk(val, child)
+				}
+			case []any:
+				for i, item := range t {
+					walk(item, fmt.Sprintf("%s[%d]", path, i))
+				}
+			}
+		}
+		walk(value, "root")
+	}
+	return failures, emptyCount, emptySamples
+}
+
+// e2eDateTimeFieldPaths는 오픈API 전 스키마에서 format: date-time 인 필드 이름을 모은다.
+// 반환값은 필드 이름 세트다 (경로가 아니라 이름으로 본다 — 중첩 응답에서도 같은 필드다).
+func e2eDateTimeFieldPaths(doc e2eOpenAPIDoc) map[string]bool {
+	set := map[string]bool{}
+	for _, raw := range doc.Components.Schemas {
+		var sch map[string]any
+		if err := json.Unmarshal(raw, &sch); err != nil {
+			continue
+		}
+		collectDateTimeNames(sch, set, 0)
+	}
+	return set
+}
+
+func collectDateTimeNames(sch map[string]any, set map[string]bool, depth int) {
+	if depth > 6 || sch == nil {
+		return
+	}
+	if props, ok := sch["properties"].(map[string]any); ok {
+		for name, sub := range props {
+			if m, ok := sub.(map[string]any); ok {
+				if f, ok := m["format"].(string); ok && f == "date-time" {
+					set[name] = true
+				}
+			}
+			collectDateTimeNames(toMap(sub), set, depth+1)
+		}
+	}
+	for _, key := range []string{"items", "allOf", "anyOf", "oneOf"} {
+		switch v := sch[key].(type) {
+		case map[string]any:
+			collectDateTimeNames(v, set, depth+1)
+		case []any:
+			for _, item := range v {
+				collectDateTimeNames(toMap(item), set, depth+1)
+			}
+		}
+	}
+}
+
+func toMap(v any) map[string]any {
+	if m, ok := v.(map[string]any); ok {
+		return m
+	}
+	return nil
+}
+
+// e2ePathInSet은 필드 경로 끝 이름이 세트에 있는지 본다.
+func e2ePathInSet(set map[string]bool, path string) bool {
+	// root.a[0].b → 마지막 '.' 뒤, '[' 앞.
+	seg := path
+	if i := strings.LastIndex(seg, "."); i >= 0 {
+		seg = seg[i+1:]
+	}
+	if i := strings.Index(seg, "["); i >= 0 {
+		seg = seg[:i]
+	}
+	return set[seg]
 }

@@ -6,9 +6,12 @@ package reviewstore
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 )
 
 // ErrNotFound는 큐에 해당 항목이 없을 때 반환한다.
@@ -45,7 +48,7 @@ func New(pool *pgxpool.Pool) *Store {
 // List는 대기 중인 검수 항목을 반환한다.
 func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, error) {
 	query := `SELECT id, bucket_id, target_gid, target_kind,
-	                 confidence_at_submit, COALESCE(promoted_tag::text, ''), state, created_at::text
+	                 confidence_at_submit, COALESCE(promoted_tag::text, ''), state, created_at
 	        FROM review_item
 	        WHERE state = 'pending'`
 	args := []any{}
@@ -66,12 +69,14 @@ func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, e
 	items := []Item{}
 	for rows.Next() {
 		var it Item
+		var createdAt time.Time
 		if err := rows.Scan(
 			&it.ID, &it.BucketID, &it.TargetGID, &it.TargetKind,
-			&it.ConfidenceAtSubmit, &it.PromotedTag, &it.State, &it.CreatedAt,
+			&it.ConfidenceAtSubmit, &it.PromotedTag, &it.State, &createdAt,
 		); err != nil {
 			return nil, err
 		}
+		it.CreatedAt = apitime.Format(createdAt)
 		items = append(items, it)
 	}
 	return items, rows.Err()
