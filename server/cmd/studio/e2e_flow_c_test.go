@@ -176,41 +176,59 @@ func TestE2EFlowCNoteReindexFake(t *testing.T) {
 		}
 	})
 
-	t.Run("06 본문을 바꾸고 다시 재색인·커밋해도 중복이 안 늘어난다", func(t *testing.T) {
-		// 본문을 PUT으로 바꾼다 (지시 57 D-43 (3) — 저장은 본문을 그대로 쓴다).
-		newBody := "재색인 결정 문서다. 완전히 새 문장으로 바꾼다. 두 번째 버전이다."
-		put := env.client.postBody(http.MethodPut, "/api/v1/notes/"+noteID,
-			`{"body":"`+newBody+`"}`)
-		put.wantStatus(t, http.StatusOK, "노트 본문 저장")
-
-		// 다시 재색인한다.
+	t.Run("06 본문을 바꾸지 않고 다시 재색인·커밋해도 노드 수가 정확히 그대로다", func(t *testing.T) {
+		// 지시 60 D-46: 결정적 gid — 같은 노트의 같은 추출 결과는 같은 gid를
+		// 만든다. 재색인·재커밋해도 통계 노드 수는 정확히 3개여야 한다
+		// (지시 43 D-35: MERGE 멱등 + 결정적 gid).
 		jobID2 := env.e2eReindexNote(t, noteID)
 		env.e2eWaitPreviewReady(t, jobID2)
-
-		// 새 내용의 노드가 미리보기에 있다.
-		preview := env.client.post("/api/v1/ingest/jobs/"+jobID2+"/preview", nil)
-		preview.wantStatus(t, http.StatusOK, "두 번째 미리보기 조회")
-		nodes, _ := preview.JSON(t)["preview"].(map[string]any)["nodes"].([]any)
-		if len(nodes) != 3 {
-			t.Fatalf("두 번째 미리보기 노드 수 = %d, 기대 3 (본문: %s)",
-				len(nodes), truncate(string(preview.Body), 400))
-		}
-
 		env.commitAll(t, jobID2)
 
-		// 통계 노드 수는 그대로 3개 — 같은 노트에서 나온 노드는 같은 gid여야 한다
-		// (지시 43 D-35: 결정적 gid + MERGE 멱등). 가짜 실행기는 매번 새 ULID gid를
-		// 만들기 때문에 여기서는 '노드 수가 늘지 않는다'를 단언할 수 없다 —
-		// 실제 결정적 gid는 워커(C-2)와 저장소 ETL이 맡는다. 여기서는 재색인 잡이
-		// 두 번 다 성공하고 커밋이 깨지지 않는지를 본다.
 		stats := env.client.get("/api/v1/buckets/" + bucketID + "/stats")
-		stats.wantStatus(t, http.StatusOK, "재재색인 후 통계")
+		stats.wantStatus(t, http.StatusOK, "재인덱스 후 통계")
 		g, _ := stats.JSON(t)["graph"].(map[string]any)
 		if g == nil {
 			t.Fatalf("통계에 graph 칸이 없음: %s", truncate(string(stats.Body), 300))
 		}
-		if got := num(t, g, "nodeCount"); got < 3 {
-			t.Errorf("재재색인 후 통계 노드 수 = %v, 기대 3 이상", got)
+		if got := num(t, g, "nodeCount"); got != 3 {
+			t.Errorf("재인덱스 후 통계 노드 수 = %v, 기대 정확히 3 (결정적 gid이면 중복 없음)", got)
+		}
+	})
+
+	t.Run("07 본문에 개념 하나를 더해 재색인·커밋하면 노드 수가 정확히 4개가 된다", func(t *testing.T) {
+		// 본문을 PUT으로 바꾼다 (지시 57 D-43 (3) — 저장은 본문을 그대로 쓴다).
+		// 새 문장을 두 번째 자리에 넣는다 — 가짜 실행기의 발췌는 둘째 문장부터
+		// 셋째 문장이므로, 새 문장이 발췌 자리에 들어오고 예전 셋째 문장은
+		// 발췌에서 밀려난다. 새 문장의 gid는 신규, 앞의 두 문장 gid는 그대로라
+		// MERGE로 중복이 없고, 밀려난 문장의 옛 노드는 스토어에 남는다
+		// (원본에서 사라진 개념의 노드는 재색인해도 지워지지 않음 — 알려진 한계 L11).
+		// 결과: 기존 3개 + 신규 1개 = 정확히 4개.
+		newBody := "# 재색인 노트\\n재색인 결정 문서다. 새 개념 문장을 더한다. 스토어 분할 규칙을 기록한다. 인제스트 상태 문장이다."
+		put := env.client.postBody(http.MethodPut, "/api/v1/notes/"+noteID,
+			`{"body":"`+newBody+`"}`)
+		put.wantStatus(t, http.StatusOK, "노트 본문 저장")
+
+		jobID3 := env.e2eReindexNote(t, noteID)
+		env.e2eWaitPreviewReady(t, jobID3)
+
+		preview := env.client.post("/api/v1/ingest/jobs/"+jobID3+"/preview", nil)
+		preview.wantStatus(t, http.StatusOK, "세 번째 미리보기 조회")
+		nodes, _ := preview.JSON(t)["preview"].(map[string]any)["nodes"].([]any)
+		if len(nodes) != 3 {
+			t.Fatalf("세 번째 미리보기 노드 수 = %d, 기대 3 (본문: %s)",
+				len(nodes), truncate(string(preview.Body), 400))
+		}
+
+		env.commitAll(t, jobID3)
+
+		stats := env.client.get("/api/v1/buckets/" + bucketID + "/stats")
+		stats.wantStatus(t, http.StatusOK, "본문 추가 후 통계")
+		g, _ := stats.JSON(t)["graph"].(map[string]any)
+		if g == nil {
+			t.Fatalf("통계에 graph 칸이 없음: %s", truncate(string(stats.Body), 300))
+		}
+		if got := num(t, g, "nodeCount"); got != 4 {
+			t.Errorf("본문 추가 후 통계 노드 수 = %v, 기대 정확히 4 (신규 1개 + 기존 3개)", got)
 		}
 	})
 }

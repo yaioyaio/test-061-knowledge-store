@@ -23,7 +23,7 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -37,6 +37,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/text/transform"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
@@ -465,17 +467,44 @@ func (e *e2eEnv) cleanupBucket(bucketID string) {
 	_ = os.Remove(filepath.Join(e.paths.StoresDir, bucketID+".rl"))
 }
 
-// e2eULID는 26자 식별자 마디를 만든다 (ULID 문자 집합 — crockford).
-func e2eULID() string {
+// e2eDetGID는 결정적 gid를 만든다 (지시 60 D-46) — 워커의 make_etl_gid와
+// 같은 결과를 내야 한다: SHA-256('{워크스페이스}\n{버킷}\n{source_id}')의
+// 앞 16바이트를 첫 바이트 상위 2비트 클리어 후 크로포드 Base32 26자로.
+// 서버 코드에 같은 계산이 없어(테스트 전용) 하네스 안에만 둔다.
+func e2eDetGID(wsID, bucketID, nodeType, sourceID string) string {
+	digest := sha256.Sum256([]byte(wsID + "\n" + bucketID + "\n" + sourceID))
+	raw := make([]byte, 16)
+	copy(raw, digest[:16])
+	raw[0] &= 0x3F
+
 	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-	b := make([]byte, 20)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
+	var value uint
+	for _, b := range raw {
+		value = value<<8 | uint(b)
 	}
-	for i := range b {
-		b[i] = alphabet[int(b[i])%len(alphabet)]
+	value <<= 2 // 130비트
+	out := make([]byte, 26)
+	for i := 0; i < 26; i++ {
+		out[i] = alphabet[(value>>(130-5*(i+1)))&31]
 	}
-	return string(b)
+	return wsID + ":" + bucketID + ":" + nodeType + "-" + string(out)
+}
+
+// e2eDocGID는 문서·노트 추출 노드의 결정적 gid를 만든다 (지시 60 D-46) —
+// 워커의 make_doc_gid와 같은 규칙: source_id는
+// '{kind}\n{원본 식별자}\n{유형}\n{정규화한 라벨}'. 원본 식별자는 노트는
+// source_ref 그대로, 문서는 파일명(잡 ID 제외). 라벨은 NFC·공백 압축·casefold.
+var nfc = norm.NFC
+
+func e2eDocGID(wsID, bucketID, kind, sourceRef, nodeType, label string) string {
+	original := sourceRef
+	if kind == "document" {
+		original = filepath.Base(sourceRef)
+	}
+	normalized := strings.ToLower(strings.Join(strings.Fields(label), " "))
+	// 유니코드 NFC — 워커(unicodedata.normalize)와 같은 정규화.
+	normalized, _, _ = transform.String(nfc, normalized)
+	return e2eDetGID(wsID, bucketID, nodeType, kind+"\n"+original+"\n"+nodeType+"\n"+normalized)
 }
 
 // waitFor는 조건이 참이 될 때까지 0.5초 간격으로 기다린다 (최대 limit).
@@ -575,8 +604,10 @@ var sentenceRe = regexp.MustCompile(`[^。！？\.\!\?\n]+[。！？\.\!\?]?`)
 // 유형은 Decision·Concept·Concept, 발췌는 원본 문장 그대로, 신뢰도는
 // EXTRACTED 0.9 / INFERRED 0.6 / AMBIGUOUS 0.3 (검수 큐 대상은 AMBIGUOUS 하나).
 //
-// 라벨은 업로드 파일명에서 따온다 — 검색은 n.name(라벨)에서 찾으므로
-// 버킷마다 서로 다른 검색어로 자기 노드만 집어 확인할 수 있게 해서다.
+// 라벨은 업로드 파일명과 발췌 문장에서 따온다 — 검색은 n.name(라벨)에서
+// 찾으므로 버킷마다 서로 다른 검색어로 자기 노드만 집어 확인할 수 있게 해서다.
+// 라벨에 발췌를 싣는 이유: 결정적 gid(지시 60 D-46)의 근거가 '{유형}\n{정규화한
+// 라벨}'이라, 같은 원본·같은 발췌는 언제나 같은 gid가 된다(재인덱스 중복 방지).
 func buildPreviewNodes(pool *pgxpool.Pool, ctx context.Context, jobID, sourceRef, text string) []e2ePreviewNode {
 	var wsID, bucketID string
 	if err := pool.QueryRow(ctx,
@@ -607,10 +638,22 @@ func buildPreviewNodes(pool *pgxpool.Pool, ctx context.Context, jobID, sourceRef
 		stem = "원본"
 	}
 
+	// 지시 60 D-46: 결정적 gid — 노트 잡은 원본 식별자가 source_ref 그대로,
+	// 문서는 파일명(잡 ID 제외). 라벨에 발췌를 싣므로 문장이 같으면 gid도 같다.
+	kind := "document"
+	if strings.HasPrefix(sourceRef, bucketID+"/") {
+		kind = "note"
+	}
+
 	mk := func(idx int, kindLabel, typ, tag string, conf float64) e2ePreviewNode {
+		// 라벨은 파일명(stem)과 발췌만으로 만든다 — 유형 접두를 싣지 않는 이유:
+		// 같은 문장이 유형이 다른 노드 자리로 밀려와도 라벨(따라서 gid)이
+		// 같아야 MERGE가 중복을 막는다 (지시 60 D-46).
+		label := stem + " " + pick(idx)
+		_ = kindLabel
 		return e2ePreviewNode{
-			GID:           wsID + ":" + bucketID + ":node-" + e2eULID(),
-			Label:         stem + " " + kindLabel,
+			GID:           e2eDocGID(wsID, bucketID, kind, sourceRef, typ, label),
+			Label:         label,
 			Type:          typ,
 			ConfidenceTag: tag,
 			Confidence:    conf,

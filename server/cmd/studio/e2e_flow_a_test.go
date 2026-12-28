@@ -742,6 +742,41 @@ func TestE2EFlowADocument(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("24 같은 파일을 다시 올려 커밋해도 노드 수가 그대로다", func(t *testing.T) {
+		// 지시 60 D-46: 문서 노드 gid는 결정적이다 — 원본 식별자는 파일명
+		// (잡 ID 제외). 같은 파일을 새 잡으로 다시 올려도 같은 문장이면 같은
+		// gid가 나와 MERGE가 중복을 막는다. 앞 단계 버킷은 이미 삭제·정리돼
+		// 있으므로 새 버킷에서 독립적으로 확인한다.
+		bktID := env.e2eCreateBucket(t, "흐름A 재업로드 버킷", 912)
+
+		job1 := env.uploadDoc(t, bktID, "재업로드.md", e2eDocMD)
+		env.commitAll(t, job1)
+
+		stats := env.client.get("/api/v1/buckets/" + bktID + "/stats")
+		stats.wantStatus(t, http.StatusOK, "첫 업로드 후 통계")
+		g, _ := stats.JSON(t)["graph"].(map[string]any)
+		if g == nil {
+			t.Fatalf("통계에 graph 칸이 없음: %s", truncate(string(stats.Body), 300))
+		}
+		if got := num(t, g, "nodeCount"); got != 3 {
+			t.Fatalf("첫 업로드 후 통계 노드 수 = %v, 기대 3", got)
+		}
+
+		// 같은 파일명을 새 잡으로 다시 업로드·커밋한다 (잡 ID는 달라진다).
+		job2 := env.uploadDoc(t, bktID, "재업로드.md", e2eDocMD)
+		env.commitAll(t, job2)
+
+		stats2 := env.client.get("/api/v1/buckets/" + bktID + "/stats")
+		stats2.wantStatus(t, http.StatusOK, "재업로드 후 통계")
+		g2, _ := stats2.JSON(t)["graph"].(map[string]any)
+		if g2 == nil {
+			t.Fatalf("통계에 graph 칸이 없음: %s", truncate(string(stats2.Body), 300))
+		}
+		if got := num(t, g2, "nodeCount"); got != 3 {
+			t.Errorf("재업로드 후 통계 노드 수 = %v, 기대 정확히 3 (결정적 gid면 중복 없음)", got)
+		}
+	})
 }
 
 // e2eWantStr은 단계 라벨을 붙여 문자열 칸을 단언한다.
