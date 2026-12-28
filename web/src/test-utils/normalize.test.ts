@@ -183,7 +183,6 @@ describe('목록 정규화', () => {
   it('스토어 항목 — 없는 칸은 빈 값, pid 는 없음과 0 을 구별', () => {
     expect(normalizeStoreItem({})).toEqual({
       bucketId: '',
-      storePath: '',
       state: '',
       pid: null,
       startedAt: '',

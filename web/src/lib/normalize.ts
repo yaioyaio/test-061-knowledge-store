@@ -204,7 +204,6 @@ function listOf<T>(raw: unknown, pick: (item: unknown) => T): {
 /** 스토어 목록 한 항목 (GET /stores 항목). */
 export function normalizeStoreItem(raw: unknown): {
   bucketId: string;
-  storePath: string;
   state: string;
   pid: number | null;
   startedAt: string;
@@ -214,7 +213,6 @@ export function normalizeStoreItem(raw: unknown): {
   const obj = asObject(raw);
   return {
     bucketId: asText(obj.bucketId),
-    storePath: asText(obj.storePath),
     state: asText(obj.state),
     // pid 는 '없음'과 0을 구별해야 한다 — 없는 값은 null 로 둔다.
     pid: typeof obj.pid === 'number' && Number.isFinite(obj.pid) ? obj.pid : null,

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -49,11 +50,19 @@ func main() {
 	}
 	log.Info("DB 연결 확인")
 
-	// 조립 — 실제 서버 경로 그대로 (지시 53 T1). 경로는 기본값: 실행 폴더 기준.
+	// 조립 — 실제 서버 경로 그대로 (지시 53 T1).
+	// 경로는 환경변수로 재정의할 수 있다 (지시 56 D-42) — 비어 있으면 기본값.
+	roots, err := dataRoots()
+	if err != nil {
+		log.Error("폴더 경로 환경변수 오류", err)
+		os.Exit(2)
+	}
+
 	app, err := buildApp(AppConfig{
 		Pool:    pool,
 		Log:     log,
 		BaseCtx: ctx,
+		Paths:   roots,
 	})
 	if err != nil {
 		log.Error("조립 실패", err)
@@ -116,4 +125,70 @@ func buildAddr(portEnv string) string {
 		port = portEnv
 	}
 	return "127.0.0.1:" + port
+}
+
+// 폴더 경로 환경변수 이름 — 대문자 _ROOT 규칙 (기존 UPLOAD_ROOT·REPO_ROOT와 같은 방식).
+// 지시 56 D-42: 값이 비어 있으면 기본값, 절대 경로면 그 값, 상대 경로면 종료.
+const (
+	envStoresRoot  = "STORES_ROOT"
+	envNotesRoot   = "NOTES_ROOT"
+	envLinksRoot   = "LINKS_ROOT"
+	envBackupsRoot = "BACKUPS_ROOT"
+)
+
+// resolveRootEnv는 폴더 경로 환경변수 하나를 판정한다 (지시 56 D-42, 순수 함수).
+//   - 빈 값 → fallback (동작 변화 없음)
+//   - 절대 경로 → 그 값
+//   - 상대 경로 → 오류
+//
+// 오류 문구에 환경변수 값을 싣지 않는다 — 경로에는 사용자 폴더 이름이 들어가므로
+// 서버 정보다. 이름만 말한다.
+func resolveRootEnv(name, value, fallback string) (string, error) {
+	if value == "" {
+		return fallback, nil
+	}
+	if !filepath.IsAbs(value) {
+		return "", fmt.Errorf("환경변수 %s 은 절대 경로여야 한다", name)
+	}
+	return value, nil
+}
+
+// dataRoots는 폴더 경로 환경변수를 읽어 조립에 넘길 경로를 만든다.
+// 지시 56 D-42: 환경변수 읽기는 이 파일 한 곳에서만 한다.
+// 상대 경로가 하나라도 있으면 오류를 돌려준다 (값 자체는 싣지 않는다).
+func dataRoots() (AppPaths, error) {
+	def := defaultPaths()
+	out := AppPaths{}
+
+	stores, err := resolveRootEnv(envStoresRoot, os.Getenv(envStoresRoot), def.StoresDir)
+	if err != nil {
+		return out, err
+	}
+	out.StoresDir = stores
+
+	notes, err := resolveRootEnv(envNotesRoot, os.Getenv(envNotesRoot), def.NotesDir)
+	if err != nil {
+		return out, err
+	}
+	out.NotesDir = notes
+
+	links, err := resolveRootEnv(envLinksRoot, os.Getenv(envLinksRoot), def.LinksDir)
+	if err != nil {
+		return out, err
+	}
+	out.LinksDir = links
+
+	// 업로드는 이미 UPLOAD_ROOT로 동작한다 (ingesthandler.DefaultUploadRoot) — 중복 읽지 않는다.
+	out.UploadsDir = def.UploadsDir
+
+	backups, err := resolveRootEnv(envBackupsRoot, os.Getenv(envBackupsRoot), def.BackupRoot)
+	if err != nil {
+		return out, err
+	}
+	out.BackupRoot = backups
+
+	// RelateBin은 폴더가 아니라 실행 파일이라 이 규칙에 넣지 않는다.
+	out.RelateBin = def.RelateBin
+
+	return out, nil
 }

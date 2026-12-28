@@ -25,6 +25,13 @@ import (
 var (
 	// ErrStoreBusy는 스토어가 다른 작업 중일 때 (409, R-STORE).
 	ErrStoreBusy = fmt.Errorf("graphstore: 스토어 사용 중")
+
+	// ErrStoreNotFound는 스토어 파일이 아직 없을 때 (지시 56 W1).
+	// 버킷을 만들고 인제스트를 한 번도 하지 않으면 스토어 파일이 없다.
+	// 이건 의존성 문제가 아니라 그래프가 비어 있는 상태다 — 조회를 실패로
+	// 부르면 없는 버킷이 503이 되고 명세(404 node-not-found·빈 결과)와 어긋난다.
+	// 호출자는 errors.Is로 구분해 빈 결과로 취급한다.
+	ErrStoreNotFound = fmt.Errorf("graphstore: 스토어 파일 없음")
 )
 
 // 잠김 재시도 설정.
@@ -86,7 +93,9 @@ func (m *StoreManager) statForRead(storePath string) error {
 		return nil
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("graphstore: 스토어를 찾을 수 없음: %s", storePath)
+		// 경로는 오류 문구에 싣는다 — 서버 로그에서만 본다. 응답 본문에는
+		// 이 오류를 상태 코드로만 내리고 경로는 싣지 않는다 (지시 56 W2).
+		return fmt.Errorf("%w: %s", ErrStoreNotFound, storePath)
 	}
 	return fmt.Errorf("graphstore: 스토어 확인 실패: %w", err)
 }

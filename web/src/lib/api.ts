@@ -864,7 +864,6 @@ export interface RepoConnectResponse {
 /** 스토어 상태 항목 (GET /stores 응답의 items[]). */
 export interface StoreItem {
   bucketId: string;
-  storePath: string;
   state: string;
   pid?: number;
   startedAt?: string;
