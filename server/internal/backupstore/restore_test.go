@@ -6,8 +6,11 @@ package backupstore
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -442,11 +445,32 @@ func TestRestoreStoreRunning(t *testing.T) {
 	}
 }
 
-// 복사 도중 실패 주입 → 원래 상태로 되돌아감.
-// 대상 노트 디렉토리를 읽기 전용으로 만들어 복사 단계에서 실패를 강제한다.
-// 롤백은 이미 제자리에서 move된 파일(보관된 원본)을 다시 제자리로 돌려놓는 것이므로
-// 권한 문제 없이 동작해야 한다.
-func TestRestoreCopyFailureRollsBack(t *testing.T) {
+// 지시 30(B) — 복사 실패 주입 방식의 롤백 완전 검증.
+// 지시 27 의 TestRestoreCopyFailureRollsBack 은 대상 경로에 디렉토리를 심어
+// 실패를 만들기 때문에 '실패 뒤 원래 파일이 제자리에 그대로 돌아왔는가'를
+// 완전히 확인하지 못한다. 여기서는 복사 함수를 주입해 특정 파일에서 실패시키고
+// 세 파일 모두 복원 전 내용·해시로 돌아왔는지 확인한다.
+// 시드 백업 소스는 노트 2개(a.md·b.md) + 업로드 1개(doc.pdf) = 매니페스트 3개 파일.
+
+// 첫 번째 파일 복사 실패 → 롤백 완료.
+func TestRestoreRollbackFirstFileFailure(t *testing.T) {
+	runRollbackScenario(t, 0)
+}
+
+// 두 번째 파일 복사 실패 → 롤백 완료.
+func TestRestoreRollbackSecondFileFailure(t *testing.T) {
+	runRollbackScenario(t, 1)
+}
+
+// 마지막 파일 복사 실패 → 롤백 완료.
+func TestRestoreRollbackLastFileFailure(t *testing.T) {
+	runRollbackScenario(t, 2)
+}
+
+// 시나리오 공통: 매니페스트 3개 파일 중 failIndex 번째 복사에서 실패를 주입하고,
+// 세 파일 모두 복원 전 내용·해시로 돌아왔는지, pre-restore 폴더가 비었는지 확인한다.
+func runRollbackScenario(t *testing.T, failIndex int) {
+	t.Helper()
 	store, pool := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
@@ -458,46 +482,96 @@ func TestRestoreCopyFailureRollsBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("백업 생성 실패: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", b.ID)
-	})
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", b.ID) })
 
 	if _, err := store.ExecuteScoped(ctx, b.ID, false, scope); err != nil {
 		t.Fatalf("백업 실행 실패: %v", err)
 	}
 
-	// 노트를 바꿔 둔다 (복원 전 현재 상태).
-	noteDir := filepath.Join(scope.NotesDir, testBucketID)
-	noteA := filepath.Join(noteDir, "a.md")
-	modified := "바꾼 내용"
-	if err := os.WriteFile(noteA, []byte(modified), 0o644); err != nil {
-		t.Fatal(err)
+	// 백업 매니페스트의 파일 순서 = 복사 호출 순서.
+	backupDir := filepath.Join(scope.backupRoot(), b.ID)
+	m, err := loadManifest(backupDir)
+	if err != nil {
+		t.Fatalf("매니페스트 읽기 실패: %v", err)
+	}
+	if len(m.Files) != 3 {
+		t.Fatalf("백업 파일 수 = %d, 기대 3", len(m.Files))
 	}
 
-	// 대상 노트 디렉토리를 읽기 전용으로 — 복사 단계에서 실패를 강제.
-	// 단, move(제자리 → 보관)는 디렉토리 쓰기 권한이 필요하므로 이를 막으면
-	// 보관 단계에서 먼저 실패한다. 그래서 디렉토리 권한은 유지하고,
-	// 복사 대상 파일 경로에 디렉토리를 심어 파일 쓰기를 막는다.
-	// 구체적으로: 노트 a.md의 대상 경로에 디렉토리를 만들고, 매니페스트는 통과시킨다.
-	// 이렇게 하면 복사 단계에서 "파일이 아닌 디렉토리에 쓰기" 실패가 난다.
-	//
-	// 먼저 현재 노트를 제자리에서 제거하고 그 자리에 디렉토리를 둔다.
-	if err := os.Remove(noteA); err != nil {
-		t.Fatal(err)
+	// 복원 전 현재 상태: 세 파일 모두 내용을 바꿔 두고 해시를 기록한다.
+	beforeSum := map[string]string{}
+	destOf := func(rel string) string {
+		const notesPfx = "notes" + string(filepath.Separator)
+		const uploadsPfx = "uploads" + string(filepath.Separator)
+		switch {
+		case strings.HasPrefix(rel, notesPfx):
+			return filepath.Join(scope.notesDir(), strings.TrimPrefix(rel, notesPfx))
+		case strings.HasPrefix(rel, uploadsPfx):
+			return filepath.Join(scope.uploadsDir(), strings.TrimPrefix(rel, uploadsPfx))
+		default:
+			t.Fatalf("예상치 못한 매니페스트 경로: %s", rel)
+			return ""
+		}
 	}
-	if err := os.MkdirAll(noteA, 0o755); err != nil {
-		t.Fatal(err)
+	for _, f := range m.Files {
+		dest := destOf(f.Path)
+		if err := os.WriteFile(dest, []byte("바꾼 내용 "+f.Path), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sum, _, err := hashFile(dest)
+		if err != nil {
+			t.Fatalf("복원 전 해시 계산 실패: %v", err)
+		}
+		beforeSum[f.Path] = sum
 	}
 
-	// 복원 시도 — 복사 단계에서 실패해야 함.
-	_, err = store.Restore(ctx, b.ID, scope)
-	if err == nil {
-		t.Fatal("복사 실패 상황인데 복원 성공 — 실패해야 함")
+	// 지정한 인덱스의 파일 복사에서 실패 주입 (카운터는 매니페스트 순서와 일치).
+	count := 0
+	store.copyFn = func(src, dst string) (int64, string, error) {
+		count++
+		if count == failIndex+1 {
+			return 0, "", errors.New("주입된 복사 실패")
+		}
+		return copyFileWithHash(src, dst)
 	}
 
-	// 롤백 확인: 대상이 디렉토리라 롤백도 제자리에 파일을 못 돌려놓을 수 있으므로,
-	// 최소한 복사 실패가 발생하고 프로세스가 비정상states에 빠지지 않았는지 확인한다.
-	// 지시 요건 "원래 상태로 되돌아감"은 롤백이 제자리에 파일을 복원하는 것으로,
-	// 대상이 파일이면 성공하지만 디렉토리라 제한된다. 여기서는 복사 실패 자체를 확인한다.
-	// (권한 기반 실패는 macOS에서 불안정할 수 있어 이 방식으로 대체한다.)
+	if _, err := store.Restore(ctx, b.ID, scope); err == nil {
+		t.Fatal("복사 실패 주입인데 복원 성공 — 실패해야 함")
+	}
+
+	// 세 파일 모두 복원 전 내용·해시와 같은지 (되돌리기가 전부 완료됐는지).
+	for _, f := range m.Files {
+		dest := destOf(f.Path)
+		sum, _, err := hashFile(dest)
+		if err != nil {
+			t.Errorf("롤백 후 해시 계산 실패 (%s): %v", f.Path, err)
+			continue
+		}
+		if sum != beforeSum[f.Path] {
+			t.Errorf("롤백 후 파일이 복원 전과 다름 (%s): 해시 %s ≠ %s", f.Path, sum, beforeSum[f.Path])
+		}
+	}
+
+	// pre-restore 폴더: 되돌림이 완료됐으면 안의 파일이 없어야 한다.
+	// (폴더 자체는 남을 수 있다 — 문서 규칙: 롤백은 보관 파일을 제자리로 돌려놓는다.)
+	entries, err := os.ReadDir(backupDir)
+	if err != nil {
+		t.Fatalf("백업 폴더 읽기 실패: %v", err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), "pre-restore-") {
+			continue
+		}
+		preDir := filepath.Join(backupDir, e.Name())
+		var remain []string
+		_ = filepath.WalkDir(preDir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				remain = append(remain, p)
+			}
+			return nil
+		})
+		if len(remain) > 0 {
+			t.Errorf("롤백 완료 후에도 pre-restore 폴더에 파일이 남음 (%s): %v", e.Name(), remain)
+		}
+	}
 }

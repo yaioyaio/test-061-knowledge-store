@@ -512,16 +512,25 @@ func (s *Store) Restore(ctx context.Context, id string, scope Scope) (*RestoreRe
 	}
 
 	// 백업본을 복사. 실패하면 보관해 둔 것을 되돌린다.
+	// 복사 함수는 주입 가능 (지시 30 — 테스트에서 실패 주입).
+	// 주의: 이 시점에는 이동 단계가 전부 끝났으므로 실패 시 *전체* items를
+	// 롤백해야 한다 (지시 30 결함 수정 — 예전엔 실패 지점까지만 롤백해서,
+	// 먼저 이동된 파일이 pre-restore 폴더에 남은 채 제자리에 못 돌아오는
+	// 일부 롤백 결함이 있었다).
+	copyFn := s.copyFn
+	if copyFn == nil {
+		copyFn = copyFileWithHash
+	}
 	restored := 0
 	var relPaths []string
 	for idx, f := range m.Files {
 		src := filepath.Join(backupDir, f.Path)
 		if err := os.MkdirAll(filepath.Dir(items[idx].dest), 0o755); err != nil {
-			rollbackRestore(items[:idx+1], preDir)
+			rollbackRestore(items, preDir)
 			return nil, err
 		}
-		if _, _, err := copyFileWithHash(src, items[idx].dest); err != nil {
-			rollbackRestore(items[:idx+1], preDir)
+		if _, _, err := copyFn(src, items[idx].dest); err != nil {
+			rollbackRestore(items, preDir)
 			return nil, err
 		}
 		restored++

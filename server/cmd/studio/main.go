@@ -188,6 +188,9 @@ func main() {
 			return err
 		}, log, ctx)
 
+		// 지시 30 D-18: 규칙 생성·수정·삭제 성공 뒤에도 같은 트리거로 재계산을 요청한다.
+		tagHandler.SetRecalcRequester(tagTrigger)
+
 		ingestHandler := ingesthandler.New(pool, log)
 		ingestHandler.SetWikiTrigger(wikiTrigger)
 		ingestHandler.SetTagTrigger(tagTrigger)
@@ -287,11 +290,18 @@ func main() {
 		})
 
 		// 태그 라우트 (API 명세 §4.9) — 핸들러·트리거는 위에서 생성 (지시 28 D-15).
+		// 규칙 관리 라우트는 /tags/{tagId} 와 모호하지 않도록 앞에 둔다 (지시 30 D-18).
 		api.Route("/tags", func(tg chi.Router) {
 			tg.Get("/", tagHandler.List)
 			tg.Post("/", tagHandler.Create)
 			tg.Post("/bulk", tagHandler.Bulk)
 			tg.Post("/recalculate", tagHandler.Recalculate)
+			tg.Route("/rules", func(rl chi.Router) {
+				rl.Get("/", tagHandler.ListRules)
+				rl.Post("/", tagHandler.CreateRule)
+				rl.Patch("/{ruleId}", tagHandler.UpdateRule)
+				rl.Delete("/{ruleId}", tagHandler.DeleteRule)
+			})
 			tg.Patch("/{tagId}", tagHandler.Update)
 			tg.Delete("/{tagId}", tagHandler.Delete)
 		})

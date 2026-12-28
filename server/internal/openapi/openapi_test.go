@@ -34,7 +34,7 @@ func TestSpecJSONIsValid(t *testing.T) {
 }
 
 // TestEndpointCount는 오퍼레이션 수가 API 명세와 일치하는지 검증한다.
-// 원본: API 명세 §4(78종) + §5 인증(5종) = 83종
+// 원본: API 명세 §4(82종) + §5 인증(5종) = 87종
 func TestEndpointCount(t *testing.T) {
 	data, err := SpecJSON()
 	if err != nil {
@@ -58,8 +58,8 @@ func TestEndpointCount(t *testing.T) {
 		}
 	}
 
-	if count != 83 {
-		t.Errorf("오퍼레이션 수 = %d, 기대 83 (API 명세 표 78종 + §5 인증 5종)", count)
+	if count != 87 {
+		t.Errorf("오퍼레이션 수 = %d, 기대 87 (API 명세 표 82종 + §5 인증 5종)", count)
 	}
 }
 
@@ -205,6 +205,10 @@ func TestRoutesMatchSpec(t *testing.T) {
 		{"delete", "/tags/{tagId}"},
 		{"post", "/tags/bulk"},
 		{"post", "/tags/recalculate"},
+		{"get", "/tags/rules"},
+		{"post", "/tags/rules"},
+		{"patch", "/tags/rules/{ruleId}"},
+		{"delete", "/tags/rules/{ruleId}"},
 
 		// 알림
 		{"get", "/notifications"},
