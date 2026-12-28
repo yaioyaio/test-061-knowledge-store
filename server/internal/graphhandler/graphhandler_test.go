@@ -36,10 +36,10 @@ func (d *dummyBucketService) BucketName(bucketID string) string {
 }
 
 // TestCommunitiesWithRealStore는 실제 스토어가 있는 버킷으로 커뮤니티 목록을 조회한다 (지시 13).
-// 스토어가 없으면 스킵한다.
+// 스토어가 없으면 스킵한다. 지시 28 Z2: 임시 폴더 사용 — 테스트가 server/stores를 더럽히지 않는다.
 func TestCommunitiesWithRealStore(t *testing.T) {
-	// 실제 스토어 디렉토리 — 저장소 루트의 server/stores
-	storeDir := "../../stores"
+	// 임시 스토어 디렉토리 — 상대 경로 '../../stores'는 테스트 실행 시 server/stores를 만든다.
+	storeDir := t.TempDir()
 	stores := graphstore.NewStoreManager(storeDir, 0)
 	svc := &dummyBucketService{buckets: []BucketInfo{
 		{ID: "bkt-06HBFAVP68YJ0MFQ42X6TB68WR", Name: "테스트 버킷"},
@@ -68,8 +68,9 @@ func TestCommunitiesWithRealStore(t *testing.T) {
 
 // TestExploreEdges는 그래프 탐색 간선을 검증한다 (지시 17-A, 지시 18-9).
 // 노드 3개·간선 2개 있는 대역 스토어에서 간선 2건이 반환되는지 확인.
+// 지시 28 Z2: 임시 폴더 사용 — 테스트가 server/stores를 더럽히지 않는다.
 func TestExploreEdges(t *testing.T) {
-	storeDir := "../../stores"
+	storeDir := t.TempDir()
 	stores := graphstore.NewStoreManager(storeDir, 0)
 	svc := &dummyBucketService{buckets: []BucketInfo{
 		{ID: "bkt-test-explore", Name: "테스트"},

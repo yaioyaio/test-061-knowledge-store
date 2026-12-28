@@ -23,11 +23,17 @@ type Handler struct {
 	graphStores GraphStore
 	log         *logging.Logger
 	wikiTrigger WikiTrigger // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+	tagTrigger  TagTrigger  // 태그 재계산 트리거 (지시 28 D-15) — nil이면 트리거 안 함
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
 type WikiTrigger interface {
 	Request(bucketID string)
+}
+
+// TagTrigger는 태그 재계산 요청 인터페이스다. 구현체: tagtrigger.Trigger.
+type TagTrigger interface {
+	Request()
 }
 
 // GraphStore는 검수 승격 시 노드 신뢰도를 갱신하는 인터페이스다.
@@ -39,6 +45,11 @@ type GraphStore interface {
 // New는 검수 큐 핸들러를 생성한다. graphStores는 선택 (nil 허용).
 func New(store *reviewstore.Store, log *logging.Logger, graphStores GraphStore, wikiTrigger WikiTrigger) *Handler {
 	return &Handler{store: store, graphStores: graphStores, log: log, wikiTrigger: wikiTrigger}
+}
+
+// SetTagTrigger는 태그 재계산 트리거를 주입한다 (지시 28 D-15).
+func (h *Handler) SetTagTrigger(t TagTrigger) {
+	h.tagTrigger = t
 }
 
 type itemResponse struct {
@@ -143,6 +154,11 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 	// 위키 자동 재생성 트리거 (지시 12-B) — 승인이 성공한 경우에만
 	if h.wikiTrigger != nil && bucketID != "" {
 		h.wikiTrigger.Request(bucketID)
+	}
+
+	// 지시 28 D-15: 검수 판정 성공 뒤 태그 재계산 요청 — 실패는 로그만 (태그는 파생물).
+	if h.tagTrigger != nil {
+		h.tagTrigger.Request()
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -253,6 +269,11 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 	// 위키 자동 재생성 트리거 (지시 12-B) — 편집 승인이 성공한 경우에만
 	if h.wikiTrigger != nil && bucketID != "" {
 		h.wikiTrigger.Request(bucketID)
+	}
+
+	// 지시 28 D-15: 검수 판정 성공 뒤 태그 재계산 요청 — 실패는 로그만 (태그는 파생물).
+	if h.tagTrigger != nil {
+		h.tagTrigger.Request()
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{

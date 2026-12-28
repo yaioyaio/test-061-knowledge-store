@@ -570,7 +570,7 @@ CREATE TRIGGER tag_touch BEFORE UPDATE ON tag
 CREATE TABLE tag_rule (
   id                   VARCHAR(40) PRIMARY KEY,
   name                 TEXT NOT NULL,
-  expression           TEXT NOT NULL,
+  expression           TEXT NOT NULL,  -- 문법: &#39;필드=값&#39; AND 연결 (API 명세 §4.9, 지시 28 D-12)
   tag_id               VARCHAR(40) NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
   enabled              BOOLEAN NOT NULL DEFAULT TRUE,
   last_recalculated_at TIMESTAMPTZ,
