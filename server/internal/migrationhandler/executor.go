@@ -78,6 +78,7 @@ type GraphWorker interface {
 }
 
 // GraphNodeInput은 복사할 노드 한 건이다.
+// 지시 45 D-38: 발췌(Excerpt) 추가 — 물리 병합 시 따라간다.
 type GraphNodeInput struct {
 	GID           string  `json:"gid"`
 	Label         string  `json:"label"`
@@ -86,6 +87,7 @@ type GraphNodeInput struct {
 	Confidence    float64 `json:"confidence"`
 	Source        string  `json:"source"`
 	CreatedAt     string  `json:"createdAt"`
+	Excerpt       string  `json:"excerpt"`
 }
 
 // GraphEdgeInput은 복사할 간선 한 건이다 — 양 끝은 gid.

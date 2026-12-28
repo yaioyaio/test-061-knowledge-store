@@ -99,14 +99,16 @@ func (m *StoreManager) Promote(ctx context.Context, bucketID, gid, tag string, c
 
 // NodeInput은 커밋 시점에 적재할 노드 입력이다.
 // 요구사항 239행: gid·confidence·source·created_at 필수.
+// 지시 45 D-38: 유형(Kind)·발췌(Excerpt) 추가 — 커밋 시 그래프에 저장되는 속성.
 type NodeInput struct {
 	GID           string  `json:"gid"`
 	Label         string  `json:"label"`
-	Kind          string  `json:"kind"`          // 유형 — 비어 있으면 생략
+	Kind          string  `json:"kind"`          // 유형 — 빈 값이면 빈 문자열로 저장
 	ConfidenceTag string  `json:"confidenceTag"` // EXTRACTED | INFERRED | AMBIGUOUS
 	Confidence    float64 `json:"confidence"`    // 0.0~1.0
 	Source        string  `json:"source"`        // 원본 참조
 	CreatedAt     string  `json:"createdAt"`     // ISO-8601 — 워커가 넣은 값
+	Excerpt       string  `json:"excerpt"`       // 발췌 — 500자 상한(룰 단위), 빈 값이면 빈 문자열
 }
 
 // upsertNodeQuery는 고정 쿼리다 — MERGE로 멱등 보장 (지시 23 B1).
@@ -117,9 +119,10 @@ type NodeInput struct {
 // confidenceTag·confidence는 ON CREATE(첫 적재)에서만 쓴다.
 // 승인·거부·수정으로 바뀐 신뢰도 표기는 커밋이 다시 불러도 유지된다.
 // 문서 잡(무작위 ULID gid)은 한 번만 적재되므로 기존 동작과 동일하다.
+// 지시 45 D-38: 유형(n.type)·버킷(n.bucketId)·발췌(n.excerpt)을 구조 속성에 추가한다.
 const upsertNodeQuery = `MERGE (n {gid: $gid})
 ON CREATE SET n.confidenceTag = $confidenceTag, n.confidence = $confidence
-SET n.label = $label, n.name = $label, n.source = $source, n.createdAt = $createdAt
+SET n.label = $label, n.name = $label, n.source = $source, n.createdAt = $createdAt, n.type = $kind, n.bucketId = $bucketId, n.excerpt = $excerpt
 RETURN n.gid AS gid`
 
 // UpsertNodes는 미리보기 노드를 그래프에 적재한다 (지시 23 B1, D-3).
@@ -140,6 +143,15 @@ func (m *StoreManager) UpsertNodes(ctx context.Context, bucketID string, nodes [
 // 문자열은 따옴표로 감싼다 (formatParam이 처리 — 여기서는 문자열을 jsonEncode로 감쌈).
 func (m *StoreManager) upsertNode(ctx context.Context, bucketID string, n NodeInput) error {
 	storePath := m.StorePath(bucketID)
+	// 지시 45 D-38: 유형은 빈 값이면 빈 문자열, 발췌는 500자 상한(룰 단위).
+	kind := n.Kind
+	if kind == "" {
+		kind = ""
+	}
+	excerpt := n.Excerpt
+	if len([]rune(excerpt)) > 500 {
+		excerpt = string([]rune(excerpt)[:500])
+	}
 	args := []string{
 		"query",
 		"--database", storePath,
@@ -152,9 +164,9 @@ func (m *StoreManager) upsertNode(ctx context.Context, bucketID string, n NodeIn
 		"--param", fmt.Sprintf("confidence=%g", n.Confidence),
 		"--param", "source=" + jsonQuote(n.Source),
 		"--param", "createdAt=" + jsonQuote(n.CreatedAt),
-	}
-	if n.Kind != "" {
-		args = append(args, "--param", "kind="+jsonQuote(n.Kind))
+		"--param", "kind=" + jsonQuote(kind),
+		"--param", "bucketId=" + jsonQuote(bucketID),
+		"--param", "excerpt=" + jsonQuote(excerpt),
 	}
 	args = append(args, upsertNodeQuery)
 

@@ -106,6 +106,7 @@ type EdgeInput struct {
 
 // NodeInput은 커밋 시점에 적재할 노드 입력이다 (지시 23 B1).
 // graphstore.NodeInput과 동일 형태 — 인터페이스 분리 유지.
+// 지시 45 D-38: 발췌(Excerpt) 추가 — 커밋 시 그래프에 저장되는 속성.
 type NodeInput struct {
 	GID           string  `json:"gid"`
 	Label         string  `json:"label"`
@@ -114,6 +115,7 @@ type NodeInput struct {
 	Confidence    float64 `json:"confidence"`
 	Source        string  `json:"source"`
 	CreatedAt     string  `json:"createdAt"`
+	Excerpt       string  `json:"excerpt"`
 }
 
 // StoreLoader는 커밋 전 스토어 초기화 인터페이스다 (지시 23 B2).
@@ -928,6 +930,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 				Confidence:    n.Confidence,
 				Source:        n.Source,
 				CreatedAt:     nowISO(),
+				Excerpt:       n.Excerpt, // 지시 45 D-38: 발췌도 그래프에 저장
 			})
 		}
 		if len(nodes) > 0 {

@@ -16,6 +16,7 @@ type graphWriterAdapter struct {
 }
 
 // UpsertNodes는 지시 23 B1 — 노드를 그래프에 적재한다 (멱등).
+// 지시 45 D-38: 발췌(Excerpt)도 전달한다.
 func (a *graphWriterAdapter) UpsertNodes(ctx context.Context, bucketID string, nodes []ingesthandler.NodeInput) error {
 	gsnodes := make([]graphstore.NodeInput, 0, len(nodes))
 	for _, n := range nodes {
@@ -27,6 +28,7 @@ func (a *graphWriterAdapter) UpsertNodes(ctx context.Context, bucketID string, n
 			Confidence:    n.Confidence,
 			Source:        n.Source,
 			CreatedAt:     n.CreatedAt,
+			Excerpt:       n.Excerpt,
 		})
 	}
 	return a.mgr.UpsertNodes(ctx, bucketID, gsnodes)
@@ -52,6 +54,7 @@ type graphRebuilderAdapter struct {
 }
 
 // UpsertNodes는 재구축 시 노드를 그래프에 적재한다 (멱등 MERGE).
+// 지시 45 D-38: 발췌(Excerpt)도 전달한다.
 func (a *graphRebuilderAdapter) UpsertNodes(ctx context.Context, bucketID string, nodes []storehandler.RebuildNodeInput) error {
 	gsnodes := make([]graphstore.NodeInput, 0, len(nodes))
 	for _, n := range nodes {
@@ -63,6 +66,7 @@ func (a *graphRebuilderAdapter) UpsertNodes(ctx context.Context, bucketID string
 			Confidence:    n.Confidence,
 			Source:        n.Source,
 			CreatedAt:     n.CreatedAt,
+			Excerpt:       n.Excerpt,
 		})
 	}
 	return a.mgr.UpsertNodes(ctx, bucketID, gsnodes)
