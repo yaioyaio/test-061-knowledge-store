@@ -7,45 +7,21 @@ package main
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 	"sync"
 	"testing"
-	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 // TestEnsureWorkspace는 워크스페이스 행 보장의 네 경로를 확인한다.
 func TestEnsureWorkspace(t *testing.T) {
 	ctx := context.Background()
 
-	// 새 격리 스키마를 직접 만들어 빈 상태에서 시작한다 (서버 조립 없이 풀만).
+	// 새 격리 스키마에 마이그레이션만 적용한 빈 상태에서 시작한다 (서버 조립 없이 풀만).
 	// 이 테스트의 주장은 보장 함수의 동작이므로 조립 경로는 필요 없다.
-	base := e2ePool(t)
-	schema := e2eIsoSchemaName(t)
-	cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if _, err := base.Exec(cctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatalf("격리 스키마 생성 실패: %v", err)
-	}
-	e2eIsoRecord(schema)
-	t.Cleanup(func() {
-		if !hasIsoPrefix(schema) {
-			return
-		}
-		cctx, ccancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer ccancel()
-		_, _ = base.Exec(cctx, "DROP SCHEMA "+schema+" CASCADE")
-	})
-
-	// 마이그레이션 적용 — 워크스페이스 테이블만 생기게.
-	migPool := newBarePool(t, schema)
-	applyMigrations(t, migPool)
+	// 워크스페이스 행을 심지 않는 것이 공용 도우미의 동작이라 이 테스트에 맞는다.
+	migPool := testdb.NewIsolated(t)
 
 	// 조립 전에 행이 없는지 확인.
 	var before int
@@ -127,70 +103,6 @@ func TestEnsureWorkspace(t *testing.T) {
 	}
 	if count4 != 1 {
 		t.Errorf("동시 8호장 후 행 수 = %d, 기대 1", count4)
-	}
-}
-
-// hasIsoPrefix는 스키마 이름이 접두사인지 확인한다 (정리 시 사용).
-func hasIsoPrefix(name string) bool {
-	return len(name) >= 8 && name[:8] == "e2e_iso_"
-}
-
-// newBarePool은 주어진 스키마에 search_path를 고정한 풀을 만든다.
-// 접속 설정은 e2ePool과 같은 값(DATABASE_URL 또는 기본값)을 쓰되, 접속 문자열을
-// 조립·출력·로그하지 않는다 — pgxpool.Config의 RuntimeParams로만 지정한다.
-func newBarePool(t *testing.T, schema string) *pgxpool.Pool {
-	t.Helper()
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-	cfg, err := pgxpool.ParseConfig(dbURL)
-	if err != nil {
-		t.Fatalf("접속 설정 파싱 실패: %v", err)
-	}
-	if cfg.ConnConfig.RuntimeParams == nil {
-		cfg.ConnConfig.RuntimeParams = map[string]string{}
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("격리 풀 생성 실패: %v", err)
-	}
-	t.Cleanup(func() { pool.Close() })
-	pctx, pcancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer pcancel()
-	if err := pool.Ping(pctx); err != nil {
-		t.Fatalf("격리 풀 Ping 실패: %v", err)
-	}
-	return pool
-}
-
-// applyMigrations는 마이그레이션 up 파일을 순서대로 실행한다.
-func applyMigrations(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	migDir := filepath.Join("..", "..", "..", "db", "migrations")
-	entries, err := os.ReadDir(migDir)
-	if err != nil {
-		t.Fatalf("마이그레이션 폴더 읽기 실패: %v", err)
-	}
-	var ups []string
-	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".up.sql") {
-			ups = append(ups, e.Name())
-		}
-	}
-	sort.Strings(ups)
-	if len(ups) == 0 {
-		t.Fatalf("마이그레이션 up 파일이 없음")
-	}
-	for _, name := range ups {
-		data, err := os.ReadFile(filepath.Join(migDir, name))
-		if err != nil {
-			t.Fatalf("마이그레이션 읽기 실패: %v", err)
-		}
-		if _, err := pool.Exec(context.Background(), string(data)); err != nil {
-			t.Fatalf("마이그레이션 실행 실패 (%s): %v", name, err)
-		}
 	}
 }
 

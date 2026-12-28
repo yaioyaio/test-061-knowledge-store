@@ -73,6 +73,13 @@ func Run(m func() int) int {
 
 	code := m()
 
+	// 등록해 둔 확인을 먼저 부른다 (지시 94 (나)). 폴더 검사보다 앞에 둔다 —
+	// 확인이 폴더에 영향을 줄 수 있는 확인도 있으므로 순서를 보장한다.
+	if err := runAfter(); err != nil {
+		fmt.Fprintf(os.Stderr, "testguard: 테스트 종료 확인 실패: %v\n", err)
+		return 1
+	}
+
 	after, err := listNames(".")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "testguard: 패키지 폴더 검사 실패(끝 목록): %v\n", err)
@@ -109,6 +116,30 @@ func listNames(dir string) ([]string, error) {
 	}
 	sort.Strings(names)
 	return names, nil
+}
+
+// afterFuncs는 테스트가 끝난 뒤 부를 확인이다. 패키지가 순환 없이 자기 확인을
+// 묶을 수 있게 Registration 쪽에서 채운다 (지시 94 (나)).
+var afterFuncs []func() error
+
+// RegisterAfter는 m이 끝난 뒤 부를 확인을 등록한다.
+//
+// 등록 순서대로 부르고, 어느 하나라도 오류를 내면 종료 코드 1이 된다.
+// 확인이 자기 패키지 상태만 보면 되고 다른 패키지를 몰라도 되는 확인에 쓴다
+// (예: 격리 스키마 잔여). 등록하는 쪽과 부르는 쪽이 서로를 import하지 않게
+// 하려는 목적이다 — 이 패키지는 아무것도 모른 채 등록된 함수만 부른다.
+func RegisterAfter(fn func() error) {
+	afterFuncs = append(afterFuncs, fn)
+}
+
+// runAfter는 등록된 확인을 순서대로 부르고 첫 오류를 돌려준다.
+func runAfter() error {
+	for _, fn := range afterFuncs {
+		if err := fn(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // added는 after에 있고 before에 없는 항목을 정렬해 돌려준다.

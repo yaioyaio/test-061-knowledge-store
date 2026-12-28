@@ -22,21 +22,16 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"math/big"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"sort"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/session"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 // ── 격리 스키마 하네스 (지시 87 (가)) ────────────────────────────────────────
@@ -102,21 +97,6 @@ func isoSetupAndLogin(t *testing.T, env *isoEnv, displayName string) string {
 	return password
 }
 
-// e2eIsoSchemaName은 무작위 격리 스키마 이름을 만든다 (e2e_iso_ + 소문자·숫자 12자).
-func e2eIsoSchemaName(t *testing.T) string {
-	t.Helper()
-	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
-	out := make([]byte, 12)
-	for i := range out {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
-		if err != nil {
-			t.Fatalf("무작위 이름 생성 실패: %v", err)
-		}
-		out[i] = alphabet[n.Int64()]
-	}
-	return "e2e_iso_" + string(out)
-}
-
 // newIsoEnv는 격리 스키마를 만들고 마이그레이션을 적용한 풀로 서버를 조립한다.
 //
 // 접속 설정은 e2ePool과 같은 값(DATABASE_URL 또는 기본값)을 쓰되, 접속 문자열을
@@ -129,83 +109,10 @@ func e2eIsoSchemaName(t *testing.T) string {
 func newIsoEnv(t *testing.T) *isoEnv {
 	t.Helper()
 
-	// 1) 기준 풀 (스키마 생성·정리에 쓴다 — search_path 없음).
-	base := e2ePool(t)
-
-	// 2) 무작위 스키마 이름 확인 후 생성.
-	schema := e2eIsoSchemaName(t)
-	if !strings.HasPrefix(schema, "e2e_iso_") {
-		t.Fatalf("스키마 이름 검증 실패: e2e_iso_ 접두사가 없음")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if _, err := base.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		// 권한 없음 오류만 보고하고 멈춘다 — 다른 오류도 보고하지만 권한 변경을
-		// 시도하지 않는다 (지시 87 (가)).
-		t.Fatalf("격리 스키마 생성 실패 (권한 확인 필요): %v", err)
-	}
-	e2eIsoRecord(schema)
-	t.Cleanup(func() {
-		// 자신이 만든 이름만 지운다 — 접두사 코드로 확인.
-		if !strings.HasPrefix(schema, "e2e_iso_") {
-			return
-		}
-		cctx, ccancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer ccancel()
-		_, _ = base.Exec(cctx, "DROP SCHEMA "+schema+" CASCADE")
-	})
-
-	// 3) search_path가 격리 스키마 하나로 고정된 풀을 만든다.
-	//    접속 문자열을 다시 조립하지 않는다 — 기존 문자열을 파싱해 RuntimeParams만 바꾼다.
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-	cfg, err := pgxpool.ParseConfig(dbURL)
-	if err != nil {
-		t.Fatalf("접속 설정 파싱 실패: %v", err)
-	}
-	if cfg.ConnConfig.RuntimeParams == nil {
-		cfg.ConnConfig.RuntimeParams = map[string]string{}
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	isoPool, err := pgxpool.NewWithConfig(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("격리 풀 생성 실패: %v", err)
-	}
-	t.Cleanup(func() { isoPool.Close() })
-	pctx, pcancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer pcancel()
-	if err := isoPool.Ping(pctx); err != nil {
-		t.Fatalf("격리 풀 Ping 실패: %v", err)
-	}
-
-	// 4) 마이그레이션 up 파일을 번호 순서로 실행한다 (파일 읽어 그대로 — 새 의존성 없음).
-	//    저장소 루트는 이 패키지(server/cmd/studio) 기준 상위 세 단계다.
-	migDir := filepath.Join("..", "..", "..", "db", "migrations")
-	entries, err := os.ReadDir(migDir)
-	if err != nil {
-		t.Fatalf("마이그레이션 폴더 읽기 실패: %v", err)
-	}
-	var ups []string
-	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".up.sql") {
-			ups = append(ups, e.Name())
-		}
-	}
-	sort.Strings(ups)
-	if len(ups) == 0 {
-		t.Fatalf("마이그레이션 up 파일이 없음")
-	}
-	for _, name := range ups {
-		data, err := os.ReadFile(filepath.Join(migDir, name))
-		if err != nil {
-			t.Fatalf("마이그레이션 읽기 실패: %v", err)
-		}
-		if _, err := isoPool.Exec(context.Background(), string(data)); err != nil {
-			t.Fatalf("마이그레이션 실행 실패 (%s): %v", name, err)
-		}
-	}
+	// 1~4) 스키마 생성·마이그레이션 적용·search_path 고정 풀·정리는 공용 도우미가 한다
+	//      (지시 94 (가) — 흐름 테스트와 처리기 패키지가 같은 코드를 쓴다).
+	//      워크스페이스 행은 심지 않는다 — 아래 5)의 확인이 조립이 만드는 행을 쓴다.
+	isoPool, schema := testdb.NewIsolatedWithName(t)
 
 	// 5) 워크스페이스 행은 더 이상 심지 않는다 — 지시 88 D-74에서 서버가 시작 때
 	//    보장하게 되어(조립 경로) 흐름 G는 조립이 만든 행을 쓴다
@@ -307,20 +214,6 @@ func TestE2EIsolatedSchemaHarness(t *testing.T) {
 }
 
 // ── 흐름 G 본문 (지시 87 (다)) ──────────────────────────────────────────────
-
-// e2eIsoCreated는 이 실행에서 만든 격리 스키마 이름 모음이다.
-// 종료 시점(모든 테스트가 끝난 뒤)에 잔여가 없는지 확인하는 검사가 쓴다
-// (지시 87 관문, 지시 88 (마) ① — 모든 테스트가 끝난 뒤 확인한다).
-var e2eIsoCreated struct {
-	mu    sync.Mutex
-	names []string
-}
-
-func e2eIsoRecord(name string) {
-	e2eIsoCreated.mu.Lock()
-	defer e2eIsoCreated.mu.Unlock()
-	e2eIsoCreated.names = append(e2eIsoCreated.names, name)
-}
 
 // flowGState는 단계 사이 값을 옮긴다.
 type flowGState struct {
