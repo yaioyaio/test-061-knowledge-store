@@ -378,7 +378,10 @@ func e2eCheckContract(t *testing.T) {
 		return
 	}
 	if emptyTimeCount > 0 {
-		// 지시 93 (가): 빈 문자열로 나가는 시각 필드는 실패가 아니라 보고 대상.
+		// 지시 94 (바): 빈 문자열로 나가는 시각 필드는 이제 실패다.
+		// 명세 2.6절의 모양이면 값이 있는 한 빈 문자열이 될 수 없고, 값이 없는
+		// 시각은 애초에 이 검사 대상(문자열)이 아니다 — 나간다는 것은 조립을
+		// 빠뜨렸다는 뜻이다.
 		uniq := map[string]bool{}
 		var listed []string
 		for _, e := range emptySamples {
@@ -388,7 +391,7 @@ func e2eCheckContract(t *testing.T) {
 			}
 		}
 		sort.Strings(listed)
-		t.Logf("빈 문자열 시각 필드 %d건 (명세 2.6절 위반 후보 — 보고):\n%s",
+		t.Errorf("빈 문자열 시각 필드 %d건 (명세 2.6절 위반 — 응답 조립에 시각이 빠져 있음):\n%s",
 			emptyTimeCount, strings.Join(listed, "\n"))
 	}
 	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사, 미문서 응답 코드 0건, 오류 본문 불일치 0건, 시각 형식 위반 0건",

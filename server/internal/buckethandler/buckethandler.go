@@ -216,10 +216,16 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
 
-	_, err = tx.Exec(r.Context(),
+	// 지시 94 (바): 생성 시각을 INSERT 가 돌려준다 — 응답이 그 값을 쓴다.
+	// 예전에는 응답에 시각을 넣지 않아 빈 문자열로 나갔고, 오픈API는 이 필드를
+	// 필수·비널 불가로 적고 있다. 열거형은 ::text로 뽑는다(시각 아님).
+	var createdAt time.Time
+	var integrationException bool
+	err = tx.QueryRow(r.Context(),
 		`INSERT INTO bucket (id, workspace_id, name, ingest_mode, sort_order, state)
-		 VALUES ($1, $2, $3, $4::ingest_mode, $5, 'active')`,
-		id, wsID, req.Name, mode, *order)
+		 VALUES ($1, $2, $3, $4::ingest_mode, $5, 'active')
+		 RETURNING created_at, integration_exception`,
+		id, wsID, req.Name, mode, *order).Scan(&createdAt, &integrationException)
 	if err != nil {
 		h.log.Error("버킷 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -245,11 +251,13 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(bucketResponse{
-		ID:         id,
-		Name:       req.Name,
-		IngestMode: mode,
-		SortOrder:  *order,
-		State:      "active",
+		ID:                   id,
+		Name:                 req.Name,
+		IngestMode:           mode,
+		SortOrder:            *order,
+		IntegrationException: integrationException,
+		State:                "active",
+		CreatedAt:            apitime.Format(createdAt),
 	})
 }
 
