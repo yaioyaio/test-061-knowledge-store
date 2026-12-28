@@ -6,6 +6,7 @@ package graphhandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -305,6 +306,21 @@ func (h *Handler) queryStore(ctx context.Context, bucketID, view string, params 
 	return h.stores.Query(ctx, bucketID, view, params)
 }
 
+// 조회 오류를 로그에 남기고 503으로 끝낸다.
+// 지시 56 W1: 스토어 파일이 없는 것은 조회 실패가 아니라 그래프가 빈 상태다 —
+// 인제스트를 한 번도 하지 않은 새 버킷은 스토어 파일이 없으므로
+// 빈 결과로 내려야 한다 (명세: 없는 노드 404, 없는 그래프는 빈 결과).
+// 경로는 응답에 싣지 않는다 (지시 56 W2).
+func (h *Handler) storeReadFailed(w http.ResponseWriter, what string, err error) bool {
+	if errors.Is(err, graphstore.ErrStoreNotFound) {
+		h.log.Warn(what + " — 스토어 파일 없음(빈 그래프)")
+		return false
+	}
+	h.log.Error(what, err)
+	problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+	return true
+}
+
 // inTransitioning은 진행 중 마이그레이션이 있는지 확인한다 (지시 32 D-26).
 func (h *Handler) inTransitioning(r *http.Request) bool {
 	if h.migStatus == nil {
@@ -549,9 +565,10 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 		"gid": gid,
 	})
 	if err != nil {
-		h.log.Error("노드 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
-		return
+		if h.storeReadFailed(w, "노드 조회 실패", err) {
+			return
+		}
+		results = nil // 지시 56 W1: 스토어 파일 없음 — 빈 그래프 (아래에서 404)
 	}
 
 	if len(results) == 0 {
@@ -595,9 +612,10 @@ func (h *Handler) GetContext(w http.ResponseWriter, r *http.Request) {
 		"gid": gid,
 	})
 	if err != nil {
-		h.log.Error("노드 컨텍스트 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
-		return
+		if h.storeReadFailed(w, "노드 컨텍스트 조회 실패", err) {
+			return
+		}
+		results = nil // 지시 56 W1: 스토어 파일 없음 — 빈 그래프 (아래에서 404)
 	}
 
 	if len(results) == 0 {
@@ -685,9 +703,10 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 		"limit": limit,
 	})
 	if err != nil {
-		h.log.Error("인접 노드 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
-		return
+		if h.storeReadFailed(w, "인접 노드 조회 실패", err) {
+			return
+		}
+		results = nil // 지시 56 W1: 스토어 파일 없음 — 이웃 0건
 	}
 
 	// 지시 38 F2: 이웃도 같은 규칙으로 1단계만 크로스 버킷이다.
@@ -750,9 +769,10 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 		"limit": limit,
 	})
 	if err != nil {
-		h.log.Error("나가는 링크 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
-		return
+		if h.storeReadFailed(w, "나가는 링크 조회 실패", err) {
+			return
+		}
+		results = nil // 지시 56 W1: 스토어 파일 없음 — 링크 0건
 	}
 
 	// 지시 37 D-27: 크로스 버킷 대상 보강 — 라벨이 비어 있으면 대상 버킷 스토어에서 읽어 채운다.

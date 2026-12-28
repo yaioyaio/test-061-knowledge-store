@@ -42,7 +42,7 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
   return { fn, calls };
 }
 
-// StoreItem 실측 필드 — 화면은 storePath 를 표시한다 (bucketName 은 응답에 없음).
+// StoreItem 실측 필드 — 지시 56 W2: 스토어 경로는 응답에도 화면에도 싣지 않는다.
 const storeItem = {
   bucketId: 'bkt-1',
   storePath: 'ws-local/code.rl',
@@ -66,8 +66,9 @@ describe('스토어 화면 (지시 39 H4)', () => {
       '/stores?': { status: 200, body: { items: [storeItem], count: 1 } },
     });
     render(<StoreManagePage />);
-    await waitFor(() => expect(screen.getByText('ws-local/code.rl')).toBeInTheDocument());
-    expect(screen.getByText('재구축')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    // 지시 56 W2: 스토어 폴더 경로는 화면에 싣지 않는다.
+    expect(screen.queryByText('ws-local/code.rl')).not.toBeInTheDocument();
   });
 
   it('재구축 확인 후 POST /stores/rebuild 가 나가고 서버가 준 수를 표시한다', async () => {

@@ -11,6 +11,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -121,7 +122,8 @@ func TestE2EFlowADocument(t *testing.T) {
 		// 지시 23 B2 — 버킷 생성 시 스토어도 함께 생성된다.
 		// 명세 §4.5: "버킷 생성 시에도 같은 함수로 스토어 행을 함께 만든다".
 		// 물리 .rl 파일은 Relate가 첫 쿼리를 받을 때 생긴다(상주 프로세스 없음) —
-		// 그래서 여기선 행·상태·경로를 보고, 파일은 커밋 다음 단계에서 확인한다.
+		// 그래서 여기선 행·상태를 HTTP로 보고, 경로는 DB에서 확인한다.
+		// 지시 56 W2: 응답에 스토어 경로를 싣지 않으므로 경로는 DB로 검증한다.
 		wantPath := filepath.Join(env.paths.StoresDir, st.bucketID+".rl")
 
 		res := env.client.get("/api/v1/stores/" + st.bucketID)
@@ -129,9 +131,19 @@ func TestE2EFlowADocument(t *testing.T) {
 		body := res.JSON(t)
 		e2eWantStr(t, body, "bucketId", st.bucketID, "스토어 행 버킷")
 		e2eWantStr(t, body, "state", "stopped", "스토어 행 상태")
+		// 지시 56 W2: 응답 본문 어디에도 스토어 폴더 경로가 없어야 한다.
+		if strings.Contains(string(res.Body), env.paths.StoresDir) {
+			t.Errorf("응답 본문에 스토어 폴더 경로가 있음: %s", truncate(string(res.Body), 200))
+		}
+
 		// 저장된 경로가 조립이 주입한 임시 루트여야 한다 — 기본 경로를 쓰면 실패.
-		if got := str(t, body, "storePath"); got != wantPath {
-			t.Errorf("스토어 경로 = %q, 기대 %q", got, wantPath)
+		var gotPath string
+		if err := env.pool.QueryRow(context.Background(),
+			"SELECT store_path FROM bucket_store WHERE bucket_id = $1", st.bucketID).Scan(&gotPath); err != nil {
+			t.Fatalf("스토어 행 조회 실패: %v", err)
+		}
+		if gotPath != wantPath {
+			t.Errorf("스토어 경로 = %q, 기대 %q", gotPath, wantPath)
 		}
 	})
 

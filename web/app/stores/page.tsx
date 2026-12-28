@@ -131,9 +131,7 @@ export default function StoreManagePage() {
                   상주 프로세스 없음
                 </Text>
               </Stack>
-              <Text color="secondary" size="xsm">
-                {item.storePath}
-              </Text>
+              {/* 지시 56 W2: 스토어 폴더 경로는 서버 응답에 싣지 않는다 — 서버 경로 노출 제거. */}
               {item.errorDetail && (
                 <Text color="accent" size="xsm">
                   {item.errorDetail}
