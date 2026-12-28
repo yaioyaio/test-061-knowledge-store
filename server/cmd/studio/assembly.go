@@ -16,6 +16,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,6 +34,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/hostguard"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingesthandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ingestrunner"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -151,6 +153,17 @@ func buildApp(cfg AppConfig) (*App, error) {
 
 	// 라우터 구성 — 분리 전과 같은 미들웨어 순서
 	r := chi.NewRouter()
+	// 지시 62 D-48: 호스트·Origin 검사 미들웨어를 맨 앞에 건다 (R-AUTH-4).
+	// 기본 허용 목록 + 환경변수 ALLOWED_HOSTS.
+	allowedHosts := []string{"localhost", "127.0.0.1", "[::1]"}
+	if extra := os.Getenv("ALLOWED_HOSTS"); extra != "" {
+		parsed, ok := hostguard.ParseAllowedHosts(extra)
+		if !ok {
+			return nil, fmt.Errorf("환경변수 ALLOWED_HOSTS 형식 오류")
+		}
+		allowedHosts = append(allowedHosts, parsed...)
+	}
+	r.Use(hostguard.Middleware(allowedHosts, log))
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(requestLogging(log))
