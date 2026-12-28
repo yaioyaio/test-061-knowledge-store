@@ -627,9 +627,9 @@ export const backups = {
       body: JSON.stringify({ includesGraph }),
     }),
 
-  /** 복원. */
+  /** 복원. 지시 27: 실제 복원 동작 — 응답에 복원된 파일 수가 담긴다. */
   restore: (id: string) =>
-    request<void>(`/backups/${id}/restore`, { method: 'POST' }),
+    request<{ id: string; restoredFiles: number }>(`/backups/${id}/restore`, { method: 'POST' }),
 
   /** 삭제. */
   remove: (id: string) =>

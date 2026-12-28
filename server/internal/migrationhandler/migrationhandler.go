@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
@@ -29,8 +30,9 @@ type Handler struct {
 }
 
 // BackupExecutor는 스냅샷 백업 실행 인터페이스다. 구현체: backupstore.Store.
+// 지시 27: ExecuteScoped로 전환 — 기본 범위(스토어·노트·업로드)로 복사한다.
 type BackupExecutor interface {
-	Execute(ctx context.Context, id string, includesGraph bool, storesDir string) (int64, error)
+	ExecuteScoped(ctx context.Context, id string, includesGraph bool, scope backupstore.Scope) (int64, error)
 }
 
 // New는 마이그레이션 핸들러를 생성한다. backups는 선택 (nil이면 스냅샷 기록만).
@@ -358,8 +360,9 @@ func (h *Handler) createSnapshot(r *http.Request) (string, error) {
 	}
 
 	// 스냅샷 파일 실제 복사 — 실패 시 마이그레이션 자체를 중단해야 하므로 오류 전파
+	// 지시 27: ExecuteScoped로 전환 (기본 범위 — 스토어·노트·업로드).
 	if h.backups != nil {
-		if _, execErr := h.backups.Execute(r.Context(), bkpID, true, "stores"); execErr != nil {
+		if _, execErr := h.backups.ExecuteScoped(r.Context(), bkpID, true, backupstore.Scope{}); execErr != nil {
 			return "", execErr
 		}
 	}

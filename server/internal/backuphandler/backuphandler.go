@@ -5,7 +5,10 @@ package backuphandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -23,6 +26,10 @@ type Handler struct {
 	log       *logging.Logger
 	notifier  Notifier // 알림 발행 (지시 26 D-7 N3) — nil이면 발행 안 함
 	retention int      // 알림 보관 기간 (일) — 설정에서 주입 (지시 26 D-9)
+
+	// 지시 27: 백업·복원 범위 경로와 위키 트리거.
+	scope backupstore.Scope
+	wiki  WikiTrigger // 복원 뒤 위키 트리거 (지시 27 항목 5) — nil이면 요청 안 함
 }
 
 // Notifier는 알림 발행 인터페이스다 (지시 26 D-7 N3).
@@ -111,8 +118,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 백업 실행 — 스토어 파일 복사 (그래프 포함 시). 실패 시에도 레코드는 유지 (상태는 failed)
-	_, execErr := h.store.Execute(r.Context(), backup.ID, req.IncludesGraph, "stores")
+	// 백업 실행 — 지시 27 D-10: 그래프 스토어 파일 + 원본 노트 + 업로드 폴더.
+	// 실패 시에도 레코드는 유지 (상태는 failed)
+	_, execErr := h.store.ExecuteScoped(r.Context(), backup.ID, req.IncludesGraph, h.scope)
 	if execErr != nil {
 		h.log.Error("백업 실행 실패", execErr)
 		// 지시 26 D-7 N3: 백업 실패 알림 — 발행 실패는 본 작업을 실패시키지 않는다 (D-8)
@@ -159,28 +167,114 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Restore는 백업을 복원한다 (POST /backups/{backupId}/restore).
-// 지시 24 B1·D-6: 실제 복원 동작이 없으므로 검증(404·409) 뒤 501을 반환한다.
-// 복원 구현은 후속 — 엔드포인트는 보존(명세 83 유지).
+// Restore는 백업을 복원한다 (POST /backups/{backupId}/restore — 지시 27 D-11).
+// 지시 24 B1의 501을 걷어내고 실제 복원을 수행한다.
+// 순서: succeeded 확인 → 매니페스트 해시 검증 → 스토어 실행 중이면 409
+// → 현재 파일을 pre-restore 폴더로 이동 → 백업본 복사 → 실패 시 되돌림.
+// 복원 뒤 위키 트리거를 요청하고 알림 1건을 발행한다.
 func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "backupId")
 
-	backup, err := h.store.Get(r.Context(), id)
+	result, err := h.store.Restore(r.Context(), id, h.scope)
 	if err != nil {
-		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
-		return
-	}
-	if backup.State != "succeeded" {
-		p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
-		p.Detail = "완료된 백업만 복원할 수 있습니다."
-		problem.Write(w, p)
+		switch {
+		case errors.Is(err, backupstore.ErrNotFound):
+			problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+		case errors.Is(err, backupstore.ErrNotSucceeded), errors.Is(err, backupstore.ErrStoreRunning):
+			p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+			if errors.Is(err, backupstore.ErrStoreRunning) {
+				p.Detail = "대상 스토어가 실행 중입니다. 먼저 중지한 뒤 복원하세요."
+			} else {
+				p.Detail = "완료된 백업만 복원할 수 있습니다."
+			}
+			problem.Write(w, p)
+		case errors.Is(err, backupstore.ErrManifestMismatch), errors.Is(err, backupstore.ErrManifestMissing):
+			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p.Detail = "백업 매니페스트 검증에 실패했습니다. 백업 파일이 변조되었을 수 있습니다."
+			problem.Write(w, p)
+		default:
+			h.log.Error("복원 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		}
 		return
 	}
 
-	// 지시 24 D-6: 복원 동작 없음 — 거짓 성공(202) 대신 501
-	p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
-	p.Detail = "아직 구현되지 않은 기능입니다."
-	problem.Write(w, p)
+	// 지시 27 항목 5: 복원 뒤 그래프가 바뀌었으므로 위키 트리거를 요청.
+	if h.wiki != nil {
+		for _, bkt := range h.restoredBuckets(result) {
+			h.wiki.Request(bkt)
+		}
+	}
+
+	// 지시 27 항목 5: 알림 1건 발행 (실패해도 복원은 성공 — D-8).
+	h.publishRestoredNotification(r.Context(), id)
+
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":            id,
+		"restoredFiles": result.RestoredFiles,
+	})
+}
+
+// SetScope는 백업·복원 범위 경로를 주입한다 (지시 27).
+func (h *Handler) SetScope(scope backupstore.Scope) {
+	h.scope = scope
+}
+
+// SetWikiTrigger는 위키 트리거를 주입한다 (지시 27 항목 5).
+func (h *Handler) SetWikiTrigger(t WikiTrigger) {
+	h.wiki = t
+}
+
+// WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
+type WikiTrigger interface {
+	Request(bucketID string)
+}
+
+// restoredBuckets는 복원에 포함된 버킷 ID 목록을 반환한다 (위키 트리거용).
+func (h *Handler) restoredBuckets(result *backupstore.RestoreResult) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, rel := range result.RelPaths {
+		parts := strings.SplitN(rel, string(filepath.Separator), 2)
+		if len(parts) != 2 {
+			continue
+		}
+		switch parts[0] {
+		case "graph":
+			bkt := strings.TrimSuffix(parts[1], ".rl")
+			if !seen[bkt] {
+				seen[bkt] = true
+				out = append(out, bkt)
+			}
+		case "notes":
+			bkt := parts[1]
+			if idx := strings.Index(bkt, string(filepath.Separator)); idx > 0 {
+				bkt = bkt[:idx]
+			}
+			if !seen[bkt] {
+				seen[bkt] = true
+				out = append(out, bkt)
+			}
+		}
+	}
+	return out
+}
+
+// publishRestoredNotification은 복원 완료 알림을 발행한다 (지시 27 항목 5).
+// 발행 실패는 로그만 남기고 계속한다 (D-8).
+func (h *Handler) publishRestoredNotification(ctx context.Context, backupID string) {
+	if h.notifier == nil {
+		return
+	}
+	level := "info"
+	title := "복원 완료"
+	eventKey := "backup.restored:" + backupID + ":" + time.Now().UTC().Format("20060102T150405Z")
+	targetScreen := "/backups"
+
+	if err := h.notifier.Publish(ctx, eventKey, level, title, nil, &targetScreen, nil, h.retention); err != nil {
+		h.log.Error("알림 발행 실패 (복원)", err)
+	}
 }
 
 // publishBackupNotification은 백업 성공/실패 알림을 발행한다 (지시 26 D-7 N3).

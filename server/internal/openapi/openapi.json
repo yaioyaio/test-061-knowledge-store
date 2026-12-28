@@ -2124,8 +2124,8 @@
           "settings"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "202": {
+            "description": "복원 완료 (백업 폴더 내용을 제자리로 되돌림)"
           },
           "401": {
             "description": "인증 실패",
@@ -2137,8 +2137,38 @@
               }
             }
           },
-          "501": {
-            "description": "구현되지 않음",
+          "404": {
+            "description": "백업 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "완료되지 않은 백업 또는 대상 스토어 실행 중",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "매니페스트 없음·해시 불일치 (백업 파일 변조)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "기타 실패",
             "content": {
               "application/problem+json": {
                 "schema": {
