@@ -246,9 +246,29 @@ func TestRestoreNotSucceeded(t *testing.T) {
 	}
 }
 
-// TestArchivesOK는 아카이브 조회가 완료된 백업만 반환하는지 확인한다.
+// TestArchivesOK는 아카이브 조회가 자기 아카이브 버킷을 목록에 포함하는지 확인한다.
+// 지시 54 U2: 전체 목록의 모든 항목이 succeeded라는 단언은 응답에 state 칸이 없고
+// 아카이브 버킷이 하나만 있어도 실패한다(성질이 아님) — 자기가 만든 아카이브 버킷이
+// 목록에 있고 형식이 맞는지로 성질(목록 포함)을 유지한다.
 func TestArchivesOK(t *testing.T) {
-	h, _ := setup(t)
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+
+	// 자기 아카이브 버킷 생성 — 매 실행 고유 ID, 정리는 자기가 만든 행만.
+	bucketID := "bkt-" + ulid.New()
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bucketID)
+	})
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order, archived_at) VALUES ($1, $2, $3, 'archived', 901, now())",
+		bucketID, wsID, "아카이브조회테스트 "+bucketID); err != nil {
+		t.Fatalf("버킷 생성 실패: %v", err)
+	}
 
 	rec := do(t, h, "GET", "/backups/archives", "", "")
 	if rec.Code != http.StatusOK {
@@ -256,17 +276,31 @@ func TestArchivesOK(t *testing.T) {
 	}
 	var resp struct {
 		Items []struct {
-			State string `json:"state"`
+			BucketID   string `json:"bucketId"`
+			Name       string `json:"name"`
+			ArchivedAt string `json:"archivedAt"`
 		} `json:"items"`
 		Count int `json:"count"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
+	if resp.Count != len(resp.Items) {
+		t.Errorf("count = %d, 기대 항목 수 %d", resp.Count, len(resp.Items))
+	}
+	// 자기가 만든 아카이브 버킷이 목록에 있고 시각이 RFC3339인지.
+	found := false
 	for _, item := range resp.Items {
-		if item.State != "succeeded" {
-			t.Errorf("아카이브에 완료되지 않은 백업 포함: 상태 %s", item.State)
+		if item.BucketID != bucketID {
+			continue
 		}
+		found = true
+		if _, err := time.Parse(time.RFC3339, item.ArchivedAt); err != nil {
+			t.Errorf("archivedAt 파싱 실패: %v (%q)", err, item.ArchivedAt)
+		}
+	}
+	if !found {
+		t.Errorf("자기가 만든 아카이브 버킷 %s이 목록에 없음", bucketID)
 	}
 }
 
@@ -284,18 +318,15 @@ func TestArchivesArchivedBuckets(t *testing.T) {
 		t.Skipf("워크스페이스 없음 (스킵): %v", err)
 	}
 
-	// 활성 버킷 생성 — 정리 먼저 등록
-	bucketID := "bkt-BKPTEST0000000000000000000"
+	// 활성 버킷 생성 — 매 실행 고유 ID (지시 54 U1: 고정 ID 금지), 정리 먼저 등록
+	bucketID := "bkt-" + ulid.New()
 	t.Cleanup(func() {
 		pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bucketID)
 	})
 
-	// 기존 행이 있으면 삭제
-	pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
-
 	_, err = pool.Exec(ctx,
-		"INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, 'T4 테스트', 'active', 901)",
-		bucketID, wsID)
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, $3, 'active', 901)",
+		bucketID, wsID, "T4 테스트 "+bucketID)
 	if err != nil {
 		t.Fatalf("버킷 생성 실패: %v", err)
 	}

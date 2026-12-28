@@ -1,9 +1,11 @@
-// 스토어 재구축 테스트 (지시 31 D-21).
+// 스토어 재구축 테스트 (지시 31 D-21, 지시 54 U1).
 // 시나리오: 커밋 2회(노드 3+2)·승인 1건 뒤 스토어 파일 손상(빈 파일)시키고 재구축 →
 // 노드 5·승인 노드 EXTRACTED·보관 파일 존재 / 두 번 재구축해도 노드 5 /
 // 스토어 실행 중 409+파일 불변 / UpsertNodes 실패 주입 → 원래 파일 원래 이름 복원(해시 동일) /
 // 2마디 gid 잡 skippedJobs 집계.
 // 실제 작업 폴더 쓰기는 금지 — 스토어 디렉토리는 t.TempDir()을 쓴다.
+// 격리(지시 54 U1): 시드 버킷·잡·검수 ID는 매 실행마다 고유 ULID로 만들고
+// 정리는 자기가 만든 행만 지운다 — 고정 ID가 다른 패키지와 겹치지 않는다.
 
 package storehandler
 
@@ -23,6 +25,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 // fakeGraphRebuilder는 재구축 그래프 작업 스텁이다 (인메모리 — 실제 relate 호출 없음).
@@ -135,60 +138,74 @@ func setupRebuild(t *testing.T) (*Handler, *pgxpool.Pool, string, *fakeGraphRebu
 	return h, pool, storeDir, graph
 }
 
-// rebuildBucketID는 고정 시드 버킷 — 테스트가 만든 행만 정리한다.
-const rebuildBucketID = "bkt-V3MJX1JGZZGEZXJM35CP5SA8SQ"
+// 시드 ID — 테스트 실행마다 고유하게 만든다 (지시 54 U1: 고정 ID 금지, 패키지 접두어 유지).
+type rebuildSeed struct {
+	bucketID string
+	job1ID   string
+	job2ID   string
+	jobBadID string // 2마디 gid 포함
+	revGID   string
+	revGID2  string
+	reviewID string
+}
 
-const rebuildJob1ID = "job-0RH92TKB4WNDT2QH807HPYVDCW"
-const rebuildJob2ID = "job-SZAGVZMJ33EM1VGA17E839MT5N"
-const rebuildJobBadID = "job-J63QMR57AP758MQ36EB14GK12J" // 2마디 gid 포함
+func newRebuildSeed() rebuildSeed {
+	return rebuildSeed{
+		bucketID: ulid.Prefix("bkt", ulid.New()),
+		job1ID:   ulid.Prefix("job", ulid.New()),
+		job2ID:   ulid.Prefix("job", ulid.New()),
+		jobBadID: ulid.Prefix("job", ulid.New()),
+		// gid는 3마디 형식(ing:<중간>:<일련>) — 미리보기 파서가 3마디만 인정한다.
+		revGID:   "ing:" + ulid.New()[:10] + ":000000001",
+		revGID2:  "ing:" + ulid.New()[:10] + ":000000001",
+		reviewID: ulid.Prefix("rev", ulid.New()),
+	}
+}
 
-const rebuildRevGID = "ing:RREBUILDNODE1:000000001"
-const rebuildRevGID2 = "ing:RREBUILDNODE2:000000001"
-
-// seedRebuildStore는 재구축 시드(버킷·스토어 행·잡 3건·검수 승인 1건)을 준비한다.
-func seedRebuildStore(t *testing.T, pool *pgxpool.Pool) {
+// seedRebuildStore는 재구축 시드(버킷·스토어 행·잡 3건·검수 승인 1건)를 준비한다.
+// 리턴값으로 시드 ID를 돌려준다 — 테스트는 이 ID로 단언한다.
+func seedRebuildStore(t *testing.T, pool *pgxpool.Pool) rebuildSeed {
 	t.Helper()
 	ctx := context.Background()
+	s := newRebuildSeed()
 
-	// 버킷.
+	// 버킷 (매 실행 고유 ID + 고유 이름 — 지시 55 V2: bucket_name_active 제약.
+	// 이름은 ID 전체를 쓴다 — 앞 8자는 밀리초 타임스탬프라 충돌한다).
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO bucket (id, workspace_id, name, sort_order)
-		 SELECT $1, id, '스토어 재구축 테스트', 998 FROM workspace ORDER BY created_at ASC LIMIT 1
-		 ON CONFLICT (id) DO NOTHING`, rebuildBucketID); err != nil {
+		 SELECT $1, id, $2, 998 FROM workspace ORDER BY created_at ASC LIMIT 1`,
+		s.bucketID, "스토어 재구축 테스트 "+s.bucketID); err != nil {
 		t.Fatalf("버킷 시드 실패: %v", err)
 	}
 
 	// 스토어 행 (기본 stopped).
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO bucket_store (bucket_id, store_path, state)
-		 VALUES ($1, $2, 'stopped')
-		 ON CONFLICT (bucket_id) DO UPDATE SET state = 'stopped'`,
-		rebuildBucketID, filepath.Join("stores", rebuildBucketID+".rl")); err != nil {
+		 VALUES ($1, $2, 'stopped')`,
+		s.bucketID, filepath.Join("stores", s.bucketID+".rl")); err != nil {
 		t.Fatalf("스토어 행 시드 실패: %v", err)
 	}
 
 	// committed 잡 2건 — 노드 3 + 2.
 	preview1 := `{"nodes":[
-	  {"gid":"ing:RNODEA000000001:000000001","label":"노드A","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
-	  {"gid":"ing:RNODEB000000001:000000001","label":"노드B","type":"Person","confidenceTag":"INFERRED","confidence":0.7,"source":"a.md"},
-	  {"gid":"` + rebuildRevGID + `","label":"노드C","type":"Concept","confidenceTag":"AMBIGUOUS","confidence":0.4,"source":"a.md"}
+	  {"gid":"` + gidA() + `","label":"노드A","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
+	  {"gid":"` + gidB() + `","label":"노드B","type":"Person","confidenceTag":"INFERRED","confidence":0.7,"source":"a.md"},
+	  {"gid":"` + s.revGID + `","label":"노드C","type":"Concept","confidenceTag":"AMBIGUOUS","confidence":0.4,"source":"a.md"}
 	]}`
 	preview2 := `{"nodes":[
-	  {"gid":"` + rebuildRevGID2 + `","label":"노드D","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.95,"source":"b.md"},
-	  {"gid":"ing:RNODEE000000001:000000001","label":"노드E","type":"Place","confidenceTag":"EXTRACTED","confidence":0.85,"source":"b.md"}
+	  {"gid":"` + s.revGID2 + `","label":"노드D","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.95,"source":"b.md"},
+	  {"gid":"` + gidE() + `","label":"노드E","type":"Place","confidenceTag":"EXTRACTED","confidence":0.85,"source":"b.md"}
 	]}`
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO ingest_job (id, bucket_id, kind, state, preview, queued_at)
-		 VALUES ($1, $2, 'document', 'committed', $3::jsonb, now() - interval '2 hour')
-		 ON CONFLICT (id) DO UPDATE SET state='committed', preview=EXCLUDED.preview, queued_at=now() - interval '2 hour'`,
-		rebuildJob1ID, rebuildBucketID, preview1); err != nil {
+		 VALUES ($1, $2, 'document', 'committed', $3::jsonb, now() - interval '2 hour')`,
+		s.job1ID, s.bucketID, preview1); err != nil {
 		t.Fatalf("잡1 시드 실패: %v", err)
 	}
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO ingest_job (id, bucket_id, kind, state, preview, queued_at)
-		 VALUES ($1, $2, 'document', 'committed', $3::jsonb, now() - interval '1 hour')
-		 ON CONFLICT (id) DO UPDATE SET state='committed', preview=EXCLUDED.preview, queued_at=now() - interval '1 hour'`,
-		rebuildJob2ID, rebuildBucketID, preview2); err != nil {
+		 VALUES ($1, $2, 'document', 'committed', $3::jsonb, now() - interval '1 hour')`,
+		s.job2ID, s.bucketID, preview2); err != nil {
 		t.Fatalf("잡2 시드 실패: %v", err)
 	}
 	// 2마디 gid 잡 — skippedJobs 대상.
@@ -197,28 +214,33 @@ func seedRebuildStore(t *testing.T, pool *pgxpool.Pool) {
 	]}`
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO ingest_job (id, bucket_id, kind, state, preview, queued_at)
-		 VALUES ($1, $2, 'document', 'committed', $3::jsonb, now() - interval '50 minute')
-		 ON CONFLICT (id) DO UPDATE SET state='committed', preview=EXCLUDED.preview, queued_at=now() - interval '50 minute'`,
-		rebuildJobBadID, rebuildBucketID, previewBad); err != nil {
+		 VALUES ($1, $2, 'document', 'committed', $3::jsonb, now() - interval '50 minute')`,
+		s.jobBadID, s.bucketID, previewBad); err != nil {
 		t.Fatalf("2마디 잡 시드 실패: %v", err)
 	}
 
-	// 검수 승인 1건 — rebuildRevGID의 노드, 승격 태그 EXTRACTED.
+	// 검수 승인 1건 — revGID의 노드, 승격 태그 EXTRACTED.
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO review_item (id, bucket_id, target_gid, target_kind, promoted_tag, state, decided_at)
-		 VALUES ('rev-BDW2DHY0FH0YHDYWKBW6NQ6R97', $1, $2, 'node', 'EXTRACTED', 'approved', now())
-		 ON CONFLICT (id) DO UPDATE SET state='approved', promoted_tag='EXTRACTED'`,
-		rebuildBucketID, rebuildRevGID); err != nil {
+		 VALUES ($1, $2, $3, 'node', 'EXTRACTED', 'approved', now())`,
+		s.reviewID, s.bucketID, s.revGID); err != nil {
 		t.Fatalf("검수 시드 실패: %v", err)
 	}
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, "DELETE FROM review_item WHERE bucket_id = $1", rebuildBucketID)
-		_, _ = pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", rebuildBucketID)
-		_, _ = pool.Exec(ctx, "DELETE FROM bucket_store WHERE bucket_id = $1", rebuildBucketID)
-		_, _ = pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", rebuildBucketID)
+		_, _ = pool.Exec(ctx, "DELETE FROM review_item WHERE bucket_id = $1", s.bucketID)
+		_, _ = pool.Exec(ctx, "DELETE FROM ingest_job WHERE bucket_id = $1", s.bucketID)
+		_, _ = pool.Exec(ctx, "DELETE FROM bucket_store WHERE bucket_id = $1", s.bucketID)
+		_, _ = pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", s.bucketID)
 	})
+	return s
 }
+
+// 고정 gid 상수 — 미리보기 안의 노드 식별자다. DB 행이 아니라 미리보기 JSON에
+// 들어가는 문자열이라 시드와 무관하게 재사용한다 (테스트 전후로 값이 같아야 함).
+func gidA() string { return "ing:RNODEA000000001:000000001" }
+func gidB() string { return "ing:RNODEB000000001:000000001" }
+func gidE() string { return "ing:RNODEE000000001:000000001" }
 
 // doRebuild는 재구축 요청을 보낸다.
 func doRebuild(t *testing.T, h *Handler, body string) *httptest.ResponseRecorder {
@@ -233,15 +255,15 @@ func doRebuild(t *testing.T, h *Handler, body string) *httptest.ResponseRecorder
 // TestRebuildStoreOK는 커밋 2회·승인 1건 뒤 손상 파일 재구축을 확인한다.
 func TestRebuildStoreOK(t *testing.T) {
 	h, pool, storeDir, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	// 스토어 파일을 손상으로 만든다 (빈 파일).
-	storePath := filepath.Join(storeDir, rebuildBucketID+".rl")
+	storePath := filepath.Join(storeDir, s.bucketID+".rl")
 	if err := os.WriteFile(storePath, []byte(""), 0o644); err != nil {
 		t.Fatalf("손상 파일 생성 실패: %v", err)
 	}
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
 	}
@@ -271,12 +293,12 @@ func TestRebuildStoreOK(t *testing.T) {
 	}
 	found := false
 	for _, gid := range graph.promotedGIDs {
-		if gid == rebuildRevGID {
+		if gid == s.revGID {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("승인 노드(%s) Promote 호출 없음: %v", rebuildRevGID, graph.promotedGIDs)
+		t.Errorf("승인 노드(%s) Promote 호출 없음: %v", s.revGID, graph.promotedGIDs)
 	}
 
 	// 보관 파일이 존재해야 한다.
@@ -296,8 +318,8 @@ func TestRebuildStoreOK(t *testing.T) {
 
 	// 위키 트리거가 호출됐어야 한다.
 	if wt, ok := h.wikiTrigger.(*fakeWikiTrigger); ok {
-		if len(wt.called) != 1 || wt.called[0] != rebuildBucketID {
-			t.Errorf("위키 트리거 호출 = %v, 기대 [%s]", wt.called, rebuildBucketID)
+		if len(wt.called) != 1 || wt.called[0] != s.bucketID {
+			t.Errorf("위키 트리거 호출 = %v, 기대 [%s]", wt.called, s.bucketID)
 		}
 	}
 }
@@ -305,17 +327,17 @@ func TestRebuildStoreOK(t *testing.T) {
 // TestRebuildStoreTwiceIdempotent는 두 번 재구축해도 노드 5인지 확인한다.
 func TestRebuildStoreTwiceIdempotent(t *testing.T) {
 	h, pool, storeDir, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
-	storePath := filepath.Join(storeDir, rebuildBucketID+".rl")
+	storePath := filepath.Join(storeDir, s.bucketID+".rl")
 	if err := os.WriteFile(storePath, []byte(""), 0o644); err != nil {
 		t.Fatalf("손상 파일 생성 실패: %v", err)
 	}
 
-	if rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`); rec.Code != http.StatusOK {
+	if rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`); rec.Code != http.StatusOK {
 		t.Fatalf("재구축1 상태 = %d, 기대 200", rec.Code)
 	}
-	if rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`); rec.Code != http.StatusOK {
+	if rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`); rec.Code != http.StatusOK {
 		t.Fatalf("재구축2 상태 = %d, 기대 200", rec.Code)
 	}
 
@@ -331,10 +353,10 @@ func TestRebuildStoreTwiceIdempotent(t *testing.T) {
 // TestRebuildStoreRunningIs409는 스토어 실행 중 409와 파일 불변을 확인한다.
 func TestRebuildStoreRunningIs409(t *testing.T) {
 	h, pool, storeDir, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	// 스토어 파일을 만들고 해시를 기억한다.
-	storePath := filepath.Join(storeDir, rebuildBucketID+".rl")
+	storePath := filepath.Join(storeDir, s.bucketID+".rl")
 	content := []byte("원본 내용")
 	if err := os.WriteFile(storePath, content, 0o644); err != nil {
 		t.Fatalf("스토어 파일 생성 실패: %v", err)
@@ -343,11 +365,11 @@ func TestRebuildStoreRunningIs409(t *testing.T) {
 
 	// 스토어를 실행 중으로 만든다 (체크 제약: 실행 중에는 PID 필요).
 	if _, err := pool.Exec(context.Background(),
-		"UPDATE bucket_store SET state = 'running', pid = 4242 WHERE bucket_id = $1", rebuildBucketID); err != nil {
+		"UPDATE bucket_store SET state = 'running', pid = 4242 WHERE bucket_id = $1", s.bucketID); err != nil {
 		t.Fatalf("스토어 상태 변경 실패: %v", err)
 	}
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("상태 = %d, 기대 409", rec.Code)
 	}
@@ -372,10 +394,10 @@ func TestRebuildStoreRunningIs409(t *testing.T) {
 // 원래 이름으로 복원(해시 동일)되는지 확인한다.
 func TestRebuildStoreRollbackOnUpsertFailure(t *testing.T) {
 	h, pool, storeDir, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	// 유효한 내용으로 스토어 파일을 만든다.
-	storePath := filepath.Join(storeDir, rebuildBucketID+".rl")
+	storePath := filepath.Join(storeDir, s.bucketID+".rl")
 	content := []byte("중요한 기존 그래프")
 	if err := os.WriteFile(storePath, content, 0o644); err != nil {
 		t.Fatalf("스토어 파일 생성 실패: %v", err)
@@ -386,7 +408,7 @@ func TestRebuildStoreRollbackOnUpsertFailure(t *testing.T) {
 	graph.failOnUpsert = true
 	graph.upsertErr = context.DeadlineExceeded
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("상태 = %d, 기대 500", rec.Code)
 	}
@@ -416,9 +438,9 @@ func TestRebuildStoreRollbackOnUpsertFailure(t *testing.T) {
 // TestRebuildStoreSkipsTwoSegmentGID는 2마디 gid 잡이 skippedJobs로 집계되는지 확인한다.
 func TestRebuildStoreSkipsTwoSegmentGID(t *testing.T) {
 	h, pool, _, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200", rec.Code)
 	}
@@ -441,19 +463,19 @@ func TestRebuildStoreSkipsTwoSegmentGID(t *testing.T) {
 // 스토어 파일(미리보기)이 비어도 링크 기록 파일만 있으면 링크가 복원된다.
 func TestRebuildRestoresManualLinks(t *testing.T) {
 	h, pool, _, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	// 링크 기록 파일을 임시 디렉토리에 쓴다 — 핸들러의 linksDir을 직접 지정.
 	linksDir := t.TempDir()
 	h.SetLinksDir(linksDir)
 	// 링크 기록: 노드A → 노드B (REFERENCES) + 노드C → 노드D (DECIDES, 구버전 형식).
 	linksContent := "- 링크: ing:RNODEA000000001:000000001 → ing:RNODEB000000001:000000001 (REFERENCES) — 근거 있음\n" +
-		"- 링크: " + rebuildRevGID + " → " + rebuildRevGID2 + " (DECIDES)\n"
-	if err := os.WriteFile(filepath.Join(linksDir, rebuildBucketID+".md"), []byte(linksContent), 0o644); err != nil {
+		"- 링크: " + s.revGID + " → " + s.revGID2 + " (DECIDES)\n"
+	if err := os.WriteFile(filepath.Join(linksDir, s.bucketID+".md"), []byte(linksContent), 0o644); err != nil {
 		t.Fatalf("링크 기록 쓰기 실패: %v", err)
 	}
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
 	}
@@ -480,7 +502,7 @@ func TestRebuildRestoresManualLinks(t *testing.T) {
 // 지시 36 A3 — 링크 기록 파일에 깨진 줄이 있으면 건너뛰고 skippedLinks로 센다.
 func TestRebuildSkipsBrokenLinkLines(t *testing.T) {
 	h, pool, _, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	linksDir := t.TempDir()
 	h.SetLinksDir(linksDir)
@@ -488,11 +510,11 @@ func TestRebuildSkipsBrokenLinkLines(t *testing.T) {
 	linksContent := "- 링크: ing:RNODEA000000001:000000001 → ing:RNODEB000000001:000000001 (REFERENCES)\n" +
 		"- 링크: 깨진줄 화살표없음\n" +
 		"- 링크: 소스만있음\n"
-	if err := os.WriteFile(filepath.Join(linksDir, rebuildBucketID+".md"), []byte(linksContent), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(linksDir, s.bucketID+".md"), []byte(linksContent), 0o644); err != nil {
 		t.Fatalf("링크 기록 쓰기 실패: %v", err)
 	}
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200", rec.Code)
 	}
@@ -515,10 +537,10 @@ func TestRebuildSkipsBrokenLinkLines(t *testing.T) {
 // 지시 36 A3 — 링크 파일이 없으면 재구축이 실패하지 않는다 (기존 동작 유지).
 func TestRebuildWithoutLinkFileOK(t *testing.T) {
 	h, pool, _, graph := setupRebuild(t)
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	// 링크 디렉토리는 비어 있다 — 링크 파일 없음.
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200", rec.Code)
 	}

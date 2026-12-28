@@ -50,7 +50,9 @@ func seedBucket(t *testing.T, pool *pgxpool.Pool) string {
 	}
 
 	bktID := "bkt-" + ulid.New()
-	name := "검수테스트-" + bktID[4:12] // 활성 이름 유일 제약 회피
+	// 이름은 버킷 ID 전체를 쓴다 — bktID[4:12]는 밀리초 타임스탬프 구간이라
+	// 같은 밀리초의 버킷들과 이름이 겹쳐 활성 이름 유일 제약에 충돌한다.
+	name := "검수테스트-" + bktID // 활성 이름 유일 제약 회피
 	_, err = pool.Exec(ctx,
 		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, $3, 900)",
 		bktID, wsID, name)

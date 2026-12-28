@@ -159,6 +159,12 @@ func (l *Logger) emit(e Event) {
 	if err != nil {
 		return
 	}
+	// 지시 55 V4: 출력이 없는 로거는 기록하지 않는다.
+	// WithWriter(nil)은 테스트가 소음을 원치 않을 때 쓴다 — 역참조로 죽으면
+	// 안 되고 조용히 넘어가야 한다.
+	if l.out == nil {
+		return
+	}
 	_, _ = l.out.Write(append(data, '\n'))
 }
 

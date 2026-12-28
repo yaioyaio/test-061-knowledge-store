@@ -1,6 +1,8 @@
 // 지시 27 — 백업 범위(Scope)와 복원(Restore) 테스트.
 // 임시 폴더만 사용 — 실제 작업 폴더(backups·stores·notes·uploads)를 건드리지 않는다.
 // 테스트 DB는 로컬 PG 5433 knowledge_studio — 접속 문자열은 보고·로그에 싣지 않는다.
+// 격리(지시 54 U1): 활성 버킷은 매 실행 고유 ULID로 만들고 t.Cleanup으로 지운다 —
+// 개발 DB 기존 행을 지우거나 이름이 고정된 버킷을 남기지 않는다.
 
 package backupstore
 
@@ -14,10 +16,11 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
-// 테스트 버킷 ID (스키마 CHECK 제약: bkt- + Crockford Base32 26자).
-const testBucketID = "bkt-BKPSRC00000000000000000000"
+// 지시 54 U1: 테스트 버킷은 매 실행 고유 ULID로 만든다 (스키마 CHECK 통과: bkt- + 26자).
 
 // 임시 스코프 폴더를 만들어 Scope로 반환한다.
 func tempScope(t *testing.T) (Scope, string) {
@@ -39,11 +42,12 @@ func tempScope(t *testing.T) (Scope, string) {
 }
 
 // 백업에 담을 노트·업로드·스토어 파일을 준비한다.
-func seedBackupSource(t *testing.T, scope Scope) {
+// 지시 54 U1: 버킷 ID는 인자로 받는다 (매 실행 고유).
+func seedBackupSource(t *testing.T, scope Scope, bucketID string) {
 	t.Helper()
 	// 노트 2개 (테스트 버킷 폴더 아래)
 	for _, name := range []string{"a.md", "b.md"} {
-		dir := filepath.Join(scope.NotesDir, testBucketID)
+		dir := filepath.Join(scope.NotesDir, bucketID)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -64,13 +68,14 @@ func seedBackupSource(t *testing.T, scope Scope) {
 	if err := os.MkdirAll(sdir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(sdir, testBucketID+".rl"), []byte("스토어 본문"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(sdir, bucketID+".rl"), []byte("스토어 본문"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // 활성 테스트 버킷을 만들고 ID를 반환한다 (정리는 호출자가 t.Cleanup으로).
 // 버킷 ID 형식: bkt- + Crockford Base32 26자 (스키마 CHECK 제약).
+// 지시 54 U1: 매 실행 고유 ULID + t.Cleanup 정리 — 개발 DB 기존 행을 지우지 않는다.
 func seedActiveBucket(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	ctx := context.Background()
@@ -78,17 +83,16 @@ func seedActiveBucket(t *testing.T, pool *pgxpool.Pool) string {
 	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
 		t.Skipf("워크스페이스 없음 (스킵): %v", err)
 	}
-	bucketID := "bkt-BKPSRC00000000000000000000"
-	_, err := pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
-	if err != nil {
-		t.Fatalf("기존 버킷 정리 실패: %v", err)
-	}
-	_, err = pool.Exec(ctx,
-		"INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, '소스 테스트', 'active', 902)",
-		bucketID, wsID)
+	bucketID := ulid.Prefix("bkt", ulid.New())
+	_, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, $3, 'active', 902)",
+		bucketID, wsID, "소스 테스트 "+bucketID)
 	if err != nil {
 		t.Fatalf("버킷 생성 실패: %v", err)
 	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bucketID)
+	})
 	return bucketID
 }
 
@@ -97,10 +101,10 @@ func seedActiveBucket(t *testing.T, pool *pgxpool.Pool) string {
 func TestExecuteScopedBackupAll(t *testing.T) {
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	b, err := store.Create(ctx, "manual", true)
 	if err != nil {
@@ -158,10 +162,10 @@ func TestExecuteScopedBackupAll(t *testing.T) {
 func TestExecuteScopedGraphExcluded(t *testing.T) {
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	b, err := store.Create(ctx, "manual", false)
 	if err != nil {
@@ -226,14 +230,14 @@ func TestExecuteScopedNothingToBackup(t *testing.T) {
 func TestExecuteScopedSkipsSymlinks(t *testing.T) {
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	// 노트 폴더에 심볼릭 링크 추가
-	linkPath := filepath.Join(scope.NotesDir, testBucketID, "link.md")
-	if err := os.Symlink(filepath.Join(scope.NotesDir, testBucketID, "a.md"), linkPath); err != nil {
+	linkPath := filepath.Join(scope.NotesDir, bucketID, "link.md")
+	if err := os.Symlink(filepath.Join(scope.NotesDir, bucketID, "a.md"), linkPath); err != nil {
 		t.Skipf("심볼릭 링크 생성 불가 (스킵): %v", err)
 	}
 
@@ -255,7 +259,7 @@ func TestExecuteScopedSkipsSymlinks(t *testing.T) {
 	}
 	// 심볼릭 링크는 파일 목록에 없어야 함
 	for _, f := range m.Files {
-		if f.Path == filepath.Join("notes", testBucketID, "link.md") {
+		if f.Path == filepath.Join("notes", bucketID, "link.md") {
 			t.Errorf("심볼릭 링크가 매니페스트에 포함됨: %s", f.Path)
 		}
 	}
@@ -269,10 +273,10 @@ func TestExecuteScopedSkipsSymlinks(t *testing.T) {
 func TestRestoreRevertsChanges(t *testing.T) {
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	b, err := store.Create(ctx, "manual", true)
 	if err != nil {
@@ -287,8 +291,8 @@ func TestRestoreRevertsChanges(t *testing.T) {
 	}
 
 	// 노트 a.md를 바꾸고 b.md를 지운다
-	noteA := filepath.Join(scope.NotesDir, testBucketID, "a.md")
-	noteB := filepath.Join(scope.NotesDir, testBucketID, "b.md")
+	noteA := filepath.Join(scope.NotesDir, bucketID, "a.md")
+	noteB := filepath.Join(scope.NotesDir, bucketID, "b.md")
 	if err := os.WriteFile(noteA, []byte("바뀐 내용"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +333,7 @@ func TestRestoreRevertsChanges(t *testing.T) {
 		switch e.Name() {
 		case "notes":
 			// 하위 확인
-			sub, _ := filepath.Glob(filepath.Join(res.PreRestoreDir, "notes", testBucketID, "*"))
+			sub, _ := filepath.Glob(filepath.Join(res.PreRestoreDir, "notes", bucketID, "*"))
 			for _, p := range sub {
 				if filepath.Base(p) == "a.md" {
 					foundA = true
@@ -346,10 +350,10 @@ func TestRestoreRevertsChanges(t *testing.T) {
 func TestRestoreManifestMismatch(t *testing.T) {
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	b, err := store.Create(ctx, "manual", true)
 	if err != nil {
@@ -364,13 +368,13 @@ func TestRestoreManifestMismatch(t *testing.T) {
 	}
 
 	// 백업 파일 변조 — 노트 내용을 바꿔 해시를 맞지 않게
-	tampered := filepath.Join(scope.BackupRoot, b.ID, "notes", testBucketID, "a.md")
+	tampered := filepath.Join(scope.BackupRoot, b.ID, "notes", bucketID, "a.md")
 	if err := os.WriteFile(tampered, []byte("변조됨"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// 현재 노트를 바꿔 두고 복원을 시도해도 불변이어야 함
-	noteA := filepath.Join(scope.NotesDir, testBucketID, "a.md")
+	noteA := filepath.Join(scope.NotesDir, bucketID, "a.md")
 	before, err := os.ReadFile(noteA)
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +401,7 @@ func TestRestoreStoreRunning(t *testing.T) {
 	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	b, err := store.Create(ctx, "manual", true)
 	if err != nil {
@@ -425,7 +429,7 @@ func TestRestoreStoreRunning(t *testing.T) {
 	})
 
 	// 현재 노트를 바꿔 두고
-	noteA := filepath.Join(scope.NotesDir, testBucketID, "a.md")
+	noteA := filepath.Join(scope.NotesDir, bucketID, "a.md")
 	before, err := os.ReadFile(noteA)
 	if err != nil {
 		t.Fatal(err)
@@ -474,10 +478,10 @@ func runRollbackScenario(t *testing.T, failIndex int) {
 	t.Helper()
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	b, err := store.Create(ctx, "manual", false)
 	if err != nil {
@@ -582,16 +586,16 @@ func runRollbackScenario(t *testing.T, failIndex int) {
 func TestBackupRestoreLinkRecords(t *testing.T) {
 	store, pool, _ := setup(t)
 	ctx := context.Background()
-	seedActiveBucket(t, pool)
+	bucketID := seedActiveBucket(t, pool)
 
 	scope, _ := tempScope(t)
-	seedBackupSource(t, scope)
+	seedBackupSource(t, scope, bucketID)
 
 	// 링크 기록 파일 시드 — 링크 디렉토리에 한 줄.
 	if err := os.MkdirAll(scope.LinksDir, 0o755); err != nil {
 		t.Fatalf("링크 디렉토리 생성 실패: %v", err)
 	}
-	linkFile := filepath.Join(scope.LinksDir, testBucketID+".md")
+	linkFile := filepath.Join(scope.LinksDir, bucketID+".md")
 	initial := "- 링크: ws1:test:n1 → ws1:test:n2 (REFERENCES) [2026-12-28T00:00:00Z] — 초기 링크\n"
 	if err := os.WriteFile(linkFile, []byte(initial), 0o644); err != nil {
 		t.Fatalf("링크 시드 쓰기 실패: %v", err)

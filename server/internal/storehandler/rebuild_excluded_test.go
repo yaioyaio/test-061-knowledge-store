@@ -18,29 +18,29 @@ func TestRebuildHonorsExcludedGids(t *testing.T) {
 	ctx := context.Background()
 
 	// 테스트용 버킷·스토어 시드 (기존 픽스처 재사용).
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
-	// 제외할 gid — 기존 시드 잡1의 노드A·노드B.
-	excludedGID1 := "ing:RNODEA000000001:000000001"
-	excludedGID2 := "ing:RNODEB000000001:000000001"
+	// 제외할 gid — 시드 잡1의 노드A·노드B (재구축 테스트의 고정 gid 상수와 동일).
+	excludedGID1 := gidA()
+	excludedGID2 := gidB()
 
 	// 잡1의 미리보기에 excludedGids를 주입한다 (실제 커밋이면 이렇게 저장된다).
 	preview1WithExcluded := `{
 	  "nodes": [
 	    {"gid":"` + excludedGID1 + `","label":"노드A","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
 	    {"gid":"` + excludedGID2 + `","label":"노드B","type":"Person","confidenceTag":"INFERRED","confidence":0.7,"source":"a.md"},
-	    {"gid":"` + rebuildRevGID + `","label":"노드C","type":"Concept","confidenceTag":"AMBIGUOUS","confidence":0.4,"source":"a.md"}
+	    {"gid":"` + s.revGID + `","label":"노드C","type":"Concept","confidenceTag":"AMBIGUOUS","confidence":0.4,"source":"a.md"}
 	  ],
 	  "excludedGids": ["` + excludedGID1 + `","` + excludedGID2 + `"]
 	}`
 	if _, err := pool.Exec(ctx,
 		`UPDATE ingest_job SET preview = $1::jsonb WHERE id = $2`,
-		preview1WithExcluded, rebuildJob1ID); err != nil {
+		preview1WithExcluded, s.job1ID); err != nil {
 		t.Fatalf("잡1 미리보기 갱신 실패: %v", err)
 	}
 
 	// 재구축 실행.
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != 200 {
 		t.Fatalf("재구축 상태 = %d, 기대 200", rec.Code)
 	}
@@ -57,7 +57,7 @@ func TestRebuildHonorsExcludedGids(t *testing.T) {
 		t.Errorf("재구축이 제외한 노드B를 되살림: %s", excludedGID2)
 	}
 	// 제외한 적 없는 노드C·노드D·노드E는 있어야 한다.
-	for _, want := range []string{rebuildRevGID, rebuildRevGID2, "ing:RNODEE000000001:000000001"} {
+	for _, want := range []string{s.revGID, s.revGID2, gidE()} {
 		if !upsertedGIDs[want] {
 			t.Errorf("재구축에 빠진 노드: %s", want)
 		}
@@ -76,32 +76,32 @@ func TestRebuildRestoresEdgesButSkipsExcludedTouching(t *testing.T) {
 	h, pool, _, graph := setupRebuild(t)
 	ctx := context.Background()
 
-	seedRebuildStore(t, pool)
+	s := seedRebuildStore(t, pool)
 
 	// 잡1 미리보기에 간선을 주입 — 노드C(승인 노드)가 한 쪽 끝이고
 	// 제외한 노드A에 닿는 간선도 섞는다.
-	gidC := rebuildRevGID
-	gidA := "ing:RNODEA000000001:000000001"
-	gidE := "ing:RNODEE000000001:000000001"
+	gidC := s.revGID
+	gidExcl := gidA()
+	gidEdgeE := gidE()
 	preview1WithEdges := `{
 	  "nodes": [
-	    {"gid":"` + gidA + `","label":"노드A","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
+	    {"gid":"` + gidExcl + `","label":"노드A","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
 	    {"gid":"` + gidC + `","label":"노드C","type":"Concept","confidenceTag":"AMBIGUOUS","confidence":0.4,"source":"a.md"},
-	    {"gid":"` + gidE + `","label":"노드E","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.8,"source":"a.md"}
+	    {"gid":"` + gidEdgeE + `","label":"노드E","type":"Concept","confidenceTag":"EXTRACTED","confidence":0.8,"source":"a.md"}
 	  ],
 	  "edges": [
-	    {"srcGid":"` + gidC + `","dstGid":"` + gidE + `","edgeType":"CALLS","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
-	    {"srcGid":"` + gidA + `","dstGid":"` + gidC + `","edgeType":"USES","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"}
+	    {"srcGid":"` + gidC + `","dstGid":"` + gidEdgeE + `","edgeType":"CALLS","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"},
+	    {"srcGid":"` + gidExcl + `","dstGid":"` + gidC + `","edgeType":"USES","confidenceTag":"EXTRACTED","confidence":0.9,"source":"a.md"}
 	  ],
-	  "excludedGids": ["` + gidA + `"]
+	  "excludedGids": ["` + gidExcl + `"]
 	}`
 	if _, err := pool.Exec(ctx,
 		`UPDATE ingest_job SET preview = $1::jsonb WHERE id = $2`,
-		preview1WithEdges, rebuildJob1ID); err != nil {
+		preview1WithEdges, s.job1ID); err != nil {
 		t.Fatalf("잡1 미리보기 갱신 실패: %v", err)
 	}
 
-	rec := doRebuild(t, h, `{"bucketId":"`+rebuildBucketID+`"}`)
+	rec := doRebuild(t, h, `{"bucketId":"`+s.bucketID+`"}`)
 	if rec.Code != 200 {
 		t.Fatalf("재구축 상태 = %d, 기대 200", rec.Code)
 	}
@@ -111,11 +111,11 @@ func TestRebuildRestoresEdgesButSkipsExcludedTouching(t *testing.T) {
 	for _, e := range graph.upsertedEdges {
 		found[e.SrcGID+"->"+e.DstGID] = true
 	}
-	if !found[gidC+"->"+gidE] {
-		t.Errorf("재구축 간선 누락: %s→%s", gidC, gidE)
+	if !found[gidC+"->"+gidEdgeE] {
+		t.Errorf("재구축 간선 누락: %s→%s", gidC, gidEdgeE)
 	}
-	if found[gidA+"->"+gidC] {
-		t.Errorf("재구축이 제외한 노드에 닿는 간선을 되살림: %s→%s", gidA, gidC)
+	if found[gidExcl+"->"+gidC] {
+		t.Errorf("재구축이 제외한 노드에 닿는 간선을 되살림: %s→%s", gidExcl, gidC)
 	}
 
 	// 결과 요약의 edges 수 — 잡1에서 1건 (A→C는 제외).

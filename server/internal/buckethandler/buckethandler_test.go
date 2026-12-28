@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -405,7 +406,7 @@ type fakeStoreCreator struct {
 	failNext bool
 }
 
-func (f *fakeStoreCreator) CreateStore(_ context.Context, bucketID, storePath string) error {
+func (f *fakeStoreCreator) CreateStoreTx(_ context.Context, _ pgx.Tx, bucketID, storePath string) error {
 	f.called = append(f.called, bucketID)
 	if f.failNext {
 		f.failNext = false

@@ -36,6 +36,11 @@ type Handler struct {
 	migStatus    MigrationStatus  // 진행 중 마이그레이션 확인 (지시 32 D-26) — nil이면 false
 	edgeWriter   EdgeWriter       // 수동 링크 간선 쓰기 (지시 36 A2) — nil이면 기본(스토어 매니저)
 	sourceReader SourceFileReader // 원본 파일 읽기 (지시 44 D-37) — nil이면 컨텍스트 없음
+	// linksDir은 링크 기록 파일 루트 — 비어 있으면 기본값("ws-local/links").
+	// 지시 53 결함 수정: 조립(assembly.go)이 주입한 루트를 쓴다. 예전 코드는
+	// 하드코딩 상수만 봐서, 실제 작업 폴더 대신 다른 루트를 주입한 서버에서도
+	// 항상 기본 폴더에 링크를 썼다(백업 범위·완전 삭제 보관과 어긋남).
+	linksDir string
 }
 
 // EdgeWriter는 수동 링크 간선 쓰기 인터페이스다 (지시 36 A2).
@@ -94,6 +99,22 @@ func (h *Handler) SetEdgeWriter(w EdgeWriter) { h.edgeWriter = w }
 
 // SetSourceReader는 원본 파일 읽기를 주입한다 (지시 44 D-37 테스트 주입용).
 func (h *Handler) SetSourceReader(r SourceFileReader) { h.sourceReader = r }
+
+// SetLinksDir은 링크 기록 파일 루트를 주입한다 (지시 53 결함 수정).
+// 빈 값은 무시한다 — 기본 루트를 유지한다.
+func (h *Handler) SetLinksDir(dir string) {
+	if dir != "" {
+		h.linksDir = dir
+	}
+}
+
+// linkDir은 링크 기록 디렉터리를 돌려준다 — 주입값이 없으면 기본값.
+func (h *Handler) linkDir() string {
+	if h.linksDir != "" {
+		return h.linksDir
+	}
+	return defaultLinksDir
+}
 
 // upsertManualLink는 수동 링크 간선을 스토어에 쓴다.
 // edgeWriter가 주입되면 그걸 쓰고, 없으면 기본 스토어 매니저를 쓴다.
@@ -188,7 +209,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	results := make(chan bucketResult, len(buckets))
 	for _, bucket := range buckets {
 		go func(b BucketInfo) {
-			items, err := h.stores.Query(r.Context(), b.ID, "search_nodes", map[string]any{
+			items, err := h.queryStore(r.Context(), b.ID, "search_nodes", map[string]any{
 				"q":          q,
 				"confidence": confidence,
 				"limit":      limit,
@@ -276,6 +297,12 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(response)
+}
+
+// queryStore는 버킷 스토어를 조회한다.
+// 잠김(ErrStoreBusy) 재시도는 graphstore가 담당한다 (한 곳에서 모든 읽기 경로가 같이 산다).
+func (h *Handler) queryStore(ctx context.Context, bucketID, view string, params map[string]any) ([]graphstore.NodeResult, error) {
+	return h.stores.Query(ctx, bucketID, view, params)
 }
 
 // inTransitioning은 진행 중 마이그레이션이 있는지 확인한다 (지시 32 D-26).
@@ -1185,7 +1212,7 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 
 	// 지시 35: 중복 링크 거부 — 같은 소스·대상·유형이 이미 기록돼 있으면 409.
 	// 링크의 상태 원본은 원본 마크다운 기록 파일이다 (명세 §4.4). 파일에 같은 조합의 줄이 있으면 중복으로 본다.
-	linkDir := defaultLinksDir
+	linkDir := h.linkDir()
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		h.log.Error("링크 디렉토리 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
