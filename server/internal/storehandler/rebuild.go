@@ -30,17 +30,30 @@ type RebuildResult struct {
 	Promoted     int    `json:"promoted"`     // 검수 승인 반영 수
 	Links        int    `json:"links"`        // 수동 링크 다시 넣은 수 (지시 36 A3)
 	SkippedLinks int    `json:"skippedLinks"` // 링크 기록에서 건너뛴 깨진 줄 수 (지시 36 A3)
+	Edges        int    `json:"edges"`        // 인제스트 미리보기 간선 다시 넣은 수 (지시 42 D-34)
 }
 
 // gidShapeRe는 전역 gid 형식 정규식이다 — DB 스키마 is_gid와 동일 (지시 23 B3).
 // 2마디(콜론 1개) gid는 v0.45 이전 형식이라 재구축에서 건너뛴다.
 var gidShapeRe = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$`)
 
-// rebuildPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...], "excludedGids": [...]}.
+// rebuildPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...], "edges": [...], "excludedGids": [...]}.
 // 지시 41 D-33: 선택 적재를 위해 excludedGids를 같은 열에 함께 저장한다 (열 추가 금지).
+// 지시 42 D-34: 간선을 위해 edges를 같은 열에 함께 저장한다 (열 추가 금지).
 type rebuildPreview struct {
 	Nodes        []rebuildNode `json:"nodes"`
+	Edges        []rebuildEdge `json:"edges,omitempty"`
 	ExcludedGids []string      `json:"excludedGids,omitempty"`
+}
+
+// rebuildEdge는 미리보기 간선 한 건이다 (지시 42 D-34).
+type rebuildEdge struct {
+	SrcGID        string  `json:"srcGid"`
+	DstGID        string  `json:"dstGid"`
+	EdgeType      string  `json:"edgeType"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
 }
 
 // rebuildNode는 미리보기 노드 한 건이다.
@@ -146,6 +159,7 @@ func (h *Handler) runRebuild(ctx context.Context, bucketID string) (RebuildResul
 	type jobPreview struct {
 		jobID string
 		nodes []RebuildNodeInput
+		edges []RebuildEdgeInput
 	}
 	var jobs []jobPreview
 
@@ -191,18 +205,42 @@ func (h *Handler) runRebuild(ctx context.Context, bucketID string) (RebuildResul
 			res.SkippedJobs++
 			continue
 		}
-		jobs = append(jobs, jobPreview{jobID: jobID, nodes: nodes})
+		// 지시 42 D-34: 간선도 다시 넣는다 — 제외한 노드를 끝으로 가진 간선은 넣지 않는다.
+		edges := make([]RebuildEdgeInput, 0, len(pv.Edges))
+		for _, e := range pv.Edges {
+			if excluded[e.SrcGID] || excluded[e.DstGID] {
+				continue
+			}
+			if !gidShapeRe.MatchString(e.SrcGID) || !gidShapeRe.MatchString(e.DstGID) {
+				// 간선 양 끝 gid가 어긋나면 그 간선만 건너뛴다 (잡 전체는 유지).
+				continue
+			}
+			edges = append(edges, RebuildEdgeInput{
+				SrcGID:   e.SrcGID,
+				DstGID:   e.DstGID,
+				EdgeType: e.EdgeType,
+			})
+		}
+		jobs = append(jobs, jobPreview{jobID: jobID, nodes: nodes, edges: edges})
 	}
 	if err := rows.Err(); err != nil {
 		h.restoreBackup(storePath, backupPath)
 		return res, fmt.Errorf("재구축: 잡 순회 실패: %w", err)
 	}
 
-	// 잡별 UpsertNodes — 실패하면 새 파일을 치우고 보관본을 되돌린다.
+	// 잡별 UpsertNodes + UpsertEdges — 실패하면 새 파일을 치우고 보관본을 되돌린다.
 	for _, j := range jobs {
 		if err := h.graph.UpsertNodes(ctx, bucketID, j.nodes); err != nil {
 			h.rollbackRebuild(storePath, backupPath)
 			return res, fmt.Errorf("재구축: 노드 적재 실패 (잡 %s): %w", j.jobID, err)
+		}
+		// 지시 42 D-34: 간선도 다시 넣는다 (노드 적재 뒤 — 양 끝이 스토어에 있어야 함).
+		if len(j.edges) > 0 {
+			if err := h.graph.UpsertEdges(ctx, bucketID, j.edges); err != nil {
+				h.rollbackRebuild(storePath, backupPath)
+				return res, fmt.Errorf("재구축: 간선 적재 실패 (잡 %s): %w", j.jobID, err)
+			}
+			res.Edges += len(j.edges)
 		}
 		res.Jobs++
 		res.Nodes += len(j.nodes)

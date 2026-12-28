@@ -165,8 +165,8 @@ func problemType(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return p.Type
 }
 
-// TestConnectRepoOK는 저장소 연결이 경로 검증을 통과해도 501을 반환하는지 확인한다.
-// 지시 37 (B) D-28: 추출 미지원 동안에는 잡을 만들지 않는다.
+// TestConnectRepoOK는 저장소 연결이 경로 검증을 통과하면 잡을 만들고 202를 반환하는지 확인한다.
+// 지시 42 D-34: 501을 풀고 저장소 인제스트(ETL)로 전환 — 잡 생성 + 202.
 func TestConnectRepoOK(t *testing.T) {
 	h, pool := setup(t)
 	bktID := seedBucket(t, pool)
@@ -181,29 +181,37 @@ func TestConnectRepoOK(t *testing.T) {
 
 	body := `{"path":"` + subDir + `"}`
 	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("상태 = %d, 기대 501 (본문: %s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
 	}
 
 	var resp struct {
-		Type string `json:"type"`
+		JobID  string `json:"jobId"`
+		Status string `json:"status"`
+		Kind   string `json:"kind"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
-	if !strings.HasSuffix(resp.Type, "/not-implemented") {
-		t.Errorf("problem type = %s, not-implemented 기대", resp.Type)
+	if resp.JobID == "" {
+		t.Error("응답에 jobId 없음")
+	}
+	if resp.Status != "queued" {
+		t.Errorf("status = %s, 기대 queued", resp.Status)
+	}
+	if resp.Kind != "repository" {
+		t.Errorf("kind = %s, 기대 repository", resp.Kind)
 	}
 
-	// 잡이 생성되지 않았는지 확인.
+	// 잡 1행이 생성됐는지 확인.
 	var count int
 	err := pool.QueryRow(context.Background(),
 		"SELECT COUNT(*) FROM ingest_job WHERE bucket_id = $1 AND kind = 'repository'", bktID).Scan(&count)
 	if err != nil {
 		t.Fatalf("잡 수 조회 실패: %v", err)
 	}
-	if count != 0 {
-		t.Errorf("잡 수 = %d, 기대 0 (501이므로 잡을 만들면 안 됨)", count)
+	if count != 1 {
+		t.Errorf("잡 수 = %d, 기대 1", count)
 	}
 }
 
@@ -1046,7 +1054,7 @@ func (r *fakeRunner) count() int {
 	return len(r.started)
 }
 
-// 테스트: 저장소 연결이 501을 반환하므로 Runner.Start가 호출되지 않음 (지시 37 D-28).
+// 테스트: 저장소 연결이 잡을 만들고 Runner.Start를 호출함 (지시 42 D-34 — 501 해제).
 func TestRunnerStartCalledOnUpload(t *testing.T) {
 	h, pool := setup(t)
 
@@ -1065,16 +1073,16 @@ func TestRunnerStartCalledOnUpload(t *testing.T) {
 		t.Fatalf("임시 디렉토리 생성 실패: %v", err)
 	}
 
-	// 저장소 연결 요청 — 지시 37 (B) D-28: 추출 미지원이므로 501.
+	// 저장소 연결 요청 — 지시 42 D-34: 잡 생성 + 202.
 	body := `{"path":"` + subDir + `"}`
 	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
 
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("상태 = %d, 기대 501", rec.Code)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
 	}
 
-	// Runner.Start가 호출되지 않아야 함 (501이므로).
-	if runner.count() != 0 {
-		t.Errorf("Runner.Start 호출 수 = %d, 기대 0 (501이므로 호출 안 됨)", runner.count())
+	// Runner.Start가 1회 호출되어야 함 (기존 ingestrunner 경로).
+	if runner.count() != 1 {
+		t.Errorf("Runner.Start 호출 수 = %d, 기대 1", runner.count())
 	}
 }

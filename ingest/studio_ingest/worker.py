@@ -19,6 +19,7 @@ from typing import Any
 
 from studio_ingest.llm import LlmClient
 from studio_ingest.logging import Logger
+from studio_ingest.repo_etl import RepoEtlError, RepoEtlResult, load_and_convert
 from studio_ingest.ulid import new as new_ulid
 
 
@@ -27,7 +28,7 @@ GID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$")
 
 
 # 지시 23 A3: 우리가 만든 예외 — 메시지는 그대로 노출 허용 (접속 문자열을 싣지 않기로 설계됨)
-_SAFE_ERROR_TYPES = ("SourceReadError", "ValueError")
+_SAFE_ERROR_TYPES = ("SourceReadError", "ValueError", "RepoEtlError")
 
 
 def safe_error_message(e: BaseException) -> str:
@@ -145,6 +146,48 @@ class IngestWorker:
         self._transition(job_id, JobState.RUNNING)
 
         try:
+            # 지시 42 D-34: 저장소 잡은 ETL 경로 — Graphify 산출물을 읽고 변환한다.
+            # Graphify를 실행하지 않고 산출물 파일만 읽으며, 실패는 잡 실패로 이어진다
+            # (빈 결과 성공 금지). 미리보기 JSON에 간선을 함께 싣는다.
+            if job.kind == JobKind.REPOSITORY:
+                result, repo_rel = self._extract_repo(job)
+                preview: dict[str, Any] = {
+                    "nodes": [
+                        {
+                            "gid": n.gid,
+                            "label": n.label,
+                            "type": n.node_type,
+                            "confidenceTag": n.confidence_tag,
+                            "confidence": n.confidence,
+                            "source": n.source,
+                            "sourceId": n.source_id,
+                        }
+                        for n in result.nodes
+                    ],
+                    "edges": [
+                        {
+                            "srcGid": e.src_gid,
+                            "dstGid": e.dst_gid,
+                            "edgeType": e.edge_type,
+                            "confidenceTag": e.confidence_tag,
+                            "confidence": e.confidence,
+                            "source": e.source,
+                        }
+                        for e in result.edges
+                    ],
+                }
+                self._save_preview(job_id, preview)
+                self._transition(job_id, JobState.PREVIEW_READY)
+                self.log.info(
+                    "미리보기 준비 완료",
+                    jobId=job_id,
+                    nodeCount=len(result.nodes),
+                    edgeCount=len(result.edges),
+                    skippedEdges=result.skipped_edges,
+                    repo=repo_rel,
+                )
+                return 0
+
             # 3. 소스 수집 + 시맨틱 추출
             nodes = self._extract(job)
 
@@ -253,6 +296,35 @@ class IngestWorker:
                 conn.commit()
         except Exception as e:
             self.log.error("미리보기 저장 실패", err=e, jobId=job_id)
+
+    def _extract_repo(self, job: IngestJob) -> tuple[RepoEtlResult, str]:
+        """저장소 잡 ETL (지시 42 D-34) — Graphify 산출물을 읽고 변환한다.
+
+        워커는 Graphify를 실행하지 않는다. 연결 저장소 폴더 안의 사용자가
+        미리 만든 '{저장소}/graphify-out/graph.json'만 읽는다.
+        파일 없음·JSON 깨짐·형식 어긋남은 RepoEtlError — run_job이 잡을
+        failed로 끝내고 사유를 error_detail에 기록한다 (빈 결과 성공 금지).
+
+        반환: (변환 결과, 저장소 상대 경로). 사유에 절대 경로를 싣지 않는다.
+        """
+        import os
+
+        repo_root = os.environ.get("REPO_ROOT", "")
+        if not repo_root:
+            raise RepoEtlError("저장소 루트 미설정")
+
+        workspace_id = self._get_workspace_id(job.bucket_id)
+        result, repo_rel = load_and_convert(
+            repo_root, job.source_ref, workspace_id, job.bucket_id
+        )
+        self.log.info(
+            "저장소 ETL 변환 완료",
+            jobId=job.id,
+            nodeCount=len(result.nodes),
+            edgeCount=len(result.edges),
+            skippedEdges=result.skipped_edges,
+        )
+        return result, repo_rel
 
     def _extract(self, job: IngestJob) -> list[SemanticNode]:
         """시맨틱 추출 — 설정의 LLM 백엔드로 노드 후보를 추출한다 (R-ING-2).

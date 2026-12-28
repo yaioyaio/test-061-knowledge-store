@@ -59,6 +59,8 @@ type GraphRebuilder interface {
 	Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error
 	// UpsertManualEdges는 수동 링크 간선을 다시 넣는다 (지시 36 A3 — 링크 기록 파일 복원).
 	UpsertManualEdges(ctx context.Context, bucketID string, edges []RebuildEdgeInput) error
+	// UpsertEdges는 인제스트 미리보기 간선을 다시 넣는다 (지시 42 D-34 — 간선 추출 지원).
+	UpsertEdges(ctx context.Context, bucketID string, edges []RebuildEdgeInput) error
 }
 
 // RebuildEdgeInput은 재구축 시 다시 넣을 수동 링크 간선 한 건이다 (지시 36 A3).

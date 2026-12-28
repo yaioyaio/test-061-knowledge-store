@@ -32,6 +32,20 @@ func (a *graphWriterAdapter) UpsertNodes(ctx context.Context, bucketID string, n
 	return a.mgr.UpsertNodes(ctx, bucketID, gsnodes)
 }
 
+// UpsertEdges는 지시 42 D-34 — 미리보기 간선을 그래프에 적재한다 (멱등).
+// 양 끝 gid가 스토어에 없으면 graphstore가 건너뛴다. 간선 속성은 기존 규칙(기본 타입)을 쓴다.
+func (a *graphWriterAdapter) UpsertEdges(ctx context.Context, bucketID string, edges []ingesthandler.EdgeInput) error {
+	gsed := make([]graphstore.EdgeInput, 0, len(edges))
+	for _, e := range edges {
+		gsed = append(gsed, graphstore.EdgeInput{
+			SrcGID:   e.SrcGID,
+			DstGID:   e.DstGID,
+			EdgeType: e.EdgeType,
+		})
+	}
+	return a.mgr.UpsertEdges(ctx, bucketID, gsed)
+}
+
 // graphRebuilderAdapter는 graphstore.StoreManager를 storehandler.GraphRebuilder로 연결한다 (지시 31 D-21).
 type graphRebuilderAdapter struct {
 	mgr *graphstore.StoreManager
@@ -72,4 +86,18 @@ func (a *graphRebuilderAdapter) UpsertManualEdges(ctx context.Context, bucketID 
 		})
 	}
 	return a.mgr.UpsertManualEdges(ctx, bucketID, gsed)
+}
+
+// UpsertEdges는 지시 42 D-34 — 재구축 시 인제스트 미리보기 간선을 다시 넣는다.
+// 양 끝 gid가 스토어에 없으면 graphstore가 건너뛴다 (기존 규칙).
+func (a *graphRebuilderAdapter) UpsertEdges(ctx context.Context, bucketID string, edges []storehandler.RebuildEdgeInput) error {
+	gsed := make([]graphstore.EdgeInput, 0, len(edges))
+	for _, e := range edges {
+		gsed = append(gsed, graphstore.EdgeInput{
+			SrcGID:   e.SrcGID,
+			DstGID:   e.DstGID,
+			EdgeType: e.EdgeType,
+		})
+	}
+	return a.mgr.UpsertEdges(ctx, bucketID, gsed)
 }

@@ -1,6 +1,6 @@
 # 지식 스튜디오 기술 스택
 
-- 문서 버전: 0.9
+- 문서 버전: 0.10
 - 작성일: 2026-12-27
 - 상위 문서: 요구사항 v1.1 · API 명세 v0.7
 - 근거: API 명세 §1.2(기본 기술 스택 — 사용자 확정), §1.3(배포 형상), §6(Swagger/OpenAPI), §7(프런트엔드 연동)
@@ -171,7 +171,7 @@ UI/UX 작업은 **Astryx** 디자인 시스템을 적용한다 (사용자 확정
 | 잡 인터페이스 | `fastapi` + Uvicorn (잡 상태 API) 또는 워커 스크립트 |
 | 검증 | Pydantic (입력 스키마 강제) |
 | LLM 연동 | `httpx` (로컬 Ollama 허용 — R-ING-2) |
-| Graphify 연동 | 스킬/CLI를 같은 프로세스 트리에서 호출 |
+| Graphify 연동 | 저장소 인제스트는 Graphify 산출물(`graphify-out/graph.json`, 가정한 networkx node-link 형식)만 표준 라이브러리로 읽어 변환한다 — Graphify 실행·Gortex·실시간 감시는 하지 않는다 (지시 42 D-34) |
 | 해시 | `hashlib` (sha256 백업 대조), `argon2-cffi`(필요 시) |
 | 정적 검사 | `bandit` (eval/pickle/yaml.load 금지 정책) |
 
@@ -316,3 +316,4 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | 0.7 | 2026-12-28 | **커밋 시 그래프 적재 역할 이동 (지시 23)** — §4.1 Go 역할에 "커밋 시 그래프·검수 큐 적재" 추가, §4.2 Python 역할을 "추출·미리보기"로 정정(검수 큐 적재는 Go 커밋 경로로 이전). 워커는 추출→미리보기까지만 — 커밋 하위 명령 삭제 |
 | 0.8 | 2026-12-28 | **웹 테스트 도구 도입 (지시 29 D-16)** — §2.1 스택 총람에 Vitest + @testing-library/react(+user-event, jest-dom) + jsdom 행 추가. 단위·컴포넌트 테스트 범위, 브라우저 E2E 제외. 검증 커맨드에 `pnpm --filter web test` 추가(AGENTS.md §4) |
 | 0.9 | 2026-12-28 | **크로스 버킷 링크 조회·저장소 연결 검증 (지시 37)** — 크로스 버킷 링크 조회(D-27): 간선은 소스 버킷 스토어에, 대상이 다른 버킷이면 외부 참조 노드 MERGE. 검색·통계·탐색·태그·브라우저에서 외부 참조 제외. 백링크는 모든 버킷 스토어를 병렬 조회(동시 4개). 저장소 연결 입력 검증(D-28): 원격 저장소 URL 거부, 로컬 경로는 `REPO_ROOT` 아래만 허용(심링크 해석으로 경로 탈출 차단), 검증 통과 후에도 추출 미지원이면 501. 환경변수 `REPO_ROOT` 명기 |
+| 0.10 | 2026-12-28 | **저장소 인제스트 ETL (지시 42 D-34)** — 저장소 인제스트는 Graphify 산출물(`graphify-out/graph.json`, 가정한 networkx node-link JSON)만 표준 라이브러리로 읽어 변환한다. Graphify 실행·Gortex·실시간 감시는 미지원(한계 L3). 입력 상한 50MB·노드 20만·간선 100만, 심링크 해소 후 루트 밖 거부, 사유에 절대 경로 없음. 원래 id는 `sourceId` 속성으로 남기지만 자동 중복 제거는 하지 못한다 |
