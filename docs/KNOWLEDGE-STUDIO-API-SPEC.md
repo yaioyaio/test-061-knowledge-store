@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.17
+- 문서 버전: 0.18
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -150,6 +150,7 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 | 422 | 의미상 불가 | `physical-integration-forbidden` |
 | 429 | 요청 한도 | `rate-limited` |
 | 500 | 서버 오류 | `internal-error` |
+| 501 | 구현되지 않음 | `not-implemented` (지시 24 D-6 — 거짓 성공 제거) |
 | 503 | 의존성 없음 | `store-unavailable`, `llm-backend-unavailable` |
 
 > `requirement` 필드는 에러가 어느 요구사항에서 비롯됐는지를 드러낸다.
@@ -232,7 +233,7 @@ Workspace (1)
 | GET | `/workspace` | 워크스페이스 조회 (현재 1개) | §3.1 |
 | PATCH | `/workspace` | 워크스페이스 설정 변경 | |
 | GET | `/workspace/integration-mode` | 통합 모드 조회 | R-INT-1 |
-| PUT | `/workspace/integration-mode` | 통합 모드 변경 | R-INT-1/2 |
+| PUT | `/workspace/integration-mode` | 통합 모드 변경 | 물리적 통합은 미구현 — 501 (지시 24 B4) |
 | GET | `/workspace/stats` | 통계 (버킷 수·노드 수·스토어 상태) | |
 
 **통합 모드 변경 — 물리적 통합은 명시적 확인 필요**
@@ -497,7 +498,7 @@ POST /api/v1/migration/physical
 | POST | `/stores/{bucketId}/start` | 기동 | F5 |
 | POST | `/stores/{bucketId}/stop` | 중지 | F5 |
 | POST | `/stores/{bucketId}/restart` | 재시작 | F5 |
-| POST | `/stores/rebuild` | 그래프 재구축 (파생물) | P1 |
+| POST | `/stores/rebuild` | 그래프 재구축 (파생물) | 미구현 — 501 (지시 24 D-6) |
 
 - 스토어 제어는 웹 전용이다 (R-APP-2).
 - `rebuild`는 그래프를 다시 만든다. 원본 마크다운(P1)은 건드리지 않는다.
@@ -516,7 +517,7 @@ POST /api/v1/migration/physical
 | GET | `/notifications/unread-count` | 미읽음 수 (내비 배지) | R-NAV-5 |
 | POST | `/notifications/{id}/read` | 읽음 처리 | |
 | POST | `/notifications/read-all` | 전체 읽음 | |
-| POST | `/notifications/rebuild` | 알림 재구축 (파생물 재생성) | R-NTF-3 |
+| POST | `/notifications/rebuild` | 알림 재구축 (파생물 재생성) | 미구현 — 501 (지시 24 D-6) |
 | DELETE | `/notifications/purge` | 보관 기간 경과분 정리 | R-NTF-4 |
 
 - **R-TAG-3**: 태그 정의는 버킷 삭제(아카이브)와 무관하게 보존된다.
@@ -567,7 +568,7 @@ POST /api/v1/notifications/rebuild
 | POST | `/settings/llm-backend/test` | 연결 테스트 | R-ING-2 |
 | GET | `/backups` | 백업 목록 | 화면 14 |
 | POST | `/backups` | 백업 생성 | |
-| POST | `/backups/{backupId}/restore` | 복원 | |
+| POST | `/backups/{backupId}/restore` | 복원 | 미구현 — 501 (지시 24 D-6) |
 | DELETE | `/backups/{backupId}` | 백업 삭제 | |
 | GET | `/backups/archives` | 아카이브 조회 (복원 원본) | R-BKT-4 |
 
@@ -897,3 +898,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.15 | 2026-12-28 | §4.10에 PUT /settings 요청 본문 명문화(지시 18-3·19) — 중첩 형태 허용(점 표기 평탄 키 병행), 알 수 없는 키·타입·범위 오류는 400 validation-failed. GET /settings/llm-backend 응답에 `configured`·`reachable` 필드 명기(지시 17-B) — 도달 확인은 2초 타임아웃 HTTP, 엔드포인트 URL 로그 금지. 새 엔드포인트 추가 없음 |
 | 0.16 | 2026-12-28 | §4.10 엔드포인트 안전화(지시 20) — 허용 스킴 http·https, 사용자정보·빈 호스트 거부, 리다이렉트 미추종(3xx→false), 프로바이더별 확인 경로(ollama→/api/tags, openai-compatible→/v1/models). 프로바이더 열거형 `openai`→`openai-compatible` 정정. 알림 응답 `level`→`severity` 정합(명세 §4.9) — 웹 API 타입 동기화. 새 엔드포인트 추가 없음 |
 | 0.17 | 2026-12-28 | 커밋 시 그래프 적재 명문화(지시 23) — §4.5 커밋 동작 신설: 적재 순서(상태 확인→gid 검사→그래프 적재→검수 큐·상태 전이→위키 트리거), AMBIGUOUS 노드만 검수 큐(R-SEA-4), 잘못된 gid 400, 멱등 MERGE, 스토어 초기화. 워커는 추출·미리보기까지만(커밋 하위 명령 삭제). 새 엔드포인트 추가 없음(83 유지) |
+| 0.18 | 2026-12-28 | 거짓 성공 제거(지시 24 D-6) — 복원·재구축·물리적 통합 등 실제 구현 없이 2xx를 반환하던 엔드포인트를 501(not-implemented)로 변경. §2.4 오류 코드 표에 501 행 추가, 해당 엔드포인트 설명에 "미구현 — 501" 명기. 엔드포인트 보존(83 유지). 백업 생성도 그래프 제외 시 0바이트 성공 대신 failed 처리 |

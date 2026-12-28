@@ -134,9 +134,15 @@ func (h *Handler) Restart(w http.ResponseWriter, r *http.Request) {
 
 // Rebuild는 그래프를 재구축한다 (POST /stores/rebuild — P1).
 // 원본 마크다운은 건드리지 않는다 — 파생물만 다시 생성.
-// 재구축은 인제스트 워커에 위임되므로 잡을 생성하고 202를 반환한다.
+// 지시 24 B2·D-6: 실제 재구축 동작이 없으므로 501 문제 응답을 반환한다.
 func (h *Handler) Rebuild(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Rebuild(r.Context()); err != nil {
+		if err == storesvc.ErrNotImplemented {
+			p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
+			p.Detail = "아직 구현되지 않은 기능입니다."
+			problem.Write(w, p)
+			return
+		}
 		h.log.Error("스토어 재구축 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return

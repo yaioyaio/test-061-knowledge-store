@@ -251,7 +251,7 @@ func TestEditApprovePromotedTag(t *testing.T) {
 	bktID := seedBucket(t, pool)
 	gid := seedReviewItem(t, pool, bktID, "pending")
 
-	tag, _, err := store.EditApprove(ctx, gid, "INFERRED", "테스트 노트")
+	tag, _, err := store.EditApprove(ctx, gid, "INFERRED", 1.0, "테스트 노트")
 	if err != nil {
 		t.Fatalf("EditApprove 실패: %v", err)
 	}
@@ -279,7 +279,7 @@ func TestEditApprovePromotedTag(t *testing.T) {
 func TestEditApproveInvalidTag(t *testing.T) {
 	store, _ := setup(t)
 	_, _, err := store.EditApprove(context.Background(), "ws01:bkt-000000000000000000000000:none",
-		"WRONG", "")
+		"WRONG", 1.0, "")
 	if !errors.Is(err, ErrInvalidTag) {
 		t.Errorf("에러 = %v, 기대 ErrInvalidTag", err)
 	}

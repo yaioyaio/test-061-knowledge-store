@@ -165,12 +165,11 @@ func (s *Store) Execute(ctx context.Context, id string, includesGraph bool, stor
 	}
 
 	if !includesGraph {
-		// 그래프 제외 백업 — 메타데이터만 (스토어 파일 없음)
-		if _, err := s.pool.Exec(ctx,
-			`UPDATE backup SET state = 'succeeded', finished_at = now(), byte_size = 0 WHERE id = $1`, id); err != nil {
-			return 0, fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
-		}
-		return 0, nil
+		// 지시 24 B5·D-6: 그래프 제외 백업은 실제로 파일을 쓰지 않으므로
+		// 0바이트 성공(succeeded)이 아니라 실패(failed)로 표시한다.
+		// 실제 구현은 후속 — 핸들러가 오류 응답으로 변환한다.
+		s.markFailed(ctx, id, fmt.Errorf("backupstore: 그래프 제외 백업은 아직 구현되지 않았습니다"))
+		return 0, fmt.Errorf("backupstore: 그래프 제외 백업은 아직 구현되지 않았습니다")
 	}
 
 	backupDir := filepath.Join("backups", id)

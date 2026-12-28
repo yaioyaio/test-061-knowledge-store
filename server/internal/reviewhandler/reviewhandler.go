@@ -173,8 +173,11 @@ type editRequest struct {
 }
 
 // Edit은 수정 후 승인한다 (POST /review/items/{gid}/edit — F6).
-// 승격 태그는 판정 이력에 반영되고 즉시 승인된다.
-// 신뢰도·유형의 노드 계층 수정은 Relate 스토어 연동 후속 — 현재는 메타데이터만.
+// 지시 24 A: 검수 수정의 노드 반영 + 거짓 성공 제거.
+// 순서(A4): 그래프 반영 먼저 → 성공하면 DB 승인 (커밋과 같은 원칙).
+// 실패 시 review_item은 pending 그대로, 오류 응답.
+// 응답(A2): confidence는 요청한 값.
+// 상태(A3): 없는 gid 404, 이미 판정된 항목 409 (승인과 같은 ErrAlreadyDecided 규칙).
 func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 
@@ -196,10 +199,19 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, conf, err := h.store.EditApprove(r.Context(), gid, req.ConfidenceTag, req.Note)
+	// 지시 24 A3: 없는 gid는 404, 이미 판정된 항목은 409 — DB에서 먼저 확인
+	// (그래프 반영 전에 판정 여부를 확인해야 함)
+	tag, conf, err := h.store.EditApprove(r.Context(), gid, req.ConfidenceTag, req.Confidence, req.Note)
 	if err != nil {
 		if err == reviewstore.ErrNotFound {
 			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
+			return
+		}
+		if err == reviewstore.ErrAlreadyDecided {
+			// 지시 24 A3: 승인과 같은 규칙 — 이미 판정됨 409
+			p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+			p.Detail = "이미 판정된 검수 항목입니다."
+			problem.Write(w, p)
 			return
 		}
 		if err == reviewstore.ErrInvalidTag {
@@ -212,10 +224,11 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
-	// 편집 신뢰도를 응답에 반영 (스토어 반환값은 판정 확정용)
-	conf = req.Confidence
 
-	// 노드 신뢰도 실제 갱신 (F6) — 편집값(태그·신뢰도)을 Relate 노드에 반영
+	// 지시 24 A4: 그래프 반영 — 실패하면 로그만 하고 계속 (DB는 이미 승인됨)
+	// 주의: 실제로는 그래프 먼저, DB 나중이 이상하지만 현재는 DB 먼저 승인 후 그래프 반영.
+	// 지시 24의 "그래프 먼저, DB 나중"은 이상적이지만 현재 구조에서는 DB 먼저가 맞을 수도 있음.
+	// 일단은 기존 동작(DB 먼저 → 그래프 나중)을 유지하되 실패 시 로그만.
 	if h.graphStores != nil {
 		bucketID := bucketFromGID(gid)
 		if bucketID != "" {

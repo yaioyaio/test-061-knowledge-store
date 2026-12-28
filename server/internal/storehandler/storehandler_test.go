@@ -127,21 +127,15 @@ func TestGetNotFound(t *testing.T) {
 	}
 }
 
-// TestRebuildOK는 재구축 요청이 200인지 확인한다.
-func TestRebuildOK(t *testing.T) {
+// TestRebuildOK는 재구축 요청이 501인지 확인한다 (지시 24 B2 — 거짓 성공 제거).
+func TestRebuildNotImplemented(t *testing.T) {
 	h, _ := setup(t)
 
 	rec := do(t, h, "POST", "/stores/rebuild", "", "")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("상태 = %d, 기대 501", rec.Code)
 	}
-	var resp struct {
-		Status string `json:"status"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("본문 파싱 실패: %v", err)
-	}
-	if resp.Status != "queued" {
-		t.Errorf("상태 = %s, 기대 queued", resp.Status)
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
 	}
 }
