@@ -184,7 +184,24 @@ export default function OnboardingWizardPage() {
     }
   }
 
-  /** ⑤ 첫 버킷 추가 — 성공 뒤 홈으로 이동. */
+  /** 지시 50 D-39: 온보딩 완료로 저장한다.
+   *  저장이 실패해도 이동을 막지 않는다 — 다음 로그인 때 다시 온보딩이 뜬다. */
+  async function markCompleted() {
+    try {
+      await settings.update({ onboarding: { completed: true } });
+    } catch {
+      // 실패는 조용히 둔다 — 이동은 한다.
+    }
+  }
+
+  /** 마지막 단계(⑤ 첫 버킷)를 끝낸다 — 완료 저장 뒤 홈으로. */
+  async function finishOnboarding() {
+    await markCompleted();
+    router.replace('/');
+    router.refresh();
+  }
+
+  /** ⑤ 첫 버킷 추가 — 성공 뒤 완료로 저장하고 홈으로 이동. */
   async function createBucketAndFinish() {
     if (!bucketName.trim()) {
       setError('버킷 이름을 입력하거나 건너뛰세요.');
@@ -194,6 +211,8 @@ export default function OnboardingWizardPage() {
     setError(null);
     try {
       await buckets.create(bucketName.trim());
+      // 지시 50 D-39: 버킷 생성에 성공했으니 온보딩을 끝낸 것으로 저장한다.
+      await markCompleted();
       router.replace('/');
       router.refresh();
     } catch (err) {
@@ -369,7 +388,9 @@ export default function OnboardingWizardPage() {
           <Button label="건너뛰기" clickAction={goNext} />
         )}
         {isLast && currentStep === 'bucket' && (
-          <Button label="건너뛰기" clickAction={() => router.replace('/')} />
+          // 지시 50 D-39: 마지막 단계의 건너뛰기도 온보딩을 끝낸 것으로 저장한다.
+          // 중간 단계의 건너뛰기는 다음 단계로 갈 뿐 완료로 치지 않는다.
+          <Button label="건너뛰기" clickAction={finishOnboarding} />
         )}
       </Stack>
 

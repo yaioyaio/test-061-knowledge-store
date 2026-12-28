@@ -4,9 +4,11 @@
  * 로그인 화면 (화면 30) — 비밀번호 입력 1개 + 로그인 버튼.
  * 규격: 목업 SCREEN-30-LOGIN, API 명세 §5 POST /auth/login.
  * 단일 사용자 — 계정 이름 없음, 비밀번호만.
- * 지시 43 D-36: 로그인 성공 직후 버킷 수로 온보딩 진입을 판정한다 —
- * GET /buckets 결과가 0개면 '/onboarding', 1개 이상이면 홈으로 보낸다.
- * 버킷 조회가 실패하면 홈으로 보낸다 (로그인을 막지 않는다).
+ * 지시 43 D-36: 로그인 성공 직후 온보딩 진입을 판정한다.
+ * 지시 50 D-39: 판정 근거는 서버 설정의 onboarding.completed 와 버킷 수다 —
+ * 미완료 + 버킷 0개 → '/onboarding', 그 외(완료·버킷 있음) → 홈.
+ * 설정·버킷 조회가 실패하면 홈으로 보낸다 (로그인을 막지 않는다).
+ * 미완료인데 버킷이 있으면(기존 사용자) 홈으로 보내고 그 자리에서 완료로 저장한다.
  * 홈에서는 자동 이동하지 않는다 — 홈의 진입 링크는 유지.
  * 브라우저 저장소(localStorage 등)에 표시를 남기지 않는다.
  * 로그인 화면에 '다음 경로' 인자(next)가 있으면 그것이 우선이다 —
@@ -17,12 +19,19 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { auth, ApiError, buckets } from '@/src/lib/api';
+import { auth, ApiError, buckets, settings } from '@/src/lib/api';
 
-/** 지시 43 D-36: 로그인 성공 뒤 '다음 경로'를 고른다. */
+/** 지시 43 D-36: 로그인 성공 뒤 '다음 경로'를 고른다.
+ *  지시 50 D-39: 판정 근거를 '버킷 수'에서 '설정 완료 값 + 버킷 수'로 바꾼다 —
+ *  온보딩을 끝냈는지의 권위는 서버 설정(onboarding.completed)이다.
+ *    · 완료 + 버킷 0개 이상   → 홈
+ *    · 미완료 + 버킷 0개      → 온보딩 (처음부터 하는 경우)
+ *    · 미완료 + 버킷 1개 이상 → 홈 (기존 사용자 — 끌려가지 않게)
+ *  설정 조회 실패(null)는 홈 — 로그인을 막지 않는다. */
 export function resolvePostLoginPath(
   next: string | null,
-  bucketCount: number | null
+  bucketCount: number | null,
+  completed: boolean | null
 ): string {
   // 인자가 있으면 우선 — 같은 출처 경로만 허용 (열린 리다이렉트 방지).
   if (next !== null) {
@@ -31,11 +40,15 @@ export function resolvePostLoginPath(
       return next;
     }
   }
-  // 버킷 조회 실패(null)면 홈 — 로그인을 막지 않는다.
-  if (bucketCount === null) {
+  // 조회 실패(null)는 홈 — 로그인을 막지 않는다.
+  if (bucketCount === null || completed === null) {
     return '/';
   }
-  return bucketCount === 0 ? '/onboarding' : '/';
+  // 완료됐으면 홈. 미완료라도 버킷이 있으면 홈 (기존 사용자가 온보딩에 끌려가지 않게).
+  if (completed || bucketCount > 0) {
+    return '/';
+  }
+  return '/onboarding';
 }
 
 /** 로그인 폼 본문 — useSearchParams 는 Suspense 경계 안에서만 쓴다 (정적 프리렌더링 요구). */
@@ -53,18 +66,35 @@ function LoginForm() {
 
     try {
       await auth.login(password);
-      // 지시 43 D-36: 로그인 성공 직후에만 버킷 수로 판정한다.
+      // 지시 43 D-36·지시 50 D-39: 로그인 성공 직후에만 판정한다.
       // 조회 실패는 홈으로 (로그인 성공을 뒤집지 않는다).
       let bucketCount: number | null = null;
+      let completed: boolean | null = null;
       try {
         const res = await buckets.list();
         bucketCount = res.count;
       } catch {
         bucketCount = null;
       }
-      router.push(
-        resolvePostLoginPath(searchParams.get('next'), bucketCount)
-      );
+      try {
+        const cfg = await settings.get();
+        completed = cfg.onboarding?.completed ?? null;
+      } catch {
+        completed = null;
+      }
+
+      const path = resolvePostLoginPath(searchParams.get('next'), bucketCount, completed);
+      // 지시 50 D-39: 미완료인데 버킷이 있으면(기존 사용자) 홈으로 보내고
+      // 그 자리에서 완료로 저장한다 — 다음 로그인 때 다시 물리지 않는다.
+      // 저장이 실패해도 이동은 한다 (다음 로그인 때 다시 온보딩이 뜬다).
+      if (path === '/' && completed === false && bucketCount !== null && bucketCount > 0) {
+        try {
+          await settings.update({ onboarding: { completed: true } });
+        } catch {
+          // 저장이 실패해도 홈으로 보낸다.
+        }
+      }
+      router.push(path);
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) {

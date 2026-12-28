@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OnboardingWizardPage from './page';
+import SettingsPage from '../settings/page';
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -307,5 +308,210 @@ describe('온보딩 마법사 (지시 40)', () => {
 
     // 저장소 쓰기 0회 — 비밀번호·주소·키가 어디에도 남지 않는다.
     expect(setItemSpy).not.toHaveBeenCalled();
+  });
+});
+// 지시 50 D-39: 마지막 단계를 끝내면 완료 값을 true로 저장한다.
+describe('온보딩 완료 저장 (지시 50 D-39)', () => {
+  /** 5단계(첫 버킷)까지 이동한다. */
+  async function toLastStep() {
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기')); // 2→3
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드')); // 3→4
+    await waitFor(() => expect(screen.getByText('다음 — 첫 버킷')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — 첫 버킷')); // 4→5
+    await waitFor(() => expect(screen.getByLabelText('버킷 이름')).toBeInTheDocument());
+  }
+
+  /** PUT /settings 호출 중 온보딩 완료 값을 담은 것을 찾는다.
+   *  (4→5 단계의 LLM 저장도 PUT /settings 이므로 본문으로 구분한다.) */
+  function completedPatch(calls: Array<{ url: string; init?: RequestInit }>) {
+    for (const c of calls) {
+      if (c.init?.method !== 'PUT' || !c.url.endsWith('/settings')) continue;
+      const body = JSON.parse(String(c.init?.body)) as { onboarding?: unknown };
+      if (body.onboarding !== undefined) return body.onboarding;
+    }
+    return null;
+  }
+
+  it('⑤ 버킷 만들기 성공 시 completed=true 로 저장한다', async () => {
+    const { calls } = stubFetch(
+      baseRoutes([
+        {
+          match: (u, init) => u.endsWith('/buckets') && init?.method === 'POST',
+          body: { id: 'bkt-1', name: '코드', ingestMode: 'manual', sortOrder: 0, integrationException: false, state: 'active', createdAt: 'x' },
+        },
+      ]),
+    );
+    render(<OnboardingWizardPage />);
+    await toLastStep();
+
+    fireEvent.change(screen.getByLabelText('버킷 이름'), { target: { value: '코드' } });
+    fireEvent.click(screen.getByText('버킷 만들기'));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/'));
+    await waitFor(() => {
+      expect(completedPatch(calls)).toEqual({ completed: true });
+    });
+  });
+
+  it('⑤ 건너뛰기도 completed=true 로 저장하고 홈으로 간다', async () => {
+    const { calls } = stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await toLastStep();
+
+    fireEvent.click(screen.getByText('건너뛰기'));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/'));
+    await waitFor(() => {
+      expect(completedPatch(calls)).toEqual({ completed: true });
+    });
+  });
+
+  it('중간 단계의 건너뛰기는 완료로 치지 않는다 — 저장이 없다', async () => {
+    const { calls } = stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+
+    // 2→3 만 건너뛴다 — 아직 마지막 단계가 아니다.
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기'));
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+
+    // 온보딩 완료 저장이 없다 — 중간 단계 건너뛰기는 완료로 치지 않는다.
+    for (const c of calls) {
+      if (c.init?.method !== 'PUT' || !c.url.endsWith('/settings')) continue;
+      const body = JSON.parse(String(c.init?.body)) as { onboarding?: unknown };
+      expect(body.onboarding).toBeUndefined();
+    }
+    expect(replaceMock).not.toHaveBeenCalledWith('/');
+  });
+
+  it('완료 저장 실패해도 홈으로 보낸다 — 다음 로그인 때 다시 온보딩이 뜬다', async () => {
+    const { calls } = stubFetch(
+      baseRoutes([
+        {
+          match: (u, init) => u.endsWith('/buckets') && init?.method === 'POST',
+          body: { id: 'bkt-1', name: '코드', ingestMode: 'manual', sortOrder: 0, integrationException: false, state: 'active', createdAt: 'x' },
+        },
+        // 저장은 실패시킨다 — 4→5 단계의 LLM 저장(첫째 PUT)은 성공시키고,
+        // 온보딩 완료 저장(둘째 PUT)만 500으로 답한다.
+        ...(() => {
+          let puts = 0;
+          return [
+            {
+              match: (u: string, init?: RequestInit) =>
+                u.endsWith('/settings') &&
+                init?.method === 'PUT' &&
+                ++puts > 1,
+              body: { type: 'about:blank', title: 'Internal', status: 500 },
+              status: 500,
+            },
+          ];
+        })(),
+      ]),
+    );
+    render(<OnboardingWizardPage />);
+    await toLastStep();
+
+    fireEvent.change(screen.getByLabelText('버킷 이름'), { target: { value: '코드' } });
+    fireEvent.click(screen.getByText('버킷 만들기'));
+
+    // 이동은 성공한다 — 저장이 실패해도 막지 않는다.
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/'));
+    // 온보딩 완료 저장 시도는 했다.
+    const put = calls.find((c) => {
+      if (c.init?.method !== 'PUT' || !c.url.endsWith('/settings')) return false;
+      const body = JSON.parse(String(c.init?.body)) as { onboarding?: unknown };
+      return body.onboarding !== undefined;
+    });
+    expect(put).toBeTruthy();
+  });
+});
+
+// 지시 50 D-39: 설정 화면의 '온보딩 다시 보기'.
+describe('설정 — 온보딩 다시 보기 (지시 50 D-39)', () => {
+  /** 설정 화면용 공통 라우트 — 조회 + 저장. */
+  function settingsRoutes() {
+    return baseRoutes([
+      {
+        match: (u: string, init?: RequestInit) =>
+          u.endsWith('/settings') && init?.method !== 'PUT',
+        body: {
+          integrationMode: 'logical',
+          llmBackend: { provider: 'none', endpoint: '', model: '' },
+          notifications: { retentionDays: 30 },
+          search: { excludeAmbiguous: true },
+          session: { timeoutMinutes: 30 },
+          onboarding: { completed: true },
+          'ingest.excludedPatterns': [],
+        },
+      },
+      {
+        match: (u: string, init?: RequestInit) =>
+          u.endsWith('/settings') && init?.method === 'PUT',
+        body: { updated: 1 },
+      },
+    ]);
+  }
+
+  it('completed=false 로 저장한 뒤 /onboarding 으로 이동한다', async () => {
+    const { calls } = stubFetch(settingsRoutes());
+    render(<SettingsPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText('온보딩 다시 보기')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByText('온보딩 다시 보기'));
+
+    await waitFor(() => {
+      const put = calls.find((c) => {
+        if (c.init?.method !== 'PUT' || !c.url.endsWith('/settings')) return false;
+        const body = JSON.parse(String(c.init?.body)) as { onboarding?: unknown };
+        return body.onboarding !== undefined;
+      });
+      expect(put).toBeTruthy();
+      expect(JSON.parse(String(put?.init?.body))).toEqual({
+        onboarding: { completed: false },
+      });
+    });
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/onboarding'));
+  });
+
+  it('저장 실패하면 이동하지 않고 알린다', async () => {
+    stubFetch(
+      baseRoutes([
+        // 저장은 실패한다 (조회는 성공해야 화면이 뜬다).
+        {
+          match: (u: string, init?: RequestInit) =>
+            u.endsWith('/settings') && init?.method === 'PUT',
+          body: { type: 'about:blank', title: 'Internal', status: 500 },
+          status: 500,
+        },
+        {
+          match: (u: string, init?: RequestInit) =>
+            u.endsWith('/settings') && init?.method !== 'PUT',
+          body: {
+            integrationMode: 'logical',
+            llmBackend: { provider: 'none', endpoint: '', model: '' },
+            notifications: { retentionDays: 30 },
+            search: { excludeAmbiguous: true },
+            session: { timeoutMinutes: 30 },
+            onboarding: { completed: true },
+            'ingest.excludedPatterns': [],
+          },
+        },
+      ]),
+    );
+    render(<SettingsPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText('온보딩 다시 보기')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByText('온보딩 다시 보기'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toBeInTheDocument(),
+    );
+    expect(pushMock).not.toHaveBeenCalledWith('/onboarding');
   });
 });

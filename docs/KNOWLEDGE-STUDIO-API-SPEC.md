@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.35
+- 문서 버전: 0.36
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -846,7 +846,27 @@ POST /api/v1/notifications/rebuild
 - `GET /settings`가 돌려주는 것과 같은 **중첩 형태**를 받는다. 기존 점 표기 평탄 키
   (`"llmBackend.provider"`)도 계속 받는다.
 - 알 수 없는 키, 타입·범위가 틀린 값은 무시하지 않고 **400 validation-failed**를
-  돌려준다.
+  돌려준다. 예외: `onboarding.completed` 는 불리언만 받으며 위반은 **422**
+  (지시 50 D-39).
+- 시드 행이 없는 DB에서도 저장이 유실되지 않도록 저장은 UPSERT다
+  (`INSERT … ON CONFLICT (key) DO UPDATE`). 기존 `UPDATE`는 행이 없으면 0행이라
+  저장이 조용히 사라졌다.
+
+**온보딩 완료 (`onboarding.completed`, 지시 50 D-39 — 한계 L9 해소)**
+
+```json
+GET /settings → { …, "onboarding": { "completed": false } }
+PUT  /settings ← { "onboarding": { "completed": true } }
+```
+
+- 불리언만 받는다. 그 외(문자열·숫자·`null`·배열)는 `422` 이고 값을 바꾸지 않는다.
+- 기본값은 `false`(시드 행). `true → false` 되돌림도 허용한다 — 설정 화면의
+  '온보딩 다시 보기'가 이 경로다.
+- 판정 규칙(SDD §4.2): 로그인 직후 **완료 + 버킷 수**로 정한다.
+  미완료이면서 버킷이 0개일 때만 온보딩으로 보내고, 미완료인데 버킷이 1개 이상이면
+  홈으로 보내면서 그 자리에서 `true`로 저장한다(기존 사용자가 끌려가지 않게 — 한 번만).
+  설정 조회가 실패하면 홈으로 보낸다(로그인을 막지 않는다).
+- 이 값은 서버에만 있다. 브라우저 저장소에 남기지 않는다.
 
 ```json
 PUT /api/v1/settings
@@ -854,7 +874,8 @@ PUT /api/v1/settings
   "notifications": { "retentionDays": 45 },
   "search": { "excludeAmbiguous": true },
   "session": { "timeoutMinutes": 30 },
-  "llmBackend": { "provider": "ollama", "endpoint": "http://127.0.0.1:11434", "model": "" }
+  "llmBackend": { "provider": "ollama", "endpoint": "http://127.0.0.1:11434", "model": "" },
+  "onboarding": { "completed": true }
 }
 ```
 
@@ -1183,7 +1204,7 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | L6 | 스토어 PID가 API 서버 자신 (지시 43 명기) | `storesvc`, `runner.go` | 기동 스토어의 PID는 API 서버 프로세스 자신으로 기록된다. 이유: Relate는 임베디드 단일 프로세스 라이브러리라 별도 데몬이 없고, 쿼리는 API 서버가 `relate` CLI 자식으로 실행한다. 스토어 전용 감시 프로세스가 없으므로 "스토어 프로세스가 죽었다"를 감시할 수 없다 — 스토어 열기 실패는 쿼리 시점에 드러난다. |
 | L7 | 추천 질문 미지원 | `reporthandler.go` | 리포트의 추천 질문(다음에 볼 질문 제안)은 미지원이다. API 스키마에 필드만 있고 내용은 비어 있다 (지시 38 D-30에서 규칙만 확정). |
 | L8 | 버킷 영구 삭제 화면 미연결 (결정 대기) | `buckethandler.go:332` | 영구 삭제 확인 토큰 발급 API는 있으나 화면에서 연결하지 않았다 — 확인 토큰 UX(재입력·2단계 확인)는 사용자 결정 대기다. |
-| L9 | 온보딩 완료 값 부재 | `web/app/login/page.tsx` (지시 43 D-36으로 우회) | 서버에 "온보딩 완료" 값이 없다(인증 응답·설정에 플래그 없음). 지시 43 D-36으로 로그인 직후 버킷 수(0개면 온보딩)로 판정하지만, 버킷을 다 만든 뒤 온보딩을 다시 볼 수 있는 값은 없다. 스키마에 열을 추가하지 않는 한계로 남긴다. |
+| L9 | ~~온보딩 완료 값 부재~~ **해소 — v0.72** | `setting` 테이블 키 `onboardingCompleted` (지시 50 D-39) | 해소: 설정에 키를 더했다(DDL 변경 없음 — 시드 행 1건). API 표기는 `onboarding.completed`(불리언, 기본 `false`), `GET`/`PUT /settings` 로 읽고 쓴다. 로그인 직후 판정은 '완료 + 버킷 수'로 바뀌었고(미완료·버킷 0개만 온보딩), 설정 화면의 '온보딩 다시 보기'로 `false` 로 되돌릴 수 있다. 번호는 유지한다. |
 | L10 | 노트·원본 폴더는 실행 폴더 기준 상대 경로 | `server/cmd/studio/main.go` (`notesDir` 상수) | 노트 저장 폴더(`ws-local/notes`)와 원문 읽기 루트가 **서버 실행 폴더 기준 상대 경로**다. 다른 작업 폴더에서 서버를 띄우면 노트와 원본(§4.4 원문 확장 컨텍스트의 앞뒤 문맥)을 못 찾아 `contextAvailable=false`가 된다. 환경변수로 옮기지 않는 한계로 남긴다(지시 48 K3). |
 
 이 표에 없는 "후속" 표기는 고쳤거나 삭제했다.
@@ -1228,3 +1249,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.33 | 2026-12-28 | 지시 43 — 알려진 한계 절(§10) 재정비: 남은 항목 전부 번호화(L1 원문 확장 컨텍스트, L2 심볼 해소 방식, L3 저장소 — 원격·Gortex·실시간 감시·자동 실행·삭제 미반영, L4 화면 28 미지원 탭, L5 모바일 앱, L6 스토어 PID가 API 서버 자신인 점과 이유, L7 추천 질문 미지원, L8 버킷 영구 삭제 화면 미연결(결정 대기), L9 온보딩 완료 값 부재). 해소된 항목 없음 — L3의 재인제스트 중복은 지시 43 D-35로 해소돼 갱신(추가·갱신만, 삭제 안 함). 엔드포인트 수 87 유지 |
 | 0.34 | 2026-12-28 | 지시 44 D-37·지시 46 — 원문 확장 컨텍스트(§4.4): `/nodes/{gid}/context`가 발췌 앞뒤 각 600룬(`before`/`after`)과 `contextAvailable`·`reason`·`truncatedBefore`·`truncatedAfter`를 돌려준다. 원본은 노드 `source`로만 찾고(요청 인자 경로 없음) 노트 저장 폴더·업로드 루트 아래 일반 파일만 읽는다(`.md`/`.markdown`/`.txt`, 5MB, UTF-8). 한계 L1 해소(번호 유지), 재구축 절에 v0.68 이전 커밋 노드의 유형·버킷·발췌 채워짐 한 줄 추가. 엔드포인트 수 87 유지 |
 | 0.35 | 2026-12-28 | 지시 48 — 물리 병합 복사 속성 보강·원본 읽기 루트 보강: ④단계(`copy-graph`)가 소스 노드의 라벨·유형·발췌·출처·신뢰도 표기·신뢰도·생성 시각을 빠짐없이 복사(이전엔 발췌·생성 시각이 빠져 병합으로 온 노드의 원문 컨텍스트가 비어 있었다), 재구축 절에 '이 버킷 잡만 다시 읽으므로 병합으로 온 노드는 재구축으로 채워지지 않는다' 명기, 알려진 한계 L10 추가(노트·원본 폴더는 실행 폴더 기준 상대 경로). 엔드포인트 수 87 유지 |
+| 0.36 | 2026-12-28 | 지시 50 D-39 — 온보딩 완료 값(한계 L9 해소): 설정에 키 `onboardingCompleted`를 더했다(DDL 변경 없음 — 시드 행 1건, 마이그레이션 000002). API 표기는 `onboarding.completed`(불리언, 기본 `false`)로 `GET`/`PUT /settings` 에 추가하고 불리언 아닌 값은 422, 저장은 UPSERT로 고쳤다(시드 행이 없던 DB에서 저장이 유실되던 것). 로그인 직후 판정은 '완료 + 버킷 수'로 바뀌고(미완료·버킷 0개만 온보딩, 미완료·버킷 있음은 홈+저장), 설정 화면에 '온보딩 다시 보기'가 생겼다. 엔드포인트 수 87 유지 |
