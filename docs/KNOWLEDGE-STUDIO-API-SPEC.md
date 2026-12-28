@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.58
+- 문서 버전: 0.59
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -240,6 +240,18 @@ Workspace (1)
 | GET | `/workspace/integration-mode` | 통합 모드 조회 | R-INT-1 |
 | PUT | `/workspace/integration-mode` | 통합 모드 변경 | 물리적 통합은 확인 토큰 2단계 (지시 32 D-22) |
 | GET | `/workspace/stats` | 통계 (버킷 수·노드 수·스토어 상태) | |
+
+**서버 시작 시 워크스페이스 행 보장 (지시 88 D-74)**
+
+서버는 시작할 때(라우터를 만들기 전, DB 풀이 준비된 직후) 워크스페이스 행이 하나도
+없으면 한 행을 만든다 — 이름은 `기본 워크스페이스`, id는 `ws-`+ULID, 통합 모드는
+열 기본값(`logical`)을 따른다. 행이 이미 있으면 아무것도 하지 않는다(이름·모드 등
+기존 값을 건드리지 않는다). 유일 인덱스(`workspace_single_row`)가 동시에 두 프로세스가
+시작해도 한 행만 남긴다(ON CONFLICT DO NOTHING). DB 오류로 실패하면 서버 시작을
+멈추고 한 줄 JSON 로그를 남긴다. 워크스페이스 행을 만드는 곳은 저장소 전체에서
+`db/seeds/001_workspace.sql` 한 곳뿐이었고 그 파일은 문서·코드·도구가 참조하지 않는
+'개발·테스트 환경 전용' 시드였다 — 설치 절차(D4, golang-migrate)만으로는 워크스페이스
+행이 없어 버킷 생성 등이 500이 되던 첫 실행 결함을 서버가 스스로 메운다.
 
 **통합 모드 변경 — 물리적 통합은 명시적 확인 필요**
 
@@ -1592,3 +1604,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.56 | 2026-12-29 | 지시 84 D-70 — 노드 유형 표기 차이를 한계 L12로 기록하고, 코드 읽기로만 적었던 연산 둘을 실행으로 검증했다: ① §10 알려진 한계에 L12를 추가했다 — 요구사항 5.5의 열거형(Concept 등 10종)은 '초안' 표현이고 실제 값은 LLM 프롬프트 한글 5종(`llm.py:48`), 저장소 ETL 원본 유형·기본값 `node`(`repo_etl.py:243`)로 갈리며 서버·웹은 열거형 검사를 하지 않는다. 유형 문구를 바꾸면 결정적 gid 계산이 바뀌어 기존 노드 gid가 전부 달라지므로 열거형을 맞추지 않는다. §3 Node 표 `type` 행에 'L12 참조'를 덧붙였다(행 내용 유지). 코드 변경 없다. ② 흐름 E(`cmd/studio/e2e_flow_e_test.go`)에 단계를 둘 추가했다 — `GET /migration/snapshots` 200 + 구조 단언(상위 키 `items`·`count`, 항목 키 `id`·`state`·`byteSize`·`createdAt`, 계약 검사가 `SnapshotList`로 검사)와 `PATCH /workspace` 같은 값 되쓰기(GET으로 현재 이름 읽기 → 같은 이름 PATCH → 200 + 응답 이름 일치 + 재조회 일치 + 빈 이름 400). 처리기가 받는 필드는 `name` 하나이고 `UPDATE`도 `name`·`updated_at`뿐이라 다른 전역 상태를 건드리지 않는다. 명세 §6.2 표의 `PATCH /workspace` 검증 열을 실행으로 바꾸고 나머지 여섯 개는 코드 읽기 유지로 적었다. 스키마 변경 없음(`SnapshotList`·`Workspace`가 실제 응답과 이미 일치), 서버 응답·핸들러 동작 변경 없음, 연산 87개·경로 72개·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
 | 0.57 | 2026-12-29 | 지시 85 D-71 — 깨진 문장 세 곳과 한자 2건을 고쳤다: ① L12의 영어 접속어 오용 1건을 '열거하지만'으로, '유형 문구가gid 계산에 바뀌면' 이하를 '문서 노드의 gid는 유형을 재료로 계산하므로 유형 표기를 바꾸면 기존 노드의 gid가 전부 달라진다. 그래서 지금은 열거형에 맞추지 않는다'로 다듬었다(뜻은 그대로). ② §1.3 배포 형상도의 한자 단어 1건(세 글자)을 '고성능'으로 고쳤다(TECH-STACK 문서의 같은 문구도 함께). 새 도구 `tools/CHECK-DOC-CHARS.js`(문자 검사)와 `tools/CHECK-SCHEMA-DOC.js`(스키마 문서 ↔ 마이그레이션 정적 대조)를 추가했고 이 문서는 둘을 통과한다. 스키마 대조 결과 차이는 0건(테이블 17·열 137·열거형 14·인덱스 20·이름 붙은 CONSTRAINT 54). 엔드포인트 87 유지, DDL 변경 없음, 새 의존성 없음 |
 | 0.58 | 2026-12-29 | 지시 87 D-73 — 전역 상태를 바꾸는 연산 여섯 개를 격리 스키마 통합 테스트 흐름 G(`cmd/studio/e2e_flow_g_test.go`)로 실행 검증하고 검증 열을 '실행'으로 고쳤다: `POST /auth/setup` 201·같은 요청 409, `POST /auth/login` 200(세션 쿠키), `PUT /settings` 200·잘못된 본문 400, 알림 직접 심기 후 `POST /notifications/read-all` 200·`DELETE /notifications/purge` 200·목록 재조회, `POST /settings/llm-backend/test` 200(가짜 서버 주소 — 외부 호출 없음), `DELETE /buckets/{bucketId}/purge` 아카이브(200) 뒤 확인 절차 422·실행 204. 부르지 않는 것은 `POST /backups/{backupId}/restore`·`DELETE /backups/{backupId}` 하나씩 남아 있다(복원은 파일·DB 전체 — 다음 지시 근거로 restore.go 조사 결과를 §6.2에 적었다). 명세 본문과 서버가 어긋난 곳은 없었다(아카이브 200이 표와 일치). 새 오픈API 스키마·엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
+| 0.59 | 2026-12-29 | 지시 88 D-74 — 서버가 시작 때 워크스페이스 행을 보장한다: 행이 하나도 없으면 이름 '기본 워크스페이스'·id `ws-`+ULID·통합 모드 열 기본값으로 한 행을 만들고, 있으면 아무것도 하지 않는다(기존 값 보호). 유일 인덱스가 동시 시작을 막는다(ON CONFLICT DO NOTHING). §4.1에 사실 3줄을 추가했다. 워크스페이스 행을 만드는 곳은 `db/seeds/001_workspace.sql` 한 곳뿐이었고 그 파일은 문서 절차(D4)에 없었다 — 문서대로 설치한 새 DB에서 버킷 생성이 500이 되던 첫 실행 결함을 서버가 스스로 메운다. 새 통합 테스트 흐름 H(`e2e_flow_h_test.go`)가 빈 스키마 첫 실행 경로를 검증한다. 새 오픈API 스키마·엔드포인트·테이블·열·설정 키 추가 없음 |
