@@ -29,6 +29,7 @@ import {
   workspace,
   ApiError,
 } from '@/src/lib/api';
+import { asText } from '@/src/lib/text';
 
 /** 마법사 단계 — 목업의 5단계를 그대로 따른다 (1단계는 /setup). */
 const STEPS = [
@@ -88,7 +89,7 @@ export default function OnboardingWizardPage() {
     if (checking || MY_STEPS[stepIndex] !== 'workspace') return;
     workspace
       .get()
-      .then((info) => setWsName(info.name))
+      .then((info) => setWsName(asText(info.name)))
       .catch(() => {
         // 조회 실패는 빈 칸으로 둔다 — 저장 시 서버가 검증한다.
       });

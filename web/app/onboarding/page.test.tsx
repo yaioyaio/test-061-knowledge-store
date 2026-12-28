@@ -49,15 +49,19 @@ function stubFetch(
   return { fn, calls };
 }
 
-/** 공통 라우트 — 인증됨 + 워크스페이스 조회 + 설정 저장 성공. */
-function baseRoutes(extra: Array<{ match: (url: string, init?: RequestInit) => boolean; body: unknown; status?: number }> = []) {
-  return [
+/** 공통 라우트 — 인증됨 + 워크스페이스 조회 + 설정 저장 성공.
+ *  지시 49 P2: 첫 번째 인자는 가장 먼저(matcher 가 먼저) 시도할 라우트다 —
+ *  기본 워크스페이스 응답을 덮어써야 하므로 앞에 둔다. */
+function baseRoutes(
+  extra: Array<{ match: (url: string, init?: RequestInit) => boolean; body: unknown; status?: number }> = [],
+) {
+  const fixed = [
     { match: (u: string) => u.includes('/auth/session'), body: { authenticated: true, sessionId: 's1', expiresAt: 'x' } },
     { match: (u: string) => u.endsWith('/workspace'), body: { id: 'ws-1', name: '내 워크스페이스', integrationMode: 'logical' } },
     // ④→⑤ 단계 이동 시 PUT /settings 가 성공해야 한다 (지시 40 기본 라우트).
     { match: (u: string, init?: RequestInit) => u.endsWith('/settings') && init?.method === 'PUT', body: { updated: 3 } },
-    ...extra,
   ];
+  return [...extra, ...fixed];
 }
 
 beforeEach(() => {
@@ -102,6 +106,27 @@ describe('온보딩 마법사 (지시 40)', () => {
     await waitFor(() =>
       expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument(),
     );
+  });
+
+  // 지시 49 P2: 서버가 이름 필드를 생략해도 마법사가 죽지 않는다.
+  it('이름 없는 워크스페이스 응답에도 ②가 렌더링되고 빈 이름으로 다음을 누르면 안내만 한다 (지시 49 P2)', async () => {
+    const { calls } = stubFetch(
+      baseRoutes([
+        // name 필드 자체가 없는 응답 — 서버가 빈 이름을 생략하는 경우.
+        { match: (u, init) => u.endsWith('/workspace') && init?.method !== 'PATCH', body: { id: 'ws-1', integrationMode: 'logical' } },
+      ]),
+    );
+    render(<OnboardingWizardPage />);
+
+    // 화면이 살아 있다 — 이름 칸이 빈 값으로 보인다.
+    await waitFor(() => expect(screen.getByLabelText('워크스페이스 이름')).toHaveValue(''));
+
+    // 빈 이름으로 '다음'을 눌러도 저장 호출 없이 안내만 나온다.
+    fireEvent.click(screen.getByText('다음 — 스토어 초기화'));
+    await waitFor(() =>
+      expect(screen.getByText('워크스페이스 이름을 입력하거나 건너뛰세요.')).toBeInTheDocument(),
+    );
+    expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(0);
   });
 
   it('② 건너뛰기 — 저장 호출 없이 ③으로 간다', async () => {
