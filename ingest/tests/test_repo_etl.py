@@ -21,6 +21,7 @@ from studio_ingest.repo_etl import (
     RepoEtlError,
     convert_graph,
     load_and_convert,
+    make_etl_gid,
     resolve_graph_file,
 )
 
@@ -270,3 +271,64 @@ def test_error_messages_have_no_absolute_paths(tmp_path) -> None:
 def test_confidence_enum_constant() -> None:
     """신뢰도 열거형이 요구사항 §5.5와 일치한다."""
     assert CONFIDENCE_TAGS == ("EXTRACTED", "INFERRED", "AMBIGUOUS")
+
+
+# ── 결정적 gid (지시 43 D-35 — 재인제스트 중복 해소) ───────────────────────
+
+
+def test_deterministic_gid_same_input_twice() -> None:
+    """같은 입력 두 번 변환 → gid 목록이 정확히 같다 (재인제스트 중복 방지)."""
+    graph = _basic_graph()
+    r1 = convert_graph(graph, WS, BKT)
+    r2 = convert_graph(graph, WS, BKT)
+    assert [n.gid for n in r1.nodes] == [n.gid for n in r2.nodes]
+    # 간선도 같은 gid로 잇는다.
+    assert [(e.src_gid, e.dst_gid) for e in r1.edges] == [
+        (e.src_gid, e.dst_gid) for e in r2.edges
+    ]
+
+
+def test_deterministic_gid_different_bucket() -> None:
+    """버킷이 다르면 gid가 다르다."""
+    g1 = make_etl_gid(WS, "bkt-ONE", "Function", "same-id")
+    g2 = make_etl_gid(WS, "bkt-TWO", "Function", "same-id")
+    assert g1 != g2
+
+
+def test_deterministic_gid_different_source_id() -> None:
+    """원래 id가 다르면 gid가 다르다."""
+    g1 = make_etl_gid(WS, BKT, "Function", "id-one")
+    g2 = make_etl_gid(WS, BKT, "Function", "id-two")
+    assert g1 != g2
+
+
+def test_deterministic_gid_passes_pattern_100_ids() -> None:
+    """만든 gid가 GID_PATTERN을 통과한다 — 유형·한글·긴 id·특수문자 id 포함 100개."""
+    import random
+    import string
+
+    from studio_ingest.worker import GID_PATTERN
+
+    rng = random.Random(42)
+    special = string.punctuation + "한글유형가나다"
+    for i in range(100):
+        node_type = rng.choice(["Function", "클래스", "메서드", "node", "x" * 60, "함수(오버로드)"])
+        oid = "".join(rng.choice(special + string.ascii_letters + string.digits) for _ in range(rng.randint(1, 50)))
+        gid = make_etl_gid(WS, BKT, node_type, oid)
+        assert GID_PATTERN.match(gid), f"정규식 위반: {oid!r}"
+        # 결정적 부분의 첫 글자는 0~7 (지시 D-35).
+        det = gid.rsplit("-", 1)[1]
+        assert det[0] in "01234567", f"첫 글자 위반: {gid!r}"
+
+
+def test_deterministic_gid_edge_mapping_kept() -> None:
+    """간선 대응 유지 — 같은 입력에서 간선 양 끝이 노드 gid와 일치한다."""
+    graph = _basic_graph()
+    r1 = convert_graph(graph, WS, BKT)
+    r2 = convert_graph(graph, WS, BKT)
+    id_to_gid1 = {n.source_id: n.gid for n in r1.nodes}
+    id_to_gid2 = {n.source_id: n.gid for n in r2.nodes}
+    assert id_to_gid1 == id_to_gid2
+    for e in r1.edges:
+        assert e.src_gid in id_to_gid1.values()
+        assert e.dst_gid in id_to_gid1.values()
