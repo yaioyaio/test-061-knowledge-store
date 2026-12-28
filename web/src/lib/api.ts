@@ -275,6 +275,46 @@ export interface CreateLinkResponse {
   note: string;
 }
 
+/** 코드 심볼 호출 체인 항목 (GET /code/symbols/{gid}/calls 응답의 callers·callees 요소). */
+export interface SymbolCallItem {
+  gid: string;
+  label: string;
+  type: string;
+  bucketId?: string;
+  confidenceTag?: string;
+  confidence?: number;
+  /** 간선 해소 방식 메타 — 서버에 아직 없음 (화면 28 비활성 사유). */
+  resolution?: string;
+}
+
+/** 코드 심볼 호출 체인 응답 (화면 28). */
+export interface SymbolCallsResponse {
+  gid: string;
+  /** 호출자 — 이 심볼을 부르는 대상. */
+  callers: SymbolCallItem[];
+  /** 피호출 — 이 심볼이 부르는 대상. */
+  callees: SymbolCallItem[];
+  count: number;
+  meta: { note: string };
+}
+
+/** 코드 심볼 영향 범위 항목 (GET /code/symbols/{gid}/impact 응답의 impacted 요소). */
+export interface SymbolImpactItem {
+  gid: string;
+  label: string;
+  depth: number;
+  viaCaller: boolean;
+}
+
+/** 코드 심볼 영향 범위 응답 (화면 28). */
+export interface SymbolImpactResponse {
+  gid: string;
+  impacted: SymbolImpactItem[];
+  count: number;
+  depth: number;
+  meta: { note: string };
+}
+
 export const graph = {
   /** 그래프 탐색 — 버킷 노드 전체. */
   explore: (buckets?: string[], limit = 200, confidence = 'all') =>
@@ -311,12 +351,25 @@ export const graph = {
     request<NodeListResponse>(`/graph/neighbors?gid=${encodeURIComponent(gid)}&limit=${limit}`),
 
   /** 수동 링크 생성 (POST /nodes/{gid}/links — 화면 23, Q5).
-   *  자기 자신 링크는 422, 중복 링크는 409 (지시 35 서버 결함 수정). */
+   *  자기 자신 링크는 422, 중복 링크는 409 (지시 35 서버 결함 수정).
+   *  지시 36 A2: 노드 없으면 404, 그래프 반영 실패 시 502 + 파일 기록 유지. */
   createLink: (gid: string, body: { targetGid: string; linkType: string; note?: string }) =>
     request<CreateLinkResponse>(`/nodes/${encodeURIComponent(gid)}/links`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+
+  /** 코드 심볼 호출 체인 (GET /code/symbols/{gid}/calls — 화면 28). */
+  symbolCalls: (gid: string, limit = 50) =>
+    request<SymbolCallsResponse>(
+      `/code/symbols/${encodeURIComponent(gid)}/calls?limit=${limit}`,
+    ),
+
+  /** 코드 심볼 영향 범위 (GET /code/symbols/{gid}/impact — 화면 28). */
+  symbolImpact: (gid: string, depth = 2) =>
+    request<SymbolImpactResponse>(
+      `/code/symbols/${encodeURIComponent(gid)}/impact?depth=${depth}`,
+    ),
 };
 
 
@@ -550,6 +603,17 @@ export const ingest = {
     }
     return res.json() as Promise<UploadResponse>;
   },
+
+  /**
+   * 저장소 연결 + 자동 인제스트 (화면 20, API 명세 §4.5).
+   * 주의: 워커는 저장소 파일 파싱을 아직 지원하지 않는다 (worker.py "후속" 표기) —
+   * 잡은 적재되지만 추출은 하지 않는다. 화면은 이 사실을 알리고 제출을 비활성으로 유지한다.
+   */
+  connectRepo: (bucketId: string, path: string) =>
+    request<RepoConnectResponse>(`/buckets/${bucketId}/ingest/repos`, {
+      method: 'POST',
+      body: JSON.stringify({ path }),
+    }),
 };
 
 /** 문서 업로드 응답 (202, API 명세 §4.5 v0.11). */
@@ -562,6 +626,14 @@ export interface UploadResponse {
   /** 잡별 결과 (v0.11) — 파일 N개면 잡 N개. */
   jobs: { jobId: string; name: string }[];
   skipped: { name: string; reason: string }[];
+}
+
+/** 저장소 연결 응답 (202, API 명세 §4.5 — 화면 20). */
+export interface RepoConnectResponse {
+  jobId: string;
+  status: string;
+  kind: string;
+  path: string;
 }
 
 // ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
@@ -619,6 +691,8 @@ export interface BucketStats {
   state: string;
   ingest: { jobCount: number; queuedCount: number; runningCount: number };
   review: { pendingCount: number };
+  /** 그래프 통계 — 스토어 연동 (지시 36 화면 02·03 통계 카드). 미기동 스토어는 available=false. */
+  graph?: { available: boolean; nodeCount?: number; relCount?: number };
   meta: { note: string };
 }
 

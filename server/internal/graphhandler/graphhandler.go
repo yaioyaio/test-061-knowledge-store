@@ -32,6 +32,14 @@ type Handler struct {
 	bucketSvc   BucketService   // 버킷 목록 조회 (스토어 키 → 이름 매핑)
 	wikiTrigger WikiTrigger     // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
 	migStatus   MigrationStatus // 진행 중 마이그레이션 확인 (지시 32 D-26) — nil이면 false
+	edgeWriter  EdgeWriter      // 수동 링크 간선 쓰기 (지시 36 A2) — nil이면 기본(스토어 매니저)
+}
+
+// EdgeWriter는 수동 링크 간선 쓰기 인터페이스다 (지시 36 A2).
+// 기본 구현은 graphstore.StoreManager.UpsertManualEdges이고,
+// 테스트는 실패 주입 스텁을 넣는다. 지시 32의 간선 쓰기 패턴을 재사용한다.
+type EdgeWriter interface {
+	UpsertManualEdges(ctx context.Context, bucketID string, edges []graphstore.ManualEdgeInput) error
 }
 
 // MigrationStatus는 진행 중 마이그레이션 확인 인터페이스다 (지시 32 D-26).
@@ -69,6 +77,18 @@ func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketS
 
 // SetMigrationStatus는 진행 중 마이그레이션 확인기를 주입한다 (지시 32 D-26).
 func (h *Handler) SetMigrationStatus(m MigrationStatus) { h.migStatus = m }
+
+// SetEdgeWriter는 수동 링크 간선 쓰기기를 주입한다 (지시 36 A2 테스트 주입용).
+func (h *Handler) SetEdgeWriter(w EdgeWriter) { h.edgeWriter = w }
+
+// upsertManualLink는 수동 링크 간선을 스토어에 쓴다.
+// edgeWriter가 주입되면 그걸 쓰고, 없으면 기본 스토어 매니저를 쓴다.
+func (h *Handler) upsertManualLink(ctx context.Context, bucketID string, edges []graphstore.ManualEdgeInput) error {
+	if h.edgeWriter != nil {
+		return h.edgeWriter.UpsertManualEdges(ctx, bucketID, edges)
+	}
+	return h.stores.UpsertManualEdges(ctx, bucketID, edges)
+}
 
 // SetWikiTrigger는 위키 트리거를 주입한다 (순환 의존 방지 — 생성 후 주입).
 func (h *Handler) SetWikiTrigger(t WikiTrigger) {
@@ -943,7 +963,9 @@ func (h *Handler) SearchComplex(w http.ResponseWriter, r *http.Request) {
 // CreateLink는 수동 링크를 생성한다 (POST /nodes/{gid}/links — Q5).
 // 원본 원칙(P1): 링크는 원본 마크다운에 기록된다 — 그래프는 파생물.
 // 기록 위치: ws-local/links/{버킷ID}.md 에 gid 참조 형식으로 추가.
-// 반영: 재색인 시 그래프에 반영된다 (P1).
+// 지시 36 A2: 기록 파일에 쓴 뒤 같은 요청 안에서 그래프에 간선을 삽입한다.
+// 순서는 원본(파일) 먼저, 그래프 나중 — 그래프 반영에 실패하면 파일 기록은
+// 유지하고 502를 돌려준다. 스토어 재구축 시 링크 기록 파일에서 다시 넣진다.
 func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 	if gid == "" {
@@ -988,9 +1010,31 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 36 A2: 소스·대상 노드가 그래프에 있는지 확인한다.
+	// 없으면 파일에 아무것도 쓰지 않고 404를 돌려준다 (없는 대상을 가리키는 링크 금지).
+	// 소스는 소스 버킷 스토어에서, 대상은 대상 버킷 스토어에서 확인한다.
+	// 크로스 버킷 대상이면 대상 버킷 스토어, 같은 버킷이면 같은 스토어에서 확인한다.
+	srcBucket := extractBucketFromGID(gid)
+	dstBucket := extractBucketFromGID(req.TargetGID)
+	if srcBucket == "" || dstBucket == "" {
+		problem.Write(w, problem.New(problem.CodeInvalidGID, http.StatusBadRequest))
+		return
+	}
+	if !h.nodeExists(r, srcBucket, gid) {
+		p := problem.New(problem.CodeNodeNotFound, http.StatusNotFound)
+		p.Detail = "소스 노드를 그래프에서 찾을 수 없습니다: " + gid
+		problem.Write(w, p)
+		return
+	}
+	if !h.nodeExists(r, dstBucket, req.TargetGID) {
+		p := problem.New(problem.CodeNodeNotFound, http.StatusNotFound)
+		p.Detail = "대상 노드를 그래프에서 찾을 수 없습니다: " + req.TargetGID
+		problem.Write(w, p)
+		return
+	}
+
 	// 지시 35: 중복 링크 거부 — 같은 소스·대상·유형이 이미 기록돼 있으면 409.
-	// 링크의 상태 원본은 원본 마크다운 기록 파일이다 (재색인 전까지 그래프에 반영되지 않는
-	// 설계 — 명세 §4.4). 파일에 같은 조합의 줄이 있으면 중복으로 본다.
+	// 링크의 상태 원본은 원본 마크다운 기록 파일이다 (명세 §4.4). 파일에 같은 조합의 줄이 있으면 중복으로 본다.
 	linkDir := defaultLinksDir
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		h.log.Error("링크 디렉토리 생성 실패", err)
@@ -1012,7 +1056,8 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	linkLine := formatLinkLine(gid, req.TargetGID, req.LinkType, req.Note)
+	createdAt := nowISO()
+	linkLine := formatLinkLineV2(gid, req.TargetGID, req.LinkType, req.Note, createdAt)
 	f, err := os.OpenFile(linkFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		h.log.Error("링크 파일 열기 실패", err)
@@ -1029,6 +1074,22 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		h.log.Error("링크 파일 닫기 실패", err)
 	}
 
+	// 지시 36 A2: 기록 후 같은 요청 안에서 그래프에 간선을 삽입한다 (지시 32의 간선 쓰기 패턴 재사용).
+	// 간선 쓰기는 멱등(MERGE)이고 값은 --param으로 넘긴다. 속성: 유형·신뢰도 EXTRACTED·출처 manual·생성 시각.
+	// 실패하면 파일 기록은 유지하고 502 — 재구축 시 링크 기록 파일에서 다시 반영된다.
+	if err := h.upsertManualLink(r.Context(), bucketID, []graphstore.ManualEdgeInput{{
+		SrcGID:    gid,
+		DstGID:    req.TargetGID,
+		EdgeType:  defaultString(req.LinkType, "LINKS_TO"),
+		CreatedAt: createdAt,
+	}}); err != nil {
+		h.log.Error("수동 링크 그래프 반영 실패", err)
+		p := problem.New(problem.CodeStoreUnavailable, http.StatusBadGateway)
+		p.Detail = "기록은 저장됨, 그래프 반영 실패 — 스토어 재구축으로 반영됨"
+		problem.Write(w, p)
+		return
+	}
+
 	// 위키 자동 재생성 트리거 (지시 12-B) — 수동 링크 생성은 그래프 변경
 	if h.wikiTrigger != nil {
 		h.wikiTrigger.Request(bucketID)
@@ -1040,8 +1101,21 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		"targetGid": req.TargetGID,
 		"linkType":  defaultString(req.LinkType, "LINKS_TO"),
 		"recorded":  linkFile,
-		"note":      "원본 마크다운에 기록됨 — 재색인 시 그래프에 반영 (P1)",
+		"note":      "원본 마크다운에 기록됨 — 그래프에 즉시 반영됨 (재구축 시 기록 파일에서 복원)",
 	})
+}
+
+// nodeExists는 버킷 스토어에 gid 노드가 있는지 확인한다 (지시 36 A2 사전 검증).
+// 화이트리스트 뷰 node_detail을 쓴다 — 결과가 없으면 없는 것이다.
+// 스토어 조회 실패는 존재하지 않는 것으로 보지 않고 false를 반환한다
+// (검증 실패는 파일 기록 전에 막는 것이 목적이므로, 스토어 문제가 있으면 링크 생성을 막는다).
+func (h *Handler) nodeExists(r *http.Request, bucketID, gid string) bool {
+	results, err := h.stores.Query(r.Context(), bucketID, "node_detail", map[string]any{"gid": gid})
+	if err != nil {
+		h.log.Error("노드 존재 확인 실패", err)
+		return false
+	}
+	return len(results) > 0
 }
 
 // 링크 기록 파일 기본 위치 — 테스트에서 임시 경로로 바꿔 쓰기 위한 전역 변수다.

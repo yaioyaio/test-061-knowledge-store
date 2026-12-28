@@ -58,3 +58,18 @@ func (a *graphRebuilderAdapter) UpsertNodes(ctx context.Context, bucketID string
 func (a *graphRebuilderAdapter) Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error {
 	return a.mgr.Promote(ctx, bucketID, gid, tag, confidence)
 }
+
+// UpsertManualEdges는 재구축 시 수동 링크 간선을 다시 넣는다 (지시 36 A3).
+// 링크 기록 파일에서 읽은 간선을 스토어에 멱등 적재한다.
+func (a *graphRebuilderAdapter) UpsertManualEdges(ctx context.Context, bucketID string, edges []storehandler.RebuildEdgeInput) error {
+	gsed := make([]graphstore.ManualEdgeInput, 0, len(edges))
+	for _, e := range edges {
+		gsed = append(gsed, graphstore.ManualEdgeInput{
+			SrcGID:    e.SrcGID,
+			DstGID:    e.DstGID,
+			EdgeType:  e.EdgeType,
+			CreatedAt: e.CreatedAt,
+		})
+	}
+	return a.mgr.UpsertManualEdges(ctx, bucketID, gsed)
+}

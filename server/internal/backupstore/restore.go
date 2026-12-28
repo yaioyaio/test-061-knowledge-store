@@ -49,6 +49,8 @@ type Scope struct {
 	NotesDir string
 	// UploadsDir는 업로드 루트 (기본 "uploads").
 	UploadsDir string
+	// LinksDir는 링크 기록 파일 루트 (기본 "ws-local/links", 지시 36 A4).
+	LinksDir string
 }
 
 func (s Scope) backupRoot() string {
@@ -77,6 +79,18 @@ func (s Scope) uploadsDir() string {
 		return "uploads"
 	}
 	return s.UploadsDir
+}
+
+func (s Scope) linksDir() string {
+	if s.LinksDir == "" {
+		return "ws-local/links"
+	}
+	return s.LinksDir
+}
+
+// LinksDirPath는 링크 기록 파일 루트 경로다 (지시 36 A5 — 실행기에서 사용).
+func (s Scope) LinksDirPath() string {
+	return s.linksDir()
 }
 
 // 매니페스트 항목 — 파일 상대경로·크기·SHA-256.
@@ -341,6 +355,20 @@ func (s *Store) ExecuteScoped(ctx context.Context, id string, includesGraph bool
 		m.SkippedLinks += skipped
 	}
 
+	// ④ 링크 기록 파일 폴더 (지시 36 A4 — 수동 링크의 상태 원본이므로 백업에 포함한다).
+	linksSrc := scope.linksDir()
+	if info, err := os.Stat(linksSrc); err == nil && info.IsDir() {
+		skipped, err := copyTree(linksSrc, filepath.Join(backupDir, "links"),
+			copyTreeOptions{onFile: func(rel string, size int64, sum string) {
+				record(filepath.Join("links", rel), size, sum)
+			}})
+		if err != nil {
+			s.markFailed(ctx, id, err)
+			return total, fmt.Errorf("backupstore: 링크 기록 복사 실패: %w", err)
+		}
+		m.SkippedLinks += skipped
+	}
+
 	// 담을 것이 하나도 없으면 failed + 사유 (지시 27 항목 2).
 	if len(m.Files) == 0 {
 		cause := ErrNothingToBackup
@@ -447,7 +475,8 @@ func (s *Store) Restore(ctx context.Context, id string, scope Scope) (*RestoreRe
 
 	items := make([]restoreItem, 0, len(m.Files))
 
-	// 대상 경로 매핑: graph/는 제자리 스토어로, notes/는 노트 루트로, uploads/는 업로드 루트로.
+	// 대상 경로 매핑: graph/는 제자리 스토어로, notes/는 노트 루트로, uploads/는 업로드 루트로,
+	// links/는 링크 기록 루트로 (지시 36 A4).
 	resolve := func(rel string) (string, error) {
 		parts := strings.SplitN(rel, string(filepath.Separator), 2)
 		if len(parts) != 2 {
@@ -460,6 +489,8 @@ func (s *Store) Restore(ctx context.Context, id string, scope Scope) (*RestoreRe
 			return filepath.Join(scope.notesDir(), parts[1]), nil
 		case "uploads":
 			return filepath.Join(scope.uploadsDir(), parts[1]), nil
+		case "links":
+			return filepath.Join(scope.linksDir(), parts[1]), nil
 		default:
 			return "", fmt.Errorf("%w: 알 수 없는 범위: %s", ErrPathOutside, parts[0])
 		}
@@ -479,6 +510,8 @@ func (s *Store) Restore(ctx context.Context, id string, scope Scope) (*RestoreRe
 			rootForCheck = scope.notesDir()
 		case strings.HasPrefix(f.Path, "uploads"+string(filepath.Separator)):
 			rootForCheck = scope.uploadsDir()
+		case strings.HasPrefix(f.Path, "links"+string(filepath.Separator)):
+			rootForCheck = scope.linksDir()
 		default:
 			return nil, fmt.Errorf("%w: 알 수 없는 범위: %s", ErrPathOutside, f.Path)
 		}

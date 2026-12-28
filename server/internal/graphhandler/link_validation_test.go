@@ -88,10 +88,12 @@ func isolatedLinks(t *testing.T) string {
 
 // TestCreateLinkDuplicateRejected는 중복 링크 거부(409)를 검증한다 (지시 35).
 // 재현 결과: 같은 소스·대상·유형 링크가 이미 있어도 201을 돌려준다.
+// 지시 36 A2: 노드 존재 검증이 추가되어 소스·대상 노드가 스토어에 있어야 한다.
 func TestCreateLinkDuplicateRejected(t *testing.T) {
 	requireRelate(t)
 	isolatedLinks(t)
-	h, _ := newLinkTestHandler(t)
+	h, storeDir := newLinkTestHandler(t)
+	seedLinkNodes(t, storeDir)
 
 	sourceGID := "ws1:test:node1"
 	targetGID := "ws1:test:node2"
@@ -179,10 +181,12 @@ func TestLinksQueryRealStore(t *testing.T) {
 
 // TestCreateLinkDuplicateDifferentTypeOK는 같은 소스·대상이지만 다른 유형이면 허용되는지 확인한다.
 // 중복 판정은 (소스, 대상, 유형) 조합이어야 한다 — 유형이 다르면 다른 링크다.
+// 지시 36 A2: 노드 존재 검증 전제 — 소스·대상 노드를 스토어에 심는다.
 func TestCreateLinkDuplicateDifferentTypeOK(t *testing.T) {
 	requireRelate(t)
 	isolatedLinks(t)
-	h, _ := newLinkTestHandler(t)
+	h, storeDir := newLinkTestHandler(t)
+	seedLinkNodes(t, storeDir)
 
 	sourceGID := "ws1:test:node1"
 	targetGID := "ws1:test:node2"
@@ -202,11 +206,13 @@ func TestCreateLinkDuplicateDifferentTypeOK(t *testing.T) {
 
 // 중복 판정 근거: 링크 기록 파일에 이미 같은 (소스, 대상, 유형) 줄이 있으면 중복이다.
 // 링크는 원본 마크다운({버킷ID}.md)에 기록되는 방식이므로 이 파일이 상태 원본이다.
+// 지시 36 A2: 노드 존재 검증 전제 — 소스·대상 노드를 스토어에 심는다.
 func TestDuplicateDetectionUsesLinkFile(t *testing.T) {
 	requireRelate(t)
 
 	tmpLinks := isolatedLinks(t)
-	h, _ := newLinkTestHandler(t)
+	h, storeDir := newLinkTestHandler(t)
+	seedLinkNodes(t, storeDir)
 	sourceGID := "ws1:test:node1"
 	targetGID := "ws1:test:node2"
 

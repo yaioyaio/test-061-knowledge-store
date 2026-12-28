@@ -141,6 +141,7 @@ func main() {
 				StoresDir:  "stores",
 				NotesDir:   "ws-local/notes",
 				UploadsDir: ingesthandler.DefaultUploadRoot(),
+				LinksDir:   "ws-local/links",
 			},
 			BaseCtx: ctx,
 		})
@@ -377,11 +378,13 @@ func main() {
 
 		// 지시 27: 백업·복원 범위 경로 주입 — 실제 작업 폴더 경로.
 		// 노트 루트는 notehandler와 동일(ws-local/notes), 업로드는 ingesthandler와 동일 루트.
+		// 지시 36 A4: 링크 기록 파일 루트(graphhandler와 동일 ws-local/links)도 포함.
 		backup.SetScope(backupstore.Scope{
 			BackupRoot: "backups",
 			StoresDir:  "stores",
 			NotesDir:   "ws-local/notes",
 			UploadsDir: ingesthandler.DefaultUploadRoot(),
+			LinksDir:   "ws-local/links",
 		})
 		// 지시 27 항목 5: 복원 뒤 위키 트리거 요청.
 		backup.SetWikiTrigger(wikiTrigger)

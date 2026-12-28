@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -410,6 +411,12 @@ func (e *Executor) runPhysical(
 		failJob(err.Error())
 		return
 	}
+	// 지시 36 A5: 링크 기록 파일을 대상 버킷으로 이어붙인다.
+	// 원본 버킷들의 링크 기록이 대상 버킷 기록 파일로 합쳐진다 (원본 파일은 그대로).
+	if err := e.mergeLinkRecords(sourceBuckets, target); err != nil {
+		failJob(err.Error())
+		return
+	}
 	markStep(stepCopy, "done")
 
 	// ⑤ 무결성 검증 (F4 'gid 무결성 검증').
@@ -615,6 +622,46 @@ func (e *Executor) copyGraph(ctx context.Context, sourceBuckets []string, target
 		totalEdges += int64(len(rebind))
 	}
 	return totalNodes, totalEdges, nil
+}
+
+// mergeLinkRecords는 원본 버킷들의 링크 기록 파일을 대상 버킷 기록 파일로 이어붙인다 (지시 36 A5).
+// 링크 기록 파일은 덧붙이기만 하는 원본이므로 대상 파일이 있으면 그 뒤에 합친다 (덮어쓰기·삭제 금지).
+// 대상 파일이 없으면 새로 만든다. 원본 파일은 그대로 둔다.
+func (e *Executor) mergeLinkRecords(sourceBuckets []string, target string) error {
+	linksDir := e.scope.LinksDirPath()
+	targetPath := filepath.Join(linksDir, target+".md")
+
+	var merged strings.Builder
+	for _, src := range sourceBuckets {
+		data, err := os.ReadFile(filepath.Join(linksDir, src+".md"))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue // 링크 기록 없는 원본은 건너뜀
+			}
+			return fmt.Errorf("병합: 링크 기록 읽기 실패 (%s): %w", src, err)
+		}
+		merged.Write(data)
+	}
+	if merged.Len() == 0 {
+		return nil // 합칠 링크 기록이 없음
+	}
+
+	// 대상 파일이 있으면 그 내용을 먼저 둔다 (덧붙이기).
+	if existing, err := os.ReadFile(targetPath); err == nil {
+		merged.Write(existing)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("병합: 대상 링크 기록 읽기 실패: %w", err)
+	}
+
+	if err := os.MkdirAll(linksDir, 0o755); err != nil {
+		return fmt.Errorf("병합: 링크 디렉토리 생성 실패: %w", err)
+	}
+	// 대상 기록 파일은 새로 쓴다 — 합친 전체 내용(원본들 + 기존 대상)을 담는다.
+	// 이건 덮어쓰기가 아니라 원본+대상의 합본이다. 원본 버킷 파일은 건드리지 않는다.
+	if err := os.WriteFile(targetPath, []byte(merged.String()), 0o644); err != nil {
+		return fmt.Errorf("병합: 대상 링크 기록 쓰기 실패: %w", err)
+	}
+	return nil
 }
 
 // edgeTargetKnown은 gid가 원본 버킷 집합 어딘가에 속하는지 확인한다 (간선 끝점 판별용).
