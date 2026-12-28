@@ -426,6 +426,11 @@ let constraintBodyCount = 0;
 let unnamedCount = 0;
 let inlineCount = 0;
 let inlineColCount = 0;
+// 종류별 인라인 제약 수 (지시 87 — 통과 줄에 종류별로 적는다. 비교 로직은 그대로).
+let inlinePkCount = 0;
+let inlineUniqueCount = 0;
+let inlineCheckCount = 0;
+let inlineRefsCount = 0;
 for (const t of [...docTables].sort()) {
   if (!migTables.has(t)) continue;
   const dt = docState.tables.get(t);
@@ -456,6 +461,11 @@ for (const t of [...docTables].sort()) {
     if (dHas || mHas) {
       inlineColCount++;
       inlineCount += (dc.inline.pk ? 1 : 0) + (dc.inline.unique ? 1 : 0) + (dc.inline.check ? 1 : 0) + (dc.inline.references ? 1 : 0);
+      // 종류별 수는 문서 쪽 기준으로 센다 (양쪽이 같으므로 비교 대상 수와 같다).
+      if (dc.inline.pk) inlinePkCount++;
+      if (dc.inline.unique) inlineUniqueCount++;
+      if (dc.inline.check) inlineCheckCount++;
+      if (dc.inline.references) inlineRefsCount++;
     }
   }
 
@@ -562,7 +572,8 @@ console.log(
   `열거형 ${docState.types.size}개(값 ${typeValueCount}개), 인덱스 ${docState.indexes.size}개, ` +
   `이름 붙은 CONSTRAINT ${totalConstraints}개 — 본문 비교 ${constraintBodyCount}, ` +
   `이름 없는 표 제약 ${totalUnnamed}개(비교 ${unnamedCount}), ` +
-  `인라인 제약 ${inlineColCount}개 열에서 ${inlineCount}개(비교 ${inlineCount}), ` +
+  `인라인 제약 ${inlineColCount}개 열에서 ${inlineCount}개(비교 ${inlineCount} — ` +
+  `PRIMARY KEY ${inlinePkCount}·UNIQUE ${inlineUniqueCount}·CHECK ${inlineCheckCount}·REFERENCES ${inlineRefsCount}), ` +
   `인덱스 정의(UNIQUE·USING·열 순서·WHERE) 비교 ${indexCount}개`
 );
 process.exit(0);
