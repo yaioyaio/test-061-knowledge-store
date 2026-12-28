@@ -750,10 +750,15 @@ export const ingest = {
    * 미리보기 확정 → 적재 (POST /ingest/jobs/{jobId}/commit — R-ING-1). 지시 39 H2.
    * 성공 시 204(본문 없음). 미리보기 준비 상태가 아니면 409, gid 형식 오류는 400.
    * 되돌리기 어려운 작업이므로 확인 단계를 거친다.
+   * 지시 41 D-33: 선택 적재 — excludedGids를 받는다. 없거나 빈 배열이면 전체 적재.
    */
-  commitJob: (jobId: string) =>
+  commitJob: (jobId: string, excludedGids?: string[]) =>
     request<void>(`/ingest/jobs/${encodeURIComponent(jobId)}/commit`, {
       method: 'POST',
+      body:
+        excludedGids && excludedGids.length > 0
+          ? JSON.stringify({ excludedGids })
+          : undefined,
     }),
 };
 

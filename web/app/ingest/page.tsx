@@ -10,9 +10,9 @@
  * 지시 40 B: 백엔드(모델) 표시(GET /settings/llm-backend)와 잡 자동 새로 고침 추가.
  * 잡 조회 응답에 진행 값(단계·처리 수)이 없으므로 퍼센트를 지어내지 않고
  * 상태 배지 + 일정 간격 새로 고침만 쓴다 (진행률은 서버가 줄 때만).
- * 체크박스 단위 제외·'선택 항목 적재'는 커밋이 일부만 적재하는 요청 필드를
- * 받지 않으므로(API 명세 §4.5 커밋 절차·ingesthandler 실측) 만들지 않는다 — 차이는
- * API 명세 알려진 한계 L5에 적었다. 화면에는 '전체 적재'(적재 버튼)만 둔다.
+ * 지시 41 D-33: 선택 적재 — 미리보기 목록에 체크박스(기본 전부 선택)와
+ * '선택 항목 적재 (N)'·'전체 적재' 버튼. 제외한 노드는 커밋 본문
+ * {"excludedGids": [...]}로 보내고, 서버는 그래프·검수 큐에서 뺀다.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -62,6 +62,9 @@ export default function IngestPage() {
   const [previewLoading, setPreviewLoading] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [committing, setCommitting] = useState<string | null>(null);
+
+  // 지시 41 D-33: 선택 적재 — 체크 해제한 노드의 gid 목록. 기본은 전부 선택.
+  const [excludedGids, setExcludedGids] = useState<string[]>([]);
 
   // 백엔드(모델) 표시 (지시 40 B) — 서버가 주는 값만 보여 준다.
   const [llmStatus, setLlmStatus] = useState<LlmBackendStatus | null>(null);
@@ -133,6 +136,7 @@ export default function IngestPage() {
     setPreviewLoading(jobId);
     setPreviewError(null);
     setPreview(null);
+    setExcludedGids([]); // 지시 41 D-33: 미리보기 열 때 체크 초기화 (전부 선택).
     try {
       const res = await ingest.previewJob(jobId);
       setPreview(res);
@@ -147,20 +151,34 @@ export default function IngestPage() {
     }
   }
 
+  /** 지시 41 D-33: 체크 토글 — 제외할 gid를 더하거나 뺀다. */
+  function toggleExclude(gid: string) {
+    setExcludedGids((prev) =>
+      prev.includes(gid) ? prev.filter((g) => g !== gid) : [...prev, gid],
+    );
+  }
+
   /**
    * 커밋 (지시 39 H2) — 미리보기를 검수한 뒤 적재한다. 되돌리기 어려운 작업이라
    * 확인 대화를 거친다. 서버는 미리보기 준비 상태가 아니면 409로 막는다.
+   * 지시 41 D-33: 선택 적재 — 체크 해제(제외)한 노드는 excludedGids로 보낸다.
    */
-  async function handleCommit(jobId: string) {
-    const ok = window.confirm(
-      '미리보기 결과를 적재할까요? 노드가 그래프에 들어가고 AMBIGUOUS 항목은 검수 큐로 갑니다.',
-    );
+  async function handleCommit(jobId: string, excluded?: string[]) {
+    const excludedList = excluded ?? [];
+    const totalCount = preview?.preview.nodes.length ?? 0;
+    const includedCount = totalCount - excludedList.length;
+    const confirmMsg =
+      excludedList.length > 0
+        ? `${includedCount}개 적재, ${excludedList.length}개 제외할까요? 노드가 그래프에 들어가고 AMBIGUOUS 항목은 검수 큐로 갑니다.`
+        : '미리보기 결과를 적재할까요? 노드가 그래프에 들어가고 AMBIGUOUS 항목은 검수 큐로 갑니다.';
+    const ok = window.confirm(confirmMsg);
     if (!ok) return;
     setCommitting(jobId);
     setPreviewError(null);
     try {
-      await ingest.commitJob(jobId);
+      await ingest.commitJob(jobId, excludedList);
       setPreview(null);
+      setExcludedGids([]);
       // 커밋 뒤 잡 목록을 다시 읽는다 (상태가 committed로 바뀐다).
       if (selectedBucket) {
         const jobsRes = await ingest.bucketStatus(selectedBucket);
@@ -379,24 +397,48 @@ export default function IngestPage() {
                 </Stack>
               )}
 
-              {/* 미리보기 본문 (지시 39 H2) — 서버가 준 노드만 표시한다. */}
+              {/* 미리보기 본문 (지시 39 H2) — 서버가 준 노드만 표시한다.
+                  지시 41 D-33: 체크박스(기본 전부 선택) + 선택 적재/전체 적재 버튼. */}
               {preview?.jobId === job.id && (
                 <Stack gap={1} style={{ padding: 'var(--spacing-2)' }}>
                   <Text weight="semibold" size="sm">
                     추출 결과 미리보기 — 노드 {preview.preview.nodes.length}건
                     {preview.meta?.note ? ` · ${preview.meta.note}` : ''}
                   </Text>
-                  {preview.preview.nodes.map((node, idx) => (
-                    <Text key={idx} color="secondary" size="xsm">
-                      {String(node.label ?? node.gid ?? '(이름 없음)')}
-                      {node.confidenceTag ? ` · ${String(node.confidenceTag)}` : ''}
-                    </Text>
-                  ))}
-                  <Button
-                    label={committing === job.id ? '적재 중…' : '미리보기 검수 후 적재'}
-                    isDisabled={committing === job.id}
-                    clickAction={() => handleCommit(job.id)}
-                  />
+                  {preview.preview.nodes.map((node, idx) => {
+                    const gid = String(node.gid ?? '');
+                    const isChecked = !excludedGids.includes(gid);
+                    return (
+                      <Stack key={idx} direction="horizontal" gap={1}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleExclude(gid)}
+                          aria-label={String(node.label ?? gid ?? `(노드 ${idx + 1})`)}
+                        />
+                        <Text color="secondary" size="xsm">
+                          {String(node.label ?? node.gid ?? '(이름 없음)')}
+                          {node.confidenceTag ? ` · ${String(node.confidenceTag)}` : ''}
+                        </Text>
+                      </Stack>
+                    );
+                  })}
+                  <Stack direction="horizontal" gap={2}>
+                    <Button
+                      label={
+                        committing === job.id
+                          ? '적재 중…'
+                          : `선택 항목 적재 (${preview.preview.nodes.length - excludedGids.length})`
+                      }
+                      isDisabled={committing === job.id}
+                      clickAction={() => handleCommit(job.id, excludedGids)}
+                    />
+                    <Button
+                      label={committing === job.id ? '적재 중…' : '전체 적재'}
+                      isDisabled={committing === job.id}
+                      clickAction={() => handleCommit(job.id, [])}
+                    />
+                  </Stack>
                 </Stack>
               )}
               {previewError && (preview?.jobId === job.id || preview === null) && (
