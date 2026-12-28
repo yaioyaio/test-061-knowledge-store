@@ -105,8 +105,10 @@ func TestE2EFlowDTags(t *testing.T) {
 }
 
 // TestE2EFlowDWorkspace는 워크스페이스 조회 계열을 부른다.
-// 수정 계열(PATCH /workspace, PUT /workspace/integration-mode)은 부르지 않는다 —
-// 워크스페이스 행은 전역 단일 행이라 다른 테스트와 겹친다 (D-53 (2)).
+// 수정 계열(PATCH /workspace, PUT /workspace/integration-mode)은 이 함수가
+// 부르지 않는다 — 워크스페이스 행은 전역 단일 행이라 다른 테스트와 겹친다
+// (D-53 (2)). 지시 84 D-70에서 흐름 E가 PATCH /workspace 를 같은 값 되쓰기로
+// 부른다(e2e_flow_e_test.go) — 이 함수의 배제 근거는 그대로다.
 func TestE2EFlowDWorkspace(t *testing.T) {
 	env, _ := newFlowAEnv(t)
 

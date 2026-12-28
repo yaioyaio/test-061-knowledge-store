@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.55
+- 문서 버전: 0.56
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -210,7 +210,7 @@ Workspace (1)
 | 필드 | 타입 | 설명 | 요구사항 |
 |---|---|---|---|
 | `gid` | string | 불변 ID | R-ID-1 |
-| `type` | enum | 10종 내외 (§5.5) | |
+| `type` | enum | 10종 내외 (§5.5) — L12 참조 | |
 | `label` | string | 표시 이름 | |
 | `confidenceTag` | enum | `EXTRACTED` \| `INFERRED` \| `AMBIGUOUS` | P7 |
 | `confidence` | number | 0.0~1.0 | P7 |
@@ -1292,17 +1292,25 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
 | `POST /ingest/repositories` | `200` | 실행 | `RepoDisconnectResult` |
 | `POST /auth/login` | `200` | 실행 | `LoginResult` |
 | `POST /auth/setup` | `201` (정정) | 코드 | `AccountCreateResult` |
-| `PATCH /workspace` | `200` | 코드 | `Workspace` (기존 재사용) |
+| `PATCH /workspace` | `200` | 실행 | `Workspace` (기존 재사용) |
 | `DELETE /notifications/purge` | `200` | 코드 | `NotificationPurgeResult` |
 | `POST /notifications/read-all` | `200` | 코드 | `NotificationReadAllResult` |
 | `POST /backups/{backupId}/restore` | `202` | 코드 | `BackupRestoreResult` |
 | `PUT /settings` | `200` | 코드 | `SettingsUpdateResult` |
 | `POST /settings/llm-backend/test` | `200` | 코드 | `LlmBackendTestResult` |
 
-본문은 있는데 스키마가 없던 연산은 **없다**. 위 일곱 개('코드')는 전역 상태·외부
-호출(워크스페이스 행, 설정, 전체 알림, 원본 파일 되돌림, 최초 계정 생성)이라 통합
-테스트로 부르지 않는다 — 응답 모양은 처리기 코드의 실측이지만 실행 검증은 받지
-못했다.
+본문은 있는데 스키마가 없던 연산은 **없다**. 위 일곱 개 중 여섯 개('코드')는 전역
+상태·외부 호출(설정, 전체 알림, 원본 파일 되돌림, 최초 계정 생성)이라 통합 테스트로
+부르지 않는다 — 응답 모양은 처리기 코드의 실측이지만 실행 검증은 받지 못했다.
+
+**두 건은 실행으로 검증했다** (지시 84 D-70): 위 표의 `PATCH /workspace` 는 흐름
+E가 현재 이름을 읽어 **같은 값을 되쓰기**로 부른다(처리기가 받는 필드는 `name`
+하나 — `workspacehandler.go:367` `updateWorkspaceRequest`이고 `UPDATE`도 `name`과
+`updated_at`뿐이라 통합 모드 등 다른 전역 상태를 건드리지 않는다). 확인 것은
+200 + 응답 `name`이 되쓴 값과 같음 + 재조회 일치 + 빈 이름 `400` 한 건이다.
+`GET /migration/snapshots`(위 일곱 개 밖 — 그동안 흐름 D가 상태만 확인)도 흐름 E에
+구조 단언 단계를 추가했다: 200 + 상위 키 `items`·`count` + 항목 키
+`id`·`state`·`byteSize`·`createdAt`, 계약 검사가 이 응답을 `SnapshotList`로 검사한다.
 
 **공유 스키마를 연산별로 나눈다** (지시 75 D-61). 위 표의 알림 두 연산은 처음에 한
 스키마(`NotificationBatchResult`)를 공유했는데, 두 처리기가 각자 다른 키 하나만
@@ -1502,6 +1510,7 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | L9 | ~~온보딩 완료 값 부재~~ **해소 — v0.72** | `setting` 테이블 키 `onboardingCompleted` (지시 50 D-39) | 해소: 설정에 키를 더했다(DDL 변경 없음 — 시드 행 1건). API 표기는 `onboarding.completed`(불리언, 기본 `false`), `GET`/`PUT /settings` 로 읽고 쓴다. 로그인 직후 판정은 '완료 + 버킷 수'로 바뀌었고(미완료·버킷 0개만 온보딩), 설정 화면의 '온보딩 다시 보기'로 `false` 로 되돌릴 수 있다. 번호는 유지한다. |
 | L10 | ~~노트·원본 폴더는 실행 폴더 기준 상대 경로~~ **해소 — v0.76** | 지시 56 D-42 | 해소: 노트·링크·스토어·백업 폴더 경로를 환경변수(`NOTES_ROOT`·`LINKS_ROOT`·`STORES_ROOT`·`BACKUPS_ROOT`)로 옮겼다. 값이 비어 있으면 기존 기본값(동작 변화 없음), 값이 있으면 절대 경로여야 하고 상대 경로는 기동을 거부한다. 환경변수 읽기는 `cmd/studio/main.go` 한 곳에서만 하고 오류 문구에 값은 싣지 않는다. 다른 작업 폴더에서 띄워도 노트와 원본을 찾는다. 번호는 유지한다. |
 | L11 | 문서·노트 재색인도 옛 노드는 남는다 (지시 60 D-46) | `worker.py` (`make_doc_gid`) | 문서·노트 잡의 gid도 결정적(D-46)이 됐지만 두 가지가 남아 있다: ① **이전 무작위 gid로 적재된 기존 노드는 변환·삭제하지 않는다** — 다음 재색인부터 결정적 gid로 새 노드가 생기고 예전 노드는 그대로 남는다(중복처럼 보인다). ② **원본에서 사라진 개념의 노드는 재색인해도 지워지지 않는다** — 저장소 잡과 같은 한계(L3)다. 재색인은 추가·갱신만 한다. 번호는 새겼다(L11). |
+| L12 | 노드 유형은 요구사항 열거형과 다르다 (지시 84 D-70) | `llm.py:48`, `repo_etl.py:243` | 요구사항 5.5는 노드 유형을 `Concept, Decision, Symbol, Document, Person, System, Note, Task, Topic, Resource` 10종으로 열거 but "10개 내외로 제한"이라는 **초안** 표현이다. 실제 값은 세 곳에서 갈린다: ① LLM 추출 프롬프트는 한글 5종 `개념\|결정\|사실\|작업\|인물`을 강제한다(`llm.py:48`), ② 저장소 ETL은 원본 유형(`file_type`·`type`)을 그대로 싣고 없으면 `node`를 기본값으로 쓴다(`repo_etl.py:243`), ③ 서버·웹은 유형 값을 열거형으로 검사하지 않는다(자유 문자열 저장·표시). 유형 문구가gid 계산에 바뀌면 기존 노드의 gid가 전부 달라지므로 **열거형을 맞추지 않는다** — 표기를 요구사항 열거형으로 바꾸는 일은 사용자 결정 전까지 하지 않는다. |
 
 이 표에 없는 "후속" 표기는 고쳤거나 삭제했다.
 
@@ -1565,3 +1574,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.53 | 2026-12-29 | 지시 74 D-60 — 본문이 있는데 2xx 스키마가 없던 연산에 스키마를 붙이고 응답 코드를 실측에 맞췄다: 처리기를 한 건씩 끝까지 읽고 연산 11개의 성공 코드·본문·오류 코드를 적었다. 실행으로 검증한 네 개는 새 통합 테스트 흐름 F(`cmd/studio/e2e_flow_f_test.go`, 자기 버킷·자기 테스트 세션만 사용)가 부른다 — `PATCH /buckets/{bucketId}` 200(이름 변경과 목록 재조회 일치, 수정할 열 없는 요청 `400`), `POST /buckets/{bucketId}/restore` 200(아카이브 뒤 복원과 재조회, 활성 버킷·없는 버킷 `404`), `POST /ingest/repositories` 200(원격 주소 `422`, 필수 칸 없음 `400`, 임시 저장소 루트 아래 폴더로 성공), `POST /auth/login` 401(틀린 비밀번호 — 하네스는 세션을 DB에 직접 만들어 로그인을 호출하지 않으므로 이 한 건이 유일한 로그인 기록이다. 시도 횟수 제한·잠금은 코드에 없고 대조 실패 시 세션을 만들지 않으므로 다른 테스트에 영향이 없다). 코드 읽기로 적은 일곱 개는 전역 상태·외부 호출이라 부르지 않았다 — `POST /auth/setup`·`PATCH /workspace`·`DELETE /notifications/purge`·`POST /notifications/read-all`·`POST /backups/{backupId}/restore`·`PUT /settings`·`POST /settings/llm-backend/test`. 응답 코드를 정정한 두 곳: `POST /auth/setup`은 오픈API에 `200`이 있었으나 핸들러가 `201`을 내보낸다(명세 본문도 성공 코드를 적지 않고 '이후 409'만 적으므로 서버가 맞다) → 오픈API를 `201`로 고쳤고, 내지 않는 `401`을 삭제했다(미들웨어가 `/api/v1/auth/*` 전체를 면제하므로 이 연산은 `401`을 낼 수 없다). 명세의 `POST /ingest/repositories` `202 {jobId, status, kind}` 문구는 연결(`POST /buckets/{bucketId}/ingest/repos`) 쪽 것이므로 연결 해제의 `200`은 그대로다. 두 건 모두 서버는 실제 동작이 맞았고 문서를 실제에 맞췄다. 스키마는 기존 것 두 개(`Bucket`·`Workspace`)를 재사용하고 새 여덟 개를 추가했다(`BucketRestoreResult`·`RepoDisconnectResult`·`LoginResult`·`AccountCreateResult`·`NotificationBatchResult`·`BackupRestoreResult`·`SettingsUpdateResult`·`LlmBackendTestResult`) — `components.schemas`는 72개에서 80개다. 연산 87개·경로 72개 유지, 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. §6.2의 '스키마 미부착' 표는 본문 없는 `204` 11개로 줄었고 실행 검증과 코드 읽기를 열로 구분해 적었다 |
 | 0.54 | 2026-12-29 | 지시 75 D-61 — 공유하던 알림 스키마를 연산별로 나눴다: 지시 74가 붙인 `NotificationBatchResult` 를 `DELETE /notifications/purge` 와 `POST /notifications/read-all` 이 공유했는데 두 처리기가 각자 다른 키 하나만 싣는다(ntfhandler Purge 149행 `purged`, MarkAllRead 120행 `markedRead`). 그러므로 두 칸 모두 `required`로 둘 수 없어 비워 두었는데 그건 '한쪽만 있어도 통과'라는 뜻이라 계약 검사가 약해진다. 연산별 스키마 `NotificationPurgeResult`(`purged`)·`NotificationReadAllResult`(`markedRead`)로 나누고 각각 그 키를 `required`에 넣었다 — 기존 공유 스키마는 삭제했고 새 스키마는 이 둘뿐이다. `components.schemas`는 80개에서 81개, 연산 87개·경로 72개 유지. 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
 | 0.55 | 2026-12-29 | 지시 80 D-66 — 검수 큐 항목 스키마 `ReviewItem`의 `required`에 `confidenceAtSubmit`을 넣었다(reviewhandler `itemResponse`의 포인터 필드 — 값이 없어도 키를 항상 싣고 없으면 `null`이다). 웹 대조 검사의 B(웹 필수·스키마 선택)가 이 한 건에서 잡았고 판정 기준(서버 실제)으로 필수로 정했다. 이 연산(`GET /review/queue`)은 통합 테스트가 부른다(흐름 A·D). 웹 대조 검사기 자체도 함께 넓었다 — 응답 필드 어긋남을 실패 처리로 올리고, 검사를 최상위 안 한 단계(객체·객체 배열 내부)까지 넓혔고, 직접 `fetch` 호출도 경로 대조에 넣었다. 그 결과 지시 79가 뽑은 5건과 깊이 확장분의 4건(`callees[]`·`callers[]`의 `resolution`, 위키 목록 항목 `bucketId` 포함)을 웹 쪽에서 해소했다 — 서버 응답 필드 추가·삭제는 없다. 스키마 변경은 위 한 건뿐이고 키 순서는 보존했다. 연산 87개·경로 72개 유지, 엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
+| 0.56 | 2026-12-29 | 지시 84 D-70 — 노드 유형 표기 차이를 한계 L12로 기록하고, 코드 읽기로만 적었던 연산 둘을 실행으로 검증했다: ① §10 알려진 한계에 L12를 추가했다 — 요구사항 5.5의 열거형(Concept 등 10종)은 '초안' 표현이고 실제 값은 LLM 프롬프트 한글 5종(`llm.py:48`), 저장소 ETL 원본 유형·기본값 `node`(`repo_etl.py:243`)로 갈리며 서버·웹은 열거형 검사를 하지 않는다. 유형 문구를 바꾸면 결정적 gid 계산이 바뀌어 기존 노드 gid가 전부 달라지므로 열거형을 맞추지 않는다. §3 Node 표 `type` 행에 'L12 참조'를 덧붙였다(행 내용 유지). 코드 변경 없다. ② 흐름 E(`cmd/studio/e2e_flow_e_test.go`)에 단계를 둘 추가했다 — `GET /migration/snapshots` 200 + 구조 단언(상위 키 `items`·`count`, 항목 키 `id`·`state`·`byteSize`·`createdAt`, 계약 검사가 `SnapshotList`로 검사)와 `PATCH /workspace` 같은 값 되쓰기(GET으로 현재 이름 읽기 → 같은 이름 PATCH → 200 + 응답 이름 일치 + 재조회 일치 + 빈 이름 400). 처리기가 받는 필드는 `name` 하나이고 `UPDATE`도 `name`·`updated_at`뿐이라 다른 전역 상태를 건드리지 않는다. 명세 §6.2 표의 `PATCH /workspace` 검증 열을 실행으로 바꾸고 나머지 여섯 개는 코드 읽기 유지로 적었다. 스키마 변경 없음(`SnapshotList`·`Workspace`가 실제 응답과 이미 일치), 서버 응답·핸들러 동작 변경 없음, 연산 87개·경로 72개·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
