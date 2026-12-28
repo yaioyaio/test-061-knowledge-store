@@ -1,0 +1,248 @@
+'use client';
+
+/**
+ * 마이그레이션 상태 화면 (화면 19) — 마이그레이션 진행 상태 폴링.
+ * 규격: 목업 SCREEN-19-MIGRATION-STATUS, API 명세 §4.7 GET /migration/{migrationId}.
+ * 지시 34: 2초 간격 폴링, 완료(completed)·실패(failed)면 폴링 멈춤, 언마운트 시 타이머 정리.
+ * 실패 시 error_detail 사유를 보여준다.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import {
+  migration,
+  ApiError,
+  MigrationStatusResponse,
+} from '@/src/lib/api';
+
+// 이 화면은 마이그레이션 ID를 라우트 파라미터로 받고 실시간 폴링한다 — 정적 프리렌더 금지.
+export const dynamic = 'force-dynamic';
+
+/** 서버 단계 이름 → 목업 한글 라벨. 목업은 4단계(대상 선택·스냅샷 생성·병합 진행 중·검증)지만
+ *  서버는 6단계(validate·snapshot·prepare-target·copy-graph·verify-integrity·finalize)이므로
+ *  서버 단계를 그대로 표시하고 보고한다. */
+const STEP_LABELS: Record<string, string> = {
+  validate: '검증',
+  snapshot: '스냅샷 생성',
+  'prepare-target': '대상 스토어 준비',
+  'copy-graph': '병합 진행 중',
+  'verify-integrity': 'gid 무결성 검증',
+  finalize: '확정',
+};
+
+/** 단계 상태 배지 variant. */
+function stepVariant(state: string): 'neutral' | 'info' | 'success' | 'error' {
+  if (state === 'done') return 'success';
+  if (state === 'running') return 'info';
+  if (state === 'failed') return 'error';
+  return 'neutral';
+}
+
+/** 전체 상태 배지 라벨·variant. */
+function statusBadge(status: string): { label: string; variant: 'neutral' | 'info' | 'success' | 'error' } {
+  if (status === 'completed') return { label: '완료', variant: 'success' };
+  if (status === 'failed') return { label: '실패', variant: 'error' };
+  if (status === 'running') return { label: '진행 중', variant: 'info' };
+  if (status === 'rolled_back') return { label: '되돌림', variant: 'neutral' };
+  return { label: status, variant: 'neutral' };
+}
+
+export default function MigrationStatusPage() {
+  const router = useRouter();
+  const params = useParams();
+  const migrationId = typeof params.migrationId === 'string' ? params.migrationId : '';
+
+  const [status, setStatus] = useState<MigrationStatusResponse | null>(null);
+  // 마이그레이션 ID가 없으면 로드할 것이 없으므로 처음부터 로딩 아님.
+  const [loading, setLoading] = useState(Boolean(migrationId));
+  const [error, setError] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    /** 진행 상태 1회 조회 — 완료(completed)·실패(failed)면 폴링 정지. */
+    async function poll() {
+      if (!migrationId || !mountedRef.current) return;
+      try {
+        const res = await migration.get(migrationId);
+        if (!mountedRef.current) return;
+        setStatus(res);
+        setError(null);
+        setLoading(false);
+        // 성공·실패면 폴링 정지.
+        if (res.status === 'completed' || res.status === 'failed') {
+          return;
+        }
+        // 2초 뒤 재요청.
+        timerRef.current = setTimeout(() => void poll(), 2000);
+      } catch (err) {
+        if (!mountedRef.current) return;
+        setLoading(false);
+        if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setError('마이그레이션 상태를 불러오지 못했습니다.');
+        }
+        // 조회 실패는 재시도 (일시 오류 가능).
+        timerRef.current = setTimeout(() => void poll(), 2000);
+      }
+    }
+
+    if (migrationId) {
+      void poll();
+    }
+    return () => {
+      // 언마운트 시 타이머 정리 (지시 34 — 언마운트 뒤 요청 없음).
+      mountedRef.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [migrationId, router]);
+
+  if (!migrationId) {
+    return (
+      <Stack gap={4} padding={4}>
+        <Heading level={1}>마이그레이션 실행 + 상태</Heading>
+        <Text color="secondary">
+          표시할 마이그레이션이 없습니다. 통합 모드 설정에서 전환을 시작하면 이 화면에서 진행 상태를 볼 수 있습니다.
+        </Text>
+        <Stack direction="horizontal" gap={2}>
+          <Button label="통합 모드 설정으로" clickAction={() => router.push('/integration')} />
+        </Stack>
+      </Stack>
+    );
+  }
+
+  if (loading && !status) {
+    return (
+      <Stack gap={4} padding={4}>
+        <Text color="secondary">불러오는 중…</Text>
+      </Stack>
+    );
+  }
+
+  const badge = status ? statusBadge(status.status) : null;
+  const isRunning = status?.status === 'running' || status?.status === 'pending';
+  const isFailed = status?.status === 'failed';
+  const isCompleted = status?.status === 'completed';
+
+  return (
+    <Stack gap={4} padding={4}>
+      <Heading level={1}>마이그레이션 실행 + 상태</Heading>
+      <Text color="secondary" size="xsm">
+        논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증
+      </Text>
+
+      {error && (
+        <Text color="accent" role="alert">
+          {error}
+        </Text>
+      )}
+
+      {status && badge && (
+        <>
+          {/* 단계 표시 */}
+          <Stack
+            gap={2}
+            style={{
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-lg)',
+              padding: 'var(--spacing-3)',
+            }}
+          >
+            <Text weight="semibold">단계 진행</Text>
+            {status.steps.length === 0 && (
+              <Text color="secondary" size="xsm">단계 정보가 없습니다.</Text>
+            )}
+            {status.steps.map((step, i) => (
+              <Stack key={step.name} direction="horizontal" gap={2}>
+                <Badge label={String(i + 1)} />
+                <Text size="xsm">{STEP_LABELS[step.name] ?? step.name}</Text>
+                <Badge label={step.state} variant={stepVariant(step.state)} />
+              </Stack>
+            ))}
+          </Stack>
+
+          {/* 전체 상태 */}
+          <Stack direction="horizontal" gap={2}>
+            <Text weight="semibold">전체 상태</Text>
+            <Badge label={badge.label} variant={badge.variant} />
+          </Stack>
+
+          {/* 진행 상세 */}
+          <Stack
+            gap={1}
+            style={{
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-lg)',
+              padding: 'var(--spacing-3)',
+            }}
+          >
+            <Text weight="semibold" size="xsm">병합 진행 상태</Text>
+            {status.targetBucket && (
+              <Text color="secondary" size="xsm">
+                대상 스토어: {status.targetBucket}
+              </Text>
+            )}
+            {status.sourceBuckets.length > 0 && (
+              <Text color="secondary" size="xsm">
+                병합 대상: 소스 버킷 {status.sourceBuckets.length}개 → gid 보존, 관계 재바인딩
+              </Text>
+            )}
+            {isCompleted && (
+              <Text color="secondary" size="xsm">
+                아카이브: 원본 버킷은 읽기 전용 보존 (R-INT-3)
+              </Text>
+            )}
+          </Stack>
+
+          {/* 경고 — 전환 중 검색 상태 (목업 그대로) */}
+          {isRunning && (
+            <Stack
+              gap={1}
+              style={{
+                border: '1px solid var(--color-warning)',
+                borderRadius: 'var(--radius-lg)',
+                padding: 'var(--spacing-3)',
+              }}
+            >
+              <Text weight="semibold" size="xsm">전환 중 검색 상태 (R-INT-4)</Text>
+              <Text color="secondary" size="xsm">
+                병합 완료 전까지 검색 파사드는 두 모드 결과를 병합하지 않습니다. 검색 화면에 &quot;전환 중&quot; 배너가 표시되며 일부 질의는 부분 결과만 반환할 수 있습니다.
+              </Text>
+            </Stack>
+          )}
+
+          {/* 실패 사유 */}
+          {isFailed && status.errorDetail && (
+            <Stack
+              gap={1}
+              style={{
+                border: '1px solid var(--color-danger)',
+                borderRadius: 'var(--radius-lg)',
+                padding: 'var(--spacing-3)',
+              }}
+            >
+              <Text weight="semibold" size="xsm">실패 사유</Text>
+              <Text color="accent" size="xsm">{status.errorDetail}</Text>
+            </Stack>
+          )}
+
+          {/* 완료 안내 */}
+          {isCompleted && (
+            <Text color="secondary" size="xsm">
+              마이그레이션이 완료되었습니다. 통합 모드가 전환되었습니다.
+            </Text>
+          )}
+        </>
+      )}
+
+      <Stack direction="horizontal" gap={2} hAlign="end">
+        <Button label="취소" clickAction={() => router.push('/settings')} />
+        <Button label="되돌리기" clickAction={() => router.push('/integration')} />
+      </Stack>
+    </Stack>
+  );
+}
