@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -1001,4 +1002,47 @@ func withURLParam(req *http.Request, key, value string) *http.Request {
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add(key, value)
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+}
+
+// 지시 22: 가짜 Runner로 Start 호출 검증.
+type fakeRunner struct {
+	mu      sync.Mutex
+	started []string
+}
+
+func (r *fakeRunner) Start(jobID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.started = append(r.started, jobID)
+}
+
+func (r *fakeRunner) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.started)
+}
+
+// 테스트: 업로드 후 Start가 잡 수만큼 호출됨.
+func TestRunnerStartCalledOnUpload(t *testing.T) {
+	h, pool := setup(t)
+
+	// 가짜 Runner 주입
+	runner := &fakeRunner{}
+	h.SetRunner(runner)
+
+	// 테스트 버킷 생성
+	bktID := seedBucket(t, pool)
+
+	// 저장소 연결 요청
+	body := `{"path":"/tmp/test"}`
+	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("상태 = %d, 기대 202", rec.Code)
+	}
+
+	// Runner.Start가 호출되어야 함
+	if runner.count() < 1 {
+		t.Errorf("Runner.Start 호출 수 = %d, 기대 1 이상", runner.count())
+	}
 }

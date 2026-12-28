@@ -9,6 +9,7 @@ R-ING-1: 장시간 잡 직렬 실행 — 같은 버킷의 잡은 하나씩.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -18,6 +19,22 @@ from typing import Any
 from studio_ingest.llm import LlmClient
 from studio_ingest.logging import Logger
 from studio_ingest.ulid import new as new_ulid
+
+
+# 지시 22 D-1: gid 형식 — '{워크스페이스ID}:{버킷ID}:{유형}-{ULID}'
+GID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$")
+
+
+def make_gid(workspace_id: str, bucket_id: str, node_type: str = "node") -> str:
+    """gid를 만든다 (지시 22 D-1).
+
+    형식: '{워크스페이스ID}:{버킷ID}:{유형}-{ULID}'
+    만들기 직후 정규식으로 검사하고 어긋나면 예외를 낸다.
+    """
+    gid = f"{workspace_id}:{bucket_id}:{node_type}-{new_ulid()}"
+    if not GID_PATTERN.match(gid):
+        raise ValueError(f"gid 형식 불일치: 워크스페이스/버킷/유형 값 확인 필요")
+    return gid
 
 
 class JobState(str, Enum):
@@ -158,8 +175,14 @@ class IngestWorker:
             return 1
 
         # 검수 큐 적재 — 시맨틱 추출 결과를 review_item에 넣음
+        # 지시 22: 예외 시 잡을 failed로 만든다
         if job.preview:
-            self._enqueue_review_items(job, job.preview)
+            try:
+                self._enqueue_review_items(job, job.preview)
+            except Exception as e:
+                self._transition(job_id, JobState.FAILED, error=f"검수 큐 적재 실패: {e}")
+                self.log.error("검수 큐 적재 실패", err=e, jobId=job_id)
+                return 1
 
         # 상태 전이: preview_ready → committed
         self._transition(job_id, JobState.COMMITTED)
@@ -281,10 +304,12 @@ class IngestWorker:
             self.log.info("추출 배제", jobId=job.id, reason=reason)
 
         nodes: list[SemanticNode] = []
+        # 지시 22 D-1: gid에 워크스페이스 ID와 버킷 ID 포함
+        workspace_id = self._get_workspace_id(job.bucket_id)
         for en in result.nodes:
             nodes.append(
                 SemanticNode(
-                    gid=f"ing:{new_ulid()}",
+                    gid=make_gid(workspace_id, job.bucket_id),
                     label=en.label,
                     node_type=en.node_type,
                     confidence_tag=en.confidence_tag,
@@ -294,6 +319,23 @@ class IngestWorker:
                 )
             )
         return nodes
+
+    def _get_workspace_id(self, bucket_id: str) -> str:
+        """버킷에서 워크스페이스 ID를 조회한다 (지시 22 D-1)."""
+        import psycopg
+
+        try:
+            with psycopg.connect(self.dsn) as conn:
+                row = conn.execute(
+                    "SELECT workspace_id FROM bucket WHERE id = %s",
+                    (bucket_id,),
+                ).fetchone()
+                if row is None:
+                    raise ValueError(f"버킷을 찾을 수 없음: {bucket_id}")
+                return str(row[0])
+        except Exception as e:
+            self.log.error("워크스페이스 ID 조회 실패", err=e, bucketId=bucket_id)
+            raise
 
     def _load_llm_setting(self) -> tuple[str, str]:
         """설정 테이블에서 LLM 백엔드 설정을 읽는다. 없으면 비활성."""
@@ -415,43 +457,44 @@ class IngestWorker:
         return os.path.join(repo_root, "server", "uploads")
 
     def _enqueue_review_items(self, job: IngestJob, preview: dict[str, Any]) -> None:
-        """검수 큐에 적재한다 — review_item 테이블."""
+        """검수 큐에 적재한다 — review_item 테이블.
+
+        지시 22: 예외를 삼키지 않고 상위로 전파한다.
+        호출자(commit_job)에서 잡을 failed로 만든다.
+        """
         import psycopg
 
         nodes = preview.get("nodes", [])
         if not nodes:
             return
 
-        try:
-            with psycopg.connect(self.dsn) as conn:
-                for node in nodes:
-                    # AMBIGUOUS가 아닌 것만 큐에 (R-SEA-4: AMBIGUOUS는 검수 대상 아님)
-                    # 실제 스펙: confidenceTag가 AMBIGUOUS이면 검수 큐 제외
-                    if node.get("confidenceTag") == "AMBIGUOUS":
-                        continue
+        with psycopg.connect(self.dsn) as conn:
+            for node in nodes:
+                # AMBIGUOUS가 아닌 것만 큐에 (R-SEA-4: AMBIGUOUS는 검수 대상 아님)
+                # 실제 스펙: confidenceTag가 AMBIGUOUS이면 검수 큐 제외
+                if node.get("confidenceTag") == "AMBIGUOUS":
+                    continue
 
-                    review_id = f"rev-{new_ulid()}"
-                    conn.execute(
-                        "INSERT INTO review_item (id, bucket_id, target_gid, target_kind, "
-                        "confidence_at_submit, promoted_tag) "
-                        "VALUES (%s, %s, %s, 'node', %s, %s)",
-                        (
-                            review_id,
-                            job.bucket_id,
-                            node["gid"],
-                            node.get("confidence"),
-                            "EXTRACTED",
-                        ),
-                    )
-                conn.commit()
+                review_id = f"rev-{new_ulid()}"
+                conn.execute(
+                    "INSERT INTO review_item (id, bucket_id, target_gid, target_kind, "
+                    "confidence_at_submit, promoted_tag) "
+                    "VALUES (%s, %s, %s, 'node', %s, %s)",
+                    (
+                        review_id,
+                        job.bucket_id,
+                        node["gid"],
+                        node.get("confidence"),
+                        "EXTRACTED",
+                    ),
+                )
+            conn.commit()
 
-            self.log.info(
-                "검수 큐 적재 완료",
-                jobId=job.id,
-                count=len(nodes),
-            )
-        except Exception as e:
-            self.log.error("검수 큐 적재 실패", err=e, jobId=job.id)
+        self.log.info(
+            "검수 큐 적재 완료",
+            jobId=job.id,
+            count=len(nodes),
+        )
 
 
 def main() -> int:
@@ -460,12 +503,17 @@ def main() -> int:
     사용법:
         studio-ingest run <jobId>       — 잡 실행
         studio-ingest commit <jobId>    — 미리보기 확정 → 적재
+
+    지시 22: DATABASE_URL 환경변수가 없으면 종료 코드 2.
+    접속 문자열을 로그·메시지에 싣지 않는다.
     """
     import os
 
-    dsn = os.environ.get(
-        "DATABASE_URL", "postgresql://yaio@127.0.0.1:5433/knowledge_studio"
-    )
+    dsn = os.environ.get("DATABASE_URL")
+    if not dsn:
+        print("오류: DATABASE_URL 환경변수가 설정되지 않음", file=sys.stderr)
+        return 2
+
     worker = IngestWorker(dsn)
 
     args = sys.argv[1:]
