@@ -62,6 +62,31 @@ for (const fileName of docFiles) {
   }
 }
 
+// 변경 이력 행 시작 모양 — 세로줄 + 버전 숫자 + 세로줄 + 날짜 + 세로줄.
+const ROW_START = /\|\s*([\d.]+)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/g;
+
+// 버전 두 개를 숫자 비교한다. a > b 면 1, 같으면 0, 작으면 -1.
+function compareVersion(a, b) {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+// 변경 이력 표 본문을 뽑는다 — 표 머리 다음부터 파일 끝까지.
+// (이 문서들의 변경 이력은 파일 끝에 있다.)
+function changelogBody(content) {
+  const m = content.match(/## 부록\. 변경 이력\n\n\| 버전 \| 날짜 \| 내용 \|\n\|---\|---\|---\|\n/);
+  if (!m) return null;
+  return content.slice(m.index + m[0].length);
+}
+
 // ── 3. 각 문서의 버전 확인 (표 버전, 머리말 버전, 변경 이력 최고 버전) ──
 for (const [docPath, tableVersion] of tableVersions.entries()) {
   const path = join(repoRoot, docPath);
@@ -116,6 +141,60 @@ for (const [docPath, tableVersion] of tableVersions.entries()) {
         );
       }
     }
+  }
+
+  // (c) 변경 이력 행 모양 검사 (지시 92 D-78).
+  //
+  // 위 (b)는 '버전 숫자'만 찾으므로 한 줄에 두 행이 붙어도 그 둘을 다 보고
+  // 최고 버전이 우연히 맞아 통과해 버린다 — v0.110에서 실제로 그 구멍으로
+  // 깨진 행이 들어갔다(행이 붙어 HTML 변환에서 그 행이 사라졌다).
+  // 여기서 행 모양 자체를 검사한다: 붙은 행, 순서 뒤바뀜, 머리말-마지막 행 불일치.
+  checkChangelogRows(docPath, content, headerVersion, errors);
+}
+
+function checkChangelogRows(docPath, content, headerVersion, errors) {
+  const body = changelogBody(content);
+  if (body === null) return; // 변경 이력 표가 없는 문서 (예: 요구사항)
+
+  // 행 번호는 문서 전체 기준으로 센다 (보고에 쓸 파일:행).
+  const bodyStartLine = content.slice(0, content.indexOf(body)).split("\n").length;
+  const lines = body.split("\n");
+
+  const rows = []; // { lineNo, version, date }
+  lines.forEach((line, i) => {
+    // ① 한 줄 안에 행 시작 모양이 두 번 이상 → 붙은 행.
+    ROW_START.lastIndex = 0;
+    const hits = [...line.matchAll(ROW_START)];
+    if (hits.length >= 2) {
+      errors.push(
+        `${docPath}:${bodyStartLine + i}: 변경 이력 행이 붙어 있음 — 한 줄에 행 시작 ${hits.length}개 ` +
+          `(${hits.map((h) => h[1]).join(", ")})`
+      );
+    }
+    for (const h of hits) {
+      rows.push({ lineNo: bodyStartLine + i, version: h[1], date: h[2] });
+    }
+  });
+
+  if (rows.length === 0) return;
+
+  // ② 버전이 위에서 아래로 엄격히 증가해야 한다.
+  //    (이 저장소는 오름차순이다 — 0.1 이 위, 최고 버전이 아래.)
+  for (let i = 1; i < rows.length; i++) {
+    if (compareVersion(rows[i].version, rows[i - 1].version) <= 0) {
+      errors.push(
+        `${docPath}:${rows[i].lineNo}: 변경 이력 버전 순서 불일치 — ` +
+          `이전 행(${rows[i - 1].version})보다 크지 않음(${rows[i].version})`
+      );
+    }
+  }
+
+  // ③ 머리말 버전이 마지막 행의 버전과 같아야 한다.
+  const last = rows[rows.length - 1];
+  if (headerVersion !== last.version) {
+    errors.push(
+      `${docPath}: 머리말 버전(${headerVersion})이 변경 이력 마지막 행 버전(${last.version})과 불일치`
+    );
   }
 }
 
