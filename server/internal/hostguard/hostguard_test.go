@@ -3,6 +3,7 @@ package hostguard
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -102,27 +103,31 @@ func TestExtractHostFromOrigin(t *testing.T) {
 
 func TestParseAllowedHosts(t *testing.T) {
 	tests := []struct {
-		name   string
-		input  string
-		want   []string
-		wantOK bool
+		name    string
+		input   string
+		want    []string
+		wantErr bool
 	}{
-		{"빈 값", "", nil, true},
-		{"단일", "localhost", []string{"localhost"}, true},
-		{"여러 개", "localhost,example.com", []string{"localhost", "example.com"}, true},
-		{"공백 정리", "  localhost , example.com  ", []string{"localhost", "example.com"}, true},
-		{"스킴 포함 오류", "http://localhost", nil, false},
-		{"경로 포함 오류", "localhost/path", nil, false},
-		{"와일드카드 오류", "*.example.com", nil, false},
+		{"빈 값", "", nil, false},
+		{"단일", "localhost", []string{"localhost"}, false},
+		{"여러 개", "localhost,example.com", []string{"localhost", "example.com"}, false},
+		{"공백 정리", "  localhost , example.com  ", []string{"localhost", "example.com"}, false},
+		{"스킴 포함 오류", "http://localhost", nil, true},
+		{"경로 포함 오류", "localhost/path", nil, true},
+		{"와일드카드 오류", "*.example.com", nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := ParseAllowedHosts(tt.input)
-			if ok != tt.wantOK {
-				t.Errorf("ParseAllowedHosts(%q) ok = %v, want %v", tt.input, ok, tt.wantOK)
+			got, err := ParseAllowedHosts(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ParseAllowedHosts(%q) 오류 = %v, 기대 오류 %v", tt.input, err, tt.wantErr)
 			}
-			if tt.wantOK && len(got) != len(tt.want) {
-				t.Errorf("ParseAllowedHosts(%q) = %v, want %v", tt.input, got, tt.want)
+			// 오류 문구에 값이 없어야 한다.
+			if err != nil && strings.Contains(err.Error(), tt.input) {
+				t.Errorf("오류 문구에 입력 값 있음: %v", err)
+			}
+			if !tt.wantErr && len(got) != len(tt.want) {
+				t.Errorf("ParseAllowedHosts(%q) = %v, 기대 %v", tt.input, got, tt.want)
 			}
 		})
 	}
@@ -190,4 +195,36 @@ func findSubstring(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// TestDenyUsesProblemFormat은 지시 63 E1 — 거부 응답이 문제 패키지의 표준 형식이고
+// 코드가 host-not-allowed인지, 본문에 보낸 값이 없는지 검증한다.
+func TestDenyUsesProblemFormat(t *testing.T) {
+	log := testLogger{}
+	handler := Middleware([]string{"localhost"}, log)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequest("GET", "/api/v1/test", nil)
+	req.Host = "evil.example"
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("상태 코드 = %d, 기대 403", rr.Code)
+	}
+	if ct := rr.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %q, 기대 application/problem+json", ct)
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "host-not-allowed") {
+		t.Errorf("본문에 코드가 없음: %s", body)
+	}
+	if !strings.Contains(body, `"type":"https://knowledge-studio.dev/errors/host-not-allowed"`) {
+		t.Errorf("본문에 타입이 없음: %s", body)
+	}
+	// 본문에 요청이 보낸 Host 값이 없어야 한다.
+	if strings.Contains(body, "evil.example") {
+		t.Errorf("본문에 보낸 Host 값 있음: %s", body)
+	}
 }

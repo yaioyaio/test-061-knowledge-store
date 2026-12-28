@@ -59,3 +59,39 @@ func TestE2EHostGuard(t *testing.T) {
 		})
 	}
 }
+
+// TestE2EHostGuardAllowedHostsConfig는 지시 63 E1 — AppConfig.AllowedHosts로
+// 허용 목록을 준 조립에서 그 이름의 Host가 통과하고 주지 않으면 거부되는지 검증한다.
+// 환경변수에 의존하지 않는다 (조립이 직접 읽지 않는다).
+func TestE2EHostGuardAllowedHostsConfig(t *testing.T) {
+	pool := e2ePool(t)
+	app, err := buildApp(AppConfig{
+		Pool:         pool,
+		AllowedHosts: []string{"myhost.local"},
+	})
+	if err != nil {
+		t.Fatalf("조립 실패: %v", err)
+	}
+	defer app.Cleanup()
+
+	tests := []struct {
+		name       string
+		host       string
+		wantStatus int
+	}{
+		{"허용 목록에 있는 이름 통과", "myhost.local", http.StatusOK},
+		{"기본 목록도 유지", "localhost", http.StatusOK},
+		{"목록에 없는 이름 거부", "other.example", http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/healthz", nil)
+			req.Host = tt.host
+			rr := httptest.NewRecorder()
+			app.Handler.ServeHTTP(rr, req)
+			if rr.Code != tt.wantStatus {
+				t.Errorf("Host=%q 상태 = %d, 기대 %d", tt.host, rr.Code, tt.wantStatus)
+			}
+		})
+	}
+}
