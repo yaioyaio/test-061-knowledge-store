@@ -104,6 +104,19 @@ func RestoreCompleted(migrationID string) Payload {
 	}
 }
 
+// BucketPurged는 버킷 완전 삭제 알림 페이로드를 만든다 (지시 51 D-40 — 한계 L8 해소).
+// 본문에 경로나 접속 문자열을 싣지 않는다 — 보관 폴더 비우기는 사용자가 직접한다.
+func BucketPurged(bucketID string) Payload {
+	body := "버킷을 완전히 삭제했습니다. 마크다운 원본은 보존됩니다."
+	return Payload{
+		EventKey:     "bucket.purged:" + bucketID,
+		Level:        "info",
+		Title:        "버킷 완전 삭제",
+		Body:         &body,
+		TargetScreen: "/buckets",
+	}
+}
+
 // formatBody는 인제스트 커밋 알림 본문을 만든다 (지시 26 — 기존 포맷 유지).
 func formatBody(nodeCount, pendingCount int) string {
 	if pendingCount > 0 {

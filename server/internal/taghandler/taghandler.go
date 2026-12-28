@@ -423,10 +423,12 @@ func (h *Handler) RecalculateAll(ctx context.Context) ([]RecalculateResult, erro
 	return results, nil
 }
 
-// activeBucketIDs는 아카이브되지 않은 버킷 ID 목록을 반환한다.
+// activeBucketIDs는 활성 버킷 ID 목록을 반환한다.
+// 지시 51 D-40: 'archived' 제외만으로는 완전 삭제(purged)된 버킷이 샌다 —
+// 활성만 골라낸다. purged 버킷은 태그 재계산 대상이 아니다.
 func (h *Handler) activeBucketIDs(ctx context.Context) ([]string, error) {
 	rows, err := h.pool.Query(ctx,
-		`SELECT id FROM bucket WHERE state <> 'archived' ORDER BY sort_order`)
+		`SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order`)
 	if err != nil {
 		return nil, fmt.Errorf("버킷 목록 조회 실패: %w", err)
 	}

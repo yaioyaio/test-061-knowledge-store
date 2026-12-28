@@ -1,0 +1,303 @@
+/**
+ * 버킷 관리 화면 테스트 (지시 51 D-40 — 완전 삭제 확인 절차).
+ * 확인: 활성 버킷에는 버튼 없음 / 1차 호출 후 미리보기 표시 /
+ * 이름이 다르면 실행 비활성 / 일치 시 2차 호출 본문(토큰·이름) /
+ * 만료·불일치 안내 / 토큰이 저장소에 남지 않음.
+ * fetch 는 전부 가짜 — 실제 서버·네트워크 호출 금지.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import BucketManagePage from './page';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** 아카이브된 버킷 1건 — 완전 삭제 대상. */
+const ARCHIVED = {
+  bucketId: 'bkt-ARCHIVED0001',
+  name: '옛 리서치',
+  archivedAt: '2026-12-20T00:00:00Z',
+};
+
+/** 활성 버킷 1건 — 완전 삭제 버튼이 있으면 안 된다. */
+const ACTIVE = {
+  id: 'bkt-ACTIVE000001',
+  name: '현재 리서치',
+  ingestMode: 'manual',
+  sortOrder: 1,
+  integrationException: false,
+  state: 'active',
+  createdAt: '2026-12-01T00:00:00Z',
+};
+
+/** 1차(422) 응답 본문 — 지시 51 D-40 규격. */
+function challengeBody(name = ARCHIVED.name) {
+  return {
+    type: 'https://knowledge-studio.dev/errors/validation-failed',
+    title: 'Validation Failed',
+    status: 422,
+    detail: '완전 삭제는 확인 절차가 필요합니다.',
+    confirmToken: 'a'.repeat(64),
+    expiresAt: '2026-12-28T12:00:00Z',
+    preview: {
+      bucketName: name,
+      nodeCount: 12,
+      linkCount: 5,
+      notesPreserved: true,
+      warning: '마크다운 원본은 보존됩니다. 그래프 스토어는 되돌릴 수 없습니다.',
+    },
+  };
+}
+
+/** 응답을 조립해 돌려주고 호출을 기록하는 fetch 스텁. */
+function stubFetch(
+  routes: Array<{
+    match: (url: string, init?: RequestInit) => boolean;
+    body: unknown;
+    status?: number;
+  }> = [],
+) {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    for (const r of routes) {
+      if (r.match(url, init)) {
+        // 204 는 본문이 없다 — JSON 을 싣지 않는다.
+        const body = r.status === 204 ? null : JSON.stringify(r.body);
+        return new Response(body, {
+          status: r.status ?? 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+    return new Response(
+      JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }),
+      { status: 404, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+/** 공통 라우트 — 버킷 목록(활성 1건) + 아카이브 목록(1건). */
+function baseRoutes(
+  extra: Array<{
+    match: (url: string, init?: RequestInit) => boolean;
+    body: unknown;
+    status?: number;
+  }> = [],
+) {
+  const fixed = [
+    {
+      match: (u: string, init?: RequestInit) =>
+        u.endsWith('/buckets') && (!init || init.method === undefined || init.method === 'GET'),
+      body: { items: [ACTIVE], count: 1 },
+    },
+    {
+      match: (u: string) => u.endsWith('/backups/archives'),
+      body: { items: [ARCHIVED], count: 1 },
+    },
+  ];
+  return [...extra, ...fixed];
+}
+
+/** 완전 삭제 라우트 — 1차는 422, 2차는 성공. */
+function purgeRoutes(body: unknown = challengeBody(), status = 422) {
+  return [
+    {
+      match: (u: string, init?: RequestInit) =>
+        u.includes('/purge') && (!init?.body || String(init.body) === ''),
+      body,
+      status,
+    },
+    {
+      match: (u: string, init?: RequestInit) =>
+        u.includes('/purge') && !!init?.body && String(init.body) !== '',
+      body: null,
+      status: 204,
+    },
+
+  ];
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('버킷 관리 — 완전 삭제 확인 절차 (지시 51 D-40)', () => {
+  it("활성 버킷에는 '완전 삭제' 버튼이 없다", async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    // 아카이브 섹션의 버튼만 있다 — 활성 행에는 없다.
+    expect(screen.queryAllByText('완전 삭제')).toHaveLength(1);
+    expect(screen.getByText('복원')).toBeInTheDocument();
+  });
+
+  it('완전 삭제를 누르면 1차 호출 뒤 미리보기를 보여준다', async () => {
+    const { calls } = stubFetch(baseRoutes(purgeRoutes()));
+    render(<BucketManagePage />);
+
+    await waitFor(() => expect(screen.getByText('완전 삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('완전 삭제'));
+
+    // 1차 호출이 나갔다 (본문 없음).
+    await waitFor(() => {
+      const first = calls.find((c) => c.url.includes('/purge'));
+      expect(first).toBeTruthy();
+      expect(first?.init?.body).toBeFalsy();
+    });
+
+    // 미리보기 — 노드·링크 수, 원본 보존, 되돌릴 수 없음 경고.
+    await waitFor(() =>
+      expect(screen.getByText('완전 삭제 확인')).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/노드 12개 · 링크 5개/)).toBeInTheDocument();
+    expect(screen.getByText('마크다운 원본은 보존됩니다.')).toBeInTheDocument();
+    expect(
+      screen.getByText('마크다운 원본은 보존됩니다. 그래프 스토어는 되돌릴 수 없습니다.'),
+    ).toBeInTheDocument();
+  });
+
+  it('입력한 이름이 미리보기와 다르면 실행 버튼이 비활성이다', async () => {
+    stubFetch(baseRoutes(purgeRoutes()));
+    render(<BucketManagePage />);
+
+    await waitFor(() => expect(screen.getByText('완전 삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('완전 삭제'));
+    await waitFor(() => expect(screen.getByText('완전 삭제 확인')).toBeInTheDocument());
+
+    const runButton = () => screen.getByText('완전 삭제 실행').closest('button');
+    // 초기 — 입력이 없으므로 비활성.
+    await waitFor(() =>
+      expect(runButton()?.getAttribute('aria-disabled')).toBe('true'),
+    );
+
+    // 일부만 입력 — 여전히 비활성.
+    const input = screen.getAllByLabelText('버킷 이름').at(-1)!;
+    fireEvent.change(input, { target: { value: '옛' } });
+    expect(runButton()?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('이름이 정확히 일치하면 2차를 토큰·이름과 함께 호출한다', async () => {
+    const { calls } = stubFetch(baseRoutes(purgeRoutes()));
+    render(<BucketManagePage />);
+
+    await waitFor(() => expect(screen.getByText('완전 삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('완전 삭제'));
+    await waitFor(() => expect(screen.getByText('완전 삭제 확인')).toBeInTheDocument());
+
+    const runButton = () => screen.getByText('완전 삭제 실행').closest('button');
+    await waitFor(() =>
+      expect(runButton()?.getAttribute('aria-disabled')).toBe('true'),
+    );
+
+    const input = screen.getAllByLabelText('버킷 이름').at(-1)!;
+    fireEvent.change(input, { target: { value: ARCHIVED.name } });
+    await waitFor(() =>
+      expect(runButton()?.getAttribute('aria-disabled')).not.toBe('true'),
+    );
+
+    fireEvent.click(screen.getByText('완전 삭제 실행'));
+
+    // 2차 본문 — 토큰과 입력한 이름이 들어 있다.
+    await waitFor(() => {
+      const second = calls.find(
+        (c) => c.url.includes('/purge') && c.init?.body,
+      );
+      expect(second).toBeTruthy();
+      expect(JSON.parse(String(second?.init?.body))).toEqual({
+        confirmToken: 'a'.repeat(64),
+        bucketName: ARCHIVED.name,
+      });
+    });
+
+    // 성공 뒤 목록이 갱신된다 — 버킷 목록 재조회가 최소 한 번 더 나갔다.
+    await waitFor(() => {
+      const lists = calls.filter(
+        (c) => c.url.includes('/buckets') && !c.url.includes('/purge'),
+      );
+      expect(lists.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it('만료·불일치(422)가 오면 확인을 닫고 이유를 알린다', async () => {
+    stubFetch(
+      baseRoutes([
+        {
+          match: (u: string, init?: RequestInit) =>
+            u.includes('/purge') && (!init?.body || String(init.body) === ''),
+          body: challengeBody(),
+          status: 422,
+        },
+        {
+          match: (u: string, init?: RequestInit) =>
+            u.includes('/purge') && !!init?.body && String(init.body) !== '',
+          body: {
+            type: 'https://knowledge-studio.dev/errors/validation-failed',
+            title: 'Validation Failed',
+            status: 422,
+            detail: '확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요.',
+          },
+          status: 422,
+        },
+      ]),
+    );
+    render(<BucketManagePage />);
+
+    await waitFor(() => expect(screen.getByText('완전 삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('완전 삭제'));
+    await waitFor(() => expect(screen.getByText('완전 삭제 확인')).toBeInTheDocument());
+
+    const input = screen.getAllByLabelText('버킷 이름').at(-1)!;
+    fireEvent.change(input, { target: { value: ARCHIVED.name } });
+    fireEvent.click(screen.getByText('완전 삭제 실행'));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요.'),
+      ).toBeInTheDocument(),
+    );
+    // 확인 대화 상자는 닫혔다.
+    expect(screen.queryByText('완전 삭제 확인')).toBeNull();
+  });
+
+  it('토큰을 브라우저 저장소·주소에 남기지 않는다', async () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const replaceSpy = vi.spyOn(routerStub, 'replace');
+    stubFetch(baseRoutes(purgeRoutes()));
+    render(<BucketManagePage />);
+
+    await waitFor(() => expect(screen.getByText('완전 삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('완전 삭제'));
+    await waitFor(() => expect(screen.getByText('완전 삭제 확인')).toBeInTheDocument());
+
+    const input = screen.getAllByLabelText('버킷 이름').at(-1)!;
+    fireEvent.change(input, { target: { value: ARCHIVED.name } });
+    fireEvent.click(screen.getByText('완전 삭제 실행'));
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+
+    // 저장소 쓰기가 없다 — 토큰이 어디에도 남지 않는다.
+    expect(setItemSpy).not.toHaveBeenCalled();
+    // 주소에도 토큰을 싣지 않는다.
+    for (const call of replaceSpy.mock.calls) {
+      expect(String(call[0])).not.toContain('a'.repeat(64));
+    }
+    // 콘솔에도 남기지 않는다.
+    const stored = JSON.stringify({ ...localStorage, ...sessionStorage });
+    expect(stored).not.toContain('a'.repeat(64));
+  });
+});

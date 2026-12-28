@@ -268,7 +268,9 @@ func TestStatsNotFound(t *testing.T) {
 	problemType(t, rec)
 }
 
-// TestPurgeTokenRequired는 확인 토큰 없으면 400인지 확인한다.
+// TestPurgeTokenRequired는 확인 토큰 없으면 거부되는지 확인한다.
+// 지시 51 D-40: 1차 응답이 400에서 422(+미리보기)로 바뀌었다 — 새 계약에 맞춰 갱신.
+// 기존 기대값(400)은 토큰 발급 경로가 없어 아무도 완전 삭제할 수 없던 구현의 잔여다.
 func TestPurgeTokenRequired(t *testing.T) {
 	h, pool := setup(t)
 
@@ -290,8 +292,8 @@ func TestPurgeTokenRequired(t *testing.T) {
 
 	body := `{"confirmToken":""}`
 	rec := do(t, h, "DELETE", "/buckets/"+bktID+"/purge", "bucketId", bktID, body)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("상태 = %d, 기대 400", rec.Code)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("상태 = %d, 기대 422 (본문: %s)", rec.Code, rec.Body.String())
 	}
 	problemType(t, rec)
 }
