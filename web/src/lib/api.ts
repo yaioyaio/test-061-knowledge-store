@@ -13,6 +13,7 @@ import {
   asObject,
   normalizeBucketStats,
   normalizeBucketList,
+  normalizeIngestJob,
   normalizeIngestJobList,
   normalizeIngestPreview,
   normalizeMigrationStatus,
@@ -753,8 +754,11 @@ export const ingest = {
       (raw) => normalizeIngestJobList(raw) as { items: IngestJob[]; count: number },
     ),
 
-  /** 잡 상태 조회. */
-  getJob: (jobId: string) => request<IngestJob>(`/ingest/jobs/${jobId}`),
+  /** 잡 상태 조회. 지시 61 D-47 — 정규화본을 돌려준다(칸 누락 시 빈 값). */
+  getJob: (jobId: string) =>
+    request<unknown>(`/ingest/jobs/${encodeURIComponent(jobId)}`).then(
+      (raw) => normalizeIngestJob(raw) as IngestJob,
+    ),
 
   /** 잡 취소 (queued만 가능). */
   cancelJob: (jobId: string) =>

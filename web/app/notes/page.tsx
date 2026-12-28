@@ -4,9 +4,12 @@
  * 노트 편집기 화면 (화면 04) — 노트 목록 + 마크다운 편집 + 저장/재색인.
  * 규격: 목업 SCREEN-04-NOTE-EDITOR, API 명세 §4.11.
  * 원본 원칙(P1): 노트는 마크다운 원본, 그래프는 파생물. 재색인은 인제스트 잡 생성.
+ * 지시 61 D-47: 재색인 뒤 잡 상태를 폴링해 결과(미리보기 준비·실패·시간 초과)를
+ * 안내한다 — 인제스트 화면에서 검토·커밋해야 그래프에 반영된다는 사실을 알린다.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Badge,
   Button,
@@ -15,14 +18,27 @@ import {
   Text,
   TextInput,
 } from '@astryxdesign/core';
+import { TextArea } from '@astryxdesign/core/TextArea';
 import {
   notes,
   buckets,
+  ingest,
   BucketItem,
   NoteListItem,
   NoteDetail,
 } from '@/src/lib/api';
 import { asText } from '@/src/lib/text';
+
+/** 재색인 잡 폴링 — 간격 2초, 최대 60초 (지시 61 D-47 (2)). */
+const REINDEX_POLL_MS = 2000;
+const REINDEX_POLL_MAX_MS = 60_000;
+
+/** 재색인 폴링 상태 (지시 61 D-47 (3)). */
+type ReindexWatch =
+  | { phase: 'polling'; jobId: string }
+  | { phase: 'ready'; jobId: string }
+  | { phase: 'failed'; jobId: string; detail: string }
+  | { phase: 'timeout'; jobId: string };
 
 export default function NotesPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -37,6 +53,24 @@ export default function NotesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // 지시 61 D-47 — 재색인 뒤 잡 상태 폴링 결과.
+  const [reindexWatch, setReindexWatch] = useState<ReindexWatch | null>(null);
+  // 폴링 타이머 정리용 (화면을 떠나거나 다른 노트를 고르면 중단 — D-47 (2)).
+  const reindexTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (reindexTimer.current) clearInterval(reindexTimer.current);
+    };
+  }, []);
+
+  /** 재색인 폴링을 멈추고 타이머를 정리한다. */
+  function stopReindexPolling() {
+    if (reindexTimer.current) {
+      clearInterval(reindexTimer.current);
+      reindexTimer.current = null;
+    }
+  }
 
   useEffect(() => {
     buckets
@@ -60,6 +94,9 @@ export default function NotesPage() {
   }, [selectedBucket]);
 
   async function openNote(id: string) {
+    // 지시 61 D-47 (2): 다른 노트를 고르면 재색인 폴링을 중단한다.
+    stopReindexPolling();
+    setReindexWatch(null);
     setError(null);
     try {
       const note = await notes.get(id);
@@ -95,12 +132,48 @@ export default function NotesPage() {
     setNotice(null);
     try {
       const res = await notes.reindex(selected.id);
-      setNotice(`재색인 잡 생성: ${res.jobId.slice(0, 16)}…`);
+      // 지시 61 D-47: 재색인 잡 생성 후 상태를 폴링한다 — 인제스트 화면에서
+      // 검토·커밋해야 그래프에 반영된다는 사실을 알린다.
+      stopReindexPolling();
+      setReindexWatch({ phase: 'polling', jobId: res.jobId });
+      pollReindexJob(res.jobId);
     } catch {
       setError('재색인에 실패했습니다.');
     } finally {
       setReindexing(false);
     }
+  }
+
+  /** 재색인 잡 상태를 주기적으로 확인한다 (지시 61 D-47 (2)·(3)). */
+  function pollReindexJob(jobId: string) {
+    // 시간 초과 판정은 틱 수로 한다 — 렌더 중 Date.now 같은 불Pure 함수를
+    // 쓰지 않는다 (eslint react-compiler 규칙). 2초 × 30틱 = 최대 60초.
+    let ticks = 0;
+    reindexTimer.current = setInterval(() => {
+      ticks += 1;
+      ingest
+        .getJob(jobId)
+        .then((job) => {
+          if (job.state === 'preview_ready') {
+            stopReindexPolling();
+            setReindexWatch({ phase: 'ready', jobId });
+          } else if (job.state === 'failed' || job.state === 'cancelled') {
+            stopReindexPolling();
+            setReindexWatch({ phase: 'failed', jobId, detail: asText(job.errorDetail) });
+          } else if (ticks * REINDEX_POLL_MS >= REINDEX_POLL_MAX_MS) {
+            stopReindexPolling();
+            setReindexWatch({ phase: 'timeout', jobId });
+          }
+          // 그 외(queued·running 등)는 다음 주기에 다시 확인한다.
+        })
+        .catch(() => {
+          // 상태 조회 실패는 조용히 둔다 — 시간 초과 틱이면 timeout으로 마무리한다.
+          if (ticks * REINDEX_POLL_MS >= REINDEX_POLL_MAX_MS) {
+            stopReindexPolling();
+            setReindexWatch({ phase: 'timeout', jobId });
+          }
+        });
+    }, REINDEX_POLL_MS);
   }
 
   async function handleCreate() {
@@ -139,6 +212,36 @@ export default function NotesPage() {
         <Text color="primary" role="status">
           {notice}
         </Text>
+      )}
+
+      {/* 재색인 폴링 결과 안내 (지시 61 D-47 (3)) */}
+      {reindexWatch && reindexWatch.phase === 'polling' && (
+        <Text color="secondary" role="status">
+          재색인 중…
+        </Text>
+      )}
+      {reindexWatch && reindexWatch.phase === 'ready' && (
+        <Stack gap={1}>
+          <Text color="primary" role="status">
+            추출 결과가 준비됐습니다. 인제스트 화면에서 검토하고 커밋하면
+            그래프에 반영됩니다.
+          </Text>
+          <Link href="/ingest">인제스트 화면으로</Link>
+        </Stack>
+      )}
+      {reindexWatch && reindexWatch.phase === 'failed' && (
+        <Text color="accent" role="alert">
+          재색인에 실패했습니다.
+          {reindexWatch.detail ? ` (${reindexWatch.detail})` : ''}
+        </Text>
+      )}
+      {reindexWatch && reindexWatch.phase === 'timeout' && (
+        <Stack gap={1}>
+          <Text color="secondary" role="status">
+            아직 처리 중입니다. 인제스트 화면에서 확인하세요.
+          </Text>
+          <Link href="/ingest">인제스트 화면으로</Link>
+        </Stack>
       )}
 
       {/* 버킷 선택 */}
@@ -203,7 +306,9 @@ export default function NotesPage() {
             <Heading level={2}>{selected.title}</Heading>
             <Badge label={dirty ? '저장 안 됨' : '저장됨'} />
           </Stack>
-          <TextInput
+          {/* 지시 61: 마크다운 본문은 줄바꿈을 유지해야 한다 — TextArea.
+              (TextInput은 단일 행 입력이라 줄바꿈이 사라졌다 — 화면 결함 수정.) */}
+          <TextArea
             label="본문 (마크다운)"
             value={body}
             onChange={(v) => {
