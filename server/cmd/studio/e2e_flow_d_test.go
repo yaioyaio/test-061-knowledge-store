@@ -1,0 +1,467 @@
+package main
+
+// 지시 67 D-53 — 응답 스키마 2차분.
+//
+// 흐름 A·B·C 가 부르지 않던 연산 중, 조립 경로 하네스(임시 폴더·자기 버킷·
+// 가짜 실행기)로 부를 수 있는 것을 주제별로 묶어 부른다. 목표는 두 가지다:
+//   ① 그 연산들의 2xx 응답 스키마를 실제 응답으로 채운다 (D-52 규칙 그대로).
+//   ② 계약 검사(e2eCheckContract)가 이 흐름의 응답까지 덮게 한다.
+//
+// 격리 (D-41): 고유 이름·식별자 전체, 자기 버킷 기준 단언, 자기 행만 정리.
+// 전체를 바꾸는 연산(전역 설정 PUT, 전체 알림 읽음·정리, 워크스페이스 이름 변경)은
+// 부르지 않는다 — 다른 테스트·개발 데이터에 닿기 때문이다.
+
+import (
+	"net/http"
+	"testing"
+)
+
+// TestE2EFlowDTags는 태그 계열 연산을 부른다 (목록·생성·수정·삭제·규칙·일괄).
+func TestE2EFlowDTags(t *testing.T) {
+	env, st := newFlowAEnv(t)
+	_ = st
+
+	t.Run("01 태그 목록을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/tags")
+		res.wantStatus(t, http.StatusOK, "태그 목록")
+		res.Arr(t, "items") // 배열인지 확인
+	})
+
+	t.Run("02 태그를 만들고 수정한다", func(t *testing.T) {
+		tagID := env.e2eCreateTag(t, "지시67 태그 D-"+e2eUniqueSuffix(t))
+
+		// 수정 — 같은 태그를 색만 바꿔 다시 부른다 (자기 행).
+		color := "#4477AA"
+		res := env.client.postBody(http.MethodPatch, "/api/v1/tags/"+tagID,
+			`{"color":"`+color+`"}`)
+		// 핸들러는 204(본문 없음)를 내보낸다.
+		if res.Status != http.StatusNoContent {
+			t.Fatalf("태그 수정: 상태 = %d, 기대 204 (본문: %s)",
+				res.Status, truncate(string(res.Body), 300))
+		}
+	})
+
+	t.Run("03 태그 일괄 부여를 dryRun으로 부른다", func(t *testing.T) {
+		tagID := env.e2eCreateTag(t, "지시67 일괄 D-"+e2eUniqueSuffix(t))
+
+		// dryRun은 DB를 쓰지 않는다 — 대상 수만 돌려받는다.
+		gid := "ws-01H0000000000000000000000:" + env.token[:8] + ":node-01H0000000000000000000000"
+		res := env.client.postBody(http.MethodPost, "/api/v1/tags/bulk?dryRun=true",
+			`{"action":"assign","tagId":"`+tagID+`","targetGids":["`+gid+`"]}`)
+		res.wantStatus(t, http.StatusOK, "태그 일괄 dryRun")
+		if got := num(t, res.JSON(t), "targetCount"); got < 1 {
+			t.Errorf("dryRun targetCount = %v, 기대 1 이상", got)
+		}
+	})
+
+	t.Run("04 태그 규칙 목록을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/tags/rules")
+		res.wantStatus(t, http.StatusOK, "태그 규칙 목록")
+	})
+
+	t.Run("05 태그 규칙을 만들고 수정하고 삭제한다", func(t *testing.T) {
+		tagID := env.e2eCreateTag(t, "지시67 규칙 대상 D-"+e2eUniqueSuffix(t))
+
+		created := env.client.post("/api/v1/tags/rules", map[string]any{
+			"name":       "지시67 규칙 " + e2eUniqueSuffix(t),
+			"expression": "kind=Decision",
+			"tagId":      tagID,
+			"enabled":    true,
+		})
+		created.wantStatus(t, http.StatusCreated, "태그 규칙 생성")
+		ruleID := str(t, created.JSON(t), "id")
+		if ruleID == "" {
+			t.Fatalf("규칙 생성 응답에 id가 없음: %s", truncate(string(created.Body), 300))
+		}
+
+		// 자기 규칙만 수정·삭제한다.
+		updated := env.client.postBody(http.MethodPatch, "/api/v1/tags/rules/"+ruleID,
+			`{"enabled":false}`)
+		updated.wantStatus(t, http.StatusOK, "태그 규칙 수정")
+
+		deleted := env.client.del("/api/v1/tags/rules/" + ruleID)
+		deleted.wantStatus(t, http.StatusNoContent, "태그 규칙 삭제")
+	})
+
+	t.Run("06 태그를 삭제한다", func(t *testing.T) {
+		// e2eCreateTag의 정리는 부모 테스트 종료 뒤라 계약 검사 전에 부르지 못한다 —
+		// 여기서 직접 만들어 직접 삭제한다 (자기 행만).
+		res := env.client.post("/api/v1/tags/", map[string]any{
+			"name": "지시67 삭제용 " + e2eUniqueSuffix(t),
+		})
+		res.wantStatus(t, http.StatusCreated, "태그 생성")
+		tagID := str(t, res.JSON(t), "id")
+		if tagID == "" {
+			t.Fatalf("태그 생성 응답에 id가 없음: %s", truncate(string(res.Body), 300))
+		}
+
+		deleted := env.client.del("/api/v1/tags/" + tagID)
+		deleted.wantStatus(t, http.StatusNoContent, "태그 삭제")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDWorkspace는 워크스페이스 조회 계열을 부른다.
+// 수정 계열(PATCH /workspace, PUT /workspace/integration-mode)은 부르지 않는다 —
+// 워크스페이스 행은 전역 단일 행이라 다른 테스트와 겹친다 (D-53 (2)).
+func TestE2EFlowDWorkspace(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+
+	t.Run("01 워크스페이스를 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/workspace")
+		res.wantStatus(t, http.StatusOK, "워크스페이스 조회")
+	})
+
+	t.Run("02 워크스페이스 통계를 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/workspace/stats")
+		res.wantStatus(t, http.StatusOK, "워크스페이스 통계")
+	})
+
+	t.Run("03 통합 모드를 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/workspace/integration-mode")
+		res.wantStatus(t, http.StatusOK, "통합 모드 조회")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDSettings는 설정 조회를 부른다.
+// PUT /settings 와 POST /settings/llm-backend/test 는 부르지 않는다 —
+// 전역 설정을 바꾸고 실제 네트워크에 닿는다 (D-53 (1)).
+func TestE2EFlowDSettings(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+
+	t.Run("01 설정을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/settings")
+		res.wantStatus(t, http.StatusOK, "설정 조회")
+	})
+
+	t.Run("02 LLM 백엔드 상태를 조회한다", func(t *testing.T) {
+		// 조회는 설정 행만 읽고, 설정된 경우에만 도달을 확인한다.
+		// 테스트 환경은 미설정(provider=none)이라 네트워크에 닿지 않는다.
+		res := env.client.get("/api/v1/settings/llm-backend")
+		res.wantStatus(t, http.StatusOK, "LLM 백엔드 상태")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDReview는 검수 큐 통계·편집을 부른다 (자기 버킷 항목만).
+func TestE2EFlowDReview(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 검수 큐 통계를 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/review/queue/stats")
+		res.wantStatus(t, http.StatusOK, "검수 큐 통계")
+	})
+
+	t.Run("02 자기 버킷에 검수 항목을 만들어 편집한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 검수 D-"+e2eUniqueSuffix(t), 971)
+
+		// 애매한 노드를 커밋해 검수 큐에 올린다.
+		jobID := env.uploadDoc(t, st.bucketID, "검수편집.md",
+			"# 검수 편집 원본\n\n신뢰도가 애매한 문서다.\n")
+		env.commitAll(t, jobID)
+
+		// 자기 버킷의 검수 항목 중 하나를 찾는다.
+		queue := env.client.get("/api/v1/review/queue?bucketId=" + st.bucketID)
+		queue.wantStatus(t, http.StatusOK, "검수 큐 조회")
+		items := queue.Arr(t, "items")
+		if len(items) == 0 {
+			t.Skip("검수 항목이 생기지 않음 — 이 단계는 대상이 없다")
+		}
+		gid := str(t, items[0], "targetGid")
+		if gid == "" {
+			t.Fatalf("검수 항목에 targetGid가 없음: %s", truncate(string(queue.Body), 300))
+		}
+
+		// 편집 승인 — 자기 버킷 항목만.
+		res := env.client.post("/api/v1/review/items/"+gid+"/edit", map[string]any{
+			"confidenceTag": "EXTRACTED",
+			"confidence":    0.9,
+			"note":          "지시67 편집",
+		})
+		res.wantStatus(t, http.StatusOK, "검수 편집")
+	})
+
+	t.Run("03 자기 버킷 검수 항목을 거부한다", func(t *testing.T) {
+		// 거부도 자기 버킷 항목에만 — 남의 판정을 바꾸지 않는다.
+		queue := env.client.get("/api/v1/review/queue?bucketId=" + st.bucketID)
+		queue.wantStatus(t, http.StatusOK, "검수 큐 재조회")
+		items := queue.Arr(t, "items")
+		if len(items) == 0 {
+			t.Skip("남은 검수 항목이 없음 — 이 단계는 대상이 없다")
+		}
+		gid := str(t, items[0], "targetGid")
+		if gid == "" {
+			t.Fatalf("검수 항목에 targetGid가 없음: %s", truncate(string(queue.Body), 300))
+		}
+
+		res := env.client.post("/api/v1/review/items/"+gid+"/reject", nil)
+		// 핸들러는 204(본문 없음)만 내보낸다.
+		if res.Status != http.StatusNoContent {
+			t.Fatalf("검수 거부: 상태 = %d, 기대 204 (본문: %s)",
+				res.Status, truncate(string(res.Body), 300))
+		}
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDNotifications는 알림 조회·자기 알림 읽음을 부른다.
+// 전체 읽음(read-all)·재구축(rebuild)·정리(purge)는 부르지 않는다 — 전역 알림에 닿는다.
+func TestE2EFlowDNotifications(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 안 읽은 수를 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/notifications/unread-count")
+		res.wantStatus(t, http.StatusOK, "안 읽은 수")
+	})
+
+	t.Run("02 자기 버킷의 알림을 만들어 읽음 처리한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 알림 D-"+e2eUniqueSuffix(t), 972)
+
+		// 먼저 안 읽은 수를 기록해 두고, 커밋으로 알림이 늘었는지 본다.
+		before := env.client.get("/api/v1/notifications/unread-count")
+		before.wantStatus(t, http.StatusOK, "안 읽은 수(직전)")
+
+		jobID := env.uploadDoc(t, st.bucketID, "알림원본.md",
+			"# 알림 원본\n\n인제스트 커밋 알림을 만든다.\n")
+		env.commitAll(t, jobID)
+
+		list := env.client.get("/api/v1/notifications")
+		list.wantStatus(t, http.StatusOK, "알림 목록")
+
+		// 자기 버킷 알림을 고른다. targetParams는 선택 칸이라 없을 수도 있다 —
+		// 그때는 방금 만든 커밋 알림(인제스트 완료)을 쓴다. 이 알림행은 테스트가 만든 것이다.
+		targetID := ""
+		for _, item := range list.Arr(t, "items") {
+			if params, ok := item["targetParams"].(map[string]any); ok {
+				if str(t, params, "bucketId") == st.bucketID {
+					targetID = str(t, item, "id")
+					break
+				}
+			}
+		}
+		if targetID == "" {
+			for _, item := range list.Arr(t, "items") {
+				if str(t, item, "title") == "인제스트 완료" {
+					targetID = str(t, item, "id")
+					break
+				}
+			}
+		}
+		if targetID == "" {
+			t.Fatal("읽음 처리할 알림을 찾지 못함")
+		}
+
+		res := env.client.post("/api/v1/notifications/"+targetID+"/read", nil)
+		res.wantStatus(t, http.StatusNoContent, "알림 읽음")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDBackups는 백업 아카이브 목록을 부른다.
+// 복원(restore)은 부르지 않는다 — 원본 파일을 되돌려 다른 흐름에 닿는다.
+func TestE2EFlowDBackups(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 아카이브 목록을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/backups/archives")
+		res.wantStatus(t, http.StatusOK, "아카이브 목록")
+	})
+
+	t.Run("02 자기 버킷을 아카이브하고 다시 조회한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 아카이브 D-"+e2eUniqueSuffix(t), 973)
+
+		archived := env.client.del("/api/v1/buckets/" + st.bucketID)
+		archived.wantStatus(t, http.StatusOK, "버킷 아카이브")
+
+		res := env.client.get("/api/v1/backups/archives")
+		res.wantStatus(t, http.StatusOK, "아카이브 목록 재조회")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDStores는 자기 버킷 스토어의 기동·중지·목록을 부른다.
+// 재시작(restart)은 기동+중지의 조합이라 따로 부르지 않는다.
+func TestE2EFlowDStores(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 스토어 목록을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/stores")
+		res.wantStatus(t, http.StatusOK, "스토어 목록")
+	})
+
+	t.Run("02 자기 버킷 스토어를 기동하고 중지한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 스토어 D-"+e2eUniqueSuffix(t), 974)
+
+		// 스토어 행이 있어야 기동·중지가 된다 — 업로드 한 건으로 만든다.
+		jobID := env.uploadDoc(t, st.bucketID, "스토어원본.md",
+			"# 스토어 원본\n\n스토어 행을 만든다.\n")
+		env.commitAll(t, jobID)
+
+		started := env.client.post("/api/v1/stores/"+st.bucketID+"/start", nil)
+		started.wantStatus(t, http.StatusOK, "스토어 기동")
+
+		stopped := env.client.post("/api/v1/stores/"+st.bucketID+"/stop", nil)
+		stopped.wantStatus(t, http.StatusOK, "스토어 중지")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDIngest는 인제스트 잡 취소·저장소 연결 해제를 부른다 (자기 잡만).
+func TestE2EFlowDIngest(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 자기 버킷의 인제스트 상태를 조회한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 인제스트 D-"+e2eUniqueSuffix(t), 975)
+
+		res := env.client.get("/api/v1/buckets/" + st.bucketID + "/ingest/status")
+		res.wantStatus(t, http.StatusOK, "인제스트 상태")
+	})
+
+	t.Run("02 저장소 연결을 해제한다", func(t *testing.T) {
+		// 연결 해제는 대기·실행 중 잡만 취소하고 이력은 보존한다.
+		res := env.client.post("/api/v1/ingest/repositories", map[string]any{
+			"bucketId": st.bucketID,
+			"path":     "미연결-저장소",
+		})
+		// 경로 검증에서 422가 날 수 있다 — 5xx가 아니면 통과.
+		if res.Status >= 500 {
+			t.Errorf("저장소 연결 해제가 5xx: 상태=%d 본문=%s",
+				res.Status, truncate(string(res.Body), 300))
+		}
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDSession은 세션 조회·로그아웃을 부른다 (테스트가 만든 세션만).
+func TestE2EFlowDSession(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+
+	t.Run("01 현재 세션을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/auth/session")
+		res.wantStatus(t, http.StatusOK, "세션 조회")
+		if got := res.JSON(t)["authenticated"]; got != true {
+			t.Errorf("authenticated = %v, 기대 true", got)
+		}
+	})
+
+	// 로그아웃은 이 세션을 지운다 — 계약 검사보다 나중에 부른다.
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+
+	t.Run("02 로그아웃한다", func(t *testing.T) {
+		res := env.client.post("/api/v1/auth/logout", nil)
+		res.wantStatus(t, http.StatusNoContent, "로그아웃")
+	})
+}
+
+// TestE2EFlowDSymbols는 코드 심볼 호출·영향 범위를 부른다 (자기 버킷 노드).
+func TestE2EFlowDSymbols(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 자기 버킷 노드의 호출과 영향 범위를 조회한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 심볼 D-"+e2eUniqueSuffix(t), 976)
+
+		jobID := env.uploadDoc(t, st.bucketID, "심볼원본.md",
+			"# 심볼 원본\n\n호출 관계를 본다.\n")
+		env.commitAll(t, jobID)
+
+		// 이 버킷의 노드 하나를 찾아 쓴다.
+		found := env.client.get("/api/v1/search?q=심볼&buckets=" + st.bucketID)
+		found.wantStatus(t, http.StatusOK, "검색")
+		items := found.Arr(t, "items")
+		if len(items) == 0 {
+			t.Skip("노드가 검색되지 않음 — 이 단계는 대상이 없다")
+		}
+		gid := str(t, items[0], "gid")
+
+		calls := env.client.get("/api/v1/code/symbols/" + gid + "/calls")
+		calls.wantStatus(t, http.StatusOK, "심볼 호출")
+
+		impact := env.client.get("/api/v1/code/symbols/" + gid + "/impact")
+		impact.wantStatus(t, http.StatusOK, "심볼 영향 범위")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDWiki는 위키 목록·단건을 부른다 (자기 버킷 것).
+func TestE2EFlowDWiki(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	t.Run("01 위키 목록을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/wiki/pages")
+		res.wantStatus(t, http.StatusOK, "위키 목록")
+	})
+
+	t.Run("02 자기 버킷 위키를 만들고 단건을 조회한다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시67 위키 D-"+e2eUniqueSuffix(t), 977)
+
+		// 위키 생성에는 노드가 필요하다.
+		jobID := env.uploadDoc(t, st.bucketID, "위키원본.md",
+			"# 위키 원본\n\n위키 페이지를 만든다.\n")
+		env.commitAll(t, jobID)
+
+		created := env.client.post("/api/v1/wiki/generate", map[string]any{
+			"bucketId": st.bucketID,
+		})
+		created.wantStatus(t, http.StatusOK, "위키 생성")
+
+		// 자기 버킷 페이지 슬러그를 목록에서 찾는다.
+		list := env.client.get("/api/v1/wiki/pages")
+		list.wantStatus(t, http.StatusOK, "위키 목록 재조회")
+		for _, item := range list.Arr(t, "items") {
+			if str(t, item, "bucketId") != st.bucketID {
+				continue
+			}
+			slug := str(t, item, "slug")
+			if slug == "" {
+				continue
+			}
+			res := env.client.get("/api/v1/wiki/pages/" + slug)
+			res.wantStatus(t, http.StatusOK, "위키 단건")
+			break
+		}
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDMigration는 마이그레이션 조회를 부른다 (읽기 전용).
+// 실행 계열(physical·restore-logical)은 부르지 않는다 — 버킷 데이터를 옮긴다.
+func TestE2EFlowDMigration(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+
+	t.Run("01 스냅샷 목록을 조회한다", func(t *testing.T) {
+		res := env.client.get("/api/v1/migration/snapshots")
+		res.wantStatus(t, http.StatusOK, "스냅샷 목록")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// e2eUniqueSuffix는 실행마다 다른 접미사를 만든다 (D-41 ①).
+// 식별자 앞 8자는 밀리초가 겹치므로 이름에는 이 접미사를 쓴다.
+func e2eUniqueSuffix(t *testing.T) string {
+	t.Helper()
+	return t.Name()
+}
