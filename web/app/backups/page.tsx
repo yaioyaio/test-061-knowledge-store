@@ -16,6 +16,7 @@ export default function BackupsPage() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -51,13 +52,23 @@ export default function BackupsPage() {
   }
 
   async function handleRestore(id: string) {
+    // 지시 27: 복원 확인 대화 — 현재 내용은 복원 전 보관 폴더에 남는다.
+    const ok = window.confirm('복원하면 현재 내용이 복원 전 보관 폴더에 남습니다. 계속할까요?');
+    if (!ok) {
+      return;
+    }
+    setError(null);
+    setMessage(null);
     try {
-      await backups.restore(id);
-      setError(null);
+      const res = await backups.restore(id);
+      setMessage(`복원이 완료되었습니다. (${res.restoredFiles}개 파일)`);
+      await load();
     } catch (err) {
       // 지시 25: 501이면 "아직 지원하지 않는 기능입니다", 그 외는 기존 메시지
       if (err instanceof ApiError && err.problem.status === 501) {
         setError('아직 지원하지 않는 기능입니다.');
+      } else if (err instanceof ApiError && err.problem.status === 409) {
+        setError('복원할 수 없습니다. 대상 스토어가 실행 중이거나 완료된 백업이 아닙니다.');
       } else {
         setError('복원에 실패했습니다.');
       }
@@ -88,6 +99,12 @@ export default function BackupsPage() {
       {error && (
         <Text color="accent" role="alert">
           {error}
+        </Text>
+      )}
+
+      {message && (
+        <Text color="primary" role="status">
+          {message}
         </Text>
       )}
 

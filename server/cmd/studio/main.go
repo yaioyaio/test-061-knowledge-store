@@ -311,6 +311,17 @@ func main() {
 		backup.SetNotifier(ntfStore)
 		backup.SetRetentionDays(retentionDays)
 
+		// 지시 27: 백업·복원 범위 경로 주입 — 실제 작업 폴더 경로.
+		// 노트 루트는 notehandler와 동일(ws-local/notes), 업로드는 ingesthandler와 동일 루트.
+		backup.SetScope(backupstore.Scope{
+			BackupRoot: "backups",
+			StoresDir:  "stores",
+			NotesDir:   "ws-local/notes",
+			UploadsDir: ingesthandler.DefaultUploadRoot(),
+		})
+		// 지시 27 항목 5: 복원 뒤 위키 트리거 요청.
+		backup.SetWikiTrigger(wikiTrigger)
+
 		api.Route("/backups", func(b chi.Router) {
 			b.Get("/", backup.List)
 			b.Post("/", backup.Create)
