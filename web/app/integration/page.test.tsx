@@ -1,0 +1,282 @@
+/**
+ * 통합 모드 설정 화면 테스트 (지시 34 화면 18).
+ * 지시 34 요구: 현재 모드 표시 / 물리 선택 → 422 미리보기 대화 표시 / 확인 → 두 번째
+ * 요청 본문에 토큰 / 취소 → 두 번째 요청 없음 / 예외 토글이 PATCH 올바른 본문 /
+ * 토큰이 console·location 에 안 나타남.
+ * fetch 는 전부 가짜. 타이머는 이 화면에서 쓰지 않는다.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import IntegrationSettingsPage from '../../app/integration/page';
+
+const replaceMock = vi.fn();
+const pushMock = vi.fn();
+const routerStub = { replace: replaceMock, push: pushMock, refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+const BUCKETS = [
+  { id: 'b1', name: '코드', ingestMode: 'manual', sortOrder: 1, integrationException: false, state: 'active', createdAt: '' },
+  { id: 'b2', name: '지식', ingestMode: 'manual', sortOrder: 2, integrationException: false, state: 'active', createdAt: '' },
+];
+
+/** 422 미리보기 본문 확장 필드 (지시 32 D-22). */
+const PREVIEW_422 = {
+  type: 'about:blank',
+  title: 'Physical integration forbidden',
+  status: 422,
+  detail: '물리적 통합은 확인 토큰이 필요합니다.',
+  confirmToken: 'tok-secret-123',
+  expiresIn: 300,
+  preview: {
+    sources: [
+      { bucketId: 'b1', nodeName: '코드', nodeCount: 100 },
+      { bucketId: 'b2', nodeName: '지식', nodeCount: 50 },
+    ],
+    targetName: 'merged',
+    targetExists: false,
+  },
+};
+
+/** 화면 진입 스텁 — 통합 모드 GET, 버킷 목록. */
+function baseRoutes(mode = 'logical') {
+  return {
+    modeRes: new Response(JSON.stringify({ mode }), { status: 200 }),
+    bucketsRes: new Response(JSON.stringify({ items: BUCKETS, count: BUCKETS.length }), { status: 200 }),
+  };
+}
+
+/** 통합 목 — GET 정적, PUT 은 첫 호출 422 / 이후 202 (putResponses 로 조정 가능). */
+function stubFetch(putResponses: Response[] = []) {
+  const puts: Array<{ method?: string; body?: string }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes('/workspace/integration-mode')) {
+      if (init?.method === 'PUT') {
+        puts.push({ method: init.method, body: init.body as string });
+        const next = putResponses.shift();
+        return next ?? new Response(JSON.stringify({ mode: 'logical' }), { status: 200 });
+      }
+      return baseRoutes().modeRes;
+    }
+    if (url.includes('/buckets')) {
+      if (init?.method === 'PATCH') {
+        puts.push({ method: init.method, body: init.body as string });
+        return new Response(
+          JSON.stringify({ ...BUCKETS[0], integrationException: true }),
+          { status: 200 },
+        );
+      }
+      return baseRoutes().bucketsRes;
+    }
+    return new Response(null, { status: 404 });
+  });
+  global.fetch = fn;
+  return { fetchMock: fn, puts };
+}
+
+describe('통합 모드 설정 화면 (18)', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('현재 모드와 버킷을 표시한다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('통합 모드 설정')).toBeInTheDocument();
+    });
+    expect(screen.getByText('현재 사용 중')).toBeInTheDocument();
+    expect(screen.getByText('코드')).toBeInTheDocument();
+    expect(screen.getByText('지식')).toBeInTheDocument();
+  });
+
+  it('물리적 통합 선택 후 저장하면 422 미리보기 대화 표시', async () => {
+    const { fetchMock } = stubFetch([
+      new Response(JSON.stringify(PREVIEW_422), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ]);
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('코드')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('물리적 통합'));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('물리적 통합 확인')).toBeInTheDocument();
+    });
+    // 미리보기 — 버킷별 노드 수
+    expect(screen.getByText('노드 100')).toBeInTheDocument();
+    expect(screen.getByText('노드 50')).toBeInTheDocument();
+    // PUT 은 1회만 (첫 요청)
+    const putCount = fetchMock.mock.calls.filter(
+      ([, init]) => init?.method === 'PUT',
+    ).length;
+    expect(putCount).toBe(1);
+  });
+
+  it('확인하면 두 번째 요청 본문에 토큰이 들어간다', async () => {
+    const { fetchMock } = stubFetch([
+      new Response(JSON.stringify(PREVIEW_422), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      new Response(
+        JSON.stringify({ jobId: 'job-1', migrationId: 'mig-1', status: 'pending', mode: 'physical' }),
+        { status: 202 },
+      ),
+    ]);
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('코드')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('물리적 통합'));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('물리적 통합 확인')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/migration/mig-1');
+    });
+
+    // 두 번째 PUT — 본문에 토큰
+    const puts = fetchMock.mock.calls
+      .map(([input, init]) => ({ url: String(input), init }))
+      .filter((c) => c.init?.method === 'PUT' && c.url.includes('/workspace/integration-mode'));
+    expect(puts.length).toBe(2);
+    const body = JSON.parse(puts[1].init?.body as string);
+    expect(body.confirmToken).toBe('tok-secret-123');
+    expect(body.mode).toBe('physical');
+  });
+
+  it('취소하면 두 번째 요청이 없다', async () => {
+    const { fetchMock } = stubFetch([
+      new Response(JSON.stringify(PREVIEW_422), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ]);
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('코드')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('물리적 통합'));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('물리적 통합 확인')).toBeInTheDocument();
+    });
+    // 확인 대화의 취소 버튼 (하단 저장 버튼 옆 취소와 구분)
+    const cancelButtons = screen.getAllByRole('button', { name: '취소' });
+    // 확인 대화 내 취소 버튼 (미리보기 섹션 하단)
+    const dialogCancel = cancelButtons[0];
+    fireEvent.click(dialogCancel);
+
+    // 대화 사라짐 + PUT 은 1회 (첫 요청)만
+    await waitFor(() => {
+      expect(screen.queryByText('물리적 통합 확인')).not.toBeInTheDocument();
+    });
+    const putCount = fetchMock.mock.calls.filter(
+      ([, init]) => init?.method === 'PUT',
+    ).length;
+    expect(putCount).toBe(1);
+  });
+
+  it('버킷 예외 토글이 PATCH 올바른 본문을 보낸다', async () => {
+    const { fetchMock } = stubFetch();
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('코드')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('코드'));
+
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls
+        .map(([input, init]) => ({ url: String(input), init }))
+        .find((c) => c.init?.method === 'PATCH' && c.url.includes('/buckets/b1'));
+      expect(patch).toBeDefined();
+      expect(JSON.parse(patch!.init?.body as string)).toEqual({ integrationException: true });
+    });
+  });
+
+  it('토큰이 console·location 에 나타나지 않는다', async () => {
+    const consoleLogSpy = vi.spyOn(console, 'log');
+    const consoleWarnSpy = vi.spyOn(console, 'warn');
+    const consoleErrorSpy = vi.spyOn(console, 'error');
+    const assignSpy = vi.fn();
+    const hrefSpy = vi.fn();
+    const originalLocation = window.location;
+    delete (window as { location?: Location }).location;
+    (window as { location?: Location }).location = {
+      ...originalLocation,
+      assign: assignSpy,
+    } as Location;
+    // URLSearchParams 등 내부 사용 보호 — toString 은 원본 유지
+    Object.defineProperty((window as { location: Location }).location, 'href', {
+      get: hrefSpy,
+      set: hrefSpy,
+    });
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+    stubFetch([
+      new Response(JSON.stringify(PREVIEW_422), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ]);
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('코드')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByLabelText('물리적 통합'));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => {
+      expect(screen.getByText('물리적 통합 확인')).toBeInTheDocument();
+    });
+
+    // 토큰 문자열이 어디에도 노출되지 않는다
+    const token = 'tok-secret-123';
+    const allConsole = [
+      ...consoleLogSpy.mock.calls,
+      ...consoleWarnSpy.mock.calls,
+      ...consoleErrorSpy.mock.calls,
+    ];
+    for (const args of allConsole) {
+      expect(args.join(' ')).not.toContain(token);
+    }
+    expect(String(hrefSpy.mock.calls.map((c) => String(c[0])).join(' '))).not.toContain(token);
+    expect(String(assignSpy.mock.calls.map((c) => String(c[0])).join(' '))).not.toContain(token);
+    for (const call of setItemSpy.mock.calls) {
+      expect(String(call.join(' '))).not.toContain(token);
+    }
+
+    setItemSpy.mockRestore();
+    (window as { location?: Location }).location = originalLocation;
+  });
+});
