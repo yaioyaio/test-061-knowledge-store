@@ -36,9 +36,11 @@ type RebuildResult struct {
 // 2마디(콜론 1개) gid는 v0.45 이전 형식이라 재구축에서 건너뛴다.
 var gidShapeRe = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$`)
 
-// rebuildPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...]}.
+// rebuildPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...], "excludedGids": [...]}.
+// 지시 41 D-33: 선택 적재를 위해 excludedGids를 같은 열에 함께 저장한다 (열 추가 금지).
 type rebuildPreview struct {
-	Nodes []rebuildNode `json:"nodes"`
+	Nodes        []rebuildNode `json:"nodes"`
+	ExcludedGids []string      `json:"excludedGids,omitempty"`
 }
 
 // rebuildNode는 미리보기 노드 한 건이다.
@@ -160,10 +162,18 @@ func (h *Handler) runRebuild(ctx context.Context, bucketID string) (RebuildResul
 			res.SkippedJobs++
 			continue
 		}
+		// 지시 41 D-33: 제외한 gid 집합을 만든다 — 재구축 때 제외한 노드는 되살리지 않는다.
+		excluded := make(map[string]bool)
+		for _, gid := range pv.ExcludedGids {
+			excluded[gid] = true
+		}
 		// 2마디 gid가 든 잡은 건너뛴다 (지시 31 — v0.45 이전 형식).
 		skip := false
 		nodes := make([]RebuildNodeInput, 0, len(pv.Nodes))
 		for _, n := range pv.Nodes {
+			if excluded[n.GID] {
+				continue // 지시 41 D-33: 선택 적재로 제외한 노드는 재구축할 때도 건너뛴다.
+			}
 			if !gidShapeRe.MatchString(n.GID) {
 				skip = true
 				break
