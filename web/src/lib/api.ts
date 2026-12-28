@@ -317,12 +317,23 @@ export interface BacklinksResponse extends NodeListResponse {
   meta?: BacklinksMeta;
 }
 
-/** 노드 원문 맥락 (GET /nodes/{gid}/context 응답 — 화면 22). */
+/** 노드 원문 맥락 (GET /nodes/{gid}/context 응답 — 화면 22). 지시 44 D-37 원문 확장 컨텍스트. */
 export interface NodeContextResponse {
   gid: string;
   source: string;
   excerpt: string;
-  meta: { note: string };
+  /** 발췌 앞 문맥 (최대 600룬). 원문을 텍스트로만 렌더링한다. */
+  before: string;
+  /** 발췌 뒤 문맥 (최대 600룬). 원문을 텍스트로만 렌더링한다. */
+  after: string;
+  /** 원본을 읽고 발췌 위치를 찾았는지. */
+  contextAvailable: boolean;
+  /** contextAvailable이 false일 때의 고정 문구 사유. 가능하면 true. */
+  reason: string;
+  /** 앞 문맥이 600룬에서 잘렸는지 (그쪽에 원문이 더 남음). */
+  truncatedBefore: boolean;
+  /** 뒤 문맥이 600룬에서 잘렸는지 (그쪽에 원문이 더 남음). */
+  truncatedAfter: boolean;
 }
 
 /** 수동 링크 생성 응답 (POST /nodes/{gid}/links). */

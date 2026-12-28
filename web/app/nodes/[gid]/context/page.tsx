@@ -150,7 +150,7 @@ export default function NodeContextPage() {
         <Text weight="semibold">원문 맥락 (출처 문서)</Text>
         <Text color="secondary" size="xsm">{context.source}</Text>
 
-        {context.excerpt ? (
+        {context.contextAvailable ? (
           <Stack
             gap={1}
             style={{
@@ -159,15 +159,25 @@ export default function NodeContextPage() {
               padding: 'var(--spacing-3)',
             }}
           >
-            <Text size="xsm">{context.excerpt}</Text>
+            {/* 앞 문맥 — 잘렸으면 '…' 표시. 원문은 텍스트로만 렌더링한다 (지시 44 D-37). */}
+            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap' }}>
+              {context.truncatedBefore ? '…' : ''}
+              {context.before}
+            </Text>
+            {/* 발췌 — 강조 */}
+            <Text size="xsm" weight="semibold" style={{ whiteSpace: 'pre-wrap' }}>
+              {context.excerpt}
+            </Text>
+            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap' }}>
+              {context.after}
+              {context.truncatedAfter ? '…' : ''}
+            </Text>
           </Stack>
         ) : (
-          <Text color="secondary" size="xsm">원문 발췌가 없습니다.</Text>
+          <Text color="secondary" size="xsm" role="status">
+            {context.reason || '원문 맥락을 사용할 수 없습니다.'}
+          </Text>
         )}
-
-        <Text color="secondary" size="xsm">
-          {context.meta.note}
-        </Text>
       </Stack>
 
       {/* 우측: 추정 근거 — 목업 문구 (정적 설명). 신뢰도 루브릭 바는 API 데이터가 없어 미표시 (보고) */}
