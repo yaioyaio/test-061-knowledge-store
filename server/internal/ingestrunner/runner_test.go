@@ -90,9 +90,10 @@ func TestDisabledRunnerMarksFailed(t *testing.T) {
 	}
 }
 
-// 테스트: 종료 코드 1인 가짜 명령 → failed.
+// 테스트: 종료 코드 1인 가짜 명령 → failed + 알림 발행 (지시 26 D-7 N2).
 func TestExitCode1MarksFailed(t *testing.T) {
 	pool := newFakePool()
+	notif := &fakeNotifier{}
 	jobID := "job-01H2ZK8S4X0000000000000200"
 
 	// sh -c "exit 1" — 종료 코드 1
@@ -102,6 +103,8 @@ func TestExitCode1MarksFailed(t *testing.T) {
 		Pool:      pool,
 		Log:       testLogger(),
 		Timeout:   5 * time.Second,
+		Notifier:  notif,
+		Retention: 30,
 	})
 
 	// 워커 폴더가 없으므로 실행 실패 → 종료 코드 비0
@@ -112,10 +115,29 @@ func TestExitCode1MarksFailed(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 
 	pool.mu.Lock()
-	defer pool.mu.Unlock()
-	// 실행 실패 → failed
 	if pool.states[jobID] != "failed" {
 		t.Errorf("상태 = %s, 기대 failed (실행 실패)", pool.states[jobID])
+	}
+	pool.mu.Unlock()
+
+	// 지시 26 D-7 N2: 실패 알림 발행 확인 (레이스 세이프)
+	publishes := notif.publishesSafe()
+	if len(publishes) == 0 {
+		t.Fatal("실패 알림이 발행되지 않음")
+	}
+	first := publishes[0]
+	if first.level != "action-required" {
+		t.Errorf("레벨 = %s, 기대 action-required", first.level)
+	}
+	// 본문에 '://' 없음 — 접속 문자열·경로 금지
+	if first.body != nil && len(*first.body) > 0 {
+		body := *first.body
+		for i := 0; i < len(body)-2; i++ {
+			if body[i] == ':' && body[i+1] == '/' && body[i+2] == '/' {
+				t.Errorf("본문에 '://' 포함 — 접속 문자열 노출: %s", body)
+				break
+			}
+		}
 	}
 }
 

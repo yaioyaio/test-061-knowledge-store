@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.19
+- 문서 버전: 0.20
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -522,6 +522,22 @@ POST /api/v1/migration/physical
 | POST | `/notifications/rebuild` | 알림 재구축 (파생물 재생성) | 미구현 — 501 (지시 24 D-6) |
 | DELETE | `/notifications/purge` | 보관 기간 경과분 정리 | R-NTF-4 |
 
+**발행 이벤트 (지시 26 D-7)**
+
+알림은 아래 이벤트에서 발행된다. 발행 실패는 본 작업을 실패시키지 않는다 (D-8 — 알림은 파생물).
+
+| 이벤트 | eventKey | severity | targetScreen |
+|---|---|---|---|
+| 인제스트 커밋 성공 (N1) | `ingest.committed:{jobId}` | `info` | 검수 대기가 1건 이상이면 `/review`, 아니면 `/ingest` |
+| 인제스트 잡 실패 (N2) | `ingest.failed:{jobId}` | `action-required` | `/ingest` |
+| 백업 성공 (N3) | `backup.succeeded:{backupId}` | `info` | `/backups` |
+| 백업 실패 (N3) | `backup.failed:{backupId}` | `action-required` | `/backups` |
+| 검수 큐 임계 초과 (N4) | `review.threshold:{버킷ID}:{YYYY-MM-DD}` | `action-required` | `/review` |
+
+- 인제스트 실패 본문은 `error_detail`의 짧은 사유만 싣는다 (접속 문자열·경로 금지).
+- 검수 큐 임계는 `GET /review/queue/stats`의 규칙을 재사용한다 (기본 10건). 하루 한 번만 발행 (eventKey에 날짜 포함).
+- 마이그레이션 결과·스토어 프로세스 이상 알림은 만들지 않는다 (원천 기능이 미구현).
+
 - **R-TAG-3**: 태그 정의는 버킷 삭제(아카이브)와 무관하게 보존된다.
 - **R-TAG-5**: 일괄 작업은 대상 수를 먼저 반환하는 `?dryRun=true`를 지원한다.
 - **R-NTF-2**: `severity`는 `action-required` \& `info` 두 값뿐이다.
@@ -902,3 +918,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.17 | 2026-12-28 | 커밋 시 그래프 적재 명문화(지시 23) — §4.5 커밋 동작 신설: 적재 순서(상태 확인→gid 검사→그래프 적재→검수 큐·상태 전이→위키 트리거), AMBIGUOUS 노드만 검수 큐(R-SEA-4), 잘못된 gid 400, 멱등 MERGE, 스토어 초기화. 워커는 추출·미리보기까지만(커밋 하위 명령 삭제). 새 엔드포인트 추가 없음(83 유지) |
 | 0.18 | 2026-12-28 | 거짓 성공 제거(지시 24 D-6) — 복원·재구축·물리적 통합 등 실제 구현 없이 2xx를 반환하던 엔드포인트를 501(not-implemented)로 변경. §2.4 오류 코드 표에 501 행 추가, 해당 엔드포인트 설명에 "미구현 — 501" 명기. 엔드포인트 보존(83 유지). 백업 생성도 그래프 제외 시 0바이트 성공 대신 failed 처리 |
 | 0.19 | 2026-12-28 | 검수 승인·편집의 원자성(지시 25) — §4.6에 502 명문화(그래프 반영 실패 시 항목은 pending 유지, 재시도 가능). 오픈API에 검수 approve·edit의 502, 복원·재구축·통합 모드의 501 응답 추가. 웹 복원 화면은 501을 "아직 지원하지 않는 기능입니다"로 표시 |
+| 0.20 | 2026-12-28 | 알림 발행 연결(지시 26) — §4.9에 발행 이벤트 표 추가(인제스트 커밋·실패, 백업 성공·실패, 검수 큐 임계). 발행 실패는 본 작업 실패시키지 않음(D-8). 보관 기간은 설정에서 읽음(D-9) |
