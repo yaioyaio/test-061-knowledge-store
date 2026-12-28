@@ -21,7 +21,7 @@
 |---|---|---|
 | `docs/KNOWLEDGE-STUDIO-REQUIREMENTS.md` | v1.2 | 최상위 원본 |
 | `docs/KNOWLEDGE-STUDIO-API-SPEC.md` | v0.57 | 엔드포인트 87종 (표 82 + 인증 5) |
-| `docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md` | v0.8 | 테이블 17개 |
+| `docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md` | v0.9 | 테이블 17개 |
 | `docs/KNOWLEDGE-STUDIO-TECH-STACK.md` | v0.16 | 스택 확정 |
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.8 | 화면 시나리오 |
 | `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.10 | 보안 규격 |
@@ -46,8 +46,8 @@ node tools/BUILD-MOCKUP-HTML.js   # 목업 변환 (30/30 기대)
 node tools/VERIFY-CONSUMER-LAYOUT.js  # 소비 계층 레이아웃
 node tools/CHECK-LINKS.js         # 링크 그래프 (기대: 깨진 것 0건)
 node tools/CHECK-DOC-VERSIONS.js  # 문서 버전 정합 (기대: 모든 문서 일치)
-node tools/CHECK-DOC-CHARS.js     # 문서 문자 검사 — 한자·가나·키릴·영어 접속어 (기대: 위반 0건, 지시 85)
-node tools/CHECK-SCHEMA-DOC.js    # DB 스키마 문서 §4 DDL ↔ db/migrations 정적 대조 — DB 접속 없음 (기대: 차이 0건, 지시 85)
+node tools/CHECK-DOC-CHARS.js     # 문서 문자 검사 — 한자·가나·키릴(펜스 포함)·영어 접속어(펜스 밖) (기대: 위반 0건, 지시 85·86)
+node tools/CHECK-SCHEMA-DOC.js    # DB 스키마 문서 §4 DDL ↔ db/migrations 정적 대조 — 제약 본문·인라인 제약·인덱스 정의까지, DB 접속 없음 (기대: 차이 0건, 지시 85·86)
 node tools/VERIFY-SCHEMA.js       # 실행 중인 DB의 이름 붙은 CONSTRAINT 대조 (DB가 떠 있을 때만 — 로컬 PG 5433)
 pnpm --filter web lint            # 웹 린트 (오류 0 기대, 경고 수 보고)
 pnpm --filter web typecheck       # 웹 타입 체크 (tsc --noEmit)

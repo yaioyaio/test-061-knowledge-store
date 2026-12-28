@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// CHECK-DOC-CHARS.js — 문서 문자 검사 (지시 85 D-71)
+// CHECK-DOC-CHARS.js — 문서 문자 검사 (지시 85 D-71, 지시 86 D-72 개정)
 // docs/*.md 와 AGENTS.md 에서 한자·가나·키릴 문자와 한글 문장 속 영어 접속어를 찾는다.
-// 코드 펜스와 백틱 인라인 코드는 건너뛴다 (예시 데이터일 수 있다).
+// 한자·가나·키릴 검사는 코드 펜스와 인라인 코드 안까지 포함한다 (지시 86 —
+// 지시 85 에서 고친 한자 2건이 배포 형상도 그림 안이라 펜스 밖만 보면 놓쳤다).
+// 영어 접속어 검사만 코드 펜스·인라인 코드 밖에서 한다 (코드 안의 and/so 는 정상이다).
 // 예외 파일·예외 줄 목록은 없다. 1건이라도 있으면 종료 코드 1, 없으면 0.
 // 외부 의존성 없이 node 내장만 쓴다.
 
@@ -25,8 +27,9 @@ const FOREIGN = /[\u4E00-\u9FFF\u3040-\u30FF\u0400-\u04FF]/;
 // 한글 뒤 공백 + 영어 접속어 + 공백 + 한글·따옴표 (영어 접속어 오용)
 const CONNECTIVE = /[\uAC00-\uD7A3] (but|and|however|so) (?=[\uAC00-\uD7A3"'])/;
 
-// 코드 펜스(``` … ```)와 인라인 코드(`…`)를 공백으로 지운 사본에서 검사한다.
-// 줄 수는 originals와 맞추기 위해 글자만 치환하고 줄바꿈은 보존한다.
+// 접속어 검사용: 코드 펜스(``` … ```)와 인라인 코드(`…`)를 공백으로 지운 사본.
+// 한자 검사용 사본은 만들지 않는다 — 펜스 안도 검사한다 (지시 86).
+// 줄 수는 원본과 맞추기 위해 글자만 치환하고 줄바꿈은 보존한다.
 function stripCode(text) {
   let out = "";
   let inFence = false;
@@ -58,19 +61,20 @@ for (const rel of targets) {
   }
 
   const stripped = stripCode(text);
-  const lines = stripped.split("\n");
+  const lines = text.split("\n");
+  const connLines = stripped.split("\n");
 
   lines.forEach((line, i) => {
     const lineNo = i + 1;
 
-    // 1) 한자·가나·키릴 문자
+    // 1) 한자·가나·키릴 문자 — 펜스 안까지 포함 (지시 86)
     const foreignHits = [...new Set(line.match(new RegExp(FOREIGN.source, "g")) || [])];
     for (const ch of foreignHits) {
       findings.push(`${rel}:${lineNo}: ${ch}`);
     }
 
-    // 2) 한글 문장 속 영어 접속어
-    const conn = line.match(CONNECTIVE);
+    // 2) 한글 문장 속 영어 접속어 — 펜스·인라인 코드 밖에서만 (지시 86)
+    const conn = connLines[i].match(CONNECTIVE);
     if (conn) {
       findings.push(`${rel}:${lineNo}: ${conn[0].trim()}`);
     }
@@ -82,6 +86,6 @@ if (findings.length > 0) {
   for (const f of findings) console.error(`  ${f}`);
   process.exit(1);
 } else {
-  console.log(`✅ 문서 문자 검사 통과 — 대상 ${targets.length}개 파일, 한자·가나·키릴·영어 접속어 위반 0건`);
+  console.log(`✅ 문서 문자 검사 통과 — 대상 ${targets.length}개 파일, 한자·가나·키릴 위반 0건 (펜스 포함), 영어 접속어 위반 0건 (펜스 밖)`);
   process.exit(0);
 }
