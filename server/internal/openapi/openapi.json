@@ -252,9 +252,9 @@
           "202": {
             "description": "전환 잡 생성 — 비동기 (명세 §4.3)",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "job"
+                  "$ref": "#/components/schemas/WorkspaceSwitchJob"
                 }
               }
             }
@@ -1839,9 +1839,9 @@
           "202": {
             "description": "병합 잡 생성 — 비동기 (명세 §4.7)",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "job"
+                  "$ref": "#/components/schemas/MigrationJobStart"
                 }
               }
             }
@@ -1919,9 +1919,9 @@
           "202": {
             "description": "복원 잡 생성 — 비동기 (명세 §4.7)",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "job"
+                  "$ref": "#/components/schemas/MigrationJobStart"
                 }
               }
             }
@@ -5866,6 +5866,85 @@
           "type",
           "title",
           "status"
+        ]
+      },
+      "WorkspaceSwitchJob": {
+        "type": "object",
+        "description": "워크스페이스 통합 모드 전환 잡 (workspacehandler 의 202) — 논리 분기(160행)는 jobId·status·mode 를, 물리 분기(222행)는 거기에 migrationId 를 더해 싣는다. 두 분기의 공통 키가 required 다.",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "잡 ID — 두 분기 모두 싣는다"
+          },
+          "migrationId": {
+            "type": "string",
+            "description": "마이그레이션 ID — 물리 분기만 싣는다 (논리 분기는 없다)"
+          },
+          "status": {
+            "type": "string",
+            "description": "논리 분기 'queued' · 물리 분기 'pending'"
+          },
+          "mode": {
+            "type": "string",
+            "description": "요청한 모드 — 'logical' 또는 'physical'"
+          }
+        },
+        "required": [
+          "jobId",
+          "status",
+          "mode"
+        ]
+      },
+      "MigrationJobStart": {
+        "type": "object",
+        "description": "마이그레이션 잡 시작 응답 (migrationhandler 의 202) — 병합(246행)과 복원(577행)이 공유하는 키가 required 다. 병합만 sourceBucket·targetBucket·steps 를, 복원만 restores 를 싣는다.",
+        "properties": {
+          "migrationId": {
+            "type": "string",
+            "description": "잡 ID — 두 엔드포인트 모두 싣는다"
+          },
+          "status": {
+            "type": "string"
+          },
+          "snapshotId": {
+            "type": "string",
+            "description": "병합 시점 스냅샷 — 두 엔드포인트 모두 싣는다 (R-INT-3)"
+          },
+          "sourceBucket": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "소스 버킷 — 병합만 싣는다 (키가 단수인 건 코드의 이름이다)"
+          },
+          "targetBucket": {
+            "type": "string",
+            "description": "대상 버킷 — 병합만 싣는다 (요청에 없으면 '-merged' 로 새로 만든다)"
+          },
+          "steps": {
+            "type": "array",
+            "description": "단계 행렬 — 병합만 싣는다. 요소는 {name, state} 이고 처음에는 state 가 'pending' 이다",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "restores": {
+            "type": "string",
+            "description": "복원하는 원본 마이그레이션 ID — 복원만 싣는다"
+          }
+        },
+        "required": [
+          "migrationId",
+          "status",
+          "snapshotId"
         ]
       }
     }

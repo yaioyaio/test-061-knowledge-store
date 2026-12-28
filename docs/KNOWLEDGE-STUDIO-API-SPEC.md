@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.51
+- 문서 버전: 0.52
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1207,6 +1207,22 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
   로그아웃·비밀번호 변경·알림 읽음·검수 거부·태그 수정·태그 삭제·인제스트 잡 취소·인제스트
   커밋·백업 삭제를 `204`로 교체). 근거는 각 핸들러의 `WriteHeader` 호출 지점이며,
   서버 동작은 바뀌지 않았다.
+- **문서 자체의 구조도 검사한다** (지시 73 D-59). 위 계약 검사는 서버가 실제로 *낸*
+  응답만 보기 때문에, 테스트가 부르지 않는 응답은 아무도 읽지 않는다. 그 사이새
+  `202` 세 건에 존재하지 않는 스키마 이름 `job`이 `$ref`로 들어갔고 통합 테스트는
+  통과했다. 그래서 서버를 띄우지 않는 단위 테스트
+  (`server/internal/openapi/structure_test.go`)로 문서 구조를 네 가지 검사한다:
+  1. 모든 `$ref`가 `#/components/schemas/이름` 형식이고 그 이름이 `components.schemas`에 있다.
+  2. `2xx` 응답의 본문 형식에 `application/problem+json`이 없다 — 성공이 오류 형식이면 어긋난 것이다.
+  3. `4xx`·`5xx` 응답에 본문이 있으면 형식이 `application/problem+json`이다.
+  4. `components.schemas`의 모든 스키마가 어딘가에서 참조된다 — 쓰이지 않는 스키마를 두지 않는다.
+  검사는 문서 사본에 위반을 주입해 실제로 잡는지도 함께 단언한다(검사를 쓰기만 하고
+  타지 않은 채로 "통과"라고 우기지 않기 위해). 위반이 있으면 실패하고 전부 출력한다.
+  이 검사가 처음 잡은 위반은 6건이었다 — 깨진 `$ref` 3건과 그 세 곳의 `2xx` 문제
+  형식 3건. 세 곳 모두 성공 응답인데 오류 형식으로 적고 스키마 이름도 없어
+  (`$ref: "job"`) 오픈API를 고쳤다: 형식을 `application/json`으로, 스키마를
+  처리기가 `202` 뒤에 실제로 쓰는 JSON에서 읽은 `WorkspaceSwitchJob`(통합 모드
+  전환)·`MigrationJobStart`(병합·복원 잡 시작)로 바꿨다. 서버는 그대로다.
 
 스키마를 붙이지 않은 연산 (25개):
 
@@ -1474,3 +1490,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.49 | 2026-12-29 | 지시 70 D-56 — 검수 연산의 오류 응답 코드를 openapi에 적고 계약 검사가 '문서에 없는 응답 코드'를 집계하게 했다: 오픈API의 검수 3개 연산에 핸들러 실측 오류 코드를 넣었다 — `/review/items/{gid}/approve`에 404·409·500, `/review/items/{gid}/reject`에 404·409·500, `/review/items/{gid}/edit`에 400·404·409·500을 추가했다(기존 200·201·204·401·502는 그대로). 본문은 다른 연산의 401·502가 쓰는 `Problem` 스키마를 그대로 참조했고 새 스키마 컴포넌트는 없다. §4.6에 오류 응답 코드 표와 승인 단독 경로의 신뢰도 1.0 확인을 적었다. 계약 검사에 두 가지를 더했다 — 통합 테스트가 받은 (메서드, 경로, 상태 코드) 중 문서 응답 표에 없는 것을 집계해 정렬해 출력하고(검수 연산 3개는 실패), 문서가 문제 응답 본문을 적어 둔 4xx·5xx를 `Problem` 스키마로 검사한다(검수 연산만 실패). 흐름 A의 승인 단계가 승인 뒤 노드 상세의 `confidenceTag`=EXTRACTED·`confidence`=1.0까지 확인한다. 서버 응답·핸들러 동작은 바꾸지 않았다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.50 | 2026-12-29 | 지시 71 D-57 — 지시 70이 집계한 문서 불일치를 해소하고 계약 검사를 모든 연산으로 올렸다: 없는 `gid`에 노드 상세·원문 확장 컨텍스트가 내는 `404`를 오픈API에 넣었다(§3.4). 완전 삭제 확인 `422`는 확장 멤버 `confirmToken`·`expiresAt`·`preview`를 싣는데 문서의 그 422는 평범한 문제 응답을 참조했으므로, 새 스키마 컴포넌트 `PurgeConfirmProblem` 하나를 추가해 참조하게 했다(§4.2) — 문제 응답 표준 필드에 위 세 개를 더한 형태이고 `preview` 내부는 핸들러 `purgePreview` 구조와 단위 테스트가 고정한 값이다. 서버 응답은 바꾸지 않았다(서버가 실제 동작이 맞고 문서를 실제에 맞췄다). 계약 검사(§6.2)는 문서에 없는 응답 코드와 오류 본문 불일치를 모든 연산에서 실패로 처리하고 예외 목록을 없앴다. `components.schemas` 68개에서 69개로 한 개 늘었고 연산 87개·경로 72개는 그대로다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.51 | 2026-12-29 | 지시 72 D-58 — 통합 모드·마이그레이션의 확인 토큰 1차 단계를 통합 테스트로 부르고 오픈API를 실제 응답에 맞췄다: 세 연산(`PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical`)의 성공 코드가 오픈API에는 `200`인데 핸들러는 전부 `202`를 내보냈다 — 명세 본문(§4.3·§4.7)이 `202`와 같으므로 오픈API를 맞췄고 서버는 그대로다. 핸들러를 끝까지 읽고 내는 코드 전부를 적었다 — 통합 모드 변경에 `400`·`500`, 물리 통합에 `400`·`404`·`409`·`422`·`500`, 복원에 같은.setCode, 진행 상태 조회에 `404`·`500`. 내지 않는 코드는 적지 않았다. 토큰 1차 `422` 본문은 새 스키마 컴포넌트 `ConfirmTokenProblem` 하나를 추가해 참조한다 — 문제 응답 표준 필드에 `confirmToken`·`expiresIn`(항상 300)·`preview`를 더한 형태고, `preview`는 세 연산이 싣는 키의 합집합이며 공통 키만 `required`로 두었다(2차의 토큰 불일치·만료는 확장 멤버 없이 표준 필드만 싣는다). 새 통합 테스트 흐름 E(`cmd/studio/e2e_flow_e_test.go`)가 토큰 없는 물리 통합 `422`와 세 필드, 소스 2개 미만의 `400`, 틀린 토큰의 `422`, 없는 마이그레이션 ID의 복원·조회 `404`를 단언하고, 1차 뒤 통합 모드 값이 그대로인 것도 확인한다. 토큰을 소진해 실행하는 2차 요청은 부르지 않는다(통합 모드를 실제로 바꾼다). `components.schemas` 69개에서 70개로 한 개 늘었고 연산 87개·경로 72개는 그대로다. 서버 응답·핸들러 동작은 바꾸지 않았다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. 엔드포인트 87 유지, DDL 변경 없음 |
+| 0.52 | 2026-12-29 | 지시 73 D-59 — 오픈API에 들어 있던 깨진 참조 세 건을 고치고 문서 자체의 구조 검사를 단위 테스트로 묶었다: `PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical` 의 `202`가 본문 형식 `application/problem+json`에 스키마 `$ref: "job"`으로 적혀 있었다 — `job`은 `components.schemas`에 없는 이름이고 접두도 없는 깨진 참조이며, 성공 응답인데 오류 형식이란 것도 어긋나다. 통합 테스트가 토큰을 소진하지 않는 2차 요청을 부르지 않아 계약 검사가 이 응답을 읽지 못했으므로 아무 테스트도 잡지 못했다. 형식을 `application/json`으로, 스키마를 처리기가 `202` 뒤에 실제로 쓰는 JSON에서 읽은 `WorkspaceSwitchJob`(통합 모드 전환 — workspacehandler 160행 논리 분기는 jobId·status·mode, 222행 물리 분기는 거기에 migrationId)·`MigrationJobStart`(병합 246행은 migrationId·status·snapshotId·sourceBucket·targetBucket·steps, 복원 577행은 migrationId·status·snapshotId·restores)로 바꿨다. 서버는 그대로다. 새 스키마 컴포넌트는 이 둘뿐이고 `components.schemas`는 70개에서 72개다. 새 단위 테스트 `server/internal/openapi/structure_test.go`가 문서 구조를 네 가지로 검사한다(서버를 띄우지 않음, DB 불필요) — ① 모든 `$ref`가 `#/components/schemas/이름` 형식이고 그 이름이 문서에 있다, ② `2xx` 응답 본문 형식에 `application/problem+json`이 없다, ③ `4xx`·`5xx` 응답에 본문이 있으면 형식이 `application/problem+json`이다, ④ `components.schemas`의 모든 스키마가 어딘가에서 참조된다. 검사가 처음 잡은 위반은 6건(깨진 참조 3 + 그 세 곳의 2xx 문제 형식 3)이었고 ③④는 위반 0건이었다. 검사는 문서 사본에 위반을 주입해 실제로 잡는지도 함께 단언한다 — 검사를 쓰기만 하고 타지 않은 채로 통과라고 우기지 않기 위해서다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음, 서버 응답 변경 없음. 엔드포인트 87 유지 |
