@@ -2849,7 +2849,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotificationBatchResult"
+                  "$ref": "#/components/schemas/NotificationPurgeResult"
                 }
               }
             }
@@ -2882,7 +2882,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotificationBatchResult"
+                  "$ref": "#/components/schemas/NotificationReadAllResult"
                 }
               }
             }
@@ -6110,19 +6110,6 @@
           "displayName"
         ]
       },
-      "NotificationBatchResult": {
-        "type": "object",
-        "description": "알림 일괄 처리 결과 (ntfhandler) — DELETE /notifications/purge 는 {purged}(149행), POST /notifications/read-all 은 {markedRead}(120행) 를 싣는다. 키 이름이 달라 하나로 묶었으므로 각 응답이 자기 키만 싣는다 — 두 칸 모두 required 가 아니다(한쪽만 있다).",
-        "properties": {
-          "purged": {
-            "type": "integer"
-          },
-          "markedRead": {
-            "type": "integer"
-          }
-        },
-        "required": []
-      },
       "BackupRestoreResult": {
         "type": "object",
         "description": "백업 복원 결과 (backuphandler Restore 214행) — 되돌린 파일 수. 명세 §4.8 본문과 같은 모양이다.",
@@ -6169,6 +6156,30 @@
           "provider",
           "endpoint",
           "reachable"
+        ]
+      },
+      "NotificationPurgeResult": {
+        "type": "object",
+        "description": "알림 보관 기간 경과분 정리 결과 (ntfhandler Purge 149행) — 지운 알림 수. expires_at 이 지난 행만 지운다.",
+        "properties": {
+          "purged": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purged"
+        ]
+      },
+      "NotificationReadAllResult": {
+        "type": "object",
+        "description": "알림 전체 읽음 결과 (ntfhandler MarkAllRead 120행) — 읽음 표시한 알림 수. read_at 이 비어 있는 행만 갱신한다.",
+        "properties": {
+          "markedRead": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "markedRead"
         ]
       }
     }
