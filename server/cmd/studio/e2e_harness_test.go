@@ -67,8 +67,16 @@ type e2eEnv struct {
 	parent *testing.T
 }
 
-// newE2EEnv는 조립을 임시 폴더로 띄운다. runner가 nil이면 기본 ExecRunner를 쓴다.
-func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
+// e2eTempPaths는 조립에 넘길 폴더 경로와 그 루트를 임시 폴더로 만들어 돌려준다.
+//
+// AppPaths 의 모든 키를 채워야 한다 (지시 78 D-64). 하나라도 비우면 조립이 기본값을
+// 쓰고 그 기본값은 상대 경로라서 테스트의 현재 폴더(패키지 폴더) 기준이 된다 —
+// 실제로 호스트 가드 테스트가 Paths 를 비워 넘겨 서버 패키지에 ws-local/notes 가
+// 생겼다. 기본값은 서버 동작용이지 테스트용이 아니다.
+// 폴더까지 만들어 둔다 — 조립 일부가 폴더 유무로 갈라지지 않게 하려고다.
+// 루트를 같이 돌려주는 이유는 흐름 테스트가 그 아래에 파일을 심기 때문이다 —
+// 경로와 루트가 다른 임시 폴더면 심은 자리를 못 찾는다.
+func e2eTempPaths(t *testing.T) (AppPaths, string) {
 	t.Helper()
 
 	root := t.TempDir()
@@ -85,6 +93,14 @@ func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
 			t.Fatalf("임시 폴더 생성 실패: %v", err)
 		}
 	}
+	return paths, root
+}
+
+// newE2EEnv는 조립을 임시 폴더로 띄운다. runner가 nil이면 기본 ExecRunner를 쓴다.
+func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
+	t.Helper()
+
+	paths, root := e2eTempPaths(t)
 
 	pool := e2ePool(t)
 	token := e2eSession(t, pool)
@@ -122,20 +138,7 @@ func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
 func e2eAssembleWithWorker(t *testing.T, pythonBin, workerDir string) *e2eEnv {
 	t.Helper()
 
-	root := t.TempDir()
-	paths := AppPaths{
-		StoresDir:  filepath.Join(root, "stores"),
-		NotesDir:   filepath.Join(root, "ws-local", "notes"),
-		LinksDir:   filepath.Join(root, "ws-local", "links"),
-		UploadsDir: filepath.Join(root, "uploads"),
-		BackupRoot: filepath.Join(root, "backups"),
-		RelateBin:  "relate",
-	}
-	for _, dir := range []string{paths.StoresDir, paths.NotesDir, paths.LinksDir, paths.UploadsDir, paths.BackupRoot} {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			t.Fatalf("임시 폴더 생성 실패: %v", err)
-		}
-	}
+	paths, root := e2eTempPaths(t)
 
 	pool := e2ePool(t)
 	token := e2eSession(t, pool)
