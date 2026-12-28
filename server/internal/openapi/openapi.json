@@ -3771,7 +3771,8 @@
             "type": "string"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -3804,7 +3805,8 @@
             "type": "string"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -3844,10 +3846,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "expiresAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },
@@ -3883,7 +3887,8 @@
             "type": "string"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -3976,10 +3981,12 @@
           },
           "startedAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "lastSeenAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "errorDetail": {
@@ -4043,7 +4050,8 @@
             "type": "integer"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -4078,7 +4086,8 @@
             "type": "string"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -4142,7 +4151,8 @@
             "type": "integer"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -4224,6 +4234,7 @@
           },
           "lastRecalculatedAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },
@@ -4497,7 +4508,8 @@
             "type": "string"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "edgeType": {
             "type": "string"
@@ -4771,7 +4783,8 @@
             "type": "string"
           },
           "archivedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -4969,14 +4982,17 @@
             "nullable": true
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "startedAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "finishedAt": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },
@@ -5372,7 +5388,8 @@
             "type": "string"
           },
           "expiresAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -5422,7 +5439,8 @@
             "type": "string"
           },
           "archivedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -5683,7 +5701,8 @@
             "type": "string"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -5713,7 +5732,8 @@
             "type": "string"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -5757,7 +5777,8 @@
             "type": "integer"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -5793,7 +5814,8 @@
             }
           },
           "requestedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "targetBucket": {
             "type": "string"
@@ -5805,7 +5827,8 @@
             "type": "string"
           },
           "finishedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -6088,7 +6111,8 @@
             "type": "string"
           },
           "expiresAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [

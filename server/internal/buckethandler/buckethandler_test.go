@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
@@ -209,6 +210,15 @@ func TestArchiveOK(t *testing.T) {
 	}
 	if state != "archived" {
 		t.Errorf("상태 = %s, 기대 archived", state)
+	}
+
+	// 지시 93 D-79: 응답의 시각은 명세 2.6절 모양(UTC 초 단위 'Z')이어야 한다.
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if got, _ := body["archivedAt"].(string); !apitime.SpecShape.MatchString(got) {
+		t.Errorf("archivedAt = %q, 기대 명세 2.6절 모양(UTC 초 단위 'Z')", got)
 	}
 }
 

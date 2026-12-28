@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -118,7 +119,7 @@ type bucketResponse struct {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT id, name, ingest_mode::text, sort_order, integration_exception,
-		        state::text, created_at::text
+		        state::text, created_at
 		 FROM bucket WHERE state = 'active' ORDER BY sort_order ASC`)
 	if err != nil {
 		h.log.Error("버킷 목록 조회 실패", err)
@@ -130,12 +131,14 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	items := []bucketResponse{}
 	for rows.Next() {
 		var b bucketResponse
+		var createdAt time.Time
 		if err := rows.Scan(&b.ID, &b.Name, &b.IngestMode, &b.SortOrder,
-			&b.IntegrationException, &b.State, &b.CreatedAt); err != nil {
+			&b.IntegrationException, &b.State, &createdAt); err != nil {
 			h.log.Error("버킷 행 스캔 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
 		}
+		b.CreatedAt = apitime.Format(createdAt)
 		items = append(items, b)
 	}
 
@@ -309,16 +312,18 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 
 	// 수정된 버킷 반환
 	var b bucketResponse
+	var createdAt time.Time
 	err := h.pool.QueryRow(r.Context(),
 		`SELECT id, name, ingest_mode::text, sort_order, integration_exception,
-		        state::text, created_at::text
+		        state::text, created_at
 		 FROM bucket WHERE id = $1`, bucketID).
 		Scan(&b.ID, &b.Name, &b.IngestMode, &b.SortOrder,
-			&b.IntegrationException, &b.State, &b.CreatedAt)
+			&b.IntegrationException, &b.State, &createdAt)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
 		return
 	}
+	b.CreatedAt = apitime.Format(createdAt)
 
 	_ = json.NewEncoder(w).Encode(b)
 }
@@ -352,15 +357,11 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// 이미 아카이브됨 — 200 + 같은 모양의 본문 (멱등).
-		archivedAtStr := ""
-		if archivedAt != nil {
-			archivedAtStr = archivedAt.UTC().Format(time.RFC3339)
-		}
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id":         bucketID,
 			"status":     state,
-			"archivedAt": archivedAtStr,
+			"archivedAt": apitime.FormatPtr(archivedAt),
 		})
 		return
 	}
@@ -369,18 +370,20 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 	// 지시 91 D-77: archived_at 은 TIMESTAMPTZ 라 string 으로 스캔하면 실패하고
 	// (오류가 무시돼 archivedAt 이 빈 문자열로 나갔다) 멱등 경로(*time.Time)와
 	// 값이 달랐다. 같은 타입으로 읽어 두 경로가 같은 모양의 시각을 내게 했다.
+	// 지시 93 D-79: 그 스캔 오류를 '_ =' 로 버리지 않고 처리한다 — 읽지 못한
+	// 시각을 '없음'으로 바꾸면 값이 없는 것과 실패한 것을 구별할 수 없게 된다.
 	var archivedAt *time.Time
-	_ = h.pool.QueryRow(r.Context(),
-		"SELECT archived_at FROM bucket WHERE id = $1", bucketID).Scan(&archivedAt)
-	archivedAtStr := ""
-	if archivedAt != nil {
-		archivedAtStr = archivedAt.UTC().Format(time.RFC3339)
+	if err := h.pool.QueryRow(r.Context(),
+		"SELECT archived_at FROM bucket WHERE id = $1", bucketID).Scan(&archivedAt); err != nil {
+		h.log.Error("버킷 아카이브 시각 조회 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"id":         bucketID,
 		"status":     "archived",
-		"archivedAt": archivedAtStr,
+		"archivedAt": apitime.FormatPtr(archivedAt),
 	})
 }
 
@@ -484,7 +487,7 @@ func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 		p.Detail = "완전 삭제는 확인 절차가 필요합니다. 미리보드를 확인한 뒤 버킷 이름을 입력해 confirmToken과 함께 다시 요청하세요."
 		p.Extensions = map[string]any{
 			"confirmToken": tok,
-			"expiresAt":    time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339),
+			"expiresAt":    apitime.Format(time.Now().Add(5 * time.Minute)),
 			"preview":      preview,
 		}
 		problem.Write(w, p)

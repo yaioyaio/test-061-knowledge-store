@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
@@ -71,7 +72,7 @@ func toResponse(b *backupstore.Backup) backupResponse {
 		IncludesGraph: b.IncludesGraph,
 		Path:          b.Path,
 		State:         b.State,
-		CreatedAt:     b.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		CreatedAt:     apitime.Format(b.CreatedAt),
 	}
 }
 
@@ -326,7 +327,7 @@ func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
 			h.log.Error("아카이브 행 스캔 실패", err)
 			continue
 		}
-		item.ArchivedAt = archivedAt.Format(time.RFC3339)
+		item.ArchivedAt = apitime.Format(archivedAt)
 		items = append(items, item)
 	}
 

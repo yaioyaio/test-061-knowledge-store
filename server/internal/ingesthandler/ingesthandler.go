@@ -25,6 +25,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -228,6 +229,18 @@ type jobResponse struct {
 	FinishedAt  *string `json:"finishedAt,omitempty"`
 }
 
+// formatOptionalTime은 값이 있을 수 있는 시각을 응답용 문자열 포인터로 바꾼다.
+//
+// 값이 없으면 nil — 이 필드는 omitempty 라 본문에서 빠진다(지금 쓰는 표현을
+// 유지한다, 지시 93 (가)). 값이 있으면 명세 2.6절 모양 문자열을 가리킨다.
+func formatOptionalTime(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := apitime.Format(*t)
+	return &s
+}
+
 // BucketStatus는 버킷별 인제스트 상태 목록을 반환한다
 // (GET /buckets/{bucketId}/ingest/status — 화면 05).
 func (h *Handler) BucketStatus(w http.ResponseWriter, r *http.Request) {
@@ -242,7 +255,7 @@ func (h *Handler) BucketStatus(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT id, bucket_id, kind::text, state::text, source_ref,
-		        error_detail, queued_at::text, started_at::text, finished_at::text
+		        error_detail, queued_at, started_at, finished_at
 		 FROM ingest_job WHERE bucket_id = $1
 		 ORDER BY queued_at DESC LIMIT $2`, bucketID, limit)
 	if err != nil {
@@ -255,12 +268,17 @@ func (h *Handler) BucketStatus(w http.ResponseWriter, r *http.Request) {
 	items := []jobResponse{}
 	for rows.Next() {
 		var j jobResponse
+		var queuedAt time.Time
+		var startedAt, finishedAt *time.Time
 		if err := rows.Scan(&j.ID, &j.BucketID, &j.Kind, &j.State, &j.SourceRef,
-			&j.ErrorDetail, &j.CreatedAt, &j.StartedAt, &j.FinishedAt); err != nil {
+			&j.ErrorDetail, &queuedAt, &startedAt, &finishedAt); err != nil {
 			h.log.Error("인제스트 행 스캔 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
 		}
+		j.CreatedAt = apitime.Format(queuedAt)
+		j.StartedAt = formatOptionalTime(startedAt)
+		j.FinishedAt = formatOptionalTime(finishedAt)
 		items = append(items, j)
 	}
 
@@ -275,12 +293,14 @@ func (h *Handler) GetJob(w http.ResponseWriter, r *http.Request) {
 	jobID := chi.URLParam(r, "jobId")
 
 	var j jobResponse
+	var queuedAt time.Time
+	var startedAt, finishedAt *time.Time
 	err := h.pool.QueryRow(r.Context(),
 		`SELECT id, bucket_id, kind::text, state::text, source_ref,
-		        error_detail, queued_at::text, started_at::text, finished_at::text
+		        error_detail, queued_at, started_at, finished_at
 		 FROM ingest_job WHERE id = $1`, jobID).
 		Scan(&j.ID, &j.BucketID, &j.Kind, &j.State, &j.SourceRef,
-			&j.ErrorDetail, &j.CreatedAt, &j.StartedAt, &j.FinishedAt)
+			&j.ErrorDetail, &queuedAt, &startedAt, &finishedAt)
 	if err != nil {
 		// 스펙 §2.4: 잡 없음은 404 — node-not-found 대신 bucket 컨텍스트의 표준 코드 재사용 금지.
 		// 새 코드 추가는 API 명세 개정 필요 — 여기서는 기존 코드 중 가장 가까운 것으로 처리하고
@@ -288,6 +308,9 @@ func (h *Handler) GetJob(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
 		return
 	}
+	j.CreatedAt = apitime.Format(queuedAt)
+	j.StartedAt = formatOptionalTime(startedAt)
+	j.FinishedAt = formatOptionalTime(finishedAt)
 
 	_ = json.NewEncoder(w).Encode(j)
 }
