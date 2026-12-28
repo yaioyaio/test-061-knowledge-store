@@ -1,12 +1,12 @@
 {
   "nodes": [
     {
-      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:note-DDD",
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:node-73CRATQDCM523FPA3GZ90RK3AM",
       "label": "재색인된 노트 개념",
       "type": "개념",
       "confidenceTag": "EXTRACTED",
       "confidence": 0.85,
-      "source": "노트 본문",
+      "source": "bkt-01H2ZK8S4YGOLDEN000001/note-ABC.md",
       "excerpt": "노트는 재색인해도 같은 gid가 나온다."
     }
   ]
