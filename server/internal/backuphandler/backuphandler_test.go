@@ -140,12 +140,14 @@ func TestListOK(t *testing.T) {
 	}
 }
 
-// TestCreateOK는 백업 생성이 202 + 레코드 생성인지 확인한다.
+// TestCreateOK는 백업 생성(그래프 포함)이 202 + 레코드 생성인지 확인한다.
+// 지시 24 B5: 그래프 제외(includesGraph: false)는 실패(failed)가 되므로 제외.
 // 열거형: backup_kind에 'manual', run_state에 'queued' 또는 이후 상태.
 func TestCreateOK(t *testing.T) {
 	h, pool := setup(t)
 
-	body := `{"kind":"manual","includesGraph":false}`
+	// 지시 24 B5: 그래프 포함만 실제로 파일 씀 — 성공 경로
+	body := `{"kind":"manual","includesGraph":true}`
 	rec := do(t, h, "POST", "/backups", "", body)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
@@ -321,5 +323,64 @@ func TestArchivesArchivedBuckets(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("아카이브된 버킷 %s이 목록에 없음", bucketID)
+	}
+}
+
+// 지시 24 B 테스트 — 거짓 성공 제거.
+
+// B1: 백업 복원(POST /backups/{backupId}/restore) → 501이고 problem+json.
+// 단, 검증(404·409)은 여전히 먼저 동작.
+func TestBackupRestoreNotImplemented(t *testing.T) {
+	h, pool := setup(t)
+
+	// 성공한 백업 생성 (복원이 가능한 상태)
+	id := seedBackup(t, pool, "manual", "succeeded")
+
+	rec := do(t, h, "POST", "/backups/"+id+"/restore", id, "")
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("복원 상태 = %d, 기대 501", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+	}
+
+	var prob map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &prob); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	// 지시 24 B6: 본문 코드는 type 필드 (예: .../errors/not-implemented)
+	if typ, ok := prob["type"].(string); !ok || !strings.Contains(typ, "not-implemented") {
+		t.Errorf("본문 type = %v, 기대 not-implemented 포함", prob["type"])
+	}
+}
+
+// 없는 백업 복원 → 404 (검증이 여전히 먼저 동작).
+func TestBackupRestoreNotFound(t *testing.T) {
+	h, _ := setup(t)
+
+	rec := do(t, h, "POST", "/backups/bkp-nonexistent/restore", "bkp-nonexistent", "")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("복원 상태 = %d, 기대 404", rec.Code)
+	}
+}
+
+// B5: 백업 생성(그래프 제외) → 실패(failed)로 표시.
+// 실제로 파일을 쓰지 않는 경로이므로 0바이트 성공이 아니라 실패여야 함.
+func TestBackupCreateGraphExcludedFails(t *testing.T) {
+	h, pool := setup(t)
+
+	body := `{"kind":"manual","includesGraph":false}`
+	rec := do(t, h, "POST", "/backups", "", body)
+	// 500 또는 400 등 오류 응답 (성공 아님)
+	if rec.Code == http.StatusAccepted {
+		t.Fatalf("백업 생성 상태 = %d, 기대 2xx 아님 (실패여야 함)", rec.Code)
+	}
+
+	// 실패한 백업이 DB에 기록되는지 확인 (state = failed)
+	var state string
+	pool.QueryRow(context.Background(),
+		"SELECT state::text FROM backup ORDER BY created_at DESC LIMIT 1").Scan(&state)
+	if state != "failed" {
+		t.Errorf("백업 상태 = %s, 기대 failed", state)
 	}
 }

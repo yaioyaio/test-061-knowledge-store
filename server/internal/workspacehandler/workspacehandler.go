@@ -113,6 +113,15 @@ func (h *Handler) UpdateIntegrationMode(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// 지시 24 B4·D-6: 물리적 통합(병합)은 실제 실행기가 없으므로 501
+	// 논리적 복원은 후속 구현 — 여기서는 물리적 통합만 차단
+	if req.Mode == "physical" {
+		p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
+		p.Detail = "아직 구현되지 않은 기능입니다."
+		problem.Write(w, p)
+		return
+	}
+
 	// 전환 잡 생성 (비동기 — 202). 스키마: migration 테이블
 	// (id, direction, state, source_bucket_ids, requested_at)
 	jobID, err := newMigrationID()

@@ -175,12 +175,28 @@ func (s *Store) Reject(ctx context.Context, gid string) error {
 // EditApprove는 수정 후 승인한다 (POST /review/items/{gid}/edit — F6).
 // 요청: { confidenceTag, confidence, note? }.
 // confidenceTag는 승격 태그(promoted_tag)로 반영 — 유효 값: EXTRACTED|INFERRED|AMBIGUOUS.
-// 신뢰도·유형의 노드 계층 수정은 Relate 스토어 연동 후속 — 여기서는 판정 이력만 기록.
-func (s *Store) EditApprove(ctx context.Context, gid string, tag string, note string) (string, float64, error) {
+// 지시 24 A2: 반환 confidence는 요청한 값이다 (1.0 고정 금지).
+// 지시 24 A3: 없는 gid는 ErrNotFound(404), 이미 판정된 항목은 ErrAlreadyDecided(409).
+// 지시 24 A4: 이 함수는 DB만 변경한다 — 그래프 반영은 핸들러에서 먼저 수행한다.
+func (s *Store) EditApprove(ctx context.Context, gid string, tag string, confidence float64, note string) (string, float64, error) {
 	switch tag {
 	case "EXTRACTED", "INFERRED", "AMBIGUOUS":
 	default:
 		return "", 0, ErrInvalidTag
+	}
+
+	// 지시 24 A3: 존재 여부와 상태 먼저 확인 — 404/409 구별
+	var state string
+	err := s.pool.QueryRow(ctx,
+		"SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	if state != "pending" {
+		return "", 0, ErrAlreadyDecided
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -189,7 +205,7 @@ func (s *Store) EditApprove(ctx context.Context, gid string, tag string, note st
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// 승격 태그 수정 + 승인 결정 (원자적)
+	// 승격 태그 수정 + 승인 결정 (원자적) — 상태 조건으로 동시성 방지
 	res, err := tx.Exec(ctx,
 		`UPDATE review_item
 		 SET promoted_tag = $2::confidence_tag, state = 'approved', decided_at = now(),
@@ -200,13 +216,15 @@ func (s *Store) EditApprove(ctx context.Context, gid string, tag string, note st
 		return "", 0, err
 	}
 	if res.RowsAffected() == 0 {
-		return "", 0, ErrNotFound
+		// 동시성으로 인해 대기 중이 아님
+		return "", 0, ErrAlreadyDecided
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return "", 0, err
 	}
-	return tag, 1.0, nil
+	// 지시 24 A2: 반환 confidence는 요청한 값
+	return tag, confidence, nil
 }
 
 // itoa는 작은 양의 정수를 문자열로 변환한다 (쿼리 조립용).

@@ -136,7 +136,8 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 // Restore는 백업을 복원한다 (POST /backups/{backupId}/restore).
-// 초기 구현: 레코드 상태 확인만 — 실제 복원 실행은 후속.
+// 지시 24 B1·D-6: 실제 복원 동작이 없으므로 검증(404·409) 뒤 501을 반환한다.
+// 복원 구현은 후속 — 엔드포인트는 보존(명세 83 유지).
 func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "backupId")
 
@@ -152,8 +153,10 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 실제 복원은 후속 — 현재는 확인만
-	w.WriteHeader(http.StatusAccepted)
+	// 지시 24 D-6: 복원 동작 없음 — 거짓 성공(202) 대신 501
+	p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
+	p.Detail = "아직 구현되지 않은 기능입니다."
+	problem.Write(w, p)
 }
 
 // Archives는 아카이브 조회를 반환한다 (GET /backups/archives).

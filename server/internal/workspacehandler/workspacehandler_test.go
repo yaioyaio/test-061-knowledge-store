@@ -280,3 +280,22 @@ func TestStatsGraphAggregation(t *testing.T) {
 		t.Errorf("graph.edgeCount = %d, 기대 3 이상 (테스트 버킷분)", resp.Graph.EdgeCount)
 	}
 }
+
+// 지시 24 B4 테스트 — 물리적 통합으로 바꾸는 요청은 501 (거짓 성공 제거).
+func TestUpdateIntegrationModePhysicalNotImplemented(t *testing.T) {
+	h := setup(t)
+
+	// 확인 토큰은 있지만 물리적 통합은 아직 구현되지 않음
+	body := `{"mode":"physical","confirmToken":"test-token","targetBuckets":["bkt-2D19H0WA1WHWXEC7KRP6XVEZJ7"]}`
+	req := httptest.NewRequest(http.MethodPut, "/workspace/integration-mode", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.UpdateIntegrationMode(rec, req)
+
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("상태 = %d, 기대 501", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+	}
+}
