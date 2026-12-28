@@ -114,6 +114,45 @@ func main() {
 		migStore := backupstore.New(pool) // 스냅샷 백업 실행기 — 마이그레이션과 백업이 공유
 		mig := migrationhandler.New(pool, log, migStore)
 
+		// 지시 26 D-7: 알림 발행 연결 — ntfStore를 Notifier로 사용.
+		// 지시 26 D-9: 보관 기간은 설정의 notifications.retentionDays(기본 30)를 읽어 사용.
+		ntfStore := ntfstore.New(pool)
+		var retentionDays int
+		_ = pool.QueryRow(context.Background(),
+			"SELECT value FROM setting WHERE key = 'notificationsRetentionDays'").Scan(&retentionDays)
+		if retentionDays <= 0 {
+			retentionDays = 30
+		}
+
+		// 지시 32 D-25: 마이그레이션 실행기 조립 — 서버 수명 컨텍스트, 동시 1건.
+		// 지시 32 D-23 ⑥: 알림은 ntfStore를 Notifier로 사용.
+		migExec := migrationhandler.NewExecutor(migrationhandler.ExecutorConfig{
+			Pool:      pool,
+			Log:       log,
+			Graph:     &migrationGraphAdapter{mgr: graphStores},
+			Backups:   migStore,
+			Restorer:  migStore,
+			Creator:   &migrationCreatorAdapter{pool: pool, graphStores: graphStores},
+			Notifier:  ntfStore,
+			Retention: retentionDays,
+			StoreDir:  "stores",
+			Scope: backupstore.Scope{
+				BackupRoot: "backups",
+				StoresDir:  "stores",
+				NotesDir:   "ws-local/notes",
+				UploadsDir: ingesthandler.DefaultUploadRoot(),
+			},
+			BaseCtx: ctx,
+		})
+		mig.SetExecutor(migExec)
+		defer migExec.Shutdown()
+		// 지시 32 D-25: 서버 시작 시 running 잔존 행을 failed로 정리.
+		if err := migExec.CleanupInterrupted(ctx); err != nil {
+			log.Error("마이그레이션 재시작 정리 실패", err)
+		}
+		// 지시 32 D-22: 워크스페이스 핸들러의 물리적 통합을 같은 실행기에 위임.
+		ws.SetMigrator(mig)
+
 		api.Route("/migration", func(mg chi.Router) {
 			mg.Post("/physical", mig.Physical)
 			mg.Post("/restore-logical", mig.RestoreLogical)
@@ -128,6 +167,8 @@ func main() {
 		bucketStore := bucketstore.New(pool)
 		bucketSvc := newBucketServiceAdapter(bucketStore)
 		graph := graphhandler.New(graphStores, log, bucketSvc, nil) // 위키 트리거는 아래에서 주입
+		// 지시 32 D-26: 검색 시 진행 중 마이그레이션 확인 — meta.transitioning.
+		graph.SetMigrationStatus(mig)
 
 		api.Get("/search", graph.Search)
 		api.Post("/search", graph.SearchComplex)
@@ -204,19 +245,10 @@ func main() {
 		ingestHandler.SetGraphWriter(&graphWriterAdapter{mgr: graphStores})
 		ingestHandler.SetStoreLoader(ingesthandler.NewStoreLoaderAdapter(storeSvc, "stores", storePathFn))
 
-		// 지시 26 D-7: 알림 발행 연결 — ntfStore를 Notifier로 사용.
-		// 지시 26 D-9: 보관 기간은 설정의 notifications.retentionDays(기본 30)를 읽어 사용.
-		ntfStore := ntfstore.New(pool)
-		var retentionDays int
-		_ = pool.QueryRow(context.Background(),
-			"SELECT value FROM setting WHERE key = 'notificationsRetentionDays'").Scan(&retentionDays)
-		if retentionDays <= 0 {
-			retentionDays = 30
-		}
-
 		// 지시 22: 워커 실행기 조립 — 잡 생성 시 Runner.Start 호출.
 		// 지시 23 A2: 서버 수명 컨텍스트에서 파생 — 서버 종료 시 자식 워커도 끝난다.
 		// 지시 26 D-7 N2: 실행기에 Notifier 주입 — 인제스트 실패 알림 발행.
+		// ntfStore·retentionDays는 마이그레이션 조립 위에서 이미 정의됨.
 		runnerPool := ingestrunner.NewPGPool(pool)
 		ingestRunner := ingestrunner.NewExecRunner(ingestrunner.Config{
 			PythonBin: os.Getenv("INGEST_PYTHON"),

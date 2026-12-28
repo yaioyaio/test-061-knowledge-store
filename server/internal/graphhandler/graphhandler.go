@@ -29,8 +29,16 @@ import (
 type Handler struct {
 	stores      *graphstore.StoreManager
 	log         *logging.Logger
-	bucketSvc   BucketService // 버킷 목록 조회 (스토어 키 → 이름 매핑)
-	wikiTrigger WikiTrigger   // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+	bucketSvc   BucketService   // 버킷 목록 조회 (스토어 키 → 이름 매핑)
+	wikiTrigger WikiTrigger     // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+	migStatus   MigrationStatus // 진행 중 마이그레이션 확인 (지시 32 D-26) — nil이면 false
+}
+
+// MigrationStatus는 진행 중 마이그레이션 확인 인터페이스다 (지시 32 D-26).
+// 구현체: 마이그레이션 핸들러·실행기 — 검색 시 transitioning 판정에 쓴다.
+type MigrationStatus interface {
+	// HasInProgress는 진행 중(pending/running) 마이그레이션이 있으면 true.
+	HasInProgress(ctx context.Context) bool
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
@@ -58,6 +66,9 @@ type BucketInfo struct {
 func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketService, wikiTrigger WikiTrigger) *Handler {
 	return &Handler{stores: stores, log: log, bucketSvc: bucketSvc, wikiTrigger: wikiTrigger}
 }
+
+// SetMigrationStatus는 진행 중 마이그레이션 확인기를 주입한다 (지시 32 D-26).
+func (h *Handler) SetMigrationStatus(m MigrationStatus) { h.migStatus = m }
 
 // SetWikiTrigger는 위키 트리거를 주입한다 (순환 의존 방지 — 생성 후 주입).
 func (h *Handler) SetWikiTrigger(t WikiTrigger) {
@@ -94,6 +105,8 @@ type SearchMeta struct {
 	StoresQueried     int   `json:"storesQueried"`
 	TookMs            int64 `json:"tookMs"`
 	ExcludedAmbiguous int   `json:"excludedAmbiguous"`
+	// Transitioning은 진행 중 마이그레이션이 있으면 true (지시 32 D-26, 명세 338행).
+	Transitioning bool `json:"transitioning"`
 }
 
 // Search는 통합 검색을 처리한다 (GET /search).
@@ -223,11 +236,20 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 			StoresQueried:     storesQueried,
 			TookMs:            time.Since(start).Milliseconds(),
 			ExcludedAmbiguous: excludedAmbiguous,
+			Transitioning:     h.inTransitioning(r),
 		},
 		HasMore: len(merged) >= limit,
 	}
 
 	_ = json.NewEncoder(w).Encode(response)
+}
+
+// inTransitioning은 진행 중 마이그레이션이 있는지 확인한다 (지시 32 D-26).
+func (h *Handler) inTransitioning(r *http.Request) bool {
+	if h.migStatus == nil {
+		return false
+	}
+	return h.migStatus.HasInProgress(r.Context())
 }
 
 // Suggest는 검색 자동완성을 반환한다 (GET /search/suggest).

@@ -339,3 +339,58 @@ func withGID(req *http.Request, gid string) *http.Request {
 	rctx.URLParams.Add("gid", gid)
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }
+
+// 더미 마이그레이션 상태 — 지시 32 D-26 검색 meta.transitioning 테스트용.
+type dummyMigrationStatus struct {
+	inProgress bool
+}
+
+func (d *dummyMigrationStatus) HasInProgress(_ context.Context) bool {
+	return d.inProgress
+}
+
+// TestSearchTransitioning은 진행 중 마이그레이션이 있을 때 검색 응답
+// meta.transitioning이 true이고, 없으면 false인지 확인한다 (지시 32 D-26).
+func TestSearchTransitioning(t *testing.T) {
+	dir := t.TempDir()
+	stores := graphstore.NewStoreManager(dir, 0)
+	svc := &dummyBucketService{buckets: []BucketInfo{
+		{ID: "bkt-transition-test", Name: "전환 테스트"},
+	}}
+
+	// 진행 중 없음 → transitioning false
+	h := New(stores, logging.New(), svc, nil)
+	h.SetMigrationStatus(&dummyMigrationStatus{inProgress: false})
+	req := httptest.NewRequest(http.MethodGet, "/search?q=test", nil)
+	rec := httptest.NewRecorder()
+	h.Search(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Meta struct {
+			Transitioning bool `json:"transitioning"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Meta.Transitioning {
+		t.Errorf("진행 중 없는데 transitioning = true")
+	}
+
+	// 진행 중 있음 → transitioning true
+	h.SetMigrationStatus(&dummyMigrationStatus{inProgress: true})
+	rec = httptest.NewRecorder()
+	h.Search(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	resp.Meta.Transitioning = false
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if !resp.Meta.Transitioning {
+		t.Errorf("진행 중 있는데 transitioning = false")
+	}
+}
