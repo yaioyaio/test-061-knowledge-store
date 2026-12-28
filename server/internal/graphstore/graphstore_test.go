@@ -2,6 +2,7 @@ package graphstore
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -243,5 +244,190 @@ func TestUpsertNodesIdempotent(t *testing.T) {
 	}
 	if stats2.NodeCount != 2 {
 		t.Fatalf("재호출 후 노드 수 = %d, 기대 2 (멱등 실패)", stats2.NodeCount)
+	}
+}
+
+// ── 지시 64 D-50 — 잠김 재시도 단위 테스트 ────────────────────────────────
+// 실행 대체: 각 연산의 내부 실행 함수(패키지 변수)를 바꿔 끼워 잠김을 주입한다.
+// 실제 relate CLI·sleep 을 쓰지 않는다 — 호출 횟수만 세는다.
+
+// withStub은 변수 fn을 tmp로.swap하고 복원 함수를 돌려준다.
+func withStub[T any](t *testing.T, slot *T, tmp T) func() {
+	t.Helper()
+	orig := *slot
+	*slot = tmp
+	return func() { *slot = orig }
+}
+
+// TestPromoteRetriesOnBusy — 처음 2번은 잠김, 3번째 성공 → 호출 횟수 3.
+func TestPromoteRetriesOnBusy(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	restore := withStub(t, &promoteRun, func(ctx context.Context, bucketID, gid, tag string, confidence float64, m *StoreManager) error {
+		calls++
+		if calls < 3 {
+			return ErrStoreBusy
+		}
+		return nil
+	})
+	defer restore()
+
+	if err := m.Promote(context.Background(), "bkt", "gid-1", "EXTRACTED", 1.0); err != nil {
+		t.Fatalf("Promote 실패: %v", err)
+	}
+	if calls != 3 {
+		t.Fatalf("호출 횟수 = %d, 기대 3", calls)
+	}
+}
+
+// TestPromoteBusyExhausted — 끝까지 잠기면 ErrStoreBusy, 호출 횟수 = busyAttempts.
+func TestPromoteBusyExhausted(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	restore := withStub(t, &promoteRun, func(ctx context.Context, bucketID, gid, tag string, confidence float64, m *StoreManager) error {
+		calls++
+		return ErrStoreBusy
+	})
+	defer restore()
+
+	err := m.Promote(context.Background(), "bkt", "gid-1", "EXTRACTED", 1.0)
+	if !errors.Is(err, ErrStoreBusy) {
+		t.Fatalf("오류 = %v, 기대 ErrStoreBusy", err)
+	}
+	if calls != busyAttempts {
+		t.Fatalf("호출 횟수 = %d, 기대 %d", calls, busyAttempts)
+	}
+}
+
+// TestPromoteNonBusyNoRetry — 잠김이 아닌 오류는 재시도 없이 1번만 부른다.
+func TestPromoteNonBusyNoRetry(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	sentinel := errors.New("실패 주입")
+	restore := withStub(t, &promoteRun, func(ctx context.Context, bucketID, gid, tag string, confidence float64, m *StoreManager) error {
+		calls++
+		return sentinel
+	})
+	defer restore()
+
+	err := m.Promote(context.Background(), "bkt", "gid-1", "EXTRACTED", 1.0)
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("오류 = %v, 기대 주입 오류", err)
+	}
+	if calls != 1 {
+		t.Fatalf("호출 횟수 = %d, 기대 1 (재시도 없음)", calls)
+	}
+}
+
+// TestEnsureExternalRefRetries — 처음 2번은 잠김, 3번째 성공 → 호출 횟수 3.
+func TestEnsureExternalRefRetries(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	restore := withStub(t, &externalRefRun, func(ctx context.Context, bucketID, srcGID, dstGID string, m *StoreManager) error {
+		calls++
+		if calls < 3 {
+			return ErrStoreBusy
+		}
+		return nil
+	})
+	defer restore()
+
+	if err := m.EnsureExternalRef(context.Background(), "bkt", "src", "dst"); err != nil {
+		t.Fatalf("EnsureExternalRef 실패: %v", err)
+	}
+	if calls != 3 {
+		t.Fatalf("호출 횟수 = %d, 기대 3", calls)
+	}
+}
+
+// TestListEdgesRetries — 처음 2번은 잠김, 3번째 성공 → 호출 횟수 3.
+func TestListEdgesRetries(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	restore := withStub(t, &edgeRowsRun, func(ctx context.Context, bucketID, query string, m *StoreManager) ([]edgeRow, error) {
+		calls++
+		if calls < 3 {
+			return nil, ErrStoreBusy
+		}
+		return []edgeRow{{SrcGID: "a", DstGID: "b", EdgeType: "RELATED"}}, nil
+	})
+	defer restore()
+
+	edges, err := m.ListEdges(context.Background(), "bkt")
+	if err != nil {
+		t.Fatalf("ListEdges 실패: %v", err)
+	}
+	if len(edges) != 1 {
+		t.Fatalf("간선 수 = %d, 기대 1", len(edges))
+	}
+	if calls != 3 {
+		t.Fatalf("호출 횟수 = %d, 기대 3", calls)
+	}
+}
+
+// TestCountEdgesRetries — 처음 2번은 잠김, 3번째 성공 → 호출 횟수 3.
+func TestCountEdgesRetries(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	restore := withStub(t, &countEdgesRun, func(ctx context.Context, bucketID string, m *StoreManager) (int64, error) {
+		calls++
+		if calls < 3 {
+			return 0, ErrStoreBusy
+		}
+		return 7, nil
+	})
+	defer restore()
+
+	n, err := m.CountEdges(context.Background(), "bkt")
+	if err != nil {
+		t.Fatalf("CountEdges 실패: %v", err)
+	}
+	if n != 7 {
+		t.Fatalf("간선 수 = %d, 기대 7", n)
+	}
+	if calls != 3 {
+		t.Fatalf("호출 횟수 = %d, 기대 3", calls)
+	}
+}
+
+// TestCountEdgesBusyExhausted — 끝까지 잠기면 ErrStoreBusy, 호출 횟수 = busyAttempts.
+func TestCountEdgesBusyExhausted(t *testing.T) {
+	m := NewStoreManager(t.TempDir(), time.Second)
+	calls := 0
+	restore := withStub(t, &countEdgesRun, func(ctx context.Context, bucketID string, m *StoreManager) (int64, error) {
+		calls++
+		return 0, ErrStoreBusy
+	})
+	defer restore()
+
+	_, err := m.CountEdges(context.Background(), "bkt")
+	if !errors.Is(err, ErrStoreBusy) {
+		t.Fatalf("오류 = %v, 기대 ErrStoreBusy", err)
+	}
+	if calls != busyAttempts {
+		t.Fatalf("호출 횟수 = %d, 기대 %d", calls, busyAttempts)
+	}
+}
+
+// TestRetryOnBusyContextCancel — 컨텍스트가 끝나면 기다리지 않고 멈춘다.
+// 실제 대기를 길게 만들지 않는다 — 취소된 컨텍스트로 잠김을 주입한다.
+// 첫 시도는 지연 0으로 부르고, 두 번째 시도 앞 대기에서 취소되어 멈춘다
+// (세 번째는 부르지 않음) → 호출 횟수 2.
+func TestRetryOnBusyContextCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // 이미 취소된 컨텍스트
+
+	calls := 0
+	err := retryOnBusy(ctx, func() error {
+		calls++
+		return ErrStoreBusy
+	})
+	if !errors.Is(err, ErrStoreBusy) {
+		t.Fatalf("오류 = %v, 기대 ErrStoreBusy", err)
+	}
+	// 첫 시도는 부르고(지연 0), 두 번째 시도도 부르고(첫 대기 20ms는 취소 확인 전),
+	// 두 번째 대기에서 취소되어 멈춘다 → 호출 2회, busyAttempts(6)까지 가지 않음.
+	if calls != 2 {
+		t.Fatalf("호출 횟수 = %d, 기대 2 (취소로 중단)", calls)
 	}
 }
