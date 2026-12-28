@@ -65,9 +65,16 @@ func TestE2EHostGuard(t *testing.T) {
 // 환경변수에 의존하지 않는다 (조립이 직접 읽지 않는다).
 func TestE2EHostGuardAllowedHostsConfig(t *testing.T) {
 	pool := e2ePool(t)
+
+	// 폴더 경로는 임시 폴더를 전부 채워 넘긴다 (지시 78 D-64). 비워 두면 조립이
+	// 기본값(상대 경로)을 쓰고 그건 테스트의 현재 폴더 기준이 된다 — 이 테스트가
+	// 서버 패키지 폴더에 ws-local/notes 를 만들었던 이유가 그것이다.
+	paths, _ := e2eTempPaths(t)
+
 	app, err := buildApp(AppConfig{
 		Pool:         pool,
 		AllowedHosts: []string{"myhost.local"},
+		Paths:        paths,
 	})
 	if err != nil {
 		t.Fatalf("조립 실패: %v", err)
