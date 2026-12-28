@@ -709,9 +709,11 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 // 미리보기의 gid가 어긋나면 400이고 아무것도 쓰지 않는다.
 var gidShapeRe = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$`)
 
-// commitPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...]}.
+// commitPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...], "excludedGids": [...]}.
+// 지시 41 D-33: 선택 적재를 위해 excludedGids를 같은 열에 함께 저장한다 (열 추가 금지).
 type commitPreview struct {
-	Nodes []previewNode `json:"nodes"`
+	Nodes        []previewNode `json:"nodes"`
+	ExcludedGids []string      `json:"excludedGids,omitempty"`
 }
 
 // previewNode는 미리보기 노드 한 건이다.
@@ -733,9 +735,27 @@ type previewNode struct {
 //  4. DB 트랜잭션: AMBIGUOUS 노드의 review_item 삽입 + 잡 committed
 //  5. 위키 트리거
 //
+// 지시 41 D-33: 선택 적재 — 요청 본문에 {"excludedGids": ["gid1", ...]}이 있으면
+// 제외한 노드는 그래프에도 검수 큐에도 넣지 않는다. 간선도 제외한 노드를 끝으로 하면
+// 넣지 않는다. 제외한 목록은 미리보기 JSON의 excludedGids에 함께 저장한다 (열 추가 금지).
+// 검증: 각 값은 gid 형식, 그 잡의 미리보기에 실제로 있는 gid, 최대 5000개, 중복은 무시.
+// 전부 제외해 적재할 노드가 0이면 422.
+//
 // ③이 실패해도 ④는 안 했으므로 다시 커밋하면 된다. ④가 실패해도 ③은 멱등.
 func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	jobID := chi.URLParam(r, "jobId")
+
+	// 지시 41 D-33: 선택 적재 — 요청 본문을 먼저 읽는다 (없거나 빈 배열이면 전체 적재).
+	var commitReq struct {
+		ExcludedGids []string `json:"excludedGids"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&commitReq) // 본문 없거나 깨져도 전체 적재로 간주
+	}
+	excluded := make(map[string]bool)
+	for _, gid := range commitReq.ExcludedGids {
+		excluded[gid] = true
+	}
 
 	// ① 잡 조회 — preview_ready 확인
 	var bucketID string
@@ -773,6 +793,53 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 지시 41 D-33: 선택 적재 검증 — 미리보기에 실제로 있는 gid만 제외할 수 있다.
+	// 최대 5000개, 전부 제외하면 422.
+	if len(excluded) > 0 {
+		if len(excluded) > 5000 {
+			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p.Detail = "제외할 수 있는 gid는 최대 5000개입니다."
+			problem.Write(w, p)
+			return
+		}
+
+		// 미리보기에 있는 gid 집합을 만든다.
+		previewGids := make(map[string]bool)
+		for _, n := range preview.Nodes {
+			previewGids[n.GID] = true
+		}
+
+		// 제외한 gid가 모두 미리보기에 있는지 확인.
+		for gid := range excluded {
+			if !gidShapeRe.MatchString(gid) {
+				p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+				p.Detail = "제외 gid 형식이 올바르지 않습니다 (is_gid)."
+				problem.Write(w, p)
+				return
+			}
+			if !previewGids[gid] {
+				p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+				p.Detail = "미리보기에 없는 gid를 제외할 수 없습니다."
+				problem.Write(w, p)
+				return
+			}
+		}
+
+		// 전부 제외하면 422.
+		nonExcluded := 0
+		for _, n := range preview.Nodes {
+			if !excluded[n.GID] {
+				nonExcluded++
+			}
+		}
+		if nonExcluded == 0 {
+			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p.Detail = "모든 노드를 제외할 수는 없습니다."
+			problem.Write(w, p)
+			return
+		}
+	}
+
 	// ② gid 검사 — 하나라도 어긋나면 400, 아무것도 쓰지 않음
 	for _, n := range preview.Nodes {
 		if !gidShapeRe.MatchString(n.GID) {
@@ -793,9 +860,13 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// ③ 그래프 적재 — UpsertNodes (멱등)
+	// 지시 41 D-33: 제외한 노드는 넣지 않는다.
 	if h.graphWriter != nil && len(preview.Nodes) > 0 {
 		nodes := make([]NodeInput, 0, len(preview.Nodes))
 		for _, n := range preview.Nodes {
+			if excluded[n.GID] {
+				continue // 지시 41 D-33: 선택 적재 — 제외한 노드는 건너뛴다.
+			}
 			nodes = append(nodes, NodeInput{
 				GID:           n.GID,
 				Label:         n.Label,
@@ -806,11 +877,13 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 				CreatedAt:     nowISO(),
 			})
 		}
-		if err := h.graphWriter.UpsertNodes(r.Context(), bucketID, nodes); err != nil {
-			h.log.Error("그래프 적재 실패 (커밋)", err)
-			// 잡은 preview_ready 그대로 — 다시 커밋 가능 (멱등)
-			problem.Write(w, problem.New(problem.CodeStoreBusy, http.StatusBadGateway))
-			return
+		if len(nodes) > 0 {
+			if err := h.graphWriter.UpsertNodes(r.Context(), bucketID, nodes); err != nil {
+				h.log.Error("그래프 적재 실패 (커밋)", err)
+				// 잡은 preview_ready 그대로 — 다시 커밋 가능 (멱등)
+				problem.Write(w, problem.New(problem.CodeStoreBusy, http.StatusBadGateway))
+				return
+			}
 		}
 	}
 
@@ -824,7 +897,11 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = tx.Rollback(r.Context()) }()
 
 	// 지시 23 D-4: 검수 큐에는 AMBIGUOUS 노드만 올린다 (R-SEA-4).
+	// 지시 41 D-33: 제외한 노드는 검수 큐에도 넣지 않는다.
 	for _, n := range preview.Nodes {
+		if excluded[n.GID] {
+			continue // 지시 41 D-33: 선택 적재 — 제외한 노드는 검수 큐에도 넣지 않는다.
+		}
 		if n.ConfidenceTag != "AMBIGUOUS" {
 			continue
 		}
@@ -840,6 +917,29 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 			 VALUES ($1, $2, $3, 'node', $4, 'EXTRACTED')`,
 			reviewID, bucketID, n.GID, n.Confidence); err != nil {
 			h.log.Error("검수 큐 적재 실패 (커밋)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+	}
+
+	// 지시 41 D-33: 제외한 목록을 미리보기 JSON에 함께 저장한다 (열 추가 금지).
+	// 재구축 시 이 목록을 읽어 제외한 노드를 건너뛴다.
+	if len(excluded) > 0 {
+		excludedList := make([]string, 0, len(excluded))
+		for gid := range excluded {
+			excludedList = append(excludedList, gid)
+		}
+		preview.ExcludedGids = excludedList
+		previewJSON, err := json.Marshal(preview)
+		if err != nil {
+			h.log.Error("미리보기 직렬화 실패 (커밋)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		_, err = tx.Exec(r.Context(),
+			`UPDATE ingest_job SET preview = $1 WHERE id = $2`, previewJSON, jobID)
+		if err != nil {
+			h.log.Error("미리보기 갱신 실패 (커밋)", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
 		}
