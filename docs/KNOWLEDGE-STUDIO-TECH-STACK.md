@@ -1,6 +1,6 @@
 # 지식 스튜디오 기술 스택
 
-- 문서 버전: 0.7
+- 문서 버전: 0.8
 - 작성일: 2026-12-27
 - 상위 문서: 요구사항 v1.1 · API 명세 v0.7
 - 근거: API 명세 §1.2(기본 기술 스택 — 사용자 확정), §1.3(배포 형상), §6(Swagger/OpenAPI), §7(프런트엔드 연동)
@@ -27,6 +27,7 @@
 | 프런트엔드 | Next.js (App Router) | **16.5.3** | 확정 |
 | 타입 체커 | TypeScript | **6.0.x** — typescript-eslint 가 7 을 지원하면 7 로 복귀 | 확정 (린트 파서 호환) |
 | 린트 | ESLint + eslint-config-next | **10.x / 16.x** (Next.js 16.5.3 과 동일) | 확정 (flat config) |
+| 웹 테스트 | Vitest + @testing-library/react (+ user-event, jest-dom) + jsdom | 최신 안정 | 확정 (지시 29 D-16 — 단위·컴포넌트 테스트, 브라우저 E2E 제외) |
 | 디자인 시스템 | **Astryx** (`@astryxdesign/core`) | 최신 안정 (Beta) | 확정 (UI/UX 작업) |
 | 패키지 매니저 | pnpm | **10.x** (현재 설치 10.34.7, 전역 스토어 v10) | 확정 |
 | 데이터베이스 | PostgreSQL | **18.7** | 확정 |
@@ -312,3 +313,4 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | 0.5 | 2026-12-28 | **웹 린트 도구 도입** — §2.1 스택 총람에 TypeScript 6.0.x(린트 파서 호환, typescript-eslint 가 7 지원 시 복귀)와 ESLint + eslint-config-next 행 추가. 웹 테스트 프레임워크는 도입하지 않음(사용자 결정 대기). 검증 커맨드에 `pnpm --filter web lint`, `pnpm --filter web typecheck` 추가(AGENTS.md §4) |
 | 0.6 | 2026-12-28 | **인제스트 워커 실행 형상 명문화 (지시 22)** — 잡 구동형 워커(T-6)의 세부 실행 규격 신설: 환경변수 2종(`INGEST_PYTHON`, `INGEST_DIR`), 비활성 시 failed, 동시 1개 세마포어, 제한 30분, 종료 코드 처리, jobID ULID 검증, 자식 환경변수 제한. 접속 문자열 기본값 제거(환경변수 필수) |
 | 0.7 | 2026-12-28 | **커밋 시 그래프 적재 역할 이동 (지시 23)** — §4.1 Go 역할에 "커밋 시 그래프·검수 큐 적재" 추가, §4.2 Python 역할을 "추출·미리보기"로 정정(검수 큐 적재는 Go 커밋 경로로 이전). 워커는 추출→미리보기까지만 — 커밋 하위 명령 삭제 |
+| 0.8 | 2026-12-28 | **웹 테스트 도구 도입 (지시 29 D-16)** — §2.1 스택 총람에 Vitest + @testing-library/react(+user-event, jest-dom) + jsdom 행 추가. 단위·컴포넌트 테스트 범위, 브라우저 E2E 제외. 검증 커맨드에 `pnpm --filter web test` 추가(AGENTS.md §4) |

@@ -1,0 +1,143 @@
+/**
+ * 설정 화면 — 비밀번호 변경 테스트 (지시 29).
+ * 성공 후 입력 칸이 비워지는지와 입력값이 console 에 찍히지 않는지 검증한다.
+ * fetch 는 전부 가짜. 타이머는 가짜로 밀어준다 (성공 후 1.5초 뒤 로그인 이동).
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import SettingsPage from '../../app/settings/page';
+
+const replaceMock = vi.fn();
+const pushMock = vi.fn();
+const routerStub = { replace: replaceMock, push: pushMock, refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** 설정 조회 성공 스텁 — 비밀번호 변경만 경로별로 정한다. */
+function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    for (const [path, res] of Object.entries(routes)) {
+      if (url.includes(path)) {
+        if (res.status === 204) return new Response(null, { status: 204 });
+        return new Response(JSON.stringify(res.body), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+    return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+const testSettings = {
+  integrationMode: 'standalone',
+  llmBackend: { provider: 'ollama', endpoint: 'http://127.0.0.1:11434' },
+  notifications: { retentionDays: 30 },
+  search: { excludeAmbiguous: true },
+  session: { timeoutMinutes: 1440 },
+  'ingest.excludedPatterns': [],
+};
+
+/** 비밀번호 입력 칸 찾기 — 라벨로 찾는다. */
+function pwInput(label: string): HTMLInputElement {
+  const el = screen.getByLabelText(label);
+  return el as HTMLInputElement;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('설정 화면 — 비밀번호 변경', () => {
+  it('성공 후 입력 칸이 비워지고 성공 메시지가 보인다', async () => {
+    stubFetch({
+      '/auth/password': { status: 204, body: null },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+
+    fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '현재비밀번호1!' } });
+    fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/비밀번호가 변경되었습니다/)).toBeInTheDocument(),
+    );
+    // 성공 후 입력 칸이 비어 있다.
+    expect(pwInput('현재 비밀번호').value).toBe('');
+    expect(pwInput('새 비밀번호 (8자 이상)').value).toBe('');
+  });
+
+  it('입력값이 console 에 찍히지 않는다', async () => {
+    stubFetch({
+      '/auth/password': { status: 204, body: null },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+
+    fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '현재비밀번호1!' } });
+    fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/비밀번호가 변경되었습니다/)).toBeInTheDocument(),
+    );
+
+    // 모든 console 호출 인물에 비밀번호 평문이 없어야 한다.
+    const allCalls = [...logSpy.mock.calls, ...warnSpy.mock.calls, ...errorSpy.mock.calls];
+    for (const call of allCalls) {
+      const text = JSON.stringify(call);
+      expect(text).not.toContain('현재비밀번호1!');
+      expect(text).not.toContain('새비밀번호123!');
+    }
+  });
+
+  it('실패(401)하면 오류를 표시하고 새 비밀번호 칸은 비워진다', async () => {
+    stubFetch({
+      '/auth/password': {
+        status: 401,
+        body: { type: 'about:blank', title: '인증 실패', status: 401, detail: '현재 비밀번호 불일치' },
+      },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+
+    fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '틀린비밀번호1!' } });
+    fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }));
+
+    await waitFor(() =>
+      expect(screen.getByText('현재 비밀번호가 올바르지 않습니다.')).toBeInTheDocument(),
+    );
+    // 보안: 실패해도 새 비밀번호 칸은 비운다.
+    expect(pwInput('새 비밀번호 (8자 이상)').value).toBe('');
+  });
+});
