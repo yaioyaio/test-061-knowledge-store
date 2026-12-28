@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -894,19 +895,13 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 }
 
 // publishCommitNotification은 인제스트 커밋 성공 알림을 발행한다 (지시 26 D-7 N1).
+// 페이로드 생성은 ntfevent가 담당한다 (지시 31 D-20 — 재구축과 한 곳 공유).
 // 발행 실패는 로그만 남기고 계속한다 (D-8 — 알림은 파생물).
 func (h *Handler) publishCommitNotification(ctx context.Context, jobID, bucketID string, nodeCount, pendingCount int) {
-	eventKey := "ingest.committed:" + jobID
-	title := "인제스트 완료"
-	body := formatBody(nodeCount, pendingCount)
+	p := ntfevent.IngestCommitted(jobID, nodeCount, pendingCount)
+	body, targetScreen := p.Body, &p.TargetScreen
 
-	// 검수 대기가 1건 이상이면 검수 큐 화면, 아니면 인제스트 화면
-	targetScreen := "/ingest"
-	if pendingCount > 0 {
-		targetScreen = "/review"
-	}
-
-	if err := h.notifier.Publish(ctx, eventKey, "info", title, &body, &targetScreen, nil, h.retention); err != nil {
+	if err := h.notifier.Publish(ctx, p.EventKey, p.Level, p.Title, body, targetScreen, p.TargetParams, h.retention); err != nil {
 		h.log.Error("알림 발행 실패 (인제스트 커밋)", err)
 	}
 
@@ -956,14 +951,6 @@ func (h *Handler) countPendingReview(ctx context.Context, bucketID string) int {
 		return 0
 	}
 	return count
-}
-
-// formatBody는 알림 본문을 포맷한다.
-func formatBody(nodeCount, pendingCount int) string {
-	if pendingCount > 0 {
-		return "노드 " + strconv.Itoa(nodeCount) + "개, 검수 대기 " + strconv.Itoa(pendingCount) + "건"
-	}
-	return "노드 " + strconv.Itoa(nodeCount) + "개"
 }
 
 // nowISO는 현재 시각을 ISO-8601 문자열로 반환한다.

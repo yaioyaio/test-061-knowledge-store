@@ -4,10 +4,12 @@
 package storehandler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -16,14 +18,70 @@ import (
 
 // Handler는 스토어 라우트를 처리한다.
 type Handler struct {
-	svc *storesvc.Service
-	log *logging.Logger
+	svc  *storesvc.Service
+	log  *logging.Logger
+	pool *pgxpool.Pool // 재구축용 — 버킷·인제스트 잡·검수 조회 (지시 31 D-21)
+
+	graph         GraphRebuilder // 재구축 그래프 작업 (지시 31) — nil이면 재구축 불가
+	storeDir      string         // 스토어 파일 디렉토리 (기본 "stores")
+	wikiTrigger   WikiTrigger    // 위키 트리거 (지시 12-B) — nil이면 생략
+	tagTrigger    TagTrigger     // 태그 재계산 트리거 (지시 28 D-15) — nil이면 생략
+	rebuildRunner RebuildRunner  // 재구축 실행기 (지시 31 테스트 주입용) — nil이면 기본
 }
 
 // New는 스토어 핸들러를 만든다.
 func New(svc *storesvc.Service, log *logging.Logger) *Handler {
-	return &Handler{svc: svc, log: log}
+	return &Handler{svc: svc, log: log, storeDir: "stores"}
 }
+
+// RebuildNodeInput은 재구축 시 적재할 노드 입력이다 (graphstore.NodeInput과 동일 형태 — 인터페이스 분리 유지).
+type RebuildNodeInput struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Kind          string  `json:"kind"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
+	CreatedAt     string  `json:"createdAt"`
+}
+
+// GraphRebuilder는 재구축에 필요한 그래프 작업 인터페이스다.
+// 구현체: cmd/studio의 어댑터 → graphstore.StoreManager.
+type GraphRebuilder interface {
+	UpsertNodes(ctx context.Context, bucketID string, nodes []RebuildNodeInput) error
+	Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error
+}
+
+// WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
+type WikiTrigger interface {
+	Request(bucketID string)
+}
+
+// TagTrigger는 태그 재계산 요청 인터페이스다. 구현체: tagtrigger.Trigger.
+type TagTrigger interface {
+	Request()
+}
+
+// RebuildRunner는 재구축 실행 인터페이스다 (지시 31 — 테스트에서 실패 주입용).
+// 기본 구현은 HandleRebuild의 내부 절차다.
+type RebuildRunner interface {
+	Run(ctx context.Context, bucketID string) (RebuildResult, error)
+}
+
+// SetPool은 재구축용 풀을 주입한다.
+func (h *Handler) SetPool(p *pgxpool.Pool) { h.pool = p }
+
+// SetGraphRebuilder는 재구축 그래프 작업기를 주입한다.
+func (h *Handler) SetGraphRebuilder(g GraphRebuilder) { h.graph = g }
+
+// SetWikiTrigger는 위키 트리거를 주입한다.
+func (h *Handler) SetWikiTrigger(t WikiTrigger) { h.wikiTrigger = t }
+
+// SetTagTrigger는 태그 재계산 트리거를 주입한다.
+func (h *Handler) SetTagTrigger(t TagTrigger) { h.tagTrigger = t }
+
+// SetRebuildRunner는 재구축 실행기를 주입한다 (테스트 전용 — 지시 31).
+func (h *Handler) SetRebuildRunner(r RebuildRunner) { h.rebuildRunner = r }
 
 // storeResponse는 스토어 상태 응답이다.
 type storeResponse struct {
@@ -130,28 +188,6 @@ func (h *Handler) Restart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(toResponse(st))
-}
-
-// Rebuild는 그래프를 재구축한다 (POST /stores/rebuild — P1).
-// 원본 마크다운은 건드리지 않는다 — 파생물만 다시 생성.
-// 지시 24 B2·D-6: 실제 재구축 동작이 없으므로 501 문제 응답을 반환한다.
-func (h *Handler) Rebuild(w http.ResponseWriter, r *http.Request) {
-	if err := h.svc.Rebuild(r.Context()); err != nil {
-		if err == storesvc.ErrNotImplemented {
-			p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
-			p.Detail = "아직 구현되지 않은 기능입니다."
-			problem.Write(w, p)
-			return
-		}
-		h.log.Error("스토어 재구축 실패", err)
-		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-		return
-	}
-
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"status": "queued",
-		"note":   "재구축은 인제스트 워커가 수행 — 원본 마크다운(P1)은 보존",
-	})
 }
 
 // writeStoreError는 스토어 오류를 HTTP 응답으로 변환한다.

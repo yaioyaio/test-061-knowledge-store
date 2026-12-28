@@ -233,15 +233,27 @@ func TestNotificationSeverityField(t *testing.T) {
 	}
 }
 
-// 지시 24 B3 테스트 — 알림 재구축은 501 (거짓 성공 제거).
+// 지시 31 테스트 — 알림 재구축은 더 이상 501이 아니다.
+// 실제 재구축 동작 검증은 ntfstore의 TestRebuildNotifications*가 담당한다.
+// 여기서는 핸들러가 200과 스캔·생성·스킵 요약을 반환하는지 확인한다.
 func TestNotificationRebuildNotImplemented(t *testing.T) {
 	h, _ := setup(t)
 
 	rec := do(t, h, "POST", "/notifications/rebuild", "", "")
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("재구축 상태 = %d, 기대 501", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("재구축 상태 = %d, 기대 200 (지시 31로 실제 구현)", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+
+	var resp struct {
+		Scanned int `json:"scanned"`
+		Created int `json:"created"`
+		Skipped int `json:"skipped"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v (본문: %s)", err, rec.Body.String())
+	}
+	// 스캔+생성+스킵이 스캔 수와 일치하는지만 확인 — 원천이 DB에 따라 다를 수 있다.
+	if resp.Scanned != resp.Created+resp.Skipped {
+		t.Errorf("scanned = %d, created+skipped = %d — 불일치", resp.Scanned, resp.Created+resp.Skipped)
 	}
 }

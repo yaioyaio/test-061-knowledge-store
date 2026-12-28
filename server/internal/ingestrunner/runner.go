@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 )
 
 // Runner는 인제스트 워커 실행 인터페이스다.
@@ -272,19 +273,17 @@ func (r *ExecRunner) Shutdown() {
 }
 
 // publishFailedNotification은 인제스트 실패 알림을 발행한다 (지시 26 D-7 N2).
+// 페이로드 생성은 ntfevent가 담당한다 (지시 31 D-20 — 재구축과 한 곳 공유).
 // 발행 실패는 로그만 남기고 계속한다 (D-8 — 알림은 파생물).
 func (r *ExecRunner) publishFailedNotification(ctx context.Context, jobID, errorDetail string) {
 	if r.notifier == nil {
 		return
 	}
 
-	// 본문에 접속 문자열·경로를 싣지 않는다 — error_detail의 짧은 사유만
-	body := errorDetail
-	eventKey := "ingest.failed:" + jobID
-	title := "인제스트 실패"
-	targetScreen := "/ingest"
-
-	if err := r.notifier.Publish(ctx, eventKey, "action-required", title, &body, &targetScreen, nil, r.retention); err != nil {
+	// 본문에 접속 문자열·경로를 싣지 않는다 — error_detail의 짧은 사유만.
+	p := ntfevent.IngestFailed(jobID, errorDetail)
+	targetScreen := &p.TargetScreen
+	if err := r.notifier.Publish(ctx, p.EventKey, p.Level, p.Title, p.Body, targetScreen, p.TargetParams, r.retention); err != nil {
 		r.log.Error("알림 발행 실패 (인제스트 실패)", err)
 	}
 }

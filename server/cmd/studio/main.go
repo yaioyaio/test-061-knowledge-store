@@ -191,6 +191,13 @@ func main() {
 		// 지시 30 D-18: 규칙 생성·수정·삭제 성공 뒤에도 같은 트리거로 재계산을 요청한다.
 		tagHandler.SetRecalcRequester(tagTrigger)
 
+		// 지시 31 D-21: 스토어 재구축 — 그래프 작업기와 트리거를 주입한다.
+		// 재구축이 끝나면 위키 트리거·태그 재계산을 요청한다.
+		store.SetPool(pool)
+		store.SetGraphRebuilder(&graphRebuilderAdapter{mgr: graphStores})
+		store.SetWikiTrigger(wikiTrigger)
+		store.SetTagTrigger(tagTrigger)
+
 		ingestHandler := ingesthandler.New(pool, log)
 		ingestHandler.SetWikiTrigger(wikiTrigger)
 		ingestHandler.SetTagTrigger(tagTrigger)

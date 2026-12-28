@@ -210,19 +210,6 @@ func processAlive(pid int) bool {
 	return err == nil
 }
 
-// Rebuild는 그래프를 재구축한다 (POST /stores/rebuild).
-// 원본 마크다운(P1)은 건드리지 않는다 — 파생물만 다시 생성.
-// 지시 24 B2·D-6: 실제 재구축 동작이 없으므로 ErrNotImplemented를 반환한다.
-// 재구축 구현은 후속 — 핸들러가 501 문제 응답으로 변환한다.
-func (s *Service) Rebuild(ctx context.Context) error {
-	// 초기 구현: 전체 스토어에 대해 재구축 잡 생성
-	// 실제 구현은 인제스트 워커에 위임 (착수 후속)
-	return ErrNotImplemented
-}
-
-// ErrNotImplemented는 아직 구현되지 않은 기능일 때 반환한다 (지시 24 D-6).
-var ErrNotImplemented = errors.New("storesvc: 구현되지 않은 기능")
-
 // StoreExists는 버킷의 스토어 행 존재 여부를 반환한다.
 func (s *Service) StoreExists(ctx context.Context, bucketID string) (bool, error) {
 	var exists bool
