@@ -753,7 +753,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeContext"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -3037,6 +3044,21 @@
   },
   "components": {
     "schemas": {
+      "NodeContext": {
+        "type": "object",
+        "description": "노드 원문 맥락 (API 명세 §4.4 원문 확장 컨텍스트, 지시 44 D-37)",
+        "properties": {
+          "gid": { "type": "string" },
+          "source": { "type": "string", "description": "노드의 원본 참조 (절대 경로 아님)" },
+          "excerpt": { "type": "string" },
+          "before": { "type": "string", "description": "발췌 앞 문맥 — 최대 600룬" },
+          "after": { "type": "string", "description": "발췌 뒤 문맥 — 최대 600룬" },
+          "contextAvailable": { "type": "boolean" },
+          "reason": { "type": "string", "description": "contextAvailable이 false일 때의 고정 문구 사유" },
+          "truncatedBefore": { "type": "boolean" },
+          "truncatedAfter": { "type": "boolean" }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "RFC 9457 문제 응답 (API 명세 §2.4)",

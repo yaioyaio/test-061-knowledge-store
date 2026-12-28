@@ -38,6 +38,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewhandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/settinghandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/sourcefile"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
@@ -168,6 +169,9 @@ func main() {
 		bucketStore := bucketstore.New(pool)
 		bucketSvc := newBucketServiceAdapter(bucketStore)
 		graph := graphhandler.New(graphStores, log, bucketSvc, nil) // 위키 트리거는 아래에서 주입
+		// 지시 44 D-37: 원문 확장 컨텍스트 — 노트 저장 폴더·업로드 루트에서 원본을 읽는다.
+		// 경로는 요청 인자가 아니라 조립 시점의 고정 루트로만 정한다.
+		graph.SetSourceReader(sourcefile.NewReader("ws-local/notes", ingesthandler.DefaultUploadRoot()))
 		// 지시 32 D-26: 검색 시 진행 중 마이그레이션 확인 — meta.transitioning.
 		graph.SetMigrationStatus(mig)
 

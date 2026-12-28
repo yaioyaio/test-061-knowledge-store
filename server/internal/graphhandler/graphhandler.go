@@ -24,16 +24,18 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/searchscore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/sourcefile"
 )
 
 // Handler는 검색·노드·그래프 라우트를 처리한다.
 type Handler struct {
-	stores      *graphstore.StoreManager
-	log         *logging.Logger
-	bucketSvc   BucketService   // 버킷 목록 조회 (스토어 키 → 이름 매핑)
-	wikiTrigger WikiTrigger     // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
-	migStatus   MigrationStatus // 진행 중 마이그레이션 확인 (지시 32 D-26) — nil이면 false
-	edgeWriter  EdgeWriter      // 수동 링크 간선 쓰기 (지시 36 A2) — nil이면 기본(스토어 매니저)
+	stores       *graphstore.StoreManager
+	log          *logging.Logger
+	bucketSvc    BucketService    // 버킷 목록 조회 (스토어 키 → 이름 매핑)
+	wikiTrigger  WikiTrigger      // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+	migStatus    MigrationStatus  // 진행 중 마이그레이션 확인 (지시 32 D-26) — nil이면 false
+	edgeWriter   EdgeWriter       // 수동 링크 간선 쓰기 (지시 36 A2) — nil이면 기본(스토어 매니저)
+	sourceReader SourceFileReader // 원본 파일 읽기 (지시 44 D-37) — nil이면 컨텍스트 없음
 }
 
 // EdgeWriter는 수동 링크 간선 쓰기 인터페이스다 (지시 36 A2).
@@ -41,6 +43,14 @@ type Handler struct {
 // 테스트는 실패 주입 스텁을 넣는다. 지시 32의 간선 쓰기 패턴을 재사용한다.
 type EdgeWriter interface {
 	UpsertManualEdges(ctx context.Context, bucketID string, edges []graphstore.ManualEdgeInput) error
+}
+
+// SourceFileReader는 원본 파일 읽기 인터페이스다 (지시 44 D-37).
+// 구현체: sourcefile.Reader — 테스트는 스텁을 넣는다.
+type SourceFileReader interface {
+	FindSourceFile(source string) (string, error)
+	ReadSourceFile(absPath string) ([]byte, error)
+	FindExcerptContext(data []byte, excerpt string) (before, after string, truncBefore, truncAfter bool, err error)
 }
 
 // MigrationStatus는 진행 중 마이그레이션 확인 인터페이스다 (지시 32 D-26).
@@ -81,6 +91,9 @@ func (h *Handler) SetMigrationStatus(m MigrationStatus) { h.migStatus = m }
 
 // SetEdgeWriter는 수동 링크 간선 쓰기기를 주입한다 (지시 36 A2 테스트 주입용).
 func (h *Handler) SetEdgeWriter(w EdgeWriter) { h.edgeWriter = w }
+
+// SetSourceReader는 원본 파일 읽기를 주입한다 (지시 44 D-37 테스트 주입용).
+func (h *Handler) SetSourceReader(r SourceFileReader) { h.sourceReader = r }
 
 // upsertManualLink는 수동 링크 간선을 스토어에 쓴다.
 // edgeWriter가 주입되면 그걸 쓰고, 없으면 기본 스토어 매니저를 쓴다.
@@ -535,7 +548,7 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetContext는 노드의 원문 맥락을 반환한다 (GET /nodes/{gid}/context — 화면 22).
-// 검수 컨텍스트: source에서 발췌를 확장해 보여준다. 현재는 excerpt 기반 최소 구현.
+// 지시 44 D-37: 원본 확장 컨텍스트 — 마크다운 원본에서 발췌 앞뒤 문맥을 보여준다.
 func (h *Handler) GetContext(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 	if gid == "" {
@@ -568,13 +581,51 @@ func (h *Handler) GetContext(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item := results[0]
+
+	// 지시 44 D-37: 원본 파일 읽기 및 발췌 컨텍스트 찾기
+	contextAvailable := false
+	reason := ""
+	before := ""
+	after := ""
+	truncatedBefore := false
+	truncatedAfter := false
+
+	if h.sourceReader != nil && item.Source != "" && item.Excerpt != "" {
+		// 원본 파일 찾기
+		sourcePath, err := h.sourceReader.FindSourceFile(item.Source)
+		if err == nil {
+			// 원본 파일 읽기
+			data, err := h.sourceReader.ReadSourceFile(sourcePath)
+			if err == nil {
+				// 발췌 위치 찾기 및 컨텍스트 추출
+				b, a, tb, ta, err := h.sourceReader.FindExcerptContext(data, item.Excerpt)
+				if err == nil {
+					before = b
+					after = a
+					truncatedBefore = tb
+					truncatedAfter = ta
+					contextAvailable = true
+				} else {
+					reason = sourcefile.FormatError(err)
+				}
+			} else {
+				reason = sourcefile.FormatError(err)
+			}
+		} else {
+			reason = sourcefile.FormatError(err)
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"gid":     item.GID,
-		"source":  item.Source,
-		"excerpt": item.Excerpt,
-		"meta": map[string]any{
-			"note": "원문 확장 컨텍스트는 마크다운 원본 파싱 연동 후속",
-		},
+		"gid":              item.GID,
+		"source":           item.Source,
+		"excerpt":          item.Excerpt,
+		"before":           before,
+		"after":            after,
+		"contextAvailable": contextAvailable,
+		"reason":           reason,
+		"truncatedBefore":  truncatedBefore,
+		"truncatedAfter":   truncatedAfter,
 	})
 }
 
