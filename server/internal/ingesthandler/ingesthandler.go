@@ -296,6 +296,9 @@ func (h *Handler) GetJob(w http.ResponseWriter, r *http.Request) {
 // 취소 가능한 상태: queued만 (실행 중 잡은 워커가 중단 지점까지 마친 후 취소됨 —
 // 현재 워커는 잡 단위 실행이므로 queued만 허용).
 // 지시 90 D-76: 멱등 — 없는 잡도 204를 낸다 (명세 §2.5). 취소 불가 상태 409는 유지.
+// 지시 91 D-77: 이미 취소된 잡(cancelled)의 재호출도 204 — '이미 지워진 리소스는
+// 404가 아니라 성공 코드를 낸다'(§2.5)에 맞춘 것이다. 지시 90의 '상태 조건 409 유지'
+// 와 지시 91 (나)의 '같은 id 다시 = 204'가 충돌해 지시 91을 골랐다 (실행 중 409는 유지).
 func (h *Handler) CancelJob(w http.ResponseWriter, r *http.Request) {
 	jobID := chi.URLParam(r, "jobId")
 
@@ -317,7 +320,13 @@ func (h *Handler) CancelJob(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		// 잡은 있지만 취소 불가 상태 — 409 유지.
+		if state == "cancelled" {
+			// 지시 91 D-77: 이미 취소됨 — 다시 지우는 것이므로 204 (멱등).
+			// 아무것도 바꾸지 않는다 (finished_at 을 다시 쓰지 않는다).
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		// 잡은 있지만 취소 불가 상태 (실행 중 등) — 409 유지.
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusConflict))
 		return
 	}

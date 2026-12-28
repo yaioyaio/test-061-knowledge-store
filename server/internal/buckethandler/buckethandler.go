@@ -366,14 +366,21 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 지시 18-4: 실제 아카이브 시각 반환
-	var archivedAt string
+	// 지시 91 D-77: archived_at 은 TIMESTAMPTZ 라 string 으로 스캔하면 실패하고
+	// (오류가 무시돼 archivedAt 이 빈 문자열로 나갔다) 멱등 경로(*time.Time)와
+	// 값이 달랐다. 같은 타입으로 읽어 두 경로가 같은 모양의 시각을 내게 했다.
+	var archivedAt *time.Time
 	_ = h.pool.QueryRow(r.Context(),
 		"SELECT archived_at FROM bucket WHERE id = $1", bucketID).Scan(&archivedAt)
+	archivedAtStr := ""
+	if archivedAt != nil {
+		archivedAtStr = archivedAt.UTC().Format(time.RFC3339)
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"id":         bucketID,
 		"status":     "archived",
-		"archivedAt": archivedAt,
+		"archivedAt": archivedAtStr,
 	})
 }
 
@@ -425,6 +432,11 @@ const purgeWarning = "마크다운 원본은 보존됩니다. 그래프 스토�
 //
 // 이름 불일치·토큰 불일치·만료는 422이고 아무것도 바꾸지 않는다.
 // 활성 버킷·마이그레이션 진행 중은 409이다.
+//
+// 지시 91 D-77 — 멱등 (명세 §2.5): 대상이 없거나 이미 완전 삭제됐으면(state='purged')
+// 확인 토큰을 묻지 않고 204를 낸다. 지울 것이 없으므로 확인할 것도 없다.
+// 이 경로는 아무것도 바꾸지 않는다 — 파일 이동·알림 발행·상태 변경이 없다
+// (알림이 두 번 나가면 안 되므로). 그 아래 위 2단계 확인은 그대로다.
 func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 
@@ -441,7 +453,15 @@ func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 		"SELECT name, state::text FROM bucket WHERE id = $1", bucketID).
 		Scan(&name, &state)
 	if err != nil {
-		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+		// 지시 91 D-77: 행 없음 — 지울 것이 없으므로 204 (명세 §2.5 멱등).
+		// 읽기만 했으므로 부작용이 없다.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if state == "purged" {
+		// 지시 91 D-77: 이미 완전 삭제됨 — 확인 안 묻고 204.
+		// 토큰이 있든 없든, 파일·알림·상태를 다시 건드리지 않는다.
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 

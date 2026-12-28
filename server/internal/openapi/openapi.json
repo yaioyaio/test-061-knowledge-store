@@ -5819,7 +5819,7 @@
       },
       "PurgeConfirmProblem": {
         "type": "object",
-        "description": "완전 삭제 확인 절차 문제 응답 — 문제 응답 표준 필드에 확장 멤버 세 개를 싣는다 (지시 51 최상위 확장, 지시 71 스키마화)",
+        "description": "완전 삭제 확인 절차 문제 응답 — 문제 응답 표준 필드에 확장 멤버 세 개를 싣는다 (지시 51 최상위 확장, 지시 71 스키마화). 1차(토큰 없음) 미리보기는 세 멤버를 모두 싣고, 확인 실패(이름 불일치·토큰 불일치·만료·재사용)는 싣지 않는다 — 세 멤버는 필수 아니다 (형제 ConfirmTokenProblem 과 같은 규칙, 지시 91).",
         "properties": {
           "type": {
             "type": "string",
@@ -5884,10 +5884,7 @@
         "required": [
           "type",
           "title",
-          "status",
-          "confirmToken",
-          "expiresAt",
-          "preview"
+          "status"
         ]
       },
       "ConfirmTokenProblem": {
