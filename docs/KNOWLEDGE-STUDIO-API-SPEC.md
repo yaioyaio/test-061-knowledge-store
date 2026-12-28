@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.27
+- 문서 버전: 0.28
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -436,6 +436,20 @@ POST /api/v1/wiki/generate
 | GET | `/buckets/{bucketId}/ingest/status` | 인제스트 상태 목록 | 화면 05 |
 | DELETE | `/ingest/jobs/{jobId}` | 잡 취소 | |
 | POST | `/ingest/repositories` | 저장소 연결 해제 | |
+
+**저장소 연결 입력 검증 (지시 37 — D-28)**
+
+저장소 연결(`POST /buckets/{bucketId}/ingest/repos`)과 연결 해제(`POST /ingest/repositories`)는 동일한 경로 검증 규칙을 따른다:
+
+- **원격 저장소 주소 거부**: 입력에 `://` 또는 `git@`이 포함되면 `422 validation-failed` (`원격 저장소 주소는 아직 지원하지 않습니다`). 현재 원격 저장소 가져오기(HTTP 클론·SSH)는 구현되지 않았다.
+- **로컬 경로 제한**: 로컬 경로는 환경변수 `REPO_ROOT` 아래에만 존재해야 한다. 경로는 절대 경로화한 뒤 심링크를 해석하고(`EvalSymlinks`) 루트 아래인지 확인한다.
+  - `..`로 루트 밖으로 탈출 시도 → `422 validation-failed` (`허용되지 않는 경로입니다`)
+  - 루트 밖 절대 경로 또는 루트 밖을 가리키는 심링크 → `422 validation-failed`
+  - 존재하지 않는 경로 → `422 validation-failed` (`존재하지 않는 경로입니다`)
+  - 디렉터리가 아닌 경로 → `422 validation-failed` (`디렉터리가 아닙니다`)
+- **REPO_ROOT 미설정**: 환경변수가 비어 있으면 모든 입력을 `422 validation-failed`로 거부 (`저장소 루트 미설정`).
+- **추출 미지원**: 검증을 통과해도 저장소 인제스트 워커(시맨틱 추출)가 구현되지 않았으므로 **잡을 만들지 않고** `501 not-implemented` (`저장소 인제스트는 아직 지원되지 않습니다`)를 반환한다. 거짓 성공(202 + 잡 생성)을 방지한다.
+- **보안**: 오류 메시지와 로그에 서버 절대 경로를 노출하지 않는다.
 
 **문서 업로드 — 선별 적재 게이트 (R-ING-1)**
 

@@ -115,4 +115,51 @@ describe('역링크 뷰 화면 (27)', () => {
       `/nodes/${encodeURIComponent(ITEMS[0].gid)}`,
     );
   });
+
+  // 지시 37 (A): 크로스 버킷 백링크 — 스토어 조회 메타 표시.
+  it('메타가 있으면 스토어 N개 조회 완료를 표시한다 (지시 37)', async () => {
+    stubFetch({
+      items: ITEMS,
+      count: 2,
+      meta: { storesQueried: 3, failedStores: 0, note: '크로스 버킷 백링크 — 활성 버킷 스토어를 모두 조회' },
+    });
+    render(<BacklinksPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/스토어 3개 조회 완료/)).toBeInTheDocument();
+    });
+  });
+
+  it('실패한 스토어가 있으면 개수를 표시한다 (지시 37)', async () => {
+    stubFetch({
+      items: ITEMS,
+      count: 2,
+      meta: { storesQueried: 3, failedStores: 1 },
+    });
+    render(<BacklinksPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/스토어 3개 조회 완료/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/실패 1개/)).toBeInTheDocument();
+  });
+
+  // 지시 37 (A): 크로스 버킷 항목 — bucketId 없이도 gid에서 버킷을 유추해 그룹.
+  it('bucketId 없는 항목은 gid 2번째 마디로 버킷 그룹을 만든다 (지시 37)', async () => {
+    const crossItems = [
+      {
+        gid: 'ws-02:other-bucket:node-0099',
+        label: '타 버킷 노드',
+        type: 'Note',
+        edgeType: 'REFERENCES',
+      },
+    ];
+    stubFetch({ items: crossItems, count: 1, meta: { storesQueried: 2, failedStores: 0 } });
+    render(<BacklinksPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('타 버킷 노드')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/other-bucket 버킷 \(1\)/)).toBeInTheDocument();
+  });
 });

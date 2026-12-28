@@ -221,7 +221,7 @@
   <main>
 <h1 id="지식-스튜디오-api-명세-api-spec">지식 스튜디오 API 명세 (API SPEC)</h1>
 <ul>
-<li>문서 버전: 0.27</li>
+<li>문서 버전: 0.28</li>
 <li>작성일: 2026-12-28</li>
 <li>상위 문서: [<a href="KNOWLEDGE-STUDIO-REQUIREMENTS.html"><code>KNOWLEDGE-STUDIO-REQUIREMENTS.md</code></a>](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1</li>
 <li>하위 문서: [<a href="KNOWLEDGE-STUDIO-DB-SCHEMA.html"><code>KNOWLEDGE-STUDIO-DB-SCHEMA.md</code></a>](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)</li>
@@ -487,6 +487,21 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
 </ul>
 <h3 id="4.5-인제스트">4.5 인제스트</h3>
 <div class="tbl-wrap"><table><thead><tr><th>메서드</th><th>경로</th><th>설명</th><th>요구사항</th></tr></thead><tbody><tr><td>POST</td><td><code>/buckets/{bucketId}/ingest/repos</code></td><td>저장소 연결 + 자동 인제스트</td><td>§5.3</td></tr><tr><td>POST</td><td><code>/buckets/{bucketId}/ingest/documents</code></td><td>문서 업로드 (멀티파트)</td><td>화면 21</td></tr><tr><td>POST</td><td><code>/ingest/jobs/{jobId}/preview</code></td><td>시맨틱 추출 결과 미리보기</td><td>화면 21</td></tr><tr><td>POST</td><td><code>/ingest/jobs/{jobId}/commit</code></td><td>미리보기 확정 → 적재</td><td>R-ING-1</td></tr><tr><td>GET</td><td><code>/ingest/jobs/{jobId}</code></td><td>잡 상태</td><td></td></tr><tr><td>GET</td><td><code>/buckets/{bucketId}/ingest/status</code></td><td>인제스트 상태 목록</td><td>화면 05</td></tr><tr><td>DELETE</td><td><code>/ingest/jobs/{jobId}</code></td><td>잡 취소</td><td></td></tr><tr><td>POST</td><td><code>/ingest/repositories</code></td><td>저장소 연결 해제</td><td></td></tr></tbody></table></div>
+<p><strong>저장소 연결 입력 검증 (지시 37 — D-28)</strong></p>
+<p>저장소 연결(<code>POST /buckets/{bucketId}/ingest/repos</code>)과 연결 해제(<code>POST /ingest/repositories</code>)는 동일한 경로 검증 규칙을 따른다:</p>
+<ul>
+<li><strong>원격 저장소 주소 거부</strong>: 입력에 <code>://</code> 또는 <code>git@</code>이 포함되면 <code>422 validation-failed</code> (<code>원격 저장소 주소는 아직 지원하지 않습니다</code>). 현재 원격 저장소 가져오기(HTTP 클론·SSH)는 구현되지 않았다.</li>
+<li><strong>로컬 경로 제한</strong>: 로컬 경로는 환경변수 <code>REPO_ROOT</code> 아래에만 존재해야 한다. 경로는 절대 경로화한 뒤 심링크를 해석하고(<code>EvalSymlinks</code>) 루트 아래인지 확인한다.<ul>
+<li><code>..</code>로 루트 밖으로 탈출 시도 → <code>422 validation-failed</code> (<code>허용되지 않는 경로입니다</code>)</li>
+<li>루트 밖 절대 경로 또는 루트 밖을 가리키는 심링크 → <code>422 validation-failed</code></li>
+<li>존재하지 않는 경로 → <code>422 validation-failed</code> (<code>존재하지 않는 경로입니다</code>)</li>
+<li>디렉터리가 아닌 경로 → <code>422 validation-failed</code> (<code>디렉터리가 아닙니다</code>)</li>
+</ul>
+</li>
+<li><strong>REPO_ROOT 미설정</strong>: 환경변수가 비어 있으면 모든 입력을 <code>422 validation-failed</code>로 거부 (<code>저장소 루트 미설정</code>).</li>
+<li><strong>추출 미지원</strong>: 검증을 통과해도 저장소 인제스트 워커(시맨틱 추출)가 구현되지 않았으므로 <strong>잡을 만들지 않고</strong> <code>501 not-implemented</code> (<code>저장소 인제스트는 아직 지원되지 않습니다</code>)를 반환한다. 거짓 성공(202 + 잡 생성)을 방지한다.</li>
+<li><strong>보안</strong>: 오류 메시지와 로그에 서버 절대 경로를 노출하지 않는다.</li>
+</ul>
 <p><strong>문서 업로드 — 선별 적재 게이트 (R-ING-1)</strong></p>
 <pre><code>POST /api/v1/buckets/{bucketId}/ingest/documents
 Content-Type: multipart/form-data

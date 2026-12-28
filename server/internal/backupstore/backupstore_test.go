@@ -7,6 +7,7 @@ package backupstore
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,7 +15,7 @@ import (
 
 const testDatabaseURL = "postgres://localhost:5433/knowledge_studio"
 
-func setup(t *testing.T) (*Store, *pgxpool.Pool) {
+func setup(t *testing.T) (*Store, *pgxpool.Pool, string) {
 	t.Helper()
 
 	dbURL := os.Getenv("DATABASE_URL")
@@ -37,11 +38,14 @@ func setup(t *testing.T) (*Store, *pgxpool.Pool) {
 	}
 
 	store := New(pool)
-	return store, pool
+	// 지시 37 Z1: 백업 폴더를 임시 디렉토리로 — 실제 작업 폴더(server/internal/backupstore/backups) 쓰기 금지.
+	tmp := t.TempDir()
+	store.SetBackupRoot(tmp)
+	return store, pool, tmp
 }
 
 func TestExecute_IncludesGraph(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, tmp := setup(t)
 	ctx := context.Background()
 
 	// 테스트 백업 생성
@@ -53,7 +57,7 @@ func TestExecute_IncludesGraph(t *testing.T) {
 	// t.Cleanup — 중간 실패 시에도 행과 폴더를 정리
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", backup.ID)
-		_ = os.RemoveAll("backups/" + backup.ID)
+		_ = os.RemoveAll(filepath.Join(tmp, backup.ID))
 	})
 
 	// Execute — 성공 시 succeeded + byte_size
@@ -74,7 +78,7 @@ func TestExecute_IncludesGraph(t *testing.T) {
 }
 
 func TestExecute_NoGraph(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 
 	// 그래프 제외 백업 생성
@@ -106,7 +110,7 @@ func TestExecute_NoGraph(t *testing.T) {
 }
 
 func TestExecute_FailedOnCopyError(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, tmp := setup(t)
 	ctx := context.Background()
 
 	// 백업 생성
@@ -118,7 +122,7 @@ func TestExecute_FailedOnCopyError(t *testing.T) {
 	// t.Cleanup — 중간 실패 시에도 행과 폴더를 정리
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", backup.ID)
-		_ = os.RemoveAll("backups/" + backup.ID)
+		_ = os.RemoveAll(filepath.Join(tmp, backup.ID))
 	})
 
 	// 복사 실패를 강제 — 없는 경로
@@ -142,7 +146,7 @@ func TestExecute_FailedOnCopyError(t *testing.T) {
 // 백업 폴더를 만든 뒤 Delete → 행과 폴더 모두 없음.
 // 경로가 루트 밖을 가리키면(../../ 등) 폴더를 지우지 않는다.
 func TestDeleteRemovesFolder(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, tmp := setup(t)
 	ctx := context.Background()
 
 	// 성공 케이스: 폴더가 있는 백업 삭제 — 삭제는 running/queued 거부이므로 성공 전이
@@ -157,8 +161,8 @@ func TestDeleteRemovesFolder(t *testing.T) {
 		t.Fatalf("완료 전이 실패: %v", err)
 	}
 
-	// 백업 폴더 생성 (상대경로 backups/{id})
-	folder := "backups/" + b.ID
+	// 백업 폴더 생성 (지시 37 Z1: 임시 루트 아래 {id})
+	folder := filepath.Join(tmp, b.ID)
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatalf("폴더 생성 실패: %v", err)
 	}
@@ -185,7 +189,7 @@ func TestDeleteRemovesFolder(t *testing.T) {
 
 // T8b: 경로가 루트 밖을 가리키면 폴더를 지우지 않는다.
 func TestDeleteRejectsOutsidePath(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 
 	// 악성 경로를 가진 행 — 경로 정규화 로직의 ".." 포함 검사 검증용.
@@ -212,10 +216,9 @@ func TestDeleteRejectsOutsidePath(t *testing.T) {
 		t.Fatalf("마커 파일 생성 실패: %v", err)
 	}
 
-	// Delete의 정규화: filepath.Clean(filepath.Join("backups", id))는
-	// id에 ".."가 없으면 backups 아래에 갇힌다 — 여기서는 b.ID가 정상이라
-	// 폴더 삭제 시 "backups/{id}"만 지워지고 마커는 영향이 없어야 한다.
-	// (path 컬럼은 "../../etc/evil/"로 바뀌었지만 Delete는 backups/{id} 규칙을 쓴다)
+	// Delete의 정규화: 임시 루트 아래 {id}로 갇힌다 — 여기서는 b.ID가 정상이라
+	// 폴더 삭제 시 임시 루트 아래 {id}만 지워지고 마커는 영향이 없어야 한다.
+	// (path 컬럼은 "../../etc/evil/"로 바뀌었지만 Delete는 루트/{id} 규칙을 쓴다)
 	if err := store.Delete(ctx, b.ID); err != nil {
 		t.Fatalf("삭제 실패: %v", err)
 	}

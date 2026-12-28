@@ -38,8 +38,12 @@ const NODE = {
   excerpt: '프로젝트(버킷)당 Relate 스토어는 1개로 고정한다.',
 };
 
-/** 링크·백링크·이웃·버킷 스텁 라우트. */
-function stubFetch(overrides: Record<string, { status: number; body: unknown }> = {}) {
+/** 링크·백링크·이웃·버킷 스텁 라우트. 링크 오버라이드는 응답 본문 객체, 노드 오버라이드는 {status, body}. */
+function stubFetch(overrides: {
+  links?: unknown;
+  backlinks?: unknown;
+  node?: { status: number; body: unknown };
+} = {}) {
   const fn = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/nodes/') && url.includes('/links')) {
@@ -224,5 +228,54 @@ describe('노드 상세 화면 (17)', () => {
 
     // 노드 상세로 이동 — 인코딩된 gid 경로로 (Astryx Link는 href 없으면 button)
     expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}`);
+  });
+
+  // 지시 37 (A): 크로스 버킷 링크 — 타 버킷 노드 표시 + dangling 표시.
+  it('크로스 버킷 링크 대상의 라벨·gid를 표시한다 (지시 37)', async () => {
+    stubFetch({
+      links: {
+        items: [
+          {
+            gid: 'ws-02:other-bucket:node-0088',
+            label: '타 버킷의 노드',
+            type: 'Note',
+            edgeType: 'REFERENCES',
+          },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/→ 타 버킷의 노드/)).toBeInTheDocument();
+    });
+    // 타 버킷 노드의 gid 표시 (크로스 버킷 그룹 해석)
+    expect(screen.getByText('ws-02:other-bucket:node-0088')).toBeInTheDocument();
+  });
+
+  it('대상을 못 찾는 링크는 dangling 배지로 표시한다 (지시 37)', async () => {
+    stubFetch({
+      links: {
+        items: [
+          {
+            gid: 'ws-02:gone-bucket:node-0077',
+            label: '',
+            type: '',
+            edgeType: 'REFERENCES',
+            dangling: true,
+          },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('대상을 찾을 수 없음')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/대상 버킷이 아카이브·삭제되어 정보를 읽을 수 없습니다/),
+    ).toBeInTheDocument();
   });
 });

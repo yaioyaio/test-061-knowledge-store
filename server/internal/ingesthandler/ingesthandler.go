@@ -303,6 +303,7 @@ type repoRequest struct {
 // ConnectRepo는 저장소 연결 + 자동 인제스트 잡을 생성한다
 // (POST /buckets/{bucketId}/ingest/repos — §5.3).
 // 잡 실행은 Python 워커가 담당 (T-6) — 여기서는 잡 적재만.
+// 지시 37 (B) D-28: 경로 검증을 추가하고, 추출 미지원 동안에는 잡을 만들지 않는다.
 func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 
@@ -318,6 +319,21 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 37 (B) D-28: 경로 검증 — 원격 저장소 거부, 로컬 경로는 REPO_ROOT 아래만.
+	if _, err := validateRepoPath(req.Path); err != nil {
+		var pathErr repoPathValidationError
+		if errors.As(err, &pathErr) {
+			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p.Detail = pathErr.message
+			problem.Write(w, p)
+			return
+		}
+		// 예상하지 못한 오류 — 내부 오류.
+		h.log.Error("저장소 경로 검증 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
 	// 버킷 존재 확인
 	var exists bool
 	if err := h.pool.QueryRow(r.Context(),
@@ -327,35 +343,11 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	jobID, err := newJobID()
-	if err != nil {
-		h.log.Error("잡 ID 생성 실패", err)
-		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-		return
-	}
-
-	_, err = h.pool.Exec(r.Context(),
-		`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at)
-		 VALUES ($1, $2, 'repository', 'queued', $3, now())`,
-		jobID, bucketID, req.Path)
-	if err != nil {
-		h.log.Error("저장소 연결 잡 생성 실패", err)
-		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-		return
-	}
-
-	// 지시 22: 워커 실행기 호출
-	if h.runner != nil {
-		h.runner.Start(jobID)
-	}
-
-	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"jobId":  jobID,
-		"status": "queued",
-		"kind":   "repository",
-		"path":   req.Path,
-	})
+	// 지시 37 (B) D-28: 추출 미지원 동안에는 잡을 만들지 않는다 — 501 반환.
+	// (현재 워커는 저장소 추출을 지원하지 않으므로, 검증만 통과해도 진행할 수 없다.)
+	p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
+	p.Detail = "저장소 인제스트는 아직 지원되지 않습니다 (추출 워커 미구현)"
+	problem.Write(w, p)
 }
 
 type uploadSkip struct {
@@ -960,6 +952,7 @@ func nowISO() string {
 
 // DisconnectRepo는 저장소 연결을 해제한다 (POST /ingest/repositories).
 // 연결 해제는 잡 이력을 보존하고 후속 연결만 중단 — 원본 보존 원칙.
+// 지시 37 (B) D-28: 경로 검증을 ConnectRepo와 동일하게 적용한다.
 func (h *Handler) DisconnectRepo(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		BucketID string `json:"bucketId"`
@@ -971,6 +964,20 @@ func (h *Handler) DisconnectRepo(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.BucketID == "" || req.Path == "" {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	// 지시 37 (B) D-28: 경로 검증 — ConnectRepo와 동일.
+	if _, err := validateRepoPath(req.Path); err != nil {
+		var pathErr repoPathValidationError
+		if errors.As(err, &pathErr) {
+			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p.Detail = pathErr.message
+			problem.Write(w, p)
+			return
+		}
+		h.log.Error("저장소 경로 검증 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
 
@@ -1018,4 +1025,86 @@ func newReviewID() (string, error) {
 		out[i] = crockford[int(b)%32]
 	}
 	return "rev-" + string(out), nil
+}
+
+// ── 지시 37 (B) D-28: 저장소 연결 입력 검증 ────────────────────────────────
+// 저장소 연결은 로컬 파일 시스템 경로나 원격 저장소 주소를 받는다.
+// 원격 저장소(git@, https://, ssh:// 등)는 아직 지원하지 않으므로 거부한다.
+// 로컬 경로는 환경변수 REPO_ROOT 아래에만 존재해야 하며, 경로 탈출을 시도하면 거부한다.
+
+// repoPathValidationError는 저장소 경로 검증 실패다.
+// 서버 절대 경로를 노출하지 않는다 (보안 — 절대 경로는 로그에도 싣지 않는다).
+type repoPathValidationError struct {
+	message string
+}
+
+func (e repoPathValidationError) Error() string {
+	return e.message
+}
+
+// validateRepoPath는 저장소 경로를 검증한다.
+// 반환: (검증된 절대 경로, 검증 오류).
+// 검증 규칙:
+//  1. 원격 저장소 주소('://', 'git@' 포함) → 거부 ('원격 저장소 주소는 아직 지원하지 않습니다')
+//  2. REPO_ROOT 미설정 → 전부 거부 ('저장소 루트 미설정')
+//  3. '..' 탈출 시도 → 거부 ('허용되지 않는 경로입니다')
+//  4. 루트 밖 → 거부 ('허용되지 않는 경로입니다')
+//  5. 존재하지 않는 경로 → 거부 ('존재하지 않는 경로입니다')
+//  6. 디렉터리가 아닌 경우 → 거부 ('디렉터리가 아닙니다')
+//  7. 통과해도 추출 미지원 동안에는 잡을 만들지 않는다 (호출자가 501 반환)
+func validateRepoPath(input string) (string, error) {
+	// 1. 원격 저장소 주소 거부.
+	if strings.Contains(input, "://") || strings.Contains(input, "git@") {
+		return "", repoPathValidationError{message: "원격 저장소 주소는 아직 지원하지 않습니다"}
+	}
+
+	// 2. REPO_ROOT 확인.
+	repoRoot := os.Getenv("REPO_ROOT")
+	if repoRoot == "" {
+		return "", repoPathValidationError{message: "저장소 루트 미설정"}
+	}
+
+	// 루트 절대 경로화.
+	absRoot, err := filepath.Abs(repoRoot)
+	if err != nil {
+		// 경로 변환 실패 — 절대 경로 노출 없이 거부.
+		return "", repoPathValidationError{message: "허용되지 않는 경로입니다"}
+	}
+
+	// 심링크 해석 (루트 자체도 심링크일 수 있음).
+	resolvedRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		// 루트가 존재하지 않거나 접근 불가 — 거부.
+		return "", repoPathValidationError{message: "허용되지 않는 경로입니다"}
+	}
+
+	// 입력 경로를 절대 경로로 변환 (상대 경로 허용 — REPO_ROOT 기준).
+	absInput := input
+	if !filepath.IsAbs(absInput) {
+		absInput = filepath.Join(absRoot, absInput)
+	}
+
+	// 심링크 해석 후 루트 아래인지 확인.
+	resolvedInput, err := filepath.EvalSymlinks(absInput)
+	if err != nil {
+		// 존재하지 않는 경로.
+		return "", repoPathValidationError{message: "존재하지 않는 경로입니다"}
+	}
+
+	// 루트 아래인지 확인 (상대 경로로 비교해 '..' 탈출도 걸러냄).
+	rel, err := filepath.Rel(resolvedRoot, resolvedInput)
+	if err != nil || strings.HasPrefix(rel, "..") || rel == ".." {
+		return "", repoPathValidationError{message: "허용되지 않는 경로입니다"}
+	}
+
+	// 디렉터리인지 확인.
+	info, err := os.Stat(resolvedInput)
+	if err != nil {
+		return "", repoPathValidationError{message: "존재하지 않는 경로입니다"}
+	}
+	if !info.IsDir() {
+		return "", repoPathValidationError{message: "디렉터리가 아닙니다"}
+	}
+
+	return resolvedInput, nil
 }
