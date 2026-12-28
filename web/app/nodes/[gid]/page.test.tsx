@@ -25,13 +25,12 @@ vi.mock('next/navigation', () => ({
   useParams: () => paramsStub,
 }));
 
-/** 노드 상세 응답 스텁. */
+/** 노드 상세 응답 스텁. 서버 NodeResponse 와 같은 키만 담는다 (버킷 이름은 목록 조회로 얻는다). */
 const NODE = {
   gid: GID,
   label: 'Decision: 스토어 분할 규칙',
   type: 'Decision',
   bucketId: 'bkt-1',
-  bucketName: '개인 노트',
   confidenceTag: 'EXTRACTED',
   confidence: 1.0,
   source: '아키텍처 결정록.md (L12)',

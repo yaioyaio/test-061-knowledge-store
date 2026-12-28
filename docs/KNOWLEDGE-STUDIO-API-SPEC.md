@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.54
+- 문서 버전: 0.55
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1169,6 +1169,19 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
 
 응답 스키마는 **추측이 아니라 실제 응답**으로 채운다 (지시 66 D-52).
 
+- **웹 클라이언트 대조 검사도 스키마와 같은 기준을 쓴다** (지시 80 D-66). 웹은 호출마다
+  응답 타입을 손으로 적고 그 타입이 스키마와 어긋나도 아무도 몰랐다. 지시 79가 대조
+  테스트를 만들어 어긋남 5건을 뽑았고, 지시 80이 그 전부를 해소하고 검사를 실패 처리로
+  올렸다. 판정 기준은 서버가 실제로 보내는 본문이다 — 서버가 안 보낸 필드는 웹에서
+  지우거나 선택으로 바꾸고(`GET /nodes/{gid}`의 `bucketName`, 저장소 연결 응답의 `path`,
+  노트 생성 응답의 `updatedAt`, 코드 심볼 호출 체인 항목의 `resolution`), 서버가 조건부로
+  보내는 필드는 웹 타입을 선택으로 바꾼다(`WikiPageDetail`·`WikiPageItem`의 `bucketId`,
+  서버는 빈 값이면 생략). 서버가 항상 보내는데 스키마에 `required`가 없던 한 건은
+  스키마를 고쳤다 — 검수 큐 항목 `ReviewItem`의 `confidenceAtSubmit`(서버는 포인터지만
+  키를 항상 싣고 값이 없으면 `null`이다). 이 연산은 통합 테스트가 부른다(흐름 A·D의
+  검수 큐 조회). 웹 타입을 고친 화면의 테스트는 가짜 응답을 서버 실제에 맞게 정정했다.
+  검사는 최상위 속성과 그 안 한 단계(객체·객체 배열 내부)까지 본다.
+
 - 근거: 핸들러의 응답 구조체(JSON 태그)와 통합 테스트가 실제로 받은 본문.
   스키마에는 서버가 실제로 내보내는 필드만 넣고, 없는 필드를 미리 적지 않는다.
 - 적용 범위: 통합 테스트가 부르는 연산 전부에 2xx JSON 스키마를 둔다.
@@ -1551,3 +1564,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.52 | 2026-12-29 | 지시 73 D-59 — 오픈API에 들어 있던 깨진 참조 세 건을 고치고 문서 자체의 구조 검사를 단위 테스트로 묶었다: `PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical` 의 `202`가 본문 형식 `application/problem+json`에 스키마 `$ref: "job"`으로 적혀 있었다 — `job`은 `components.schemas`에 없는 이름이고 접두도 없는 깨진 참조이며, 성공 응답인데 오류 형식이란 것도 어긋나다. 통합 테스트가 토큰을 소진하지 않는 2차 요청을 부르지 않아 계약 검사가 이 응답을 읽지 못했으므로 아무 테스트도 잡지 못했다. 형식을 `application/json`으로, 스키마를 처리기가 `202` 뒤에 실제로 쓰는 JSON에서 읽은 `WorkspaceSwitchJob`(통합 모드 전환 — workspacehandler 160행 논리 분기는 jobId·status·mode, 222행 물리 분기는 거기에 migrationId)·`MigrationJobStart`(병합 246행은 migrationId·status·snapshotId·sourceBucket·targetBucket·steps, 복원 577행은 migrationId·status·snapshotId·restores)로 바꿨다. 서버는 그대로다. 새 스키마 컴포넌트는 이 둘뿐이고 `components.schemas`는 70개에서 72개다. 새 단위 테스트 `server/internal/openapi/structure_test.go`가 문서 구조를 네 가지로 검사한다(서버를 띄우지 않음, DB 불필요) — ① 모든 `$ref`가 `#/components/schemas/이름` 형식이고 그 이름이 문서에 있다, ② `2xx` 응답 본문 형식에 `application/problem+json`이 없다, ③ `4xx`·`5xx` 응답에 본문이 있으면 형식이 `application/problem+json`이다, ④ `components.schemas`의 모든 스키마가 어딘가에서 참조된다. 검사가 처음 잡은 위반은 6건(깨진 참조 3 + 그 세 곳의 2xx 문제 형식 3)이었고 ③④는 위반 0건이었다. 검사는 문서 사본에 위반을 주입해 실제로 잡는지도 함께 단언한다 — 검사를 쓰기만 하고 타지 않은 채로 통과라고 우기지 않기 위해서다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음, 서버 응답 변경 없음. 엔드포인트 87 유지 |
 | 0.53 | 2026-12-29 | 지시 74 D-60 — 본문이 있는데 2xx 스키마가 없던 연산에 스키마를 붙이고 응답 코드를 실측에 맞췄다: 처리기를 한 건씩 끝까지 읽고 연산 11개의 성공 코드·본문·오류 코드를 적었다. 실행으로 검증한 네 개는 새 통합 테스트 흐름 F(`cmd/studio/e2e_flow_f_test.go`, 자기 버킷·자기 테스트 세션만 사용)가 부른다 — `PATCH /buckets/{bucketId}` 200(이름 변경과 목록 재조회 일치, 수정할 열 없는 요청 `400`), `POST /buckets/{bucketId}/restore` 200(아카이브 뒤 복원과 재조회, 활성 버킷·없는 버킷 `404`), `POST /ingest/repositories` 200(원격 주소 `422`, 필수 칸 없음 `400`, 임시 저장소 루트 아래 폴더로 성공), `POST /auth/login` 401(틀린 비밀번호 — 하네스는 세션을 DB에 직접 만들어 로그인을 호출하지 않으므로 이 한 건이 유일한 로그인 기록이다. 시도 횟수 제한·잠금은 코드에 없고 대조 실패 시 세션을 만들지 않으므로 다른 테스트에 영향이 없다). 코드 읽기로 적은 일곱 개는 전역 상태·외부 호출이라 부르지 않았다 — `POST /auth/setup`·`PATCH /workspace`·`DELETE /notifications/purge`·`POST /notifications/read-all`·`POST /backups/{backupId}/restore`·`PUT /settings`·`POST /settings/llm-backend/test`. 응답 코드를 정정한 두 곳: `POST /auth/setup`은 오픈API에 `200`이 있었으나 핸들러가 `201`을 내보낸다(명세 본문도 성공 코드를 적지 않고 '이후 409'만 적으므로 서버가 맞다) → 오픈API를 `201`로 고쳤고, 내지 않는 `401`을 삭제했다(미들웨어가 `/api/v1/auth/*` 전체를 면제하므로 이 연산은 `401`을 낼 수 없다). 명세의 `POST /ingest/repositories` `202 {jobId, status, kind}` 문구는 연결(`POST /buckets/{bucketId}/ingest/repos`) 쪽 것이므로 연결 해제의 `200`은 그대로다. 두 건 모두 서버는 실제 동작이 맞았고 문서를 실제에 맞췄다. 스키마는 기존 것 두 개(`Bucket`·`Workspace`)를 재사용하고 새 여덟 개를 추가했다(`BucketRestoreResult`·`RepoDisconnectResult`·`LoginResult`·`AccountCreateResult`·`NotificationBatchResult`·`BackupRestoreResult`·`SettingsUpdateResult`·`LlmBackendTestResult`) — `components.schemas`는 72개에서 80개다. 연산 87개·경로 72개 유지, 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. §6.2의 '스키마 미부착' 표는 본문 없는 `204` 11개로 줄었고 실행 검증과 코드 읽기를 열로 구분해 적었다 |
 | 0.54 | 2026-12-29 | 지시 75 D-61 — 공유하던 알림 스키마를 연산별로 나눴다: 지시 74가 붙인 `NotificationBatchResult` 를 `DELETE /notifications/purge` 와 `POST /notifications/read-all` 이 공유했는데 두 처리기가 각자 다른 키 하나만 싣는다(ntfhandler Purge 149행 `purged`, MarkAllRead 120행 `markedRead`). 그러므로 두 칸 모두 `required`로 둘 수 없어 비워 두었는데 그건 '한쪽만 있어도 통과'라는 뜻이라 계약 검사가 약해진다. 연산별 스키마 `NotificationPurgeResult`(`purged`)·`NotificationReadAllResult`(`markedRead`)로 나누고 각각 그 키를 `required`에 넣었다 — 기존 공유 스키마는 삭제했고 새 스키마는 이 둘뿐이다. `components.schemas`는 80개에서 81개, 연산 87개·경로 72개 유지. 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
+| 0.55 | 2026-12-29 | 지시 80 D-66 — 검수 큐 항목 스키마 `ReviewItem`의 `required`에 `confidenceAtSubmit`을 넣었다(reviewhandler `itemResponse`의 포인터 필드 — 값이 없어도 키를 항상 싣고 없으면 `null`이다). 웹 대조 검사의 B(웹 필수·스키마 선택)가 이 한 건에서 잡았고 판정 기준(서버 실제)으로 필수로 정했다. 이 연산(`GET /review/queue`)은 통합 테스트가 부른다(흐름 A·D). 웹 대조 검사기 자체도 함께 넓었다 — 응답 필드 어긋남을 실패 처리로 올리고, 검사를 최상위 안 한 단계(객체·객체 배열 내부)까지 넓혔고, 직접 `fetch` 호출도 경로 대조에 넣었다. 그 결과 지시 79가 뽑은 5건과 깊이 확장분의 4건(`callees[]`·`callers[]`의 `resolution`, 위키 목록 항목 `bucketId` 포함)을 웹 쪽에서 해소했다 — 서버 응답 필드 추가·삭제는 없다. 스키마 변경은 위 한 건뿐이고 키 순서는 보존했다. 연산 87개·경로 72개 유지, 엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
