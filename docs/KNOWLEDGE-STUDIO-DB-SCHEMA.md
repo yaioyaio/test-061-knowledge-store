@@ -1,6 +1,6 @@
 # 지식 스튜디오 DB 스키마 (DB SCHEMA)
 
-- 문서 버전: 0.8
+- 문서 버전: 0.9
 - 작성일: 2026-12-26
 - 상위 문서: [[`KNOWLEDGE-STUDIO-API-SPEC.md`](KNOWLEDGE-STUDIO-API-SPEC.html)](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2
 - 대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자
@@ -667,7 +667,7 @@ CREATE TABLE app_user (
   password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),  -- 변경 시 타 세션 만료 기준 (R-AUTH-6)
 
   CONSTRAINT app_user_single_row CHECK (id = 1),
-  CONSTRAINT app_user_password_shape CHECK (password_hash ~ '^[0-9a-f]{64}$')
+  CONSTRAINT app_user_password_shape CHECK (password_hash ~ '^[$]argon2id[$]' OR password_hash ~ '^[0-9a-f]{64}$')
 );
 
 CREATE TRIGGER app_user_touch BEFORE UPDATE ON app_user
@@ -928,7 +928,7 @@ COMMIT;
 | D6 | 위키 본문 저장 한도 | 페이지 크기 상한·오래된 위키 정리 정책 | DB 용량 | **확정**: 페이지 상한 1MiB, 정리 정책은 착수 후 측정 (가이드 §1.3) |
 | D7 | 멀티유저 전환 시 점 | 워크스페이스 행 1개 제약 제거 시점과 방법 | 스토어 모델 재설계 (API 명세 U6) | **미정** — 요구사항 §6 보류 범위이므로 착수 게이트 아님 |
 | D8 | 알림 재구축 잡의 jobId 저장 위치 | `POST /notifications/rebuild`가 반환하는 jobId를 담을 곳 — `job_kind`에 종류 추가 vs 별도 테이블 vs 인제스트 잡과 공용 | API §4.9 알림 재구축 응답의 실제 저장처 | **확정**: 인제스트 잡과 공용 (가이드 §1.3) |
-| D9 | `app_user.password_hash` 해시 형식 | CHECK가 64자 hex(SHA-256) 강제인데 주석은 argon2id(이 CHECK를 거절) — CHECK를 argon2id 인코딩 허용으로 완화 vs 주석을 SHA-256으로 명확화 | 비밀번호 해시 저장 스키마 | **확정**: argon2id 채택 + CHECK 완화 (가이드 §1.2). **DDL 개정·재검증은 착수 1단계에서 수행** — 아래 §4 DDL은 아직 구버전(64자 hex)이다 |
+| D9 | `app_user.password_hash` 해시 형식 | CHECK가 64자 hex(SHA-256) 강제인데 주석은 argon2id(이 CHECK를 거절) — CHECK를 argon2id 인코딩 허용으로 완화 vs 주석을 SHA-256으로 명확화 | 비밀번호 해시 저장 스키마 | **확정**: argon2id 채택 + CHECK 완화 (가이드 §1.2). **DDL 개정은 2026-12-29 반영(지시 86 D-72)** — 아래 §4 DDL의 `app_user_password_shape`이 argon2id 허용 CHECK로 마이그레이션과 같게 개정됐다(구버전 64자 hex CHECK는 더 이상 §4 에 없다) |
 | D10 | 스토어 기본 상태 | 버킷 생성 응답은 `storeStatus: running`인데 스키마 기본값은 `stopped` — 서비스 계층이 생성 후 기동하는 것 vs 기본값을 `running`으로 | 버킷 생성 플로우 (API §4.2) | **확정**: 서비스 계층이 생성 후 기동(옵션 a), 스키마 기본값 `stopped` 유지 (가이드 §1.2) |
 
 ### 8.1 미러 없음 결정이 남긴 것 (D1·D2의 근거)
@@ -962,3 +962,4 @@ COMMIT;
 | 0.6 | 2026-12-28 | **gid 예시 추가 (지시 22)** — 전역 gid 형식 주석에 예시 1줄 추가: `ws-01H2ZK8S4X:bkt-01H2ZK8S4Y:node-01H2ZK8S4Z`. D-1 확정 반영 — 가운데 마디는 버킷 ID(이름·슬러그 아님) |
 | 0.7 | 2026-12-28 | 설정 시드 행 1건 추가(지시 38 D-31) — `llmBackendModel` (기본 `""`, 빈 값이면 백엔드 기본 모델). `setting`이 키-값 구조라 열·제약을 바꾸지 않고 시드 행만 늘렸다. §4.1 점 표기 매핑 표에 `llmBackend.model` 행 추가. 스토어 PID 제약 주석 정정(지시 38 G2 — `store_running_needs_pid`는 기동 시 PID가 API 서버 자기 자신을 가리키며 상주 프로세스가 아니다) |
 | 0.8 | 2026-12-28 | 지시 50 D-39 — 설정 시드 행 1건 추가(한계 L9 해소): `onboardingCompleted` (기본 `false`, 불리언). DDL 변경 없음 — 테이블·열·제약 그대로이고 키-값 행만 늘었다(`llmBackendModel`과 같은 방식). 시드는 마이그레이션 `000002` (기존 설치에 넣기 위해 별도). §4.1 시드 목록 주석과 점 표기 매핑 표에 `onboarding.completed` 행 추가. 저장은 UPSERT라 시드 행이 없어도 동작한다 |
+| 0.9 | 2026-12-29 | 지시 86 D-72 — §4 DDL의 `app_user_password_shape` CHECK를 마이그레이션 (000001)과 같게 개정: argon2id 허용 식 OR 64자 hex 식으로 (D9 확정 반영, 문서 오기 수정). §8 D9 행의 '§4 DDL은 아직 구버전' 문구도 함께 고쳤다. `tools/CHECK-SCHEMA-DOC.js` 확장(제약 본문·이름 없는 표 제약·인라인 제약·인덱스 정의 비교)으로 처음 낸 차이가 이 1건뿐이었고 이 수정으로 해소. 스키마 구조 변경 없음(열·테이블·제약 이름·개수 동일), 새 의존성 없음 |
