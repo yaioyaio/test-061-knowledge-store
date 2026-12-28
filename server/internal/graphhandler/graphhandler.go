@@ -979,14 +979,38 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 원본 마크다운에 링크 기록 — {linksDir}/{버킷ID}.md
-	linksDir := "ws-local/links"
-	if err := os.MkdirAll(linksDir, 0o755); err != nil {
+	// 지시 35: 자기 자신으로의 링크 거부 — 사이클 생성 방지.
+	// 자기 자신 링크는 그래프에 무의미하고 검증 큐·탐색을 어색하게 만들므로 거부한다.
+	if gid == req.TargetGID {
+		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p.Detail = "자기 자신으로의 링크는 생성할 수 없습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 지시 35: 중복 링크 거부 — 같은 소스·대상·유형이 이미 기록돼 있으면 409.
+	// 링크의 상태 원본은 원본 마크다운 기록 파일이다 (재색인 전까지 그래프에 반영되지 않는
+	// 설계 — 명세 §4.4). 파일에 같은 조합의 줄이 있으면 중복으로 본다.
+	linkDir := defaultLinksDir
+	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		h.log.Error("링크 디렉토리 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
-	linkFile := filepath.Join(linksDir, bucketID+".md")
+	linkFile := filepath.Join(linkDir, bucketID+".md")
+
+	if existing, err := os.ReadFile(linkFile); err == nil {
+		if lineExists(string(existing), gid, req.TargetGID, req.LinkType) {
+			p := problem.New(problem.CodeBucketNotEmpty, http.StatusConflict)
+			p.Detail = "이미 같은 링크(소스·대상·유형)가 기록돼 있습니다."
+			problem.Write(w, p)
+			return
+		}
+	} else if !os.IsNotExist(err) {
+		h.log.Error("링크 기록 파일 읽기 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
 
 	linkLine := formatLinkLine(gid, req.TargetGID, req.LinkType, req.Note)
 	f, err := os.OpenFile(linkFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -1018,6 +1042,46 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		"recorded":  linkFile,
 		"note":      "원본 마크다운에 기록됨 — 재색인 시 그래프에 반영 (P1)",
 	})
+}
+
+// 링크 기록 파일 기본 위치 — 테스트에서 임시 경로로 바꿔 쓰기 위한 전역 변수다.
+// 수동 링크는 원본 마크다운({버킷ID}.md)에 기록되는 방식이고 재색인 전까지 그래프에
+// 반영되지 않는 것이 설계다(명세 §4.4). 이 파일이 링크의 상태 원본이다.
+var defaultLinksDir = "ws-local/links"
+
+// lineExists는 링크 기록 파일에 같은 (소스, 대상, 유형) 줄이 있는지 확인한다.
+// 중복 판정 기준: 소스·대상·유형 조합이 같으면 같은 링크다 (유형이 다르면 다른 링크).
+// 형식: "- 링크: {소스} → {대상} ({유형}) — {노트}" (유형·노트 없으면 생략).
+func lineExists(content, sourceGID, targetGID, linkType string) bool {
+	wantType := linkType
+	if wantType == "" {
+		wantType = "LINKS_TO"
+	}
+	for _, line := range strings.Split(content, "\n") {
+		if !strings.HasPrefix(line, "- 링크: ") {
+			continue
+		}
+		// "- 링크: {소스} → {대상}" 또는 "- 링크: {소스} → {대상} ({유형})" 또는 "… — {노트}"
+		rest := strings.TrimPrefix(line, "- 링크: ")
+		if !strings.HasPrefix(rest, sourceGID+" → "+targetGID) {
+			continue
+		}
+		after := strings.TrimPrefix(rest, sourceGID+" → "+targetGID)
+		if after == "" {
+			// 유형 생략 = LINKS_TO 기본
+			if wantType == "LINKS_TO" {
+				return true
+			}
+			continue
+		}
+		if strings.HasPrefix(after, " ("+wantType+")") || after == " ("+wantType+")" {
+			return true
+		}
+		if strings.HasPrefix(after, " ("+wantType+") —") || strings.HasPrefix(after, " ("+wantType+")-") {
+			return true
+		}
+	}
+	return false
 }
 
 // isValidGID는 gid 형식 검증 — is_gid와 동일 규칙 ([A-Za-z0-9_-]+ 3파트).

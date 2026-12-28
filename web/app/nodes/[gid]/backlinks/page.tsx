@@ -1,0 +1,248 @@
+'use client';
+
+/**
+ * 역링크 뷰 화면 (화면 27) — 이 노드를 참조하는 모든 링크.
+ * 규격: 목업 SCREEN-27-BACKLINKS, API 명세 §4.4 GET /nodes/{gid}/backlinks.
+ * 진입: 노드 상세(17) 링크 클릭 (NAV-MODEL). 내비 예외(개체 상세 전폭).
+ * 지시 35: 버킷 그룹별 목록·필터(신뢰도·관계)·내 검색·이동 버튼. 크로스 버킷
+ * 그룹은 API가 버킷별 분리를 안 주므로 클라이언트에서 bucketId로 나눈다 (보고).
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { graph, ApiError, NodeLinkItem } from '@/src/lib/api';
+import { nodePath, decodeGid } from '@/src/lib/gid';
+
+// 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
+export const dynamic = 'force-dynamic';
+
+/** 신뢰도 필터 값 (목업: 전체 ▾). */
+const CONFIDENCE_FILTERS = ['전체', 'EXTRACTED', 'INFERRED', 'AMBIGUOUS'] as const;
+
+export default function BacklinksPage() {
+  const router = useRouter();
+  const params = useParams();
+  const rawGid = typeof params.gid === 'string' ? params.gid : '';
+  const gid = decodeGid(rawGid);
+
+  const [items, setItems] = useState<NodeLinkItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // 필터 상태 (목업: 신뢰도 ▾ · 관계 ▾ · 내 검색)
+  const [confidenceFilter, setConfidenceFilter] = useState<string>('전체');
+  const [edgeTypeFilter, setEdgeTypeFilter] = useState<string>('전체');
+  const [innerQuery, setInnerQuery] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      if (!gid) {
+        setLoading(false);
+        setError('노드를 찾을 수 없습니다.');
+        return;
+      }
+      try {
+        const res = await graph.getBacklinks(gid);
+        if (!active) return;
+        setItems(res.items);
+        setError(null);
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof ApiError && err.problem.status === 404) {
+          setError('노드를 찾을 수 없습니다.');
+        } else if (err instanceof ApiError && err.problem.status === 401) {
+          router.replace('/login');
+        } else {
+          setError('역링크를 불러오지 못했습니다.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [gid, router]);
+
+  /** 관계(간선 타입) 목록 — 응답에서 중복 제거 (목업 '관계: 전체 ▾'). */
+  const edgeTypes = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) if (item.edgeType) set.add(item.edgeType);
+    return Array.from(set);
+  }, [items]);
+
+  /** 필터 + 내 검색 통과 항목. */
+  const filtered = useMemo(() => {
+    return items.filter((item) => {
+      if (confidenceFilter !== '전체' && item.confidenceTag !== confidenceFilter) return false;
+      if (edgeTypeFilter !== '전체' && item.edgeType !== edgeTypeFilter) return false;
+      if (
+        innerQuery.trim() &&
+        !item.label.toLowerCase().includes(innerQuery.trim().toLowerCase()) &&
+        !(item.excerpt ?? '').toLowerCase().includes(innerQuery.trim().toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [items, confidenceFilter, edgeTypeFilter, innerQuery]);
+
+  /** 버킷 그룹 — bucketId 없으면 '기타'. 목업처럼 그룹 타이틀에 개수를 단다. */
+  const groups = useMemo(() => {
+    const map = new Map<string, NodeLinkItem[]>();
+    for (const item of filtered) {
+      const key = item.bucketId ?? '기타';
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
+    }
+    return Array.from(map.entries());
+  }, [filtered]);
+
+  if (loading) {
+    return (
+      <Stack gap={4} padding={4}>
+        <Text color="secondary">불러오는 중…</Text>
+      </Stack>
+    );
+  }
+
+  if (error) {
+    return (
+      <Stack gap={4} padding={4}>
+        <Heading level={1}>역링크 뷰</Heading>
+        <Text color="accent" role="alert">
+          {error}
+        </Text>
+        <Stack direction="horizontal" gap={2}>
+          <Button label="노드 상세로" clickAction={() => router.push(nodePath(gid))} />
+        </Stack>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap={4} padding={4}>
+      {/* 현재 노드 헤더 (목업) */}
+      <Stack gap={1}>
+        <Heading level={1}>역링크</Heading>
+        <Stack direction="horizontal" gap={2}>
+          <Badge label="Decision" />
+          <Text weight="semibold">노드: {gid}</Text>
+        </Stack>
+        <Text color="secondary" size="xsm">
+          이 노드를 참조하는 모든 링크를 아래에 표시
+        </Text>
+      </Stack>
+
+      {/* 필터 행 (목업: 정방향/역링크 세그먼트는 뷰 전환 — 이 화면은 역링크 고정, 비활성 보고) */}
+      <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
+        <Button label="정방향" isDisabled />
+        <Button label="역링크" />
+        <Button label="전체 버킷" isDisabled />
+        <select
+          aria-label="신뢰도"
+          value={confidenceFilter}
+          onChange={(e) => setConfidenceFilter(e.target.value)}
+        >
+          {CONFIDENCE_FILTERS.map((f) => (
+            <option key={f} value={f}>
+              신뢰도: {f}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="관계"
+          value={edgeTypeFilter}
+          onChange={(e) => setEdgeTypeFilter(e.target.value)}
+        >
+          <option value="전체">관계: 전체</option>
+          {edgeTypes.map((t) => (
+            <option key={t} value={t}>
+              관계: {t}
+            </option>
+          ))}
+        </select>
+      </Stack>
+
+      {/* 역링크 내 검색 (목업) */}
+      <TextInput
+        label="역링크 내 검색"
+        value={innerQuery}
+        onChange={setInnerQuery}
+        placeholder="역링크 내 검색…"
+      />
+
+      {/* 버킷 그룹별 목록 */}
+      {groups.map(([bucketKey, bucketItems]) => (
+        <Stack key={bucketKey} gap={2}>
+          <Text weight="semibold" size="xsm">
+            {bucketKey} 버킷 ({bucketItems.length})
+          </Text>
+          {bucketItems.map((item) => (
+            <Stack
+              key={`${item.gid}-${item.edgeType ?? ''}`}
+              gap={1}
+              style={{
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-lg)',
+                padding: 'var(--spacing-3)',
+              }}
+            >
+              <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
+                <Text weight="medium">{item.label}</Text>
+                {item.confidenceTag && (
+                  <Badge
+                    label={item.confidenceTag}
+                    variant={
+                      item.confidenceTag === 'EXTRACTED'
+                        ? 'success'
+                        : item.confidenceTag === 'INFERRED'
+                          ? 'warning'
+                          : item.confidenceTag === 'AMBIGUOUS'
+                            ? 'error'
+                            : 'neutral'
+                    }
+                  />
+                )}
+              </Stack>
+              {item.edgeType && (
+                <Text color="secondary" size="xsm">
+                  관계: {item.edgeType}
+                  {item.source ? ` · ${item.source}` : ''}
+                </Text>
+              )}
+              {item.excerpt && (
+                <Text color="secondary" size="xsm">{item.excerpt}</Text>
+              )}
+              {/* 이동 → 클릭 시 그 노드 상세로 */}
+              <Stack hAlign="end">
+                <Button
+                  label="이동 →"
+                  clickAction={() => router.push(nodePath(item.gid))}
+                />
+              </Stack>
+            </Stack>
+          ))}
+        </Stack>
+      ))}
+
+      {/* 0건 빈 상태 (지시 35 테스트 요건) */}
+      {filtered.length === 0 && (
+        <Text color="secondary" size="xsm">
+          이 노드를 참조하는 역링크가 없습니다.
+        </Text>
+      )}
+
+      {/* 하단 상태바 (목업 형식 — 스토어 수는 API가 없어 건수만 표시, 보고) */}
+      <Text color="secondary" size="xsm">
+        역링크 뷰 (N6) · 역링크 {items.length}건 · 링크 스토어(F3) 기반
+      </Text>
+    </Stack>
+  );
+}

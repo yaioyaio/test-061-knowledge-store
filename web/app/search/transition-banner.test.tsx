@@ -10,6 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SearchPage from './page';
 
+// 검색 화면이 결과 행 링크로 useRouter를 쓰게 되어 모의한다 (지시 35 진입 링크).
+const pushMock = vi.fn();
+const routerStub = { replace: vi.fn(), push: pushMock, refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
 /** 검색 응답 스텁 — meta.transitioning 으로 배너 분기를 정한다. */
 function stubSearch(transitioning: boolean) {
   const fn = vi.fn(async () =>
