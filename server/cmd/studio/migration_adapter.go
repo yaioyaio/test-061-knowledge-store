@@ -27,6 +27,8 @@ type migrationGraphAdapter struct {
 func (a *migrationGraphAdapter) UpsertNodes(ctx context.Context, bucketID string, nodes []migrationhandler.GraphNodeInput) error {
 	gsnodes := make([]graphstore.NodeInput, 0, len(nodes))
 	for _, n := range nodes {
+		// 지시 48 K1: 병합 복사는 소스 노드 속성을 빠짐없이 옮긴다 —
+		// 유형·발췌가 빠지면 대상에서 원문 컨텍스트(§4.4)가 죽는다.
 		gsnodes = append(gsnodes, graphstore.NodeInput{
 			GID:           n.GID,
 			Label:         n.Label,
@@ -35,6 +37,7 @@ func (a *migrationGraphAdapter) UpsertNodes(ctx context.Context, bucketID string
 			Confidence:    n.Confidence,
 			Source:        n.Source,
 			CreatedAt:     n.CreatedAt,
+			Excerpt:       n.Excerpt,
 		})
 	}
 	return a.mgr.UpsertNodes(ctx, bucketID, gsnodes)
@@ -71,7 +74,8 @@ func (a *migrationGraphAdapter) ListNodes(ctx context.Context, bucketID string) 
 			ConfidenceTag: r.ConfidenceTag,
 			Confidence:    r.Confidence,
 			Source:        r.Source,
-			CreatedAt:     "",
+			CreatedAt:     r.CreatedAt,
+			Excerpt:       r.Excerpt,
 		})
 	}
 	return out, nil

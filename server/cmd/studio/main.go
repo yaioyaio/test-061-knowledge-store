@@ -51,6 +51,11 @@ import (
 // 버전은 빌드 시 ldflags로 삽입한다.
 var version = "dev"
 
+// notesDir은 노트 저장 폴더 경로다 (지시 48 K3 — 여러 곳에 흩어져 있던 값을 한 곳으로 모은다).
+// 값은 기존과 동일하게 유지한다: 서버 실행 폴더 기준 상대 경로라,
+// 다른 작업 폴더에서 서버를 띄우면 노트·원본을 못 찾는다 (API 명세 §10 L10).
+const notesDir = "ws-local/notes"
+
 func main() {
 	log := logging.New()
 	log.Info("서버 시작")
@@ -140,7 +145,7 @@ func main() {
 			Scope: backupstore.Scope{
 				BackupRoot: "backups",
 				StoresDir:  "stores",
-				NotesDir:   "ws-local/notes",
+				NotesDir:   notesDir,
 				UploadsDir: ingesthandler.DefaultUploadRoot(),
 				LinksDir:   "ws-local/links",
 			},
@@ -171,7 +176,7 @@ func main() {
 		graph := graphhandler.New(graphStores, log, bucketSvc, nil) // 위키 트리거는 아래에서 주입
 		// 지시 44 D-37: 원문 확장 컨텍스트 — 노트 저장 폴더·업로드 루트에서 원본을 읽는다.
 		// 경로는 요청 인자가 아니라 조립 시점의 고정 루트로만 정한다.
-		graph.SetSourceReader(sourcefile.NewReader("ws-local/notes", ingesthandler.DefaultUploadRoot()))
+		graph.SetSourceReader(sourcefile.NewReader(notesDir, ingesthandler.DefaultUploadRoot()))
 		// 지시 32 D-26: 검색 시 진행 중 마이그레이션 확인 — meta.transitioning.
 		graph.SetMigrationStatus(mig)
 
@@ -351,7 +356,7 @@ func main() {
 		})
 
 		// 노트 라우트 (API 명세 §4.11) — 마크다운 원본 (P1)
-		noteHandler := notehandler.New(pool, log, "ws-local/notes")
+		noteHandler := notehandler.New(pool, log, notesDir)
 		_ = noteHandler.EnsureDir()
 
 		api.Route("/notes", func(nt chi.Router) {
@@ -386,7 +391,7 @@ func main() {
 		backup.SetScope(backupstore.Scope{
 			BackupRoot: "backups",
 			StoresDir:  "stores",
-			NotesDir:   "ws-local/notes",
+			NotesDir:   notesDir,
 			UploadsDir: ingesthandler.DefaultUploadRoot(),
 			LinksDir:   "ws-local/links",
 		})
