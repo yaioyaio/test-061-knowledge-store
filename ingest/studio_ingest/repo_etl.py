@@ -20,10 +20,11 @@ Graphify 산출물 '{저장소}/graphify-out/graph.json'을 읽어 Relate 노드
 - 저장소의 다른 파일(.env 등)은 읽지 않는다.
 - 사유 문자열에 절대 경로를 싣지 않는다 (경로 원문 보호).
 
-재인제스트 중복 방지 (한계): 원래 id를 노드 속성(sourceId)으로 남기고
-source는 저장소 상대 경로로 남긴다. 다만 노드 적재 MERGE가 gid 기준이라
-같은 원래 id가 새 gid로 재적재될 수 있다 — 워커가 스토어를 조회할 경로가
-없어 자동 재사용은 불가능하다. 이 사실은 문서 한계로 보고한다.
+재인제스트 중복 방지 (지시 43 D-35): 노드 gid는 결정적이다 —
+SHA-256('{워크스페이스}\\n{버킷}\\n{원래 id}')의 앞 16바이트를 Crockford Base32
+26자로 인코딩한다. 같은 버킷·같은 원래 id는 언제나 같은 gid라 노드 적재
+(gid 기준 MERGE)가 중복을 막는다. 새 graph.json에서 사라진 노드는 지우지
+않는다(자동 삭제 금지) — 재인제스트는 추가·갱신만 하고 삭제는 하지 않는다.
 """
 
 from __future__ import annotations
@@ -95,23 +96,43 @@ class RepoEtlResult:
     skipped_edges: int = 0  # 열거형 밖 신뢰도·끝 없는 간선
 
 
-def make_etl_gid(workspace_id: str, bucket_id: str, node_type: str) -> str:
-    """ETL 노드 gid를 만든다.
+def make_etl_gid(workspace_id: str, bucket_id: str, node_type: str, source_id: str) -> str:
+    """ETL 노드 gid를 만든다 — 결정적 (지시 43 D-35).
 
-    형식: '{워크스페이스ID}:{버킷ID}:{유형}-{ULID}' (지시 22 D-1 규칙).
+    형식: '{워크스페이스ID}:{버킷ID}:{유형}-{결정적 26자}'
+    결정적 26자는 SHA-256('{워크스페이스}\\n{버킷}\\n{원래 id}')의 앞 16바이트를
+    Crockford Base32 26자로 인코딩한다. 인코딩 전 첫 바이트의 상위 비트를 0으로
+    만들어 첫 글자가 0~7 범위가 되게 한다 — 기존 gid 정규식(GID_PATTERN·서버
+    is_gid)에 그대로 맞춘다. 같은 버킷·같은 원래 id는 언제나 같은 gid가 된다
+    (재인제스트 중복 방지).
+
     유형에 정규식 허용 문자가 없으면 'node'로 대체한다.
-    만들기 직후 정규식으로 검사하고 어긋나면 예외를 낸다.
+    문서·노트 잡의 gid(worker.make_gid, 무작위 ULID)는 건드리지 않는다.
     """
-    from studio_ingest.ulid import new as new_ulid
+    import hashlib
 
-    safe_type = re.sub(r"[^A-Za-z0-9_\-]", "", node_type) or "node"
-    # 워크스페이스·버킷 id가 정규식 허용 문자가 아니면 형식 불일치 — 잡 실패 사유가 된다.
     if not re.fullmatch(r"[A-Za-z0-9_\-]+", workspace_id) or not re.fullmatch(
         r"[A-Za-z0-9_\-]+", bucket_id
     ):
         raise RepoEtlError("gid 형식 불일치: 워크스페이스/버킷 값 확인 필요")
-    gid = f"{workspace_id}:{bucket_id}:{safe_type}-{new_ulid()}"
-    # 만들기 직후 정규식으로 검사 (지시 22 D-1).
+
+    safe_type = re.sub(r"[^A-Za-z0-9_\-]", "", node_type) or "node"
+
+    # 결정적 해시 — 앞 16바이트.
+    digest = hashlib.sha256(
+        f"{workspace_id}\n{bucket_id}\n{source_id}".encode("utf-8")
+    ).digest()[:16]
+    # 첫 글자 0~7: 첫 바이트의 상위 비트를 0으로 (엔트로피 손실은 지시 허용 범위).
+    raw = bytearray(digest)
+    raw[0] &= 0x3F
+
+    # 크로포드 Base32 26자 인코딩 (ULID 인코딩과 동일 방식 — 130비트 공간).
+    alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    value = int.from_bytes(bytes(raw), "big") << 2  # 130비트
+    det = "".join(alphabet[(value >> (130 - 5 * (i + 1))) & 31] for i in range(26))
+
+    gid = f"{workspace_id}:{bucket_id}:{safe_type}-{det}"
+    # 만들기 직후 정규식으로 검사 (지시 22 D-1) — 어긋나면 잡 실패 사유가 된다.
     from studio_ingest.worker import GID_PATTERN
 
     if not GID_PATTERN.match(gid):
@@ -224,7 +245,7 @@ def convert_graph(
         # source는 저장소 상대 경로(표시용) — 파일 안 경로 값은 문자열로만 남긴다.
         source = source_file or repo_rel
 
-        gid = make_etl_gid(workspace_id, bucket_id, node_type)
+        gid = make_etl_gid(workspace_id, bucket_id, node_type, node_id)
         id_to_gid[node_id] = gid
         nodes.append(
             RepoEtlNode(
