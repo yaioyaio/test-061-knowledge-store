@@ -41,6 +41,9 @@ const (
 	CodeInternalError                = "internal-error"
 	CodeStoreUnavailable             = "store-unavailable"
 	CodeLLMBackendUnavailable        = "llm-backend-unavailable"
+	// CodeNotImplemented는 아직 구현되지 않은 기능 (지시 24 D-6) — 501.
+	// 아무 일도 하지 않으면서 성공을 돌려주는 거짓 성공 응답을 막는다.
+	CodeNotImplemented = "not-implemented"
 )
 
 // baseURL은 type 필드의 접두사다 (API 명세 §2.4 예시 기준).

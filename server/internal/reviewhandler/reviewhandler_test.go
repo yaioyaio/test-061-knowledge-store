@@ -392,3 +392,133 @@ func TestReviewStateCondition(t *testing.T) {
 		t.Errorf("대기 승인 상태 = %d, 기대 200", rec.Code)
 	}
 }
+
+// 지시 24 A 테스트 — 검수 수정의 노드 반영.
+
+// 가짜 GraphStore — Promote 호출 기록.
+type fakeGraphStore struct {
+	promotes []promoteCall
+	failNext bool
+}
+
+type promoteCall struct {
+	bucketID   string
+	gid        string
+	tag        string
+	confidence float64
+}
+
+func (f *fakeGraphStore) Promote(_ context.Context, bucketID, gid, tag string, confidence float64) error {
+	f.promotes = append(f.promotes, promoteCall{bucketID: bucketID, gid: gid, tag: tag, confidence: confidence})
+	if f.failNext {
+		f.failNext = false
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+// A 테스트: 커밋한 AMBIGUOUS 노드를 edit(confidenceTag INFERRED, confidence 0.7)
+// → 200, 응답 confidence 0.7, 그래프 노드의 태그 INFERRED·신뢰도 0.7, review_item approved.
+func TestReviewEditPromotesGraph(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	graph := &fakeGraphStore{}
+	h.graphStores = graph
+
+	gid := "ws01:" + bktID + ":review-edit-promote"
+	seedItem(t, pool, bktID, gid)
+
+	body := `{"confidenceTag":"INFERRED","confidence":0.7,"note":"테스트 편집"}`
+	rec := do(t, h, "POST", "/review/items/"+gid+"/edit", gid, body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("edit 상태 = %d, 기대 200", rec.Code)
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if conf, ok := resp["confidence"].(float64); !ok || conf != 0.7 {
+		t.Errorf("응답 confidence = %v, 기대 0.7", resp["confidence"])
+	}
+	if tag, ok := resp["confidenceTag"].(string); !ok || tag != "INFERRED" {
+		t.Errorf("응답 confidenceTag = %v, 기대 INFERRED", resp["confidenceTag"])
+	}
+
+	// 그래프 반영 확인
+	if len(graph.promotes) != 1 {
+		t.Fatalf("Promote 호출 수 = %d, 기대 1", len(graph.promotes))
+	}
+	if graph.promotes[0].tag != "INFERRED" || graph.promotes[0].confidence != 0.7 {
+		t.Errorf("Promote 인자 = tag:%s confidence:%f, 기대 tag:INFERRED confidence:0.7",
+			graph.promotes[0].tag, graph.promotes[0].confidence)
+	}
+
+	// review_item 상태 확인
+	var state string
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if state != "approved" {
+		t.Errorf("review_item 상태 = %s, 기대 approved", state)
+	}
+}
+
+// 이미 판정된 항목에 edit → 409이고 DB 불변.
+func TestReviewEditAlreadyDecided(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	graph := &fakeGraphStore{}
+	h.graphStores = graph
+
+	gid := "ws01:" + bktID + ":review-edit-decided"
+	seedItem(t, pool, bktID, gid)
+
+	// 먼저 승인
+	rec := do(t, h, "POST", "/review/items/"+gid+"/approve", gid, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("초기 승인 상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 이미 판정된 항목에 edit → 409
+	body := `{"confidenceTag":"EXTRACTED","confidence":1.0}`
+	rec = do(t, h, "POST", "/review/items/"+gid+"/edit", gid, body)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("edit 상태 = %d, 기대 409", rec.Code)
+	}
+
+	// DB 상태 확인 — approved 유지 (변경 안 됨)
+	var state string
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if state != "approved" {
+		t.Errorf("review_item 상태 = %s, 기대 approved (불변)", state)
+	}
+}
+
+// 범위 밖 confidence → 400.
+func TestReviewEditInvalidConfidence(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	gid := "ws01:" + bktID + ":review-edit-invalid"
+	seedItem(t, pool, bktID, gid)
+
+	// confidence 1.5 (범위 밖)
+	body := `{"confidenceTag":"EXTRACTED","confidence":1.5}`
+	rec := do(t, h, "POST", "/review/items/"+gid+"/edit", gid, body)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("edit 상태 = %d, 기대 400", rec.Code)
+	}
+}
+
+// 없는 gid에 edit → 404.
+func TestReviewEditNotFound(t *testing.T) {
+	h, _ := setup(t)
+
+	gid := "ws01:bkt-nonexistent:review-edit-notfound"
+	body := `{"confidenceTag":"EXTRACTED","confidence":1.0}`
+	rec := do(t, h, "POST", "/review/items/"+gid+"/edit", gid, body)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("edit 상태 = %d, 기대 404", rec.Code)
+	}
+}

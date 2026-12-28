@@ -165,6 +165,8 @@ func (s *Store) PurgeExpired(ctx context.Context) (int, error) {
 // Rebuild는 파생물 재생성이다 (POST /notifications/rebuild, R-NTF-3).
 // 현재 구현: 이력 없음 — 재구축 대상 이벤트는 인제스트·백업 완료 알림.
 // 파생물 특성이므로 기존 행을 지우고 다시 만드는 것이 안전하다.
+// 지시 24 B3·D-6: 재수집 소스가 없으므로 삭제만 수행하고 ErrNotImplemented를 반환한다.
+// 핸들러가 501 문제 응답으로 변환한다.
 func (s *Store) Rebuild(ctx context.Context) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -179,8 +181,15 @@ func (s *Store) Rebuild(ctx context.Context) error {
 		return fmt.Errorf("ntfstore: 재구축 실패: %w", err)
 	}
 
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("ntfstore: 재구축 실패: %w", err)
+	}
+	// 지시 24 B3: 재수집이 없으므로 구현되지 않은 기능으로 표시
+	return ErrNotImplemented
 }
+
+// ErrNotImplemented는 아직 구현되지 않은 기능일 때 반환한다 (지시 24 D-6).
+var ErrNotImplemented = errors.New("ntfstore: 구현되지 않은 기능")
 
 // EnsureStoreAlive는 pgx 오류가 커넥션 문제인지 판별한다 (테스트 헬퍼).
 func isConnError(err error) bool {

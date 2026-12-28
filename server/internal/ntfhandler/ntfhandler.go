@@ -122,8 +122,16 @@ func (h *Handler) MarkAllRead(w http.ResponseWriter, r *http.Request) {
 
 // Rebuild는 알림 재구축을 수행한다 (POST /notifications/rebuild).
 // 파생물 특성 (R-NTF-3) — 전체 삭제 후 재생성.
+// 지시 24 B3·D-6: 재수집 소스가 없으므로 501 문제 응답을 반환한다.
 func (h *Handler) Rebuild(w http.ResponseWriter, r *http.Request) {
-	if err := h.store.Rebuild(r.Context()); err != nil {
+	err := h.store.Rebuild(r.Context())
+	if err != nil {
+		if err == ntfstore.ErrNotImplemented {
+			p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
+			p.Detail = "아직 구현되지 않은 기능입니다."
+			problem.Write(w, p)
+			return
+		}
 		h.log.Error("알림 재구축 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return

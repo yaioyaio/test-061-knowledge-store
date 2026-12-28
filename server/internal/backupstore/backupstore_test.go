@@ -88,23 +88,20 @@ func TestExecute_NoGraph(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", backup.ID)
 	})
 
-	// Execute — 즉시 succeeded
+	// Execute — 지시 24 B5: 그래프 제외는 실패(failed)
 	_, err = store.Execute(ctx, backup.ID, false, "../server/stores")
-	if err != nil {
-		t.Fatalf("백업 실행 실패: %v", err)
+	if err == nil {
+		t.Fatal("그래프 제외 백업이 성공 — 실패해야 함")
 	}
 
-	// 상태 확인
+	// 상태 확인 — failed
 	updated, err := store.Get(ctx, backup.ID)
 	if err != nil {
 		t.Fatalf("백업 조회 실패: %v", err)
 	}
 
-	if updated.State != "succeeded" {
-		t.Errorf("그래프 제외 백업이 succeeded가 아님: %s", updated.State)
-	}
-	if updated.ByteSize == nil || *updated.ByteSize != 0 {
-		t.Errorf("그래프 제외 백업의 byte_size가 0이 아님: %v", updated.ByteSize)
+	if updated.State != "failed" {
+		t.Errorf("그래프 제외 백업 상태 = %s, 기대 failed", updated.State)
 	}
 }
 

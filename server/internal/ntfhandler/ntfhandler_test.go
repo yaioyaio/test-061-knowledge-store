@@ -232,3 +232,16 @@ func TestNotificationSeverityField(t *testing.T) {
 		t.Errorf("생성한 알림 %s이 목록에 없음", ntfID)
 	}
 }
+
+// 지시 24 B3 테스트 — 알림 재구축은 501 (거짓 성공 제거).
+func TestNotificationRebuildNotImplemented(t *testing.T) {
+	h, _ := setup(t)
+
+	rec := do(t, h, "POST", "/notifications/rebuild", "", "")
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("재구축 상태 = %d, 기대 501", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+	}
+}
