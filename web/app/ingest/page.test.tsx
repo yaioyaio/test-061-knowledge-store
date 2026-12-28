@@ -40,6 +40,13 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
         headers: { 'Content-Type': 'application/json' },
       });
     }
+    // LLM 백엔드 상태 (지시 40 B) — '/settings/llm-backend' (test 서브경로와 구분).
+    if (routes['/llm-backend'] && url.endsWith('/settings/llm-backend')) {
+      return new Response(JSON.stringify(routes['/llm-backend'].body), {
+        status: routes['/llm-backend'].status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
       status: 404,
       headers: { 'Content-Type': 'application/json' },
@@ -170,5 +177,92 @@ describe('인제스트 화면 — 미리보기 → 커밋 (지시 39 H2)', () =>
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('미리보기 준비(preview_ready) 상태에서만'),
     );
+  });
+});
+
+describe('인제스트 화면 — 백엔드 표시·자동 새로 고침 (지시 40 B)', () => {
+  const llmStatus = {
+    provider: 'ollama',
+    endpoint: 'http://localhost:11434',
+    model: 'qwen2.5:14b',
+    configured: true,
+    reachable: true,
+  };
+
+  it('GET /settings/llm-backend 값으로 종류·모델·상태를 보여 준다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [], count: 0 } },
+      '/llm-backend': { status: 200, body: llmStatus },
+    });
+    render(<IngestPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/백엔드: ollama · 모델 qwen2.5:14b · 설정됨 · 연결됨/)).toBeInTheDocument(),
+    );
+  });
+
+  it('백엔드 미설정 — 서버가 준 상태 그대로 표시', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [], count: 0 } },
+      '/llm-backend': {
+        status: 200,
+        body: { provider: 'none', endpoint: '', model: '', configured: false, reachable: false },
+      },
+    });
+    render(<IngestPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/백엔드: 사용 안 함 · 미설정/)).toBeInTheDocument(),
+    );
+  });
+
+  it('진행 중 잡(queued·running)이 있으면 자동 새로 고침하고 끝난 잡은 멈춘다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { calls } = stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': {
+        status: 200,
+        body: {
+          items: [
+            { id: 'job-r', state: 'running', kind: 'document', createdAt: '2026-12-28T00:00:00Z' },
+          ],
+          count: 1,
+        },
+      },
+    });
+    render(<IngestPage />);
+
+    // 최초 조회 1회 대기.
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/ingest/status')).length).toBe(1),
+    );
+    // 5초 간격 타이머 — 진행 중 잡이 있으면 다시 조회한다.
+    await vi.advanceTimersByTimeAsync(5_100);
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/ingest/status')).length).toBeGreaterThanOrEqual(2),
+    );
+    vi.useRealTimers();
+  });
+
+  it('끝난 잡뿐이면 자동 새로 고침 타이머를 걸지 않는다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { calls } = stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': {
+        status: 200,
+        body: { items: [previewReadyJob], count: 1 },
+      },
+    });
+    render(<IngestPage />);
+
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/ingest/status')).length).toBe(1),
+    );
+    // 진행 중 잡 없음 — 시간을 넘겨도 재조회가 없다.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(calls.filter((c) => c.url.includes('/ingest/status'))).toHaveLength(1);
+    vi.useRealTimers();
   });
 });

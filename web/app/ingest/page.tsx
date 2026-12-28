@@ -7,9 +7,15 @@
  * 지시 15-C: 문서 업로드 섹션 추가 (화면 21, API 명세 §4.5).
  * 지시 39 H2: 미리보기 → 커밋 흐름 연결. 업로드된 잡이 미리보기 준비 상태이면
  * 미리보기를 열고 확인 단계 뒤 커밋한다 (R-ING-1 — 적재 전 검수).
+ * 지시 40 B: 백엔드(모델) 표시(GET /settings/llm-backend)와 잡 자동 새로 고침 추가.
+ * 잡 조회 응답에 진행 값(단계·처리 수)이 없으므로 퍼센트를 지어내지 않고
+ * 상태 배지 + 일정 간격 새로 고침만 쓴다 (진행률은 서버가 줄 때만).
+ * 체크박스 단위 제외·'선택 항목 적재'는 커밋이 일부만 적재하는 요청 필드를
+ * 받지 않으므로(API 명세 §4.5 커밋 절차·ingesthandler 실측) 만들지 않는다 — 차이는
+ * API 명세 알려진 한계 L5에 적었다. 화면에는 '전체 적재'(적재 버튼)만 둔다.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Badge,
   Button,
@@ -23,7 +29,9 @@ import {
   ingest,
   IngestJob,
   IngestPreviewResponse,
+  LlmBackendStatus,
   UploadResponse,
+  settings,
   ApiError,
 } from '@/src/lib/api';
 
@@ -55,6 +63,9 @@ export default function IngestPage() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [committing, setCommitting] = useState<string | null>(null);
 
+  // 백엔드(모델) 표시 (지시 40 B) — 서버가 주는 값만 보여 준다.
+  const [llmStatus, setLlmStatus] = useState<LlmBackendStatus | null>(null);
+
   useEffect(() => {
     buckets
       .list()
@@ -66,15 +77,43 @@ export default function IngestPage() {
       })
       .catch(() => setError('버킷 목록을 불러오지 못했습니다.'))
       .finally(() => setLoading(false));
+
+    // 백엔드 상태는 설정 로드와 별개로 읽는다 — 실패해도 화면은 쓸 수 있다.
+    settings
+      .llmBackend()
+      .then(setLlmStatus)
+      .catch(() => {
+        // 상태 조회 실패는 조용히 둔다.
+      });
   }, []);
+
+  // 잡 목록 새로 고침 — 자동 새로 고침과 업로드 뒤 갱신이 공유한다 (지시 40 B).
+  const refreshJobs = useCallback(
+    (bucketId: string) =>
+      ingest
+        .bucketStatus(bucketId)
+        .then((res) => setJobs(res.items))
+        .catch(() => setError('인제스트 상태를 불러오지 못했습니다.')),
+    [],
+  );
 
   useEffect(() => {
     if (!selectedBucket) return;
-    ingest
-      .bucketStatus(selectedBucket)
-      .then((res) => setJobs(res.items))
-      .catch(() => setError('인제스트 상태를 불러오지 못했습니다.'));
-  }, [selectedBucket]);
+    refreshJobs(selectedBucket);
+  }, [selectedBucket, refreshJobs]);
+
+  // 잡 자동 새로 고침 (지시 40 B) — 진행 중인 잡(queued·running)이 있을 때만
+  // 일정 간격으로 다시 읽고, 화면 떠날 때 타이머를 정리한다. 끝난 잡은 조회하지 않는다.
+  // 진행 값(퍼센트)은 서버가 주지 않으므로 지어내지 않는다 — 상태 배지가 대신한다.
+  useEffect(() => {
+    if (!selectedBucket) return;
+    const hasActive = jobs.some((j) => j.state === 'queued' || j.state === 'running');
+    if (!hasActive) return;
+    const timer = setInterval(() => {
+      refreshJobs(selectedBucket);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [selectedBucket, jobs, refreshJobs]);
 
   async function handleCancel(jobId: string) {
     try {
@@ -184,6 +223,16 @@ export default function IngestPage() {
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <Heading level={1}>인제스트</Heading>
+
+      {/* 백엔드(모델) 표시 (지시 40 B) — GET /settings/llm-backend 값만 보여 준다. */}
+      {llmStatus && (
+        <Text color="secondary" size="sm">
+          백엔드: {llmStatus.provider === 'none' ? '사용 안 함' : llmStatus.provider}
+          {llmStatus.model ? ` · 모델 ${llmStatus.model}` : ''} ·{' '}
+          {llmStatus.configured ? '설정됨' : '미설정'}
+          {llmStatus.reachable ? ' · 연결됨' : ''}
+        </Text>
+      )}
 
       {error && (
         <Text color="accent" role="alert">
