@@ -2,7 +2,28 @@
  * API 클라이언트 — 백엔드 /api/v1 호출 캡슐화.
  * 규격: API 명세 v0.7 — 세션 쿠키 기반 인증 (credentials: 'include').
  * 에러: RFC 9457 Problem JSON을 ApiError로 변환.
+ *
+ * 지시 52 — 서버 응답은 형 단언(`as`)으로 그대로 내보내지 않는다.
+ * 서버는 빈 값 칸을 생략하므로 화면이 중첩 칸을 바로 읽으면
+ * `undefined` 접근으로 화면 전체가 죽는다. 그래서 도메인별 응답은
+ * `normalize.ts` 의 정규화 함수를 거쳐 나간다(세부 규칙은 그 모듈 머리말).
  */
+
+import {
+  asObject,
+  normalizeBucketStats,
+  normalizeBucketList,
+  normalizeIngestJobList,
+  normalizeIngestPreview,
+  normalizeMigrationStatus,
+  normalizeNotificationList,
+  normalizeNotificationRebuild,
+  normalizeReport,
+  normalizeReviewStats,
+  normalizeSettings,
+  normalizeStoreList,
+  normalizeWorkspaceStats,
+} from './normalize';
 
 const BASE = '/api/v1';
 
@@ -125,7 +146,11 @@ export const auth = {
 
 // ── 워크스페이스 (API 명세 §4.1) ──────────────────────────────────────
 
-/** 워크스페이스 통계 (GET /workspace/stats 응답). */
+/**
+ * 워크스페이스 통계 (GET /workspace/stats 응답).
+ * 지시 52 — 정규화본으로 받는다. 칸이 빠지면 그 칸은 0,
+ * 응답 객체 자체가 없으면 `null` 이라 화면이 '불러오지 못했습니다' 를 찍는다.
+ */
 export interface WorkspaceStats {
   buckets: { total: number; active: number };
   stores: { total: number; running: number; available: number };
@@ -141,8 +166,11 @@ export interface WorkspaceInfo {
 }
 
 export const workspace = {
-  /** 워크스페이스 통계. */
-  stats: () => request<WorkspaceStats>('/workspace/stats'),
+  /** 워크스페이스 통계 — 정규화본을 돌려준다. 응답 자체가 없으면 null. */
+  stats: () =>
+    request<unknown>('/workspace/stats').then((raw) =>
+      normalizeWorkspaceStats(raw) as WorkspaceStats,
+    ),
 
   /** 워크스페이스 조회 (현재 1개 — API 명세 §4.1). 지시 39 H8. */
   get: () => request<WorkspaceInfo>('/workspace'),
@@ -198,9 +226,11 @@ export interface NotificationRebuildResult {
 }
 
 export const notifications = {
-  /** 알림 목록. */
+  /** 알림 목록 — 지시 52 정규화본. 응답이 없으면 빈 목록. */
   list: (limit = 50) =>
-    request<NotificationListResponse>(`/notifications?limit=${limit}`),
+    request<unknown>(`/notifications?limit=${limit}`).then((raw) =>
+      normalizeNotificationList(raw) as NotificationListResponse,
+    ),
 
   /** 미읽음 수 (내비 배지용). */
   unreadCount: () =>
@@ -219,9 +249,9 @@ export const notifications = {
    * 멱등 — 이미 있는 이벤트 키는 건너뛴다. 파생물이라 언제든 다시 만들 수 있다.
    */
   rebuild: () =>
-    request<NotificationRebuildResult>('/notifications/rebuild', {
+    request<unknown>('/notifications/rebuild', {
       method: 'POST',
-    }),
+    }).then((raw) => normalizeNotificationRebuild(raw) as NotificationRebuildResult),
 
   /**
    * 보관 기간 경과분 정리 (DELETE /notifications/purge — R-NTF-4).
@@ -456,9 +486,33 @@ export interface ReportResponse {
   meta: { bucketCount: number; wikiCount: number; note: string };
 }
 
+/** 그래프 리포트 데이터 (GET /graph/report 응답). 지시 52 정규화본. */
+export interface ReportResponse {
+  keyConcepts: string[];
+  subsystems: string[];
+  surprisingLinks: string[];
+  questions: string[];
+  meta: { bucketCount: number; wikiCount: number; note: string };
+}
+
 export const report = {
-  /** 그래프 리포트 데이터 (R-VIS-5). */
-  get: () => request<ReportResponse>('/graph/report'),
+  /** 그래프 리포트 데이터 (R-VIS-5) — 지시 52 정규화본. 응답이 없으면 null. */
+  get: () =>
+    request<unknown>('/graph/report').then((raw) => {
+      const normalized = normalizeReport(raw);
+      // 칸이 하나도 없는 `{}` 는 값이 없다고 본다 — 화면이 안내를 찍게 한다.
+      if (
+        !normalized ||
+        (normalized.keyConcepts.length === 0 &&
+          normalized.subsystems.length === 0 &&
+          normalized.surprisingLinks.length === 0 &&
+          normalized.questions.length === 0 &&
+          Object.keys(asObject(raw)).length === 0)
+      ) {
+        return null;
+      }
+      return normalized as ReportResponse;
+    }),
 };
 
 // ── 노트 (API 명세 §4.11) ───────────────────────────────────────────
@@ -691,10 +745,12 @@ export interface IngestJob {
 }
 
 export const ingest = {
-  /** 버킷별 인제스트 상태 목록 (화면 05). */
+  /** 버킷별 인제스트 상태 목록 (화면 05) — 지시 52 정규화본. */
   bucketStatus: (bucketId: string, limit = 50) =>
-    request<{ items: IngestJob[]; count: number }>(
+    request<unknown>(
       `/buckets/${bucketId}/ingest/status?limit=${limit}`,
+    ).then(
+      (raw) => normalizeIngestJobList(raw) as { items: IngestJob[]; count: number },
     ),
 
   /** 잡 상태 조회. */
@@ -754,10 +810,10 @@ export const ingest = {
    * 지시 39 H2. 추출 파이프라인은 워커 소관이고 이 호출은 잡 상태와 미리보기를 돌려준다.
    */
   previewJob: (jobId: string) =>
-    request<IngestPreviewResponse>(
+    request<unknown>(
       `/ingest/jobs/${encodeURIComponent(jobId)}/preview`,
       { method: 'POST' },
-    ),
+    ).then((raw) => normalizeIngestPreview(raw) as IngestPreviewResponse),
 
   /**
    * 미리보기 확정 → 적재 (POST /ingest/jobs/{jobId}/commit — R-ING-1). 지시 39 H2.
@@ -818,8 +874,11 @@ export interface StoreItem {
 
 export const stores = {
   /** 스토어 목록 + 프로세스 상태. */
+  /** 스토어 목록 — 지시 52 정규화본. 항목 칸이 빠져도 빈 값. */
   list: () =>
-    request<{ items: StoreItem[]; count: number }>('/stores'),
+    request<unknown>('/stores').then(
+      (raw) => normalizeStoreList(raw) as { items: StoreItem[]; count: number },
+    ),
 
   /** 스토어 상세. */
   get: (bucketId: string) =>
@@ -908,12 +967,17 @@ export interface PurgeChallenge {
 }
 
 export const buckets = {
-  /** 버킷 목록 (활성, 순서 포함). */
+  /** 버킷 목록 (활성, 순서 포함) — 지시 52 정규화본. 응답이 없으면 빈 목록. */
   list: () =>
-    request<{ items: BucketItem[]; count: number }>('/buckets'),
+    request<unknown>('/buckets').then(
+      (raw) => normalizeBucketList(raw) as { items: BucketItem[]; count: number },
+    ),
 
-  /** 버킷 통계 (화면 02·03 대시보드). */
-  stats: (id: string) => request<BucketStats>(`/buckets/${id}/stats`),
+  /** 버킷 통계 — 지시 52 정규화본. 응답 객체가 없으면 null. */
+  stats: (id: string) =>
+    request<unknown>(`/buckets/${id}/stats`).then(
+      (raw) => normalizeBucketStats(raw) as BucketStats | null,
+    ),
 
   /** 버킷 생성. */
   create: (name: string, ingestMode = 'manual') =>
@@ -994,7 +1058,11 @@ export const review = {
     ),
 
   /** 큐 통계 (임계 초과 여부 포함). */
-  stats: () => request<ReviewStats>('/review/queue/stats'),
+  /** 큐 통계 — 지시 52 정규화본. 응답 객체가 없으면 null. */
+  stats: () =>
+    request<unknown>('/review/queue/stats').then((raw) =>
+      normalizeReviewStats(raw) as ReviewStats | null,
+    ),
 
   /** 승인 — 신뢰도 승격. */
   approve: (gid: string) =>
@@ -1080,7 +1148,11 @@ export interface Settings {
 
 export const settings = {
   /** 전체 설정 조회. */
-  get: () => request<Settings>('/settings'),
+  /** 전체 설정 조회 — 지시 52 정규화본. 없는 키는 빈 값. */
+  get: () =>
+    request<unknown>('/settings').then(
+      (raw) => normalizeSettings(raw) as Settings,
+    ),
 
   /** 설정 변경 — 허용 키만. */
   update: (patch: Partial<Settings>) =>
@@ -1243,7 +1315,9 @@ export const migration = {
 
   /** 마이그레이션 진행 상태 조회. */
   get: (migrationId: string) =>
-    request<MigrationStatusResponse>(`/migration/${encodeURIComponent(migrationId)}`),
+    request<unknown>(`/migration/${encodeURIComponent(migrationId)}`).then(
+      (raw) => normalizeMigrationStatus(raw) as MigrationStatusResponse,
+    ),
 
   /** 스냅샷 목록 조회 (지시 32 D-24). */
   snapshots: () =>

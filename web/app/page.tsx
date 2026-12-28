@@ -58,10 +58,17 @@ export default function OverviewPage() {
           return;
         }
         setSession(s);
-        // 통계 로드
+        // 통계 로드 — 지시 52: 정규화본을 받는다. 응답 객체 자체가 없으면
+        // null 이라 0 을 찍지 않고 '불러오지 못했습니다' 를 알린다.
         workspace
           .stats()
-          .then(setStats)
+          .then((res) => {
+            if (!res) {
+              setStatsError('통계를 불러오지 못했습니다.');
+              return;
+            }
+            setStats(res);
+          })
           .catch((err) => {
             if (err instanceof ApiError && err.problem.status === 401) {
               router.replace('/login');
