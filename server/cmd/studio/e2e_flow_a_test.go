@@ -469,49 +469,22 @@ func TestE2EFlowADocument(t *testing.T) {
 			t.Fatalf("순방향 링크에 대상 노드가 없음: %s", truncate(string(fwd.Body), 400))
 		}
 
-		// 역링크 조회 스토어 수는 '활성 버킷 수'와 일치해야지 '2'가 아니다 — 명세
-		// §4.4 465행: 백링크는 대상 버킷 + 아카이브되지 않은 모든 버킷을 조회한다.
-		// 개발 DB에 다른 활성 버킷이 있으면 그 버킷도 포함된다(그게 명세대로다).
+		// 역링크 조회 스토어 수는 여기서 정확히 세지 않는다 (지시 76 D-62).
 		//
-		// 그 수는 전역 값이다 — 다른 통합 테스트가 병렬로 버킷을 만들고(모든 흐름이
-		// 자기 버킷을 만든다) 소프트 삭제·복원한다(흐름 F-2). 그래서 '앞서 세서 적은
-		// 버킷 수'와 '역링크 응답의 storesQueried'를 그냥 비교하면 그 두 요청 사이에
-		// 다른 테스트의 변경이 들어가면 수가 1 어긋난다. 이 단언만 지시 55의
-		// '자기 것 기준 단언' 원칙을 어기고 있었다.
+		// 예전에는 '활성 버킷 수'를 먼저 세고 그 값과 정확히 비교했다. 그 방식은 공유
+		// DB에서 성립할 수 없다 — 통합 테스트는 개발 DB를 서로 공유하므로 전역 버킷 수는
+		// 어떤 시점에도 고정값이 아니다. 지시 75가 쓴 '안정 구간'(세기 전 → 조회 → 세기
+		// 후, 전==후면 비교)도 못 막었다: 병렬 테스트가 버킷 하나를 지우고 다른 테스트가
+		// 하나를 만들면 전 160 → 조회 시점 159 → 후 160 이 되어 흔들림이 안 보인다.
+		// 그래서 정확 일치를 삭제하고 최소값만 남긴다. 이 삭제는 지시 75의
+		// '단언 삭제 금지'를 한해 푸는 것이다.
 		//
-		// 그래서 안정 구간을 얻어 비교한다: 세기(전) → 역링크 조회 → 세기(후).
-		// 전 == 후 이면 그 사이 활성 버킷 수가 흔들리지 않은 것이므로 storesQueried 가
-		// 그 수와 같아야 한다 — 다르면 즉시 실패다. 다르면 그 측정은 버리고 다시 재고,
-		// 최대 20번까지 하고 안정 구간을 한 번도 못 얻으면 실패시킨다(건너뛰지 않는다).
-		// 재시도가 실패를 가리는 것이 아니라 비교할 두 값을 같은 시점 기준으로 맞추는
-		// 것이다. 대기용 sleep 은 넣지 않는다.
-		countBuckets := func() int {
-			list := env.client.get("/api/v1/buckets/")
-			list.wantStatus(t, http.StatusOK, "활성 버킷 목록")
-			return len(list.Arr(t, "items"))
-		}
-
-		var (
-			rev    e2eResp
-			before int
-			after  int
-			stable bool
-		)
-		const maxAttempts = 20
-		for attempt := 0; attempt < maxAttempts; attempt++ {
-			before = countBuckets()
-			rev = env.client.get("/api/v1/nodes/" + st.secondNode + "/backlinks")
-			rev.wantStatus(t, http.StatusOK, "역링크 조회")
-			after = countBuckets()
-			if before == after {
-				stable = true
-				break
-			}
-		}
-		if !stable {
-			t.Fatalf("활성 버킷 수가 %d번 측정 내내 흔들림(전=%d, 후=%d) — 안정 구간을 못 얻음. "+
-				"역링크 조회 스토어 수는 이 조건에서 검증할 수 없다", maxAttempts, before, after)
-		}
+		// 정확한 개수는 격리된 단위 테스트가 검증한다 — 가짜 버킷 서비스와 임시 폴더
+		// 스토어를 쓰는 graphhandler 테스트가 대상 버킷 중복 제거(활성 5개면 5),
+		// 아카이브된 대상 버킷(활성 3개 + 대상 1 = 4), 실패 스토어 세는 법을 단언한다.
+		// 통합 테스트에서 같은 값을 다시 세는 것은 중복이면서 경합한다.
+		rev := env.client.get("/api/v1/nodes/" + st.secondNode + "/backlinks")
+		rev.wantStatus(t, http.StatusOK, "역링크 조회")
 
 		// 역방향 — 대상 버킷 스토어에서도 소스를 찾아야 한다 (양쪽 스토어 조회).
 		revBody := rev.JSON(t)
@@ -522,14 +495,18 @@ func TestE2EFlowADocument(t *testing.T) {
 		if meta == nil {
 			t.Fatalf("역링크에 meta 칸이 없음: %s", truncate(string(rev.Body), 300))
 		}
-		queried := num(t, meta, "storesQueried")
-		if int(queried) != before {
-			t.Errorf("역링크 meta.storesQueried = %v, 활성 버킷 수 = %d — 명세 §4.4는 "+
-				"'대상 버킷 + 아카이브되지 않은 모든 버킷' 조회를 요구한다", queried, before)
-		}
 		// 핵심: 양쪽(소스 버킷·대상 버킷) 스토어를 봤다는 것 — 최소 2개여야 한다.
+		queried := num(t, meta, "storesQueried")
 		if queried < 2 {
 			t.Errorf("역링크 meta.storesQueried = %v, 최소 2 (양쪽 스토어를 봐야한다)", queried)
+		}
+		// 실패한 스토어 수는 숫자로 있어야 한다 — 조회 실패가 조용히 삼워지면 안 된다.
+		if got, ok := meta["failedStores"].(float64); !ok {
+			t.Errorf("역링크 meta.failedStores가 숫자가 아님: %v (본문: %s)",
+				meta["failedStores"], truncate(string(rev.Body), 300))
+			return
+		} else if got < 0 {
+			t.Errorf("역링크 meta.failedStores = %v, 0 이상이어야 한다", got)
 		}
 	})
 
