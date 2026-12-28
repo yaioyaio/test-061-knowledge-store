@@ -3891,6 +3891,7 @@
           "bucketId",
           "targetGid",
           "targetKind",
+          "confidenceAtSubmit",
           "promotedTag",
           "createdAt"
         ]

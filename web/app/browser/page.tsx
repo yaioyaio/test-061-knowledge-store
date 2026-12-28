@@ -80,7 +80,8 @@ export default function DataBrowserPage() {
             <Stack direction="horizontal" gap={2} hAlign="end">
               <Badge label={node.type} />
               <Badge label={node.confidenceTag} />
-              <Badge label={node.bucketName} />
+              {/* 노드 상세 응답에 버킷 이름은 없다 (GET /nodes/{gid}) — 버킷 식별자를 보여 준다. */}
+              <Badge label={node.bucketId} />
             </Stack>
           </Stack>
 

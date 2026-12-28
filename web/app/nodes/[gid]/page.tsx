@@ -164,7 +164,8 @@ export default function NodeDetailPage() {
   }
 
   const linkedCount = outLinks.length + backLinks.length;
-  const bucketLabel = node.bucketName || bucketNames[node.bucketId] || node.bucketId;
+  // 버킷 이름은 노드 상세 응답에 없다 (GET /nodes/{gid}) — 버킷 목록 조회 값으로 대체한다.
+  const bucketLabel = bucketNames[node.bucketId] || node.bucketId;
 
   return (
     <Stack gap={4} padding={4}>
