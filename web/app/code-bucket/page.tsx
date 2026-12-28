@@ -75,6 +75,11 @@ export default function CodeBucketPage() {
     Promise.all([buckets.stats(selectedBucket), ingest.bucketStatus(selectedBucket)])
       .then(([statsRes, jobRes]) => {
         if (cancelled) return;
+        // 지시 52 — 응답 객체 자체가 없으면 0 을 찍지 않고 알린다.
+        if (!statsRes) {
+          setError('버킷 통계를 불러오지 못했습니다.');
+          return;
+        }
         setStats(statsRes);
         setJobs(jobRes.items);
       })

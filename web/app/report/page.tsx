@@ -20,7 +20,15 @@ export default function ReportPage() {
   useEffect(() => {
     report
       .get()
-      .then(setData)
+      .then((res) => {
+        // 지시 52 — 응답이 객체가 아니면 빈 구조로 정규화돼 온다.
+        // 칸이 하나도 없는 `{}` 는 '값이 없다'이므로 안내를 찍는다.
+        if (!res) {
+          setError('리포트를 불러오지 못했습니다.');
+          return;
+        }
+        setData(res);
+      })
       .catch((err) => {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
