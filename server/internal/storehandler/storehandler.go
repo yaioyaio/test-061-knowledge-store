@@ -42,6 +42,7 @@ func New(svc *storesvc.Service, log *logging.Logger) *Handler {
 }
 
 // RebuildNodeInput은 재구축 시 적재할 노드 입력이다 (graphstore.NodeInput과 동일 형태 — 인터페이스 분리 유지).
+// 지시 45 D-38: 발췌(Excerpt) 추가.
 type RebuildNodeInput struct {
 	GID           string  `json:"gid"`
 	Label         string  `json:"label"`
@@ -50,6 +51,7 @@ type RebuildNodeInput struct {
 	Confidence    float64 `json:"confidence"`
 	Source        string  `json:"source"`
 	CreatedAt     string  `json:"createdAt"`
+	Excerpt       string  `json:"excerpt"`
 }
 
 // GraphRebuilder는 재구축에 필요한 그래프 작업 인터페이스다.
