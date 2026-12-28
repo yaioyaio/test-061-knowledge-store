@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.57
+- 문서 버전: 0.58
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1256,6 +1256,13 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
     `POST /auth/setup`·`PATCH /workspace`·`DELETE /notifications/purge`·
     `POST /notifications/read-all`·`POST /backups/{backupId}/restore`·
     `PUT /settings`·`POST /settings/llm-backend/test`.
+    → 지시 87 D-73에서 이 일곱 개 중 여섯 개(`POST /auth/setup`·
+    `DELETE /notifications/purge`·`POST /notifications/read-all`·
+    `PUT /settings`·`POST /settings/llm-backend/test`·`DELETE /buckets/{bucketId}/purge`)를
+    새 통합 테스트 흐름 G(`cmd/studio/e2e_flow_g_test.go`, 무작위 이름의 격리
+    스키마에서 실행)로 실행 검증했다. `POST /backups/{backupId}/restore`는
+    복원이 스키마가 아니라 파일·DB 전체를 다룰 수 있어 여전히 부르지 않는다.
+    `PATCH /workspace`는 지시 84에서 이미 실행 검증했다(아래).
   - **응답 코드를 정정한 두 곳**: `POST /auth/setup`은 문서에 `200`이 있었으나
     핸들러가 `201`을 낸다(명세 본문도 성공 코드를 적지 않고 '이후 409'만 적으므로
     서버가 맞다) → 오픈API를 `201`로 고쳤다. 그리고 `401`을 삭제했다 — 핸들러가
@@ -1280,7 +1287,7 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
 | `POST /review/items/{gid}/reject` | `204` | 실행 | 본문이 없음 |
 | `PATCH /tags/{tagId}`·`DELETE /tags/{tagId}`·`DELETE /tags/rules/{ruleId}` | `204` | 실행 | 본문이 없음 |
 | `POST /notifications/{id}/read` | `204` | 실행 | 본문이 없음 |
-| `DELETE /buckets/{bucketId}/purge` | `204` | 코드 | 본문이 없음 |
+| `DELETE /buckets/{bucketId}/purge` | `204` | 실행 | 본문이 없음 |
 | `DELETE /backups/{backupId}` | `204` | 코드 | 본문이 없음 |
 
 지시 74로 붙인 연산 11개와 검증 방식:
@@ -1291,17 +1298,25 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
 | `POST /buckets/{bucketId}/restore` | `200` | 실행 | `BucketRestoreResult` |
 | `POST /ingest/repositories` | `200` | 실행 | `RepoDisconnectResult` |
 | `POST /auth/login` | `200` | 실행 | `LoginResult` |
-| `POST /auth/setup` | `201` (정정) | 코드 | `AccountCreateResult` |
+| `POST /auth/setup` | `201` (정정) | 실행 | `AccountCreateResult` |
 | `PATCH /workspace` | `200` | 실행 | `Workspace` (기존 재사용) |
-| `DELETE /notifications/purge` | `200` | 코드 | `NotificationPurgeResult` |
-| `POST /notifications/read-all` | `200` | 코드 | `NotificationReadAllResult` |
+| `DELETE /notifications/purge` | `200` | 실행 | `NotificationPurgeResult` |
+| `POST /notifications/read-all` | `200` | 실행 | `NotificationReadAllResult` |
 | `POST /backups/{backupId}/restore` | `202` | 코드 | `BackupRestoreResult` |
-| `PUT /settings` | `200` | 코드 | `SettingsUpdateResult` |
-| `POST /settings/llm-backend/test` | `200` | 코드 | `LlmBackendTestResult` |
+| `PUT /settings` | `200` | 실행 | `SettingsUpdateResult` |
+| `POST /settings/llm-backend/test` | `200` | 실행 | `LlmBackendTestResult` |
 
 본문은 있는데 스키마가 없던 연산은 **없다**. 위 일곱 개 중 여섯 개('코드')는 전역
 상태·외부 호출(설정, 전체 알림, 원본 파일 되돌림, 최초 계정 생성)이라 통합 테스트로
 부르지 않는다 — 응답 모양은 처리기 코드의 실측이지만 실행 검증은 받지 못했다.
+→ 지시 87 D-73에서 이 여섯 개 중 다섯 개(`POST /auth/setup`·
+`DELETE /notifications/purge`·`POST /notifications/read-all`·`PUT /settings`·
+`POST /settings/llm-backend/test`)와 `DELETE /buckets/{bucketId}/purge`(204)를
+흐름 G(격리 스키마)로 실행 검증했다. 여전히 '코드'인 것은
+`POST /backups/{backupId}/restore` 하나다 — 복원은 스키마가 아니라 파일·DB 전체를
+다룰 수 있어 격리 스키마로 안전히 부를 수 없다(backupstore/restore.go 조사 결과
+복원 전 파일을 보관 폴더로 옮기고 백업본을 복사하는 파일 작업이고, DB 행을
+덮어쓰지 않는다 — 지시 88 근거자료).
 
 **두 건은 실행으로 검증했다** (지시 84 D-70): 위 표의 `PATCH /workspace` 는 흐름
 E가 현재 이름을 읽어 **같은 값을 되쓰기**로 부른다(처리기가 받는 필드는 `name`
@@ -1576,3 +1591,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.55 | 2026-12-29 | 지시 80 D-66 — 검수 큐 항목 스키마 `ReviewItem`의 `required`에 `confidenceAtSubmit`을 넣었다(reviewhandler `itemResponse`의 포인터 필드 — 값이 없어도 키를 항상 싣고 없으면 `null`이다). 웹 대조 검사의 B(웹 필수·스키마 선택)가 이 한 건에서 잡았고 판정 기준(서버 실제)으로 필수로 정했다. 이 연산(`GET /review/queue`)은 통합 테스트가 부른다(흐름 A·D). 웹 대조 검사기 자체도 함께 넓었다 — 응답 필드 어긋남을 실패 처리로 올리고, 검사를 최상위 안 한 단계(객체·객체 배열 내부)까지 넓혔고, 직접 `fetch` 호출도 경로 대조에 넣었다. 그 결과 지시 79가 뽑은 5건과 깊이 확장분의 4건(`callees[]`·`callers[]`의 `resolution`, 위키 목록 항목 `bucketId` 포함)을 웹 쪽에서 해소했다 — 서버 응답 필드 추가·삭제는 없다. 스키마 변경은 위 한 건뿐이고 키 순서는 보존했다. 연산 87개·경로 72개 유지, 엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
 | 0.56 | 2026-12-29 | 지시 84 D-70 — 노드 유형 표기 차이를 한계 L12로 기록하고, 코드 읽기로만 적었던 연산 둘을 실행으로 검증했다: ① §10 알려진 한계에 L12를 추가했다 — 요구사항 5.5의 열거형(Concept 등 10종)은 '초안' 표현이고 실제 값은 LLM 프롬프트 한글 5종(`llm.py:48`), 저장소 ETL 원본 유형·기본값 `node`(`repo_etl.py:243`)로 갈리며 서버·웹은 열거형 검사를 하지 않는다. 유형 문구를 바꾸면 결정적 gid 계산이 바뀌어 기존 노드 gid가 전부 달라지므로 열거형을 맞추지 않는다. §3 Node 표 `type` 행에 'L12 참조'를 덧붙였다(행 내용 유지). 코드 변경 없다. ② 흐름 E(`cmd/studio/e2e_flow_e_test.go`)에 단계를 둘 추가했다 — `GET /migration/snapshots` 200 + 구조 단언(상위 키 `items`·`count`, 항목 키 `id`·`state`·`byteSize`·`createdAt`, 계약 검사가 `SnapshotList`로 검사)와 `PATCH /workspace` 같은 값 되쓰기(GET으로 현재 이름 읽기 → 같은 이름 PATCH → 200 + 응답 이름 일치 + 재조회 일치 + 빈 이름 400). 처리기가 받는 필드는 `name` 하나이고 `UPDATE`도 `name`·`updated_at`뿐이라 다른 전역 상태를 건드리지 않는다. 명세 §6.2 표의 `PATCH /workspace` 검증 열을 실행으로 바꾸고 나머지 여섯 개는 코드 읽기 유지로 적었다. 스키마 변경 없음(`SnapshotList`·`Workspace`가 실제 응답과 이미 일치), 서버 응답·핸들러 동작 변경 없음, 연산 87개·경로 72개·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
 | 0.57 | 2026-12-29 | 지시 85 D-71 — 깨진 문장 세 곳과 한자 2건을 고쳤다: ① L12의 영어 접속어 오용 1건을 '열거하지만'으로, '유형 문구가gid 계산에 바뀌면' 이하를 '문서 노드의 gid는 유형을 재료로 계산하므로 유형 표기를 바꾸면 기존 노드의 gid가 전부 달라진다. 그래서 지금은 열거형에 맞추지 않는다'로 다듬었다(뜻은 그대로). ② §1.3 배포 형상도의 한자 단어 1건(세 글자)을 '고성능'으로 고쳤다(TECH-STACK 문서의 같은 문구도 함께). 새 도구 `tools/CHECK-DOC-CHARS.js`(문자 검사)와 `tools/CHECK-SCHEMA-DOC.js`(스키마 문서 ↔ 마이그레이션 정적 대조)를 추가했고 이 문서는 둘을 통과한다. 스키마 대조 결과 차이는 0건(테이블 17·열 137·열거형 14·인덱스 20·이름 붙은 CONSTRAINT 54). 엔드포인트 87 유지, DDL 변경 없음, 새 의존성 없음 |
+| 0.58 | 2026-12-29 | 지시 87 D-73 — 전역 상태를 바꾸는 연산 여섯 개를 격리 스키마 통합 테스트 흐름 G(`cmd/studio/e2e_flow_g_test.go`)로 실행 검증하고 검증 열을 '실행'으로 고쳤다: `POST /auth/setup` 201·같은 요청 409, `POST /auth/login` 200(세션 쿠키), `PUT /settings` 200·잘못된 본문 400, 알림 직접 심기 후 `POST /notifications/read-all` 200·`DELETE /notifications/purge` 200·목록 재조회, `POST /settings/llm-backend/test` 200(가짜 서버 주소 — 외부 호출 없음), `DELETE /buckets/{bucketId}/purge` 아카이브(200) 뒤 확인 절차 422·실행 204. 부르지 않는 것은 `POST /backups/{backupId}/restore`·`DELETE /backups/{backupId}` 하나씩 남아 있다(복원은 파일·DB 전체 — 다음 지시 근거로 restore.go 조사 결과를 §6.2에 적었다). 명세 본문과 서버가 어긋난 곳은 없었다(아카이브 200이 표와 일치). 새 오픈API 스키마·엔드포인트·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
