@@ -37,7 +37,6 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/session"
-	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 // ── 격리 스키마 하네스 (지시 87 (가)) ────────────────────────────────────────
@@ -76,6 +75,9 @@ func e2eIsoSchemaName(t *testing.T) string {
 // 조립·출력·로그하지 않는다 — pgxpool.Config의 RuntimeParams로 search_path를
 // 지정한다. 스키마 생성 권한이 없으면(CREATE SCHEMA 실패) 그 오류 종류만 보고하고
 // 멈춘다 (지시 87 (가) — 권한을 바꾸는 명령은 실행하지 않는다).
+//
+// 워크스페이스 행은 더 이상 심지 않는다 (지시 88 D-74 — 서버가 시작 때 보장한다.
+// 흐름 G는 조립이 만든 행을 쓰고, 그 사실이 (가)의 확인이다).
 func newIsoEnv(t *testing.T) *isoEnv {
 	t.Helper()
 
@@ -157,17 +159,12 @@ func newIsoEnv(t *testing.T) *isoEnv {
 		}
 	}
 
-	// 5) 워크스페이스 행을 심는다 — 마이그레이션이 시드하지 않고 서버가 첫 요청에서
-	//    읽는다 (워크스페이스는 단일 행, 개발 DB에는 이미 있다). 빈 격리 스키마에서는
-	//    이 행이 없으면 버킷 생성 등이 500이 된다 (지시 87 (라)에서 드러난 차이).
-	//    id 형식: ws- + ULID 26자 (제약 workspace_id_shape).
-	wsID := "ws-" + ulid.New()
-	if _, err := isoPool.Exec(context.Background(),
-		`INSERT INTO workspace (id, name) VALUES ($1, '흐름G 격리 워크스페이스')`, wsID); err != nil {
-		t.Fatalf("워크스페이스 행 심기 실패: %v", err)
-	}
+	// 5) 워크스페이스 행은 더 이상 심지 않는다 — 지시 88 D-74에서 서버가 시작 때
+	//    보장하게 되어(조립 경로) 흐름 G는 조립이 만든 행을 쓴다
+	//    (지워서 통과하는지가 (가)의 확인이다). 워크스페이스는 마이그레이션이
+	//    시드하지 않는다(저장소 전체에서 db/seeds/001_workspace.sql 한 곳뿐).
 
-	// 5) 임시 폴더로 서버를 조립한다 (실제 작업 폴더 금지).
+	// 6) 임시 폴더로 서버를 조립한다 (실제 작업 폴더 금지).
 	paths, root := e2eTempPaths(t)
 	app, err := buildApp(AppConfig{
 		Pool:    isoPool,
@@ -264,7 +261,8 @@ func TestE2EIsolatedSchemaHarness(t *testing.T) {
 // ── 흐름 G 본문 (지시 87 (다)) ──────────────────────────────────────────────
 
 // e2eIsoCreated는 이 실행에서 만든 격리 스키마 이름 모음이다.
-// 종료 시점에 잔여가 없는지 확인하는 테스트가 쓴다 (지시 87 관문).
+// 종료 시점(모든 테스트가 끝난 뒤)에 잔여가 없는지 확인하는 검사가 쓴다
+// (지시 87 관문, 지시 88 (마) ① — 모든 테스트가 끝난 뒤 확인한다).
 var e2eIsoCreated struct {
 	mu    sync.Mutex
 	names []string
@@ -274,31 +272,6 @@ func e2eIsoRecord(name string) {
 	e2eIsoCreated.mu.Lock()
 	defer e2eIsoCreated.mu.Unlock()
 	e2eIsoCreated.names = append(e2eIsoCreated.names, name)
-}
-
-// TestE2EIsolatedSchemaCleanup은 이 실행이 만든 격리 스키마가 남지 않았는지 확인한다.
-// 격리 풀이 아닌 연결(기준 풀)로 센다 — 다른 실행이 만든 것은 건드리지 않는다.
-func TestE2EIsolatedSchemaCleanup(t *testing.T) {
-	e2eIsoCreated.mu.Lock()
-	created := append([]string(nil), e2eIsoCreated.names...)
-	e2eIsoCreated.mu.Unlock()
-	if len(created) == 0 {
-		t.Skip("이 실행에서 만든 격리 스키마가 없음 — 확인할 것이 없다")
-	}
-
-	base := e2ePool(t)
-	for _, name := range created {
-		var exists bool
-		err := base.QueryRow(context.Background(),
-			`SELECT EXISTS(SELECT 1 FROM information_schema.schemata WHERE schema_name = $1)`,
-			name).Scan(&exists)
-		if err != nil {
-			t.Fatalf("스키마 존재 확인 실패: %v", err)
-		}
-		if exists {
-			t.Errorf("이 실행이 만든 격리 스키마가 남아 있음: %s", name)
-		}
-	}
 }
 
 // flowGState는 단계 사이 값을 옮긴다.
@@ -465,31 +438,32 @@ func TestE2EFlowGGlobalOps(t *testing.T) {
 		ntfIDs = append(ntfIDs, insertNtf(false, true))  // 안 읽음, 만료 됨
 		st.ntfIDs = ntfIDs
 
-		// 전체 읽음 — 200, 건수 = 안 읽은 건 (만료 포함).
+		// 전체 읽음 — 200, 건수 = 안 읽은 건. 격리 스키마에는 내가 심은 3건뿐이고
+		// 그중 안 읽은 건은 2건(안 읽음·만료 아님 + 안 읽음·만료 됨)이므로 정확히 2다
+		// (지시 88 (마) — 정확한 수로 단언).
 		readAll := env.client.post("/api/v1/notifications/read-all", nil)
 		readAll.wantStatus(t, http.StatusOK, "전체 읽음")
 		readBody := readAll.JSON(t)
 		marked := num(t, readBody, "markedRead")
-		if marked < 1 {
-			t.Errorf("전체 읽음 건수 = %v, 기대 1 이상", marked)
+		if marked != 2 {
+			t.Errorf("전체 읽음 건수 = %v, 기대 2 (내가 심은 안 읽은 건)", marked)
 		}
 
-		// 정리 — 200, 건수 = 만료된 건.
+		// 정리 — 200, 건수 = 만료된 건. 격리 스키마에 만료된 건은 1건뿐이다.
 		purge := env.client.del("/api/v1/notifications/purge")
 		purge.wantStatus(t, http.StatusOK, "알림 정리")
 		purgeBody := purge.JSON(t)
 		purged := num(t, purgeBody, "purged")
-		if purged < 1 {
-			t.Errorf("알림 정리 건수 = %v, 기대 1 이상", purged)
+		if purged != 1 {
+			t.Errorf("알림 정리 건수 = %v, 기대 1 (내가 심은 만료 건)", purged)
 		}
 		st.purgedCnt = int(purged)
 
-		// 남은 건수 확인 — 목록 재조회.
+		// 남은 건수 확인 — 목록 재조회. 격리 스키마에는 내가 심은 3건 중 만료된
+		// 1건만 지워졌으므로 남은 건수는 정확히 2다 (지시 88 (마)).
 		list := env.client.get("/api/v1/notifications/")
 		list.wantStatus(t, http.StatusOK, "알림 목록")
 		items := list.Arr(t, "items")
-		// 만료된 1건은 지워졌으므로 남은 건수는 2 이하 (다른 테스트가 심은 것이 있을 수 있음).
-		// 하지만 격리 스키마이므로 내가 심은 것만 남아야 한다 — 2건.
 		if len(items) != 2 {
 			t.Errorf("정리 후 알림 목록 건수 = %d, 기대 2 (본문: %s)", len(items), truncate(string(list.Body), 300))
 		}

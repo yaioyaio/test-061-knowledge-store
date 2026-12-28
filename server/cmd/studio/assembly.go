@@ -51,6 +51,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/tagtrigger"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 	"github.com/yaioyaio/knowledge-studio/server/internal/wikihandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/wikitrigger"
 	"github.com/yaioyaio/knowledge-studio/server/internal/workspacehandler"
@@ -127,6 +128,31 @@ func orDefault(value, fallback string) string {
 	return value
 }
 
+// ensureWorkspace는 워크스페이스 행이 하나도 없으면 한 행을 만든다 (지시 88 D-74).
+//
+// 왜 서버가 하는가: 설치 절차(문서 D4)는 golang-migrate로 마이그레이션을 적용하는
+// 것뿐이고 워크스페이스 행을 만드는 곳은 저장소 전체에서 db/seeds/001_workspace.sql
+// 한 곳뿐이다(문서·코드·도구가 참조하지 않는 '개발·테스트 환경 전용' 파일). 즉
+// 문서대로 설치한 새 DB에는 워크스페이스 행이 없고, 버킷 생성 등 워크스페이스를
+// 읽는 연산이 500이 된다. 서버가 시작 때 스스로 보장하면 설치 절차를 바꾸지 않고
+// 기존 설치(행이 이미 있음)에는 아무 영향이 없다.
+//
+// 동작: 유일 인덱스(workspace_single_row — 행 1개 강제)가 충돌을 막으므로
+// 동시에 두 프로세스가 시작해도 한 행만 남는다. 이미 있으면 아무것도 하지 않는다
+// (이름·모드 등 기존 값을 건드리지 않는다 — ON CONFLICT DO NOTHING은 대상 생략형).
+// 실패하면(DB 오류) 서버 시작을 멈추고 한 줄 JSON 로그를 남긴다(코딩 규칙 §1.5).
+func ensureWorkspace(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) error {
+	_, err := pool.Exec(ctx,
+		`INSERT INTO workspace (id, name) VALUES ($1, '기본 워크스페이스')
+		 ON CONFLICT DO NOTHING`,
+		"ws-"+ulid.New())
+	if err != nil {
+		log.Error("워크스페이스 행 보장 실패", err)
+		return err
+	}
+	return nil
+}
+
 // buildApp은 실제 서버 조립 경로를 그대로 만들어 http.Handler와 정리 함수로 돌려준다.
 //
 // 동작은 분리 전 main.go와 같다: 같은 라우터, 같은 미들웨어(수집기·요청 ID·요청 로그·
@@ -152,6 +178,13 @@ func buildApp(cfg AppConfig) (*App, error) {
 	pool := cfg.Pool
 	if pool == nil {
 		return nil, errNoPool
+	}
+
+	// 지시 88 D-74: 워크스페이스 행 보장 — 마이그레이션만 적용한 새 DB에서는
+	// 워크스페이스 행이 없어 버킷 생성 등이 500이 된다. 라우터를 만들기 전에
+	// (풀이 준비된 직후) 행이 하나도 없으면 한 행을 만든다. 실패하면 시작을 멈춘다.
+	if err := ensureWorkspace(ctx, pool, log); err != nil {
+		return nil, err
 	}
 
 	// 라우터 구성 — 분리 전과 같은 미들웨어 순서
