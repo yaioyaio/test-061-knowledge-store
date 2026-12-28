@@ -16,8 +16,13 @@ import nodePath from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { ApiCall, OpenApiSchema } from './openapi-contract';
-import { collectApiCalls, readOpenApi, stripQuery } from './openapi-contract';
+import type { ApiCall, OpenApiSchema, Prop } from './openapi-contract';
+import {
+  collectApiCalls,
+  collectDirectFetchCalls,
+  readOpenApi,
+  stripQuery,
+} from './openapi-contract';
 
 /** 저장소 루트 — 이 파일은 web/src/lib 에 있으므로 두 단계 위가 web, 세 단계 위가 루트다. */
 const REPO_ROOT = nodePath.resolve(__dirname, '..', '..', '..');
@@ -46,7 +51,7 @@ function pathKey(path: string): string {
     .join('/');
 }
 
-/** 한 호출의 어긋남 종류. */
+/** 한 호출의 어긋남 종류. 속성은 중첩 경로를 담는다 (예: items[].bucketId). */
 export type Mismatch =
   | { kind: 'A'; call: ApiCall; prop: string }
   | { kind: 'B'; call: ApiCall; prop: string }
@@ -57,6 +62,9 @@ export type Mismatch =
  * A: 웹에 있는데 스키마에 없는 속성 (스키마가 열려 있으면 세지 않는다)
  * B: 웹에서 필수인데 스키마 required 에 없는 속성
  * C: 본문 유무가 서로 다른 경우
+ *
+ * 중첩도 같은 규칙으로 본다 (지시 80 (다)) — 웹 쪽이 한 단계 더 들어가 있는 속성과
+ * 스키마 쪽 속성을 이름으로 맞춰 비교한다. 배열은 표기에 '[]' 를 붙인다.
  */
 export function compareBody(call: ApiCall, schema: OpenApiSchema | null): Mismatch[] {
   const out: Mismatch[] = [];
@@ -77,22 +85,59 @@ export function compareBody(call: ApiCall, schema: OpenApiSchema | null): Mismat
     return out;
   }
 
+  compareProps(call, schema, out);
+  return out;
+}
+
+/** 한 단계의 속성 목록을 비교한다 — 중첩이면 compareNested 로 들어간다. */
+function compareProps(call: ApiCall, schema: OpenApiSchema, out: Mismatch[]): void {
+  if (call.body.kind !== 'object') return;
+
   const byName = new Map(schema.props.map((p) => [p.name, p]));
   const required = new Set(schema.required);
 
   for (const prop of call.body.props) {
     const found = byName.get(prop.name);
+    const label = prop.array ? `${prop.name}[]` : prop.name;
     if (!found) {
       // 스키마가 임의 키를 받아도 되면 웹이 읽는 키가 문제일 수 없다.
-      if (!schema.open) out.push({ kind: 'A', call, prop: prop.name });
+      if (!schema.open) out.push({ kind: 'A', call, prop: label });
       continue;
     }
     if (!prop.optional && !required.has(prop.name)) {
-      out.push({ kind: 'B', call, prop: prop.name });
+      out.push({ kind: 'B', call, prop: label });
+    }
+    // 양쪽 다 안쪽 속성을 갖고 있으면 한 단계 더 본다.
+    if (prop.nested && found.nested) compareNested(call, prop, found, label, out);
+  }
+}
+
+/** 중첩 한 단계를 비교한다 — 웹의 안쪽과 스키마의 안쪽을 이름으로 맞춘다. */
+function compareNested(
+  call: ApiCall,
+  web: Prop,
+  api: Prop,
+  label: string,
+  out: Mismatch[],
+): void {
+  // 부모 라벨에 이미 배열 표시가 붙어 있다 (예: 'items[]') — 여기에 또 붙이지 않는다.
+  const base = label;
+  const apiNested = api.nested ?? [];
+  const apiRequired = new Set(apiNested.filter((p) => !p.optional).map((p) => p.name));
+  const apiByName = new Map(apiNested.map((p) => [p.name, p]));
+
+  for (const prop of web.nested ?? []) {
+    const found = apiByName.get(prop.name);
+    const childLabel = prop.array ? `${base}.${prop.name}[]` : `${base}.${prop.name}`;
+    if (!found) {
+      // 안쪽이 열려 있는지는 그 단계의 스키마가 정한다.
+      if (!api.open) out.push({ kind: 'A', call, prop: childLabel });
+      continue;
+    }
+    if (!prop.optional && !apiRequired.has(prop.name)) {
+      out.push({ kind: 'B', call, prop: childLabel });
     }
   }
-
-  return out;
 }
 
 /** 줄 모양: "메서드 경로: 종류 속성명". */
@@ -130,6 +175,8 @@ describe('오픈API 대조 — 검사 1 경로', () => {
   const doc = JSON.parse(readFileSync(OPENAPI_JSON, 'utf8')) as Doc;
   const { operations } = readOpenApi(doc);
   const calls = collectApiCalls(API_TS);
+  const direct = collectDirectFetchCalls(API_TS);
+  const fetches = direct.calls;
 
   it('호출을 모두 뽑는다 (해석 못 한 것이 없어야 한다)', () => {
     const bad = calls.filter((c) => c.unparseable);
@@ -138,13 +185,25 @@ describe('오픈API 대조 — 검사 1 경로', () => {
       bad.map((c) => `${c.line}행: ${c.why}`),
       `해석 못 한 request 호출 ${bad.length}건`,
     ).toEqual([]);
+    const badFetch = fetches.filter((c) => c.unparseable);
+    expect(
+      badFetch.map((c) => `${c.line}행: ${c.why}`),
+      `해석 못 한 직접 fetch 호출 ${badFetch.length}건`,
+    ).toEqual([]);
     expect(calls.length).toBeGreaterThan(0);
-    emit(`[개수] api.ts 의 request 호출 ${calls.length}건, 해석 못 한 호출 ${bad.length}건`);
+    emit(
+      `[개수] api.ts 의 request 호출 ${calls.length}건(해석 못 한 ${bad.length}건), ` +
+        `직접 fetch 호출 ${fetches.length}건(해석 못 한 ${badFetch.length}건), ` +
+        `경로를 인자에서 못 얻은 직접 fetch ${direct.skipped.length}건` +
+        (direct.skipped.length > 0 ? `(${direct.skipped.join(', ')}행 — 공통 래퍼)` : ''),
+    );
   });
 
   it('웹이 부르는 (메서드, 경로) 는 오픈API에 있다', () => {
     const known = new Set(operations.map((op) => `${op.method} ${pathKey(op.path)}`));
-    const missing = calls
+    // request 로 감싼 호출과 직접 fetch 호출을 함께 본다 (지시 80 (라)).
+    const every = [...calls, ...fetches];
+    const missing = every
       .filter((c) => !c.unparseable)
       .filter((c) => !known.has(`${c.method} ${pathKey(c.path)}`));
 
@@ -156,40 +215,38 @@ describe('오픈API 대조 — 검사 1 경로', () => {
 
   it('오픈API에 있는데 웹이 안 부르는 연산은 목록으로 남긴다 (정보 — 실패 아님)', () => {
     const used = new Set(
-      calls.filter((c) => !c.unparseable).map((c) => `${c.method} ${pathKey(c.path)}`),
+      [...calls, ...fetches].filter((c) => !c.unparseable).map((c) => `${c.method} ${pathKey(c.path)}`),
     );
     const unused = operations.filter((op) => !used.has(`${op.method} ${pathKey(op.path)}`));
 
     // 실패시키지 않는다 — 개수와 목록을 출력에 남긴다.
-    // 직접 fetch 를 쓰는 호출(예: 멀티파트 업로드)은 request 호출이 아니라 이 목록에
-    // 뜬다 — 실제로는 부르는 경로인데 목록에 뜨는 경우를 헤매지 않게 미리 적어 둔다.
     emit(
       `[정보] 오픈API 연산 ${operations.length}개 중 웹이 부르지 않는 연산 ${unused.length}개:\n` +
-        unused.map((op) => `  ${op.method} ${op.path}`).sort().join('\n') +
-        '\n  (주의: 직접 fetch 를 쓰는 호출은 request 호출이 아니라 여기 뜬다)',
+        unused.map((op) => `  ${op.method} ${op.path}`).sort().join('\n'),
     );
     expect(unused.length).toBeGreaterThanOrEqual(0);
   });
 });
 
-describe('오픈API 대조 — 검사 2 응답 필드 (목록만)', () => {
+describe('오픈API 대조 — 검사 2 응답 필드 (실패 처리)', () => {
   const doc = JSON.parse(readFileSync(OPENAPI_JSON, 'utf8')) as Doc;
   const { operations } = readOpenApi(doc);
   const calls = collectApiCalls(API_TS);
   const mismatches = collectMismatches(calls, operations);
 
-  it('어긋남을 세 종류로 모은다 — 이번에는 실패시키지 않는다', () => {
+  it('응답 타입의 필드는 오픈API 스키마에 있어야 한다 (A·B·C 0건)', () => {
     const a = mismatches.filter((m) => m.kind === 'A');
     const b = mismatches.filter((m) => m.kind === 'B');
     const c = mismatches.filter((m) => m.kind === 'C');
 
+    // 어긋남이 있으면 실패다 — 예외·허용 목록을 두지 않는다. 목록은 실패 메시지에 싣는다.
     emit(
       `[목록] 응답 필드 어긋남 총 ${mismatches.length}건 — ` +
-        `A(웹에만 있음) ${a.length}건, B(웹 필수·스키마 선택) ${b.length}건, C(본문 유무) ${c.length}건\n` +
-        mismatches.map(formatMismatch).join('\n'),
+        `A(웹에만 있음) ${a.length}건, B(웹 필수·스키마 선택) ${b.length}건, C(본문 유무) ${c.length}건` +
+        (mismatches.length > 0 ? '\n' + mismatches.map(formatMismatch).join('\n') : ''),
     );
 
-    expect(mismatches.length).toBeGreaterThanOrEqual(0);
+    expect(mismatches.map(formatMismatch)).toEqual([]);
   });
 });
 
@@ -241,6 +298,7 @@ describe('오픈API 대조 — 검사기가 실제로 잡는지 (지시 79 (라)
     why: '',
     typeText: 'T',
     body: { kind: 'object', props: [] },
+    directFetch: false,
     ...over,
   });
 
@@ -448,6 +506,172 @@ describe('오픈API 대조 — 검사기가 실제로 잡는지 (지시 79 (라)
     expect(run('type Unused = {};', 'void')).toEqual([
       'GET /things/{id}: C 웹 본문 없음 / 스키마 Thing',
     ]);
+  });
+
+  // ── 깊이 확장 (지시 80 (다)) — 최상위 안 한 단계까지 같은 규칙으로 본다 ──────────
+
+  it('목록 항목(배열 원소) 안의 속성도 A·B 로 본다', () => {
+    // 가짜 오픈API: 목록 응답의 원소에 id(필수)·score(선택)가 있다.
+    const listDoc = {
+      paths: {
+        '/list': {
+          get: {
+            responses: {
+              '200': { content: { 'application/json': { schema: { $ref: '#/components/schemas/List' } } } },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          List: {
+            type: 'object',
+            required: ['items'],
+            properties: {
+              items: { type: 'array', items: { $ref: '#/components/schemas/Item' } },
+            },
+          },
+          Item: {
+            type: 'object',
+            required: ['id'],
+            properties: { id: { type: 'string' }, score: { type: 'number' } },
+          },
+        },
+      },
+    } as Doc;
+    const ops = readOpenApi(listDoc).operations;
+
+    const run = (typeDecl: string, typeArg: string) =>
+      collectMismatches(
+        analyzeFakeSource(
+          "async function request<T>(_p: string): Promise<T> { return null as T; }\n" +
+            typeDecl +
+            `request<${typeArg}>('/list');\n`,
+        ),
+        ops,
+      ).map(formatMismatch);
+
+    // 일치 — 0건
+    expect(
+      run('type R = { items: { id: string; score?: number }[] };', 'R'),
+    ).toEqual([]);
+
+    // A — 원소 안에 스키마에 없는 속성
+    expect(
+      run('type A1 = { items: { id: string; ghost: string }[] };', 'A1'),
+    ).toEqual(['GET /list: A items[].ghost']);
+
+    // B — 원소 안에서 웹 필수·스키마 선택
+    expect(
+      run('type A2 = { items: { id: string; score: number }[] };', 'A2'),
+    ).toEqual(['GET /list: B items[].score']);
+  });
+
+  it('중첩 객체 안의 속성도 같은 규칙으로 본다', () => {
+    const metaDoc = {
+      paths: {
+        '/with-meta': {
+          get: {
+            responses: {
+              '200': { content: { 'application/json': { schema: { $ref: '#/components/schemas/WithMeta' } } } },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          WithMeta: {
+            type: 'object',
+            required: ['meta'],
+            properties: {
+              // 안쪽도 필수·선택을 갈라서 본다 (웹이 필수로 적었는데 스키마가 선택이면 B 다).
+              meta: {
+                type: 'object',
+                required: ['tookMs'],
+                properties: { tookMs: { type: 'number' }, opt: { type: 'number' } },
+              },
+            },
+          },
+        },
+      },
+    } as Doc;
+    const ops = readOpenApi(metaDoc).operations;
+
+    const run = (typeDecl: string, typeArg: string) =>
+      collectMismatches(
+        analyzeFakeSource(
+          "async function request<T>(_p: string): Promise<T> { return null as T; }\n" +
+            typeDecl +
+            `request<${typeArg}>('/with-meta');\n`,
+        ),
+        ops,
+      ).map(formatMismatch);
+
+    expect(run('type M = { meta: { tookMs: number; opt?: number } };', 'M')).toEqual([]);
+    // 웹이 필수로 적었는데 스키마의 안쪽 required 에 없으면 B 다.
+    expect(run('type M2 = { meta: { tookMs: number; opt: number } };', 'M2')).toEqual([
+      'GET /with-meta: B meta.opt',
+    ]);
+    // 안쪽에 스키마에 없는 속성(닫힌 스키마)은 A 다.
+    expect(run('type M3 = { meta: { tookMs: number; ghost: string } };', 'M3')).toEqual([
+      'GET /with-meta: A meta.ghost',
+    ]);
+  });
+
+  it('두 단계보다 deeper 는 보지 않는다', () => {
+    const deepDoc = {
+      paths: {
+        '/deep': {
+          get: {
+            responses: {
+              '200': { content: { 'application/json': { schema: { $ref: '#/components/schemas/Deep' } } } },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Deep: {
+            type: 'object',
+            required: ['a'],
+            properties: {
+              // 세 단계까지 있는 스키마 — 검사 한도는 두 단계다.
+              a: {
+                type: 'object',
+                required: ['b'],
+                properties: {
+                  b: { type: 'object', properties: { c: { type: 'string' } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    } as Doc;
+    const ops = readOpenApi(deepDoc).operations;
+
+    // 웹의 세 번째 단계 속성(deeper)은 스키마에 없어도 검사 한도(두 단계) 밖이라 잡히지 않는다.
+    const found = collectMismatches(
+      analyzeFakeSource(
+        "async function request<T>(_p: string): Promise<T> { return null as T; }\n" +
+          "type D = { a: { b: { c: string; deeper: string } } };\n" +
+          "request<D>('/deep');\n",
+      ),
+      ops,
+    ).map(formatMismatch);
+    expect(found).toEqual([]);
+  });
+
+  it('직접 fetch 도 경로 대조에 들어간다', () => {
+    const { calls, skipped } = collectDirectFetchCalls(API_TS);
+
+    // 업로드처럼 직접 부르는 호출이 잡혀야 한다 (지시 80 (라)).
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.directFetch)).toBe(true);
+    expect(calls.some((c) => c.path.includes('/ingest/documents'))).toBe(true);
+
+    // 경로를 인자에서 못 얻은 호출(공통 래퍼)은 숨기지 않고 세어 있다.
+    expect(skipped.length).toBeGreaterThan(0);
   });
 });
 

@@ -38,12 +38,13 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
   return { fn, calls };
 }
 
+/** 노드 상세 스텁 — 서버 NodeResponse 와 같은 키만 담는다 (버킷 이름은 이 응답에 없다). */
 const nodeDetail = {
   gid: 'ws1:bkt-1:n1',
   label: '스토어 분할 규칙',
   type: 'Concept',
   confidenceTag: 'EXTRACTED',
-  bucketName: '지식',
+  bucketId: 'bkt-1',
   confidence: 0.9,
   source: 'docs/store.md',
   excerpt: '발췌 문장입니다.',

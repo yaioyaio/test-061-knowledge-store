@@ -257,9 +257,9 @@ export const notifications = {
   markRead: (id: string) =>
     request<void>(`/notifications/${id}/read`, { method: 'POST' }),
 
-  /** 전체 읽음. */
+  /** 전체 읽음 — 표시된 알림 수를 돌려준다 (서버가 markedRead 를 싣는다). */
   markAllRead: () =>
-    request<void>('/notifications/read-all', { method: 'POST' }),
+    request<{ markedRead: number }>('/notifications/read-all', { method: 'POST' }),
 
   /**
    * 알림 재구축 (POST /notifications/rebuild — R-NTF-3, 지시 31 D-20).
@@ -323,7 +323,7 @@ export interface NodeDetail {
   label: string;
   type: string;
   bucketId: string;
-  bucketName: string;
+  // 버킷 이름은 이 응답에 없다 (서버 graphhandler NodeResponse). 버킷 목록 조회로 얻는다.
   confidenceTag: string;
   confidence: number;
   source: string;
@@ -402,8 +402,8 @@ export interface SymbolCallItem {
   bucketId?: string;
   confidenceTag?: string;
   confidence?: number;
-  /** 간선 해소 방식 메타 — 서버에 아직 없음 (화면 28 비활성 사유). */
-  resolution?: string;
+  // 간선 해소 방식 메타(resolution)는 서버가 아직 보내지 않는다 — 화면 28 에서 비활성인 사유.
+  // 값이 있다고 적어 두면 undefined 를 읽고 그릴 수 있어 두지 않는다 (지시 80 D-66).
 }
 
 /** 코드 심볼 호출 체인 응답 (화면 28). */
@@ -555,6 +555,15 @@ export interface NoteDetail {
   updatedAt: string;
 }
 
+/** 노트 생성 응답 (POST /notes — 서버 notehandler.Create의 다섯 키). 목록 항목(NoteListItem)과 다르다. */
+export interface NoteCreateResponse {
+  id: string;
+  bucketId: string;
+  title: string;
+  path: string;
+  sizeBytes: number;
+}
+
 export const notes = {
   /** 노트 목록 (버킷 필터·검색). */
   list: (q?: string, bucketId?: string) =>
@@ -574,7 +583,7 @@ export const notes = {
 
   /** 새 노트 생성. */
   create: (bucketId: string, title: string, body = '') =>
-    request<NoteListItem>('/notes', {
+    request<NoteCreateResponse>('/notes', {
       method: 'POST',
       body: JSON.stringify({ bucketId, title, body }),
     }),
@@ -594,7 +603,8 @@ export interface WikiPageListItem {
   id: string;
   slug: string;
   title: string;
-  bucketId: string;
+  /** 버킷 없는 페이지(전역)면 서버가 생략한다 (wikihandler pageListItem — omitempty). */
+  bucketId?: string;
   updatedAt: string;
 }
 
@@ -603,7 +613,8 @@ export interface WikiPageDetail {
   id: string;
   slug: string;
   title: string;
-  bucketId: string;
+  /** 버킷 없는 페이지(전역)면 서버가 생략한다 (wikihandler pageDetail — omitempty). */
+  bucketId?: string;
   bodyMarkdown: string;
   updatedAt: string;
 }
@@ -876,7 +887,7 @@ export interface RepoConnectResponse {
   jobId: string;
   status: string;
   kind: string;
-  path: string;
+  // 요청에 준 경로는 서버가 응답에 싣지 않는다 (ingesthandler ConnectRepo — 세 키만).
 }
 
 // ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
