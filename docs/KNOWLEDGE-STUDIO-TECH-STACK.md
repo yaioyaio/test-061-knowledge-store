@@ -1,6 +1,6 @@
 # 지식 스튜디오 기술 스택
 
-- 문서 버전: 0.11
+- 문서 버전: 0.12
 - 작성일: 2026-12-27
 - 상위 문서: 요구사항 v1.1 · API 명세 v0.7
 - 근거: API 명세 §1.2(기본 기술 스택 — 사용자 확정), §1.3(배포 형상), §6(Swagger/OpenAPI), §7(프런트엔드 연동)
@@ -316,6 +316,16 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | `REPO_ROOT` | Go 서버 (`ingesthandler.go`), 워커 | 저장소 인제스트 로컬 경로 루트 (지시 37 D-28). 미설정 시 저장소 연결 전부 `422` 거부 |
 | `INGEST_PYTHON` | Go 서버 (`main.go`·`ingestrunner/runner.go`) | 인제스트 워커 Python 인터프리터 경로. 미설정 시 실행기 비활성 |
 | `INGEST_DIR` | Go 서버 (`main.go`·`ingestrunner/runner.go`) | 워커 폴더 경로 (`studio_ingest` 패키지 포함). 미설정 시 실행기 비활성 |
+| `STORES_ROOT` | Go 서버 (`cmd/studio/main.go`) | 버킷별 Relate 스토어 파일 루트 (지시 56 D-42). 미설정 시 기본값 `stores` |
+| `NOTES_ROOT` | Go 서버 (`cmd/studio/main.go`) | 노트 마크다운 원본 루트 (지시 56 D-42, 한계 L10 해소). 미설정 시 기본값 `ws-local/notes` |
+| `LINKS_ROOT` | Go 서버 (`cmd/studio/main.go`) | 링크 기록 파일 루트 (지시 56 D-42). 미설정 시 기본값 `ws-local/links` |
+| `BACKUPS_ROOT` | Go 서버 (`cmd/studio/main.go`) | 백업 아카이브 루트 (지시 56 D-42). 미설정 시 기본값 `backups` |
+
+> 폴더 경로 환경변수 4종(`STORES_ROOT`·`NOTES_ROOT`·`LINKS_ROOT`·`BACKUPS_ROOT`)은
+> 값이 비어 있으면 기본값을 쓰고, 값이 있으면 **절대 경로여야** 한다.
+> 상대 경로는 기동을 거부한다 (`환경변수 <이름> 은 절대 경로여야 한다`).
+> 환경변수 읽기는 `cmd/studio/main.go` 한 곳에서만 하고, 오류 문구에 값은 싣지 않는다.
+> 완전 삭제 보관 폴더는 스토어 루트 아래 `purged/`라 별도 환경변수를 두지 않는다.
 
 ## 부록. 변경 이력
 
@@ -332,3 +342,4 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | 0.9 | 2026-12-28 | **크로스 버킷 링크 조회·저장소 연결 검증 (지시 37)** — 크로스 버킷 링크 조회(D-27): 간선은 소스 버킷 스토어에, 대상이 다른 버킷이면 외부 참조 노드 MERGE. 검색·통계·탐색·태그·브라우저에서 외부 참조 제외. 백링크는 모든 버킷 스토어를 병렬 조회(동시 4개). 저장소 연결 입력 검증(D-28): 원격 저장소 URL 거부, 로컬 경로는 `REPO_ROOT` 아래만 허용(심링크 해석으로 경로 탈출 차단), 검증 통과 후에도 추출 미지원이면 501. 환경변수 `REPO_ROOT` 명기 |
 | 0.10 | 2026-12-28 | **저장소 인제스트 ETL (지시 42 D-34)** — 저장소 인제스트는 Graphify 산출물(`graphify-out/graph.json`, 가정한 networkx node-link JSON)만 표준 라이브러리로 읽어 변환한다. Graphify 실행·Gortex·실시간 감시는 미지원(한계 L3). 입력 상한 50MB·노드 20만·간선 100만, 심링크 해소 후 루트 밖 거부, 사유에 절대 경로 없음. 원래 id는 `sourceId` 속성으로 남기지만 자동 중복 제거는 하지 못한다 |
 | 0.11 | 2026-12-28 | **서버 환경변수 표 + 재인제스트 중복 해소 (지시 43)** — 코드가 읽는 환경변수 전부(`DATABASE_URL`·`PORT`·`UPLOAD_ROOT`·`REPO_ROOT`·`INGEST_PYTHON`·`INGEST_DIR`)를 이름·용도 표로 명기(값·`.env`는 커밋하지 않음). 저장소 ETL 노드 gid를 결정적으로 만들어 재인제스트 중복을 해소(D-35) — 워커 쪽 변경이라 서버 스택은 그대로다 |
+| 0.12 | 2026-12-28 | **폴더 경로 환경변수 4종 추가 (지시 56 D-42)** — §서버가 읽는 환경변수 표에 `STORES_ROOT`·`NOTES_ROOT`·`LINKS_ROOT`·`BACKUPS_ROOT` 를 추가했다. 값이 비어 있으면 기존 기본값(동작 변화 없음), 값이 있으면 절대 경로여야 하고 상대 경로는 기동을 거부한다. 환경변수 읽기는 `cmd/studio/main.go` 한 곳에서만 하고 오류 문구에 값은 싣지 않는다. 완전 삭제 보관 폴더는 스토어 루트 아래 `purged/` 라 별도 변수를 두지 않는다. 노트·원본 폴더가 실행 폴더 기준 상대 경로였던 한계(L10)를 없앤다 |

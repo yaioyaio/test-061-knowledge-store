@@ -106,9 +106,10 @@ func (h *Handler) SetTagTrigger(t TagTrigger) { h.tagTrigger = t }
 func (h *Handler) SetRebuildRunner(r RebuildRunner) { h.rebuildRunner = r }
 
 // storeResponse는 스토어 상태 응답이다.
+// 지시 56 W2: storePath를 싣지 않는다 — 스토어 폴더 절대 경로는 서버 정보다.
+// 임시 폴더·설치 경로를 응답에 노출하지 않고 필요한 경우 로그에만 남긴다.
 type storeResponse struct {
 	BucketID    string  `json:"bucketId"`
-	StorePath   string  `json:"storePath"`
 	State       string  `json:"state"`
 	PID         *int    `json:"pid,omitempty"`
 	StartedAt   *string `json:"startedAt,omitempty"`
@@ -118,10 +119,9 @@ type storeResponse struct {
 
 func toResponse(st *storesvc.StoreInfo) storeResponse {
 	resp := storeResponse{
-		BucketID:  st.BucketID,
-		StorePath: st.StorePath,
-		State:     st.State,
-		PID:       st.PID,
+		BucketID: st.BucketID,
+		State:    st.State,
+		PID:      st.PID,
 	}
 	if st.StartedAt != nil {
 		s := st.StartedAt.Format("2006-01-02T15:04:05Z07:00")
