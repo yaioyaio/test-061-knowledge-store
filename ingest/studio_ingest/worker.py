@@ -90,6 +90,62 @@ def make_doc_gid(workspace_id: str, bucket_id: str, kind: str, source_ref: str,
     )
 
 
+def build_preview(nodes: list[SemanticNode]) -> dict[str, Any]:
+    """문서·노트 미리보기 dict를 만든다 — 순수 함수 (지시 82 D-68).
+
+    워커가 미리보기를 저장할 때 쓰는 dict의 유일한 생성 지점이다.
+    기준 파일(ingest/tests/golden)과 서버 파싱 테스트가 이 형태를 묶는다 —
+    형식을 바꾸면 기준 파일을 다시 만들고 양쪽 테스트를 통과시킨다.
+    """
+    return {
+        "nodes": [
+            {
+                "gid": n.gid,
+                "label": n.label,
+                "type": n.node_type,
+                "confidenceTag": n.confidence_tag,
+                "confidence": n.confidence,
+                "source": n.source,
+                "excerpt": n.excerpt,
+            }
+            for n in nodes
+        ]
+    }
+
+
+def build_repo_preview(result: RepoEtlResult) -> dict[str, Any]:
+    """저장소(repo_etl) 미리보기 dict를 만든다 — 순수 함수 (지시 82 D-68).
+
+    문서·노트와 달리 간선을 싣는다(지시 42 D-34) — 기준 파일과 서버 파싱
+    테스트가 이 형태를 묶는다.
+    """
+    return {
+        "nodes": [
+            {
+                "gid": n.gid,
+                "label": n.label,
+                "type": n.node_type,
+                "confidenceTag": n.confidence_tag,
+                "confidence": n.confidence,
+                "source": n.source,
+                "sourceId": n.source_id,
+            }
+            for n in result.nodes
+        ],
+        "edges": [
+            {
+                "srcGid": e.src_gid,
+                "dstGid": e.dst_gid,
+                "edgeType": e.edge_type,
+                "confidenceTag": e.confidence_tag,
+                "confidence": e.confidence,
+                "source": e.source,
+            }
+            for e in result.edges
+        ],
+    }
+
+
 class JobState(str, Enum):
     """인제스트 잡 상태 — DB 스키마 job_state 열거형과 동일."""
 
@@ -182,31 +238,7 @@ class IngestWorker:
             # (빈 결과 성공 금지). 미리보기 JSON에 간선을 함께 싣는다.
             if job.kind == JobKind.REPOSITORY:
                 result, repo_rel = self._extract_repo(job)
-                preview: dict[str, Any] = {
-                    "nodes": [
-                        {
-                            "gid": n.gid,
-                            "label": n.label,
-                            "type": n.node_type,
-                            "confidenceTag": n.confidence_tag,
-                            "confidence": n.confidence,
-                            "source": n.source,
-                            "sourceId": n.source_id,
-                        }
-                        for n in result.nodes
-                    ],
-                    "edges": [
-                        {
-                            "srcGid": e.src_gid,
-                            "dstGid": e.dst_gid,
-                            "edgeType": e.edge_type,
-                            "confidenceTag": e.confidence_tag,
-                            "confidence": e.confidence,
-                            "source": e.source,
-                        }
-                        for e in result.edges
-                    ],
-                }
+                preview = build_repo_preview(result)
                 self._save_preview(job_id, preview)
                 self._transition(job_id, JobState.PREVIEW_READY)
                 self.log.info(
@@ -222,21 +254,8 @@ class IngestWorker:
             # 3. 소스 수집 + 시맨틱 추출
             nodes = self._extract(job)
 
-            # 4. 미리보기 저장
-            preview = {
-                "nodes": [
-                    {
-                        "gid": n.gid,
-                        "label": n.label,
-                        "type": n.node_type,
-                        "confidenceTag": n.confidence_tag,
-                        "confidence": n.confidence,
-                        "source": n.source,
-                        "excerpt": n.excerpt,
-                    }
-                    for n in nodes
-                ]
-            }
+            # 4. 미리보기 저장 — 순수 함수 build_preview (지시 82 D-68)
+            preview = build_preview(nodes)
             self._save_preview(job_id, preview)
 
             # 5. 상태 전이: running → preview_ready
