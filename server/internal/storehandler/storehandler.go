@@ -27,7 +27,14 @@ type Handler struct {
 	wikiTrigger   WikiTrigger    // 위키 트리거 (지시 12-B) — nil이면 생략
 	tagTrigger    TagTrigger     // 태그 재계산 트리거 (지시 28 D-15) — nil이면 생략
 	rebuildRunner RebuildRunner  // 재구축 실행기 (지시 31 테스트 주입용) — nil이면 기본
+	linksDir      string         // 링크 기록 파일 디렉토리 (지시 36 A3 — 기본 "ws-local/links")
 }
+
+// 기본 링크 기록 디렉토리 — 테스트에서 임시 경로로 바꿔 쓰기 위한 상수다.
+const defaultLinksDir = "ws-local/links"
+
+// SetLinksDir은 링크 기록 파일 디렉토리를 주입한다 (지시 36 A3 테스트 주입용).
+func (h *Handler) SetLinksDir(dir string) { h.linksDir = dir }
 
 // New는 스토어 핸들러를 만든다.
 func New(svc *storesvc.Service, log *logging.Logger) *Handler {
@@ -50,6 +57,17 @@ type RebuildNodeInput struct {
 type GraphRebuilder interface {
 	UpsertNodes(ctx context.Context, bucketID string, nodes []RebuildNodeInput) error
 	Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error
+	// UpsertManualEdges는 수동 링크 간선을 다시 넣는다 (지시 36 A3 — 링크 기록 파일 복원).
+	UpsertManualEdges(ctx context.Context, bucketID string, edges []RebuildEdgeInput) error
+}
+
+// RebuildEdgeInput은 재구축 시 다시 넣을 수동 링크 간선 한 건이다 (지시 36 A3).
+// 양 끝은 gid로 지시하고 유형·생성 시각을 함께 담는다.
+type RebuildEdgeInput struct {
+	SrcGID    string `json:"srcGid"`
+	DstGID    string `json:"dstGid"`
+	EdgeType  string `json:"edgeType"`
+	CreatedAt string `json:"createdAt"`
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.

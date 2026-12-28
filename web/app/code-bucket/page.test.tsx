@@ -1,0 +1,155 @@
+/**
+ * 코드 / 프로젝트 버킷 대시보드 화면 테스트 (지시 36 B, 화면 02).
+ * 요건: 통계 카드 3종, 인제스트 소스 목록, 품질 게이트 안내, 빠른 이동.
+ * fetch 는 전부 가짜 — 실제 서버·네트워크 호출 금지.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+
+import CodeBucketPage from './page';
+
+const bucketItems = [
+  { id: 'bkt-1', name: '핵심 서비스', state: 'active', ingestMode: 'auto' },
+];
+
+const statsResponse = {
+  bucketId: 'bkt-1',
+  name: '핵심 서비스',
+  state: 'active',
+  ingest: { jobCount: 3, queuedCount: 0, runningCount: 0 },
+  review: { pendingCount: 1 },
+  graph: { available: true, nodeCount: 42, relCount: 17 },
+  meta: { note: 'stub' },
+};
+
+const ingestStatus = {
+  items: [
+    {
+      id: 'job-1',
+      bucketId: 'bkt-1',
+      kind: 'repository',
+      state: 'committed',
+      sourceRef: 'repo/backend',
+      createdAt: '2026-12-28T10:00:00Z',
+      finishedAt: '2026-12-28T10:05:00Z',
+    },
+    {
+      id: 'job-2',
+      bucketId: 'bkt-1',
+      kind: 'document',
+      state: 'committed',
+      sourceRef: 'job-2/문서.md',
+      createdAt: '2026-12-28T09:00:00Z',
+      finishedAt: '2026-12-28T09:03:00Z',
+    },
+  ],
+  count: 2,
+};
+
+// 라우터 스텁 — 매 렌더 같은 객체여야 useEffect 무한 루프가 없다.
+const routerStub = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** 응답을 조립해 돌려주는 fetch 스텁. 호출을 기록한다. */
+function stubFetch(responses: Array<{ match: (url: string) => boolean; response: Response }>) {
+  const calls: string[] = [];
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    for (const r of responses) {
+      if (r.match(url)) return r.response;
+    }
+    return new Response(JSON.stringify({ detail: 'stub: 매칭 없음' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('코드 / 프로젝트 버킷 화면', () => {
+  it('통계 카드 3종(노드·엣지·최종 인제스트)을 표시한다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
+      {
+        match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
+        response: json(200, ingestStatus),
+      },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+
+    render(<CodeBucketPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('42')).toBeInTheDocument();
+    });
+    // 엣지 카운트.
+    expect(screen.getByText('17')).toBeInTheDocument();
+    // 최종 인제스트 시각 — 저장소 잡 커밋 시각.
+    expect(screen.getByText('2026-12-28T10:05:00Z')).toBeInTheDocument();
+  });
+
+  it('연결 소스 목록에 저장소 인제스트 잡만 표시한다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
+      {
+        match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
+        response: json(200, ingestStatus),
+      },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+
+    render(<CodeBucketPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('연결 소스 (1)')).toBeInTheDocument();
+    });
+    // 저장소 인제스트 잡의 소스 경로가 표시된다.
+    expect(screen.getByText('repo/backend')).toBeInTheDocument();
+    // 문서 업로드 잡은 코드 버킷 연결 소스에 나가지 않는다.
+    expect(screen.queryByText('job-2/문서.md')).not.toBeInTheDocument();
+  });
+
+  it('품질 게이트 안내와 빠른 이동 버튼을 표시한다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
+      {
+        match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
+        response: json(200, ingestStatus),
+      },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+
+    render(<CodeBucketPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('인제스트 품질 게이트 (R-ING-1)')).toBeInTheDocument();
+    });
+    // 빠른 이동 버튼 3종 (목업 문구).
+    expect(screen.getByRole('button', { name: '그래프 탐색기 (코드 그래프 뷰)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '검수 큐 — 이 버킷 필터' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '인제스트 상태 (03에서 소스 관리)' })).toBeInTheDocument();
+  });
+});

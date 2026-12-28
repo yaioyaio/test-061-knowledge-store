@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -22,11 +23,13 @@ import (
 
 // RebuildResult는 재구축 결과 요약이다.
 type RebuildResult struct {
-	BucketID    string `json:"bucketId"`
-	Jobs        int    `json:"jobs"`        // 재적재한 잡 수
-	Nodes       int    `json:"nodes"`       // 재적재한 노드 수
-	SkippedJobs int    `json:"skippedJobs"` // 2마디 gid 등 건너뛴 잡 수
-	Promoted    int    `json:"promoted"`    // 검수 승인 반영 수
+	BucketID     string `json:"bucketId"`
+	Jobs         int    `json:"jobs"`         // 재적재한 잡 수
+	Nodes        int    `json:"nodes"`        // 재적재한 노드 수
+	SkippedJobs  int    `json:"skippedJobs"`  // 2마디 gid 등 건너뛴 잡 수
+	Promoted     int    `json:"promoted"`     // 검수 승인 반영 수
+	Links        int    `json:"links"`        // 수동 링크 다시 넣은 수 (지시 36 A3)
+	SkippedLinks int    `json:"skippedLinks"` // 링크 기록에서 건너뛴 깨진 줄 수 (지시 36 A3)
 }
 
 // gidShapeRe는 전역 gid 형식 정규식이다 — DB 스키마 is_gid와 동일 (지시 23 B3).
@@ -229,7 +232,98 @@ func (h *Handler) runRebuild(ctx context.Context, bucketID string) (RebuildResul
 		return res, fmt.Errorf("재구축: 검수 순회 실패: %w", err)
 	}
 
+	// 지시 36 A3: 링크 기록 파일의 수동 링크를 다시 넣는다 (미리보기 노드 → 승인 반영 → 수동 링크 순).
+	// 링크 기록 파일이 상태 원본이므로 재구축 시 이 파일에서 간선을 되살린다.
+	links, skipped, err := h.readBucketLinks(bucketID)
+	if err != nil {
+		h.rollbackRebuild(storePath, backupPath)
+		return res, fmt.Errorf("재구축: 링크 기록 읽기 실패: %w", err)
+	}
+	if len(links) > 0 {
+		if err := h.graph.UpsertManualEdges(ctx, bucketID, links); err != nil {
+			h.rollbackRebuild(storePath, backupPath)
+			return res, fmt.Errorf("재구축: 수동 링크 반영 실패: %w", err)
+		}
+		res.Links = len(links)
+	}
+	res.SkippedLinks = skipped
+
 	return res, nil
+}
+
+// readBucketLinks는 이 버킷의 링크 기록 파일에서 수동 링크를 읽어 간선 입력으로 환원한다 (지시 36 A3).
+// 링크 기록 파일은 덧붙이기만 하는 원본이므로 여기서는 읽기만 한다.
+// 반환: 간선 입력 목록, 형식이 깨진 줄 수, 오류.
+func (h *Handler) readBucketLinks(bucketID string) ([]RebuildEdgeInput, int, error) {
+	linksDir := h.linksDir
+	if linksDir == "" {
+		linksDir = defaultLinksDir
+	}
+	data, err := os.ReadFile(filepath.Join(linksDir, bucketID+".md"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, 0, nil // 링크 파일 없음 — 아무 링크도 없음
+		}
+		return nil, 0, err
+	}
+	edges := parseLinkLogEdges(string(data))
+	return edges.edges, edges.skipped, nil
+}
+
+// linkLineParsed는 링크 기록 파일 한 줄의 파싱 결과다.
+type linkLineParsed struct {
+	edges   []RebuildEdgeInput
+	skipped int
+}
+
+// parseLinkLogEdges는 링크 기록 파일 내용을 파싱해 간선 입력으로 환원한다 (지시 36 A3).
+// 줄 형식: "- 링크: {소스} → {대상} ({유형}) — {노트}" 또는 시각 포함 형식.
+// 형식이 깨진 줄은 건너뛰고 skipped에 센다.
+func parseLinkLogEdges(content string) linkLineParsed {
+	var out linkLineParsed
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || !strings.HasPrefix(trimmed, "- 링크: ") {
+			continue
+		}
+		rest := strings.TrimPrefix(trimmed, "- 링크: ")
+		arrow := strings.Index(rest, " → ")
+		if arrow < 0 {
+			out.skipped++
+			continue
+		}
+		src := strings.TrimSpace(rest[:arrow])
+		rest = rest[arrow+len(" → "):]
+		if src == "" {
+			out.skipped++
+			continue
+		}
+		var dst, linkType string
+		if paren := strings.Index(rest, " ("); paren >= 0 {
+			dst = strings.TrimSpace(rest[:paren])
+			after := rest[paren+1:]
+			if close := strings.Index(after, ")"); close > 0 {
+				linkType = strings.TrimSpace(after[1:close])
+			}
+		} else if dash := strings.Index(rest, " — "); dash >= 0 {
+			dst = strings.TrimSpace(rest[:dash])
+		} else {
+			dst = strings.TrimSpace(rest)
+		}
+		if dst == "" {
+			out.skipped++
+			continue
+		}
+		if linkType == "" {
+			linkType = "LINKS_TO"
+		}
+		out.edges = append(out.edges, RebuildEdgeInput{
+			SrcGID:   src,
+			DstGID:   dst,
+			EdgeType: linkType,
+		})
+	}
+	return out
 }
 
 // restoreBackup은 보관본을 원래 이름으로 되돌린다 (오류 경로에서 사용).
