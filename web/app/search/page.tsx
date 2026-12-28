@@ -7,16 +7,19 @@
  */
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
   Heading,
+  Link,
   Stack,
   Table,
   Text,
   TextInput,
 } from '@astryxdesign/core';
 import { search, ApiError } from '@/src/lib/api';
+import { nodePath } from '@/src/lib/gid';
 import { TransitionBanner } from '@/src/components/TransitionBanner';
 
 // Table 제네릭 제약(Record<string, unknown>)에 맞추어 타입 별칭으로 정의.
@@ -42,6 +45,7 @@ export default function SearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const router = useRouter();
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -132,7 +136,13 @@ export default function SearchPage() {
               idKey="gid"
               hasHover
               columns={[
-                { key: 'label', header: '이름' },
+                {
+                  key: 'label',
+                  header: '이름',
+                  renderCell: (row) => (
+                    <Link onClick={() => router.push(nodePath(row.gid))}>{row.label}</Link>
+                  ),
+                },
                 { key: 'type', header: '유형' },
                 { key: 'bucketName', header: '버킷' },
                 {

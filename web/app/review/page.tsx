@@ -8,8 +8,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Badge, Button, Heading, Link, Stack, Text } from '@astryxdesign/core';
 import { review, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
+import { nodePath } from '@/src/lib/gid';
 
 export default function ReviewQueuePage() {
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -99,7 +100,9 @@ export default function ReviewQueuePage() {
         <Stack gap={3}>
           {items.map((item) => (
             <Stack key={item.id} gap={2}>
-              <Text weight="medium">{item.targetGid}</Text>
+              <Link onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
+                {item.targetGid}
+              </Link>
               <Stack direction="horizontal" gap={2}>
                 <Badge label={item.targetKind} />
                 <Badge

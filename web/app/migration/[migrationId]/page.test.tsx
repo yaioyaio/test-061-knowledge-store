@@ -5,7 +5,7 @@
  * fetch 는 전부 가짜, 타이머는 가짜로 밀어준다 (vi.useFakeTimers).
  */
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import MigrationStatusPage from './page';
@@ -143,5 +143,166 @@ describe('마이그레이션 상태 화면 (19)', () => {
       await vi.advanceTimersByTimeAsync(10000);
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 지시 35 R2: 진행률 바 = 완료된 단계 수 / 전체 단계 수 ──────────────
+
+  it('6단계 중 3단계 done 이면 진행률 50% 를 표시한다 (R2)', async () => {
+    stubFetch([
+      {
+        status: 200,
+        body: {
+          ...RUNNING,
+          steps: stepsBody(['done', 'done', 'done', 'pending', 'pending', 'pending']),
+        },
+      },
+    ]);
+
+    render(<MigrationStatusPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('단계 진행')).toBeInTheDocument();
+    });
+
+    // 진행률 바가 완료/전체 비율(3/6 = 50%)로 존재한다.
+    const bar = screen.getByRole('progressbar', { name: '전체 진행률' });
+    expect(bar).toHaveAttribute('aria-valuenow', '3');
+    expect(bar).toHaveAttribute('aria-valuemax', '6');
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    // 근거 없는 남은 시간('약 1분') 문구는 없다 (R2).
+    expect(screen.queryByText(/약 1분/)).not.toBeInTheDocument();
+  });
+
+  // ── 지시 35 R1: 되돌리기 2단계 복원 흐름 ─────────────────────────────
+
+  const RESTORE_422 = {
+    type: 'about:blank',
+    title: 'Physical Integration Forbidden',
+    status: 422,
+    detail: '물리적 복원은 확인 토큰이 필요합니다.',
+    confirmToken: 'tok-abc',
+    expiresIn: 300,
+    preview: {
+      migrationId: 'mig-1',
+      snapshotId: 'snap-1',
+      notice: '병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다.',
+    },
+  };
+
+  it('되돌리기 → 422 미리보기 → 확인 시 토큰 포함 재요청 → 새 화면으로 이동한다 (R1)', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+
+      // 상태 폴링 — 완료된 물리 통합 (되돌리기 활성 조건).
+      if (method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            ...RUNNING,
+            status: 'completed',
+            steps: stepsBody(['done', 'done', 'done', 'done', 'done', 'done']),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      // 복원 요청 — 첫 호출(토큰 없음)은 422 미리보기, 확인 호출은 202.
+      if (url.includes('/migration/restore-logical')) {
+        const body = JSON.parse(String(init?.body));
+        if (!body.confirmToken) {
+          return new Response(JSON.stringify(RESTORE_422), {
+            status: 422,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({ migrationId: 'mig-restore-9', status: 'pending', snapshotId: 'snap-1' }),
+          { status: 202, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      return new Response(null, { status: 404 });
+    });
+    global.fetch = fetchMock;
+
+    render(<MigrationStatusPage />);
+
+    // 되돌리기 클릭 — 미리보기 요청
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+
+    // 미리보기 안내 — 서버 notice('병합 이후 추가된 노드…') 표시
+    await waitFor(() => {
+      expect(
+        screen.getByText('병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다.'),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText(/복원 스냅샷: snap-1/)).toBeInTheDocument();
+
+    // 확인 — 토큰 포함 재요청
+    fireEvent.click(screen.getByRole('button', { name: '복원 실행' }));
+
+    // 토큰이 실린 재요청이 이루어진다
+    await waitFor(() => {
+      const confirmCall = fetchMock.mock.calls.find(([input, init]) => {
+        if (!String(input).includes('/migration/restore-logical')) return false;
+        const body = JSON.parse(String((init as RequestInit).body));
+        return body.confirmToken === 'tok-abc';
+      });
+      expect(confirmCall).toBeDefined();
+    });
+
+    // 새 마이그레이션 화면으로 이동
+    expect(pushMock).toHaveBeenCalledWith('/migration/mig-restore-9');
+  });
+
+  it('취소하면 확인 패널이 닫히고 재요청하지 않는다 (R1)', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            ...RUNNING,
+            status: 'completed',
+            steps: stepsBody(['done', 'done', 'done', 'done', 'done', 'done']),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify(RESTORE_422), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    global.fetch = fetchMock;
+
+    render(<MigrationStatusPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText('병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다.'),
+      ).toBeInTheDocument();
+    });
+
+    // 확인 패널의 취소 — 패널의 '취소'와 본문 하단 '취소'가 있다.
+    // 패널 취소는 확인/복원 실행 버튼과 같은 행에 있으므로 인접 버튼으로 찾는다.
+    const restoreButtons = screen.getAllByRole('button', { name: '복원 실행' });
+    const panel = restoreButtons[0].closest('div')?.parentElement;
+    const cancelInPanel =
+      panel?.querySelector('button') ?? screen.getAllByRole('button', { name: '취소' })[0];
+    fireEvent.click(cancelInPanel);
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다.'),
+      ).not.toBeInTheDocument();
+    });
+    expect(pushMock).not.toHaveBeenCalled();
   });
 });

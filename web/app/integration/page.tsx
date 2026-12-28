@@ -262,20 +262,8 @@ export default function IntegrationSettingsPage() {
         </Text>
       </Stack>
 
-      {/* 논리로 되돌리기 — 물리적 통합이 완료된 경우에만 활성화 (목업에 없으나 지시 34 요구) */}
-      {mode === 'physical' && (
-        <Stack gap={2}>
-          <Text weight="semibold" size="xsm">논리로 되돌리기</Text>
-          <Text color="secondary" size="xsm">
-            물리적 통합을 취소하고 원본 버킷을 복원합니다. 병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다.
-          </Text>
-          <Button
-            label="논리로 되돌리기"
-            isDisabled
-            clickAction={() => router.push('/migration')}
-          />
-        </Stack>
-      )}
+      {/* 지시 35 R1: 화면 18의 비활성 '논리로 되돌리기' 버튼 제거 —
+          되돌리기는 화면 19의 2단계 복원 흐름으로 일원화 (목업에 없음). */}
 
       {/* 확인 대화 — 미리보기 + 경고 (물리적 통합 2단계) */}
       {confirm && (

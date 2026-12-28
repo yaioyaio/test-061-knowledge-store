@@ -9,10 +9,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Badge, Button, Heading, ProgressBar, Stack, Text } from '@astryxdesign/core';
 import {
   migration,
   ApiError,
+  RestorePreview,
   MigrationStatusResponse,
 } from '@/src/lib/api';
 
@@ -57,6 +58,11 @@ export default function MigrationStatusPage() {
   // 마이그레이션 ID가 없으면 로드할 것이 없으므로 처음부터 로딩 아님.
   const [loading, setLoading] = useState(Boolean(migrationId));
   const [error, setError] = useState<string | null>(null);
+  // 지시 35 R1: 되돌리기(논리 복원) 2단계 확인 상태.
+  const [restoring, setRestoring] = useState(false);
+  const [restorePreview, setRestorePreview] = useState<RestorePreview | null>(null);
+  const [restoreConfirmToken, setRestoreConfirmToken] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
 
@@ -100,6 +106,50 @@ export default function MigrationStatusPage() {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [migrationId, router]);
+
+  /** 지시 35 R1 — 되돌리기 1단계: 미리보기 요청 (확인 토큰 없는 호출 → 422 미리보기). */
+  async function handleRestorePreview() {
+    if (!migrationId || restoring) return;
+    setRestoring(true);
+    setRestoreError(null);
+    try {
+      await migration.restoreLogical({ migrationId });
+      // 422가 아니라 성공하면(드물게 토큰 없이 수락) 그대로 이동.
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 422 && err.problem.confirmToken) {
+        const preview = (err.problem.preview ?? undefined) as RestorePreview | undefined;
+        setRestorePreview(preview ?? { migrationId });
+        setRestoreConfirmToken(err.problem.confirmToken);
+      } else if (err instanceof ApiError && err.problem.status === 401) {
+        router.replace('/login');
+      } else {
+        setRestoreError('복원 미리보기에 실패했습니다.');
+      }
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  /** 지시 35 R1 — 되돌리기 2단계: 확인 시 토큰 포함 재요청 → 새 마이그레이션 화면으로. */
+  async function handleRestoreConfirm() {
+    if (!migrationId || !restoreConfirmToken || restoring) return;
+    setRestoring(true);
+    setRestoreError(null);
+    try {
+      const res = await migration.restoreLogical({
+        migrationId,
+        confirmToken: restoreConfirmToken,
+      });
+      router.push(`/migration/${encodeURIComponent(res.migrationId)}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 401) {
+        router.replace('/login');
+      } else {
+        setRestoreError('복원에 실패했습니다.');
+      }
+      setRestoring(false);
+    }
+  }
 
   if (!migrationId) {
     return (
@@ -153,6 +203,16 @@ export default function MigrationStatusPage() {
             }}
           >
             <Text weight="semibold">단계 진행</Text>
+            {/* 지시 35 R2: 진행률 = 완료된 단계 수 / 전체 단계 수 (steps 에서 계산, 새 API 없음).
+                '약 1분' 같은 근거 없는 남은 시간은 표시하지 않는다. */}
+            {status.steps.length > 0 && (
+              <ProgressBar
+                label="전체 진행률"
+                value={status.steps.filter((s) => s.state === 'done').length}
+                max={status.steps.length}
+                hasValueLabel
+              />
+            )}
             {status.steps.length === 0 && (
               <Text color="secondary" size="xsm">단계 정보가 없습니다.</Text>
             )}
@@ -241,8 +301,68 @@ export default function MigrationStatusPage() {
 
       <Stack direction="horizontal" gap={2} hAlign="end">
         <Button label="취소" clickAction={() => router.push('/settings')} />
-        <Button label="되돌리기" clickAction={() => router.push('/integration')} />
+        {/* 지시 35 R1: 되돌리기 — 2단계 복원 흐름 (미리보기 → 확인 → 실행 → 새 화면).
+            완료된 물리 통합에서만 활성 (서버가 state 확인 — 미완료면 409). */}
+        <Button
+          label={restoring ? '복원 준비 중…' : '되돌리기'}
+          isDisabled={restoring || isRunning}
+          clickAction={() => void handleRestorePreview()}
+        />
       </Stack>
+
+      {/* 지시 35 R1: 되돌리기 확인 패널 — 미리보기 안내 + 확인/취소. */}
+      {restorePreview && restoreConfirmToken && (
+        <Stack
+          gap={2}
+          style={{
+            border: '1px solid var(--color-warning)',
+            borderRadius: 'var(--radius-lg)',
+            padding: 'var(--spacing-3)',
+          }}
+        >
+          <Text weight="semibold" size="xsm">논리로 되돌리기 — 확인</Text>
+          <Text color="secondary" size="xsm">
+            스냅샷을 복원하여 논리적 모드로 되돌립니다. 되돌린 뒤 새 마이그레이션 화면에서
+            복원 진행 상태를 볼 수 있습니다.
+          </Text>
+          {/* 서버 미리보기 notice — '병합 이후 추가된 노드' 안내 (지시 35 R1). */}
+          {restorePreview.notice && (
+            <Text color="secondary" size="xsm">{restorePreview.notice}</Text>
+          )}
+          {restorePreview.snapshotId && (
+            <Text color="secondary" size="xsm">
+              복원 스냅샷: {restorePreview.snapshotId}
+            </Text>
+          )}
+          {restoreError && (
+            <Text color="accent" size="xsm" role="alert">
+              {restoreError}
+            </Text>
+          )}
+          <Stack direction="horizontal" gap={2} hAlign="end">
+            <Button
+              label="취소"
+              isDisabled={restoring}
+              clickAction={() => {
+                setRestorePreview(null);
+                setRestoreConfirmToken(null);
+                setRestoreError(null);
+              }}
+            />
+            <Button
+              label={restoring ? '복원 중…' : '복원 실행'}
+              isDisabled={restoring}
+              clickAction={() => void handleRestoreConfirm()}
+            />
+          </Stack>
+        </Stack>
+      )}
+      {/* 미리보기 실패 등 확인 패널 밖 오류. */}
+      {!restorePreview && restoreError && (
+        <Text color="accent" role="alert">
+          {restoreError}
+        </Text>
+      )}
     </Stack>
   );
 }
