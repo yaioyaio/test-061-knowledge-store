@@ -41,8 +41,8 @@
           "auth"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -64,8 +64,8 @@
           "auth"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -88,7 +88,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -134,7 +141,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -178,7 +192,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationMode"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -232,7 +253,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceStats"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -282,9 +310,6 @@
           "buckets"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -622,7 +647,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolCalls"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -655,7 +687,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolImpact"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -965,9 +1004,6 @@
           "graph"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1009,7 +1045,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WikiPageList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1032,7 +1075,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WikiPageDetail"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1209,7 +1259,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestJobList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1241,8 +1298,8 @@
           "ingest"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -1312,8 +1369,8 @@
           "ingest"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -1470,7 +1527,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1512,8 +1576,8 @@
           "review"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -1576,7 +1640,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueueStats"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1645,7 +1716,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1668,7 +1746,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Migration"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1701,7 +1786,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1833,7 +1925,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1866,7 +1965,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1899,7 +2005,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1932,7 +2045,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1952,9 +2072,6 @@
           "tags"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1986,7 +2103,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2045,37 +2169,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "rules": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "expression": {
-                            "type": "string"
-                          },
-                          "tagId": {
-                            "type": "string"
-                          },
-                          "enabled": {
-                            "type": "boolean"
-                          },
-                          "lastRecalculatedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/TagRuleList"
                 }
               }
             }
@@ -2215,24 +2309,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "expression": {
-                      "type": "string"
-                    },
-                    "tagId": {
-                      "type": "string"
-                    },
-                    "enabled": {
-                      "type": "boolean"
-                    }
-                  }
+                  "$ref": "#/components/schemas/TagRule"
                 }
               }
             }
@@ -2319,8 +2396,8 @@
           "tags"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -2350,8 +2427,8 @@
           "tags"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -2502,7 +2579,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2524,8 +2608,8 @@
           "notifications"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -2585,9 +2669,6 @@
           "settings"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -2619,7 +2700,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveList"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2641,8 +2729,8 @@
           "settings"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
@@ -2749,7 +2837,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2814,7 +2909,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmBackendStatus"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -3206,7 +3308,18 @@
           "truncatedAfter": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "gid",
+          "source",
+          "excerpt",
+          "before",
+          "after",
+          "contextAvailable",
+          "reason",
+          "truncatedBefore",
+          "truncatedAfter"
+        ]
       },
       "Problem": {
         "type": "object",
@@ -4644,6 +4757,669 @@
           "links",
           "skippedLinks",
           "edges"
+        ]
+      },
+      "Workspace": {
+        "type": "object",
+        "description": "워크스페이스 (workspacehandler workspaceResponse)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "integrationMode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "integrationMode"
+        ]
+      },
+      "IntegrationMode": {
+        "type": "object",
+        "description": "통합 모드 조회 (workspacehandler GetIntegrationMode)",
+        "properties": {
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "WorkspaceStats": {
+        "type": "object",
+        "description": "워크스페이스 통계 (workspacehandler Stats)",
+        "properties": {
+          "buckets": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "active": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "active"
+            ]
+          },
+          "stores": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "running": {
+                "type": "integer"
+              },
+              "available": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "running",
+              "available"
+            ]
+          },
+          "graph": {
+            "type": "object",
+            "properties": {
+              "nodeCount": {
+                "type": "integer"
+              },
+              "edgeCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "nodeCount",
+              "edgeCount"
+            ]
+          }
+        },
+        "required": [
+          "buckets",
+          "stores",
+          "graph"
+        ]
+      },
+      "Settings": {
+        "type": "object",
+        "description": "설정 (settinghandler settingsResponse)",
+        "properties": {
+          "integrationMode": {
+            "type": "string"
+          },
+          "llmBackend": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "endpoint",
+              "model"
+            ]
+          },
+          "notifications": {
+            "type": "object",
+            "properties": {
+              "retentionDays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "retentionDays"
+            ]
+          },
+          "search": {
+            "type": "object",
+            "properties": {
+              "excludeAmbiguous": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "excludeAmbiguous"
+            ]
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "timeoutMinutes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "timeoutMinutes"
+            ]
+          },
+          "onboarding": {
+            "type": "object",
+            "properties": {
+              "completed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "completed"
+            ]
+          },
+          "ingest.excludedPatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "integrationMode",
+          "llmBackend",
+          "notifications",
+          "search",
+          "session",
+          "onboarding",
+          "ingest.excludedPatterns"
+        ]
+      },
+      "LlmBackendStatus": {
+        "type": "object",
+        "description": "LLM 백엔드 상태 (settinghandler LlmBackendStatus)",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "reachable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "endpoint",
+          "model",
+          "configured",
+          "reachable"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "description": "현재 세션 (authhandler SessionResponse — 미인증이면 authenticated만)",
+        "properties": {
+          "authenticated": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authenticated"
+        ]
+      },
+      "ReviewQueueStats": {
+        "type": "object",
+        "description": "검수 큐 통계 (reviewstore Stats)",
+        "properties": {
+          "pending": {
+            "type": "integer"
+          },
+          "threshold": {
+            "type": "integer"
+          },
+          "overThreshold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pending",
+          "threshold",
+          "overThreshold"
+        ]
+      },
+      "UnreadCount": {
+        "type": "object",
+        "description": "안 읽은 알림 수 (ntfhandler UnreadCount)",
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "ArchiveItem": {
+        "type": "object",
+        "description": "아카이브 항목 (backuphandler Archives)",
+        "properties": {
+          "bucketId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucketId",
+          "name",
+          "archivedAt"
+        ]
+      },
+      "ArchiveList": {
+        "type": "object",
+        "description": "아카이브 목록 (backuphandler Archives)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveItem"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "StoreList": {
+        "type": "object",
+        "description": "스토어 목록 (storehandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "TagList": {
+        "type": "object",
+        "description": "태그 목록 (taghandler List)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "TagRuleList": {
+        "type": "object",
+        "description": "태그 규칙 목록 (taghandler ListRules)",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagRule"
+            }
+          }
+        },
+        "required": [
+          "rules"
+        ]
+      },
+      "BulkResult": {
+        "type": "object",
+        "description": "태그 일괄 부여 결과 (taghandler Bulk — 실행과 dryRun 두 모양)",
+        "properties": {
+          "batchId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "affected": {
+            "type": "integer"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "targetCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "IngestJobList": {
+        "type": "object",
+        "description": "버킷 인제스트 잡 목록 (ingesthandler BucketStatus)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngestJob"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "SymbolCalls": {
+        "type": "object",
+        "description": "심볼 호출 체인 (graphhandler SymbolCalls)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "callers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            }
+          },
+          "callees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeRef"
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "gid",
+          "callers",
+          "callees",
+          "count",
+          "meta"
+        ]
+      },
+      "SymbolImpact": {
+        "type": "object",
+        "description": "심볼 영향 범위 (graphhandler SymbolImpact)",
+        "properties": {
+          "gid": {
+            "type": "string"
+          },
+          "impacted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "gid": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "depth": {
+                  "type": "integer"
+                },
+                "viaCaller": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "gid",
+                "label",
+                "depth",
+                "viaCaller"
+              ]
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        },
+        "required": [
+          "gid",
+          "impacted",
+          "count",
+          "depth",
+          "meta"
+        ]
+      },
+      "WikiPageList": {
+        "type": "object",
+        "description": "위키 페이지 목록 (wikihandler ListPages)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WikiPageItem"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "WikiPageItem": {
+        "type": "object",
+        "description": "위키 목록 항목 (wikihandler pageListItem)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "updatedAt"
+        ]
+      },
+      "WikiPageDetail": {
+        "type": "object",
+        "description": "위키 페이지 본문 (wikihandler pageDetail)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "bucketId": {
+            "type": "string"
+          },
+          "bodyMarkdown": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "bodyMarkdown",
+          "updatedAt"
+        ]
+      },
+      "SnapshotList": {
+        "type": "object",
+        "description": "마이그레이션 스냅샷 목록 (migrationhandler Snapshots)",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Snapshot"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ]
+      },
+      "Snapshot": {
+        "type": "object",
+        "description": "스냅샷 (migrationhandler snapshotInfo)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "byteSize": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "byteSize",
+          "createdAt"
+        ]
+      },
+      "Migration": {
+        "type": "object",
+        "description": "마이그레이션 진행 상태 (migrationhandler Get)",
+        "properties": {
+          "migrationId": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sourceBuckets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "targetBucket": {
+            "type": "string"
+          },
+          "snapshotId": {
+            "type": "string"
+          },
+          "errorDetail": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "migrationId",
+          "direction",
+          "status",
+          "sourceBuckets",
+          "steps",
+          "requestedAt"
         ]
       }
     }
