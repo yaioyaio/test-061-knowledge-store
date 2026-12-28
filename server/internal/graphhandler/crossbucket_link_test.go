@@ -306,7 +306,7 @@ func TestCrossBucketBacklinksStoreFailure(t *testing.T) {
 		if bucketID == "xb" {
 			return nil, errors.New("스토어 조회 실패 주입")
 		}
-		return nil, nil // 빈 결과 — 실제 구현은 relate 호출이 nhưng这里는 단순화
+		return nil, nil // 빈 결과 — 실제 구현은 relate를 호출하지만 여기는 단순화
 	})
 
 	recB := httptest.NewRecorder()
