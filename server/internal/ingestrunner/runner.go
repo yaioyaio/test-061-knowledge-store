@@ -34,6 +34,8 @@ type ExecRunner struct {
 	pool      JobStatePool
 	log       *logging.Logger
 	baseCtx   context.Context // 서버 수명 컨텍스트 (지시 23 A2) — 취소되면 자식 종료
+	notifier  Notifier        // 알림 발행 (지시 26 D-7 N2) — nil이면 발행 안 함
+	retention int             // 알림 보관 기간 (일) — 설정에서 주입 (지시 26 D-9)
 
 	sem       chan struct{} // 동시 실행 1개 세마포어
 	wg        sync.WaitGroup
@@ -50,6 +52,12 @@ type JobStatePool interface {
 	GetState(ctx context.Context, jobID string) (string, error)
 }
 
+// Notifier는 알림 발행 인터페이스다 (지시 26 D-7 N2).
+// 구현체: ntfstore.Store의 Publish.
+type Notifier interface {
+	Publish(ctx context.Context, eventKey, level, title string, body, targetScreen *string, targetParams []byte, retentionDays int) error
+}
+
 // Config는 ExecRunner 설정이다.
 type Config struct {
 	PythonBin string
@@ -58,6 +66,8 @@ type Config struct {
 	Log       *logging.Logger
 	Timeout   time.Duration   // 기본 30분
 	BaseCtx   context.Context // 서버 수명 컨텍스트 (지시 23 A2) — nil이면 Background
+	Notifier  Notifier        // 알림 발행 (지시 26 D-7 N2) — nil이면 발행 안 함
+	Retention int             // 알림 보관 기간 (일) (지시 26 D-9)
 }
 
 // NewExecRunner는 ExecRunner를 생성한다.
@@ -77,6 +87,8 @@ func NewExecRunner(cfg Config) *ExecRunner {
 		pool:      cfg.Pool,
 		log:       cfg.Log,
 		baseCtx:   baseCtx,
+		notifier:  cfg.Notifier,
+		retention: cfg.Retention,
 		sem:       make(chan struct{}, 1),
 		timeout:   timeout,
 		shutdownC: make(chan struct{}),
@@ -192,7 +204,10 @@ func (r *ExecRunner) handleExit(jobID string, err error) {
 			}
 			// 아직 running/queued일 때만 failed로
 			if state == "running" || state == "queued" {
-				_ = r.pool.MarkFailed(ctx, jobID, fmt.Sprintf("워커 종료 코드 %d", exitErr.ExitCode()))
+				detail := fmt.Sprintf("워커 종료 코드 %d", exitErr.ExitCode())
+				_ = r.pool.MarkFailed(ctx, jobID, detail)
+				// 지시 26 D-7 N2: 인제스트 실패 알림 — 실행기가 종료 뒤 잡 상태를 확인하는 지점 한 곳에서 발행
+				r.publishFailedNotification(ctx, jobID, detail)
 			}
 			return
 		}
@@ -202,7 +217,10 @@ func (r *ExecRunner) handleExit(jobID string, err error) {
 			return
 		}
 		if state == "running" || state == "queued" {
-			_ = r.pool.MarkFailed(ctx, jobID, "워커 실행 오류")
+			detail := "워커 실행 오류"
+			_ = r.pool.MarkFailed(ctx, jobID, detail)
+			// 지시 26 D-7 N2: 인제스트 실패 알림
+			r.publishFailedNotification(ctx, jobID, detail)
 		}
 		return
 	}
@@ -251,6 +269,24 @@ func (r *ExecRunner) Shutdown() {
 		close(r.shutdownC)
 		r.wg.Wait()
 	})
+}
+
+// publishFailedNotification은 인제스트 실패 알림을 발행한다 (지시 26 D-7 N2).
+// 발행 실패는 로그만 남기고 계속한다 (D-8 — 알림은 파생물).
+func (r *ExecRunner) publishFailedNotification(ctx context.Context, jobID, errorDetail string) {
+	if r.notifier == nil {
+		return
+	}
+
+	// 본문에 접속 문자열·경로를 싣지 않는다 — error_detail의 짧은 사유만
+	body := errorDetail
+	eventKey := "ingest.failed:" + jobID
+	title := "인제스트 실패"
+	targetScreen := "/ingest"
+
+	if err := r.notifier.Publish(ctx, eventKey, "action-required", title, &body, &targetScreen, nil, r.retention); err != nil {
+		r.log.Error("알림 발행 실패 (인제스트 실패)", err)
+	}
 }
 
 // ValidateJobID는 jobID가 ULID 형식인지 확인한다.

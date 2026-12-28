@@ -3,6 +3,7 @@
 package backuphandler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -17,14 +18,32 @@ import (
 
 // Handler는 백업 라우트를 처리한다.
 type Handler struct {
-	store *backupstore.Store
-	pool  *pgxpool.Pool
-	log   *logging.Logger
+	store     *backupstore.Store
+	pool      *pgxpool.Pool
+	log       *logging.Logger
+	notifier  Notifier // 알림 발행 (지시 26 D-7 N3) — nil이면 발행 안 함
+	retention int      // 알림 보관 기간 (일) — 설정에서 주입 (지시 26 D-9)
+}
+
+// Notifier는 알림 발행 인터페이스다 (지시 26 D-7 N3).
+// 구현체: ntfstore.Store의 Publish.
+type Notifier interface {
+	Publish(ctx context.Context, eventKey, level, title string, body, targetScreen *string, targetParams []byte, retentionDays int) error
 }
 
 // New는 백업 핸들러를 만든다.
 func New(store *backupstore.Store, pool *pgxpool.Pool, log *logging.Logger) *Handler {
 	return &Handler{store: store, pool: pool, log: log}
+}
+
+// SetNotifier는 알림 발행기를 주입한다 (지시 26 D-7 N3).
+func (h *Handler) SetNotifier(n Notifier) {
+	h.notifier = n
+}
+
+// SetRetentionDays는 알림 보관 기간을 주입한다 (지시 26 D-9).
+func (h *Handler) SetRetentionDays(days int) {
+	h.retention = days
 }
 
 // backupResponse는 백업 응답이다.
@@ -96,12 +115,17 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	_, execErr := h.store.Execute(r.Context(), backup.ID, req.IncludesGraph, "stores")
 	if execErr != nil {
 		h.log.Error("백업 실행 실패", execErr)
+		// 지시 26 D-7 N3: 백업 실패 알림 — 발행 실패는 본 작업을 실패시키지 않는다 (D-8)
+		h.publishBackupNotification(r.Context(), backup.ID, false)
 		// 실패 응답 — 레코드는 생성 유지 (상태는 failed로 기록됨)
 		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
 		p.Detail = "백업 파일 생성에 실패했습니다."
 		problem.Write(w, p)
 		return
 	}
+
+	// 지시 26 D-7 N3: 백업 성공 알림
+	h.publishBackupNotification(r.Context(), backup.ID, true)
 
 	// 갱신된 상태 재조회
 	updated, err := h.store.Get(r.Context(), backup.ID)
@@ -157,6 +181,31 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 	p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
 	p.Detail = "아직 구현되지 않은 기능입니다."
 	problem.Write(w, p)
+}
+
+// publishBackupNotification은 백업 성공/실패 알림을 발행한다 (지시 26 D-7 N3).
+// 발행 실패는 로그만 남기고 계속한다 (D-8 — 알림은 파생물).
+func (h *Handler) publishBackupNotification(ctx context.Context, backupID string, success bool) {
+	if h.notifier == nil {
+		return
+	}
+
+	var level, title string
+	var eventKey string
+	if success {
+		level = "info"
+		title = "백업 완료"
+		eventKey = "backup.succeeded:" + backupID
+	} else {
+		level = "action-required"
+		title = "백업 실패"
+		eventKey = "backup.failed:" + backupID
+	}
+	targetScreen := "/backups"
+
+	if err := h.notifier.Publish(ctx, eventKey, level, title, nil, &targetScreen, nil, h.retention); err != nil {
+		h.log.Error("알림 발행 실패 (백업)", err)
+	}
 }
 
 // Archives는 아카이브 조회를 반환한다 (GET /backups/archives).

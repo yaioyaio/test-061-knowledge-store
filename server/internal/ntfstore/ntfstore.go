@@ -89,10 +89,11 @@ func (s *Store) List(ctx context.Context, limit int) ([]Notification, error) {
 }
 
 // UnreadCount는 미읽음 수를 반환한다 (GET /notifications/unread-count, R-NAV-5).
+// 지시 26: R-NTF-2에 따라 action-required만 센다 — 완료형(info) 알림은 배지에 포함하지 않는다.
 func (s *Store) UnreadCount(ctx context.Context) (int, error) {
 	var count int
 	err := s.pool.QueryRow(ctx,
-		"SELECT COUNT(*) FROM notification WHERE read_at IS NULL").Scan(&count)
+		"SELECT COUNT(*) FROM notification WHERE read_at IS NULL AND level = 'action_required'").Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("ntfstore: 미읽음 수 조회 실패: %w", err)
 	}
