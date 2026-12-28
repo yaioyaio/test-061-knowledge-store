@@ -178,6 +178,31 @@ describe('인제스트 화면 — 미리보기 → 커밋 (지시 39 H2)', () =>
       expect(screen.getByRole('alert')).toHaveTextContent('미리보기 준비(preview_ready) 상태에서만'),
     );
   });
+
+  it('미리보기 502 store-busy — 스토어 문구를 보여 준다 (지시 65 D-51)', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: '스토어 사용 중',
+          status: 502,
+        },
+      },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+    );
+  });
 });
 
 describe('인제스트 화면 — 백엔드 표시·자동 새로 고침 (지시 40 B)', () => {

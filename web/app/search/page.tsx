@@ -19,6 +19,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { search, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 import { TransitionBanner } from '@/src/components/TransitionBanner';
 
@@ -79,9 +80,10 @@ export default function SearchPage() {
       });
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(`검색 실패: ${err.problem.detail ?? err.problem.title}`);
+        // 지시 65 D-51: 호스트 거부·스토어 잠김은 조치 문구를, 그 외는 detail 그대로.
+        setError(`검색 실패: ${userMessage(err, err.problem.detail ?? err.problem.title)}`);
       } else {
-        setError('검색 중 오류가 발생했습니다.');
+        setError(userMessage(err, '검색 중 오류가 발생했습니다.'));
       }
       setItems([]);
     } finally {

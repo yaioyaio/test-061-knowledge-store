@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function OnboardingPage() {
   const [password, setPassword] = useState('');
@@ -35,8 +36,8 @@ export default function OnboardingPage() {
       } else {
         setError('계정 설정에 실패했습니다.');
       }
-    } catch {
-      setError('계정 설정에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '계정 설정에 실패했습니다.'));
     } finally {
       setLoading(false);
     }

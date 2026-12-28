@@ -28,6 +28,7 @@ import {
   SymbolImpactResponse,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 type TabKey = 'callers' | 'callees' | 'impact' | 'path' | 'tests' | 'contracts';
 
@@ -68,7 +69,7 @@ function CodeGraphContent() {
         if (err instanceof ApiError && err.problem.status === 401) {
           setError('세션이 만료되었습니다.');
         } else {
-          setError('코드 심볼 정보를 불러오지 못했습니다.');
+          setError(userMessage(err, '코드 심볼 정보를 불러오지 못했습니다.'));
         }
         setLoadedGid(gid);
       });

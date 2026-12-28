@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { backups, BackupItem, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function BackupsPage() {
   const [items, setItems] = useState<BackupItem[]>([]);
@@ -31,7 +32,7 @@ export default function BackupsPage() {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
       } else {
-        setError('백업 목록을 불러오지 못했습니다.');
+        setError(userMessage(err, '백업 목록을 불러오지 못했습니다.'));
       }
     } finally {
       setLoading(false);
@@ -44,8 +45,8 @@ export default function BackupsPage() {
     try {
       await backups.create(false);
       await load();
-    } catch {
-      setError('백업 생성에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '백업 생성에 실패했습니다.'));
     } finally {
       setCreating(false);
     }
@@ -70,7 +71,7 @@ export default function BackupsPage() {
       } else if (err instanceof ApiError && err.problem.status === 409) {
         setError('복원할 수 없습니다. 대상 스토어가 실행 중이거나 완료된 백업이 아닙니다.');
       } else {
-        setError('복원에 실패했습니다.');
+        setError(userMessage(err, '복원에 실패했습니다.'));
       }
     }
   }
@@ -79,8 +80,8 @@ export default function BackupsPage() {
     try {
       await backups.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
-    } catch {
-      setError('삭제에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '삭제에 실패했습니다.'));
     }
   }
 

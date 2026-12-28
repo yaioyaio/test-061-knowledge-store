@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, GraphNode, CommunityItem, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체' },
@@ -38,7 +39,7 @@ export default function GraphExplorerPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('그래프를 불러오지 못했습니다.');
+          setError(userMessage(err, '그래프를 불러오지 못했습니다.'));
         }
       } finally {
         setLoading(false);

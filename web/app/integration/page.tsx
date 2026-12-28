@@ -21,6 +21,7 @@ import {
   BucketItem,
   PhysicalPreview,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 /** 확인 대화 상태 — 물리적 통합 2단계용. */
 interface ConfirmState {
@@ -52,7 +53,7 @@ export default function IntegrationSettingsPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('통합 모드 정보를 불러오지 못했습니다.');
+          setError(userMessage(err, '통합 모드 정보를 불러오지 못했습니다.'));
         }
       } finally {
         setLoading(false);
@@ -76,8 +77,8 @@ export default function IntegrationSettingsPage() {
       try {
         await integrationMode.update({ mode: 'logical' });
         setMode('logical');
-      } catch {
-        setError('통합 모드 변경에 실패했습니다.');
+      } catch (err) {
+        setError(userMessage(err, '통합 모드 변경에 실패했습니다.'));
       } finally {
         setSaving(false);
       }
@@ -106,10 +107,10 @@ export default function IntegrationSettingsPage() {
         if (problem.confirmToken && problem.preview) {
           setConfirm({ preview: problem.preview, token: problem.confirmToken });
         } else {
-          setError('물리적 통합 미리보기를 받지 못했습니다.');
+          setError(userMessage(err, '물리적 통합 미리보기를 받지 못했습니다.'));
         }
       } else {
-        setError('물리적 통합 준비에 실패했습니다.');
+        setError(userMessage(err, '물리적 통합 준비에 실패했습니다.'));
       }
     } finally {
       setSaving(false);
@@ -133,7 +134,7 @@ export default function IntegrationSettingsPage() {
       if (err instanceof ApiError && err.problem.status === 422) {
         setError('확인 토큰이 유효하지 않습니다. 미리보드를 다시 확인하세요.');
       } else {
-        setError('물리적 통합 시작에 실패했습니다.');
+        setError(userMessage(err, '물리적 통합 시작에 실패했습니다.'));
       }
       setConfirm(null);
     } finally {
@@ -153,8 +154,8 @@ export default function IntegrationSettingsPage() {
       setBucketItems((prev) =>
         prev.map((b) => (b.id === updated.id ? updated : b)),
       );
-    } catch {
-      setError('버킷 예외 변경에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '버킷 예외 변경에 실패했습니다.'));
     }
   }
 

@@ -27,6 +27,7 @@ import {
   NoteListItem,
   NoteDetail,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 
 /** 재색인 잡 폴링 — 간격 2초, 최대 60초 (지시 61 D-47 (2)). */
@@ -81,7 +82,7 @@ export default function NotesPage() {
           setSelectedBucket(res.items[0].id);
         }
       })
-      .catch(() => setError('버킷 목록을 불러오지 못했습니다.'))
+      .catch((err) => setError(userMessage(err, '버킷 목록을 불러오지 못했습니다.')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -90,7 +91,7 @@ export default function NotesPage() {
     notes
       .list(undefined, selectedBucket)
       .then((res) => setItems(res.items))
-      .catch(() => setError('노트 목록을 불러오지 못했습니다.'));
+      .catch((err) => setError(userMessage(err, '노트 목록을 불러오지 못했습니다.')));
   }, [selectedBucket]);
 
   async function openNote(id: string) {
@@ -104,8 +105,8 @@ export default function NotesPage() {
       // 지시 49 P2: 서버가 본문을 생략하면 빈 본문으로 둔다 (그대로 두면 저장에 undefined가 간다).
       setBody(asText(note.body));
       setDirty(false);
-    } catch {
-      setError('노트를 열지 못했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '노트를 열지 못했습니다.'));
     }
   }
 
@@ -118,8 +119,8 @@ export default function NotesPage() {
       await notes.save(selected.id, body);
       setDirty(false);
       setNotice('저장했습니다.');
-    } catch {
-      setError('저장에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '저장에 실패했습니다.'));
     } finally {
       setSaving(false);
     }
@@ -137,8 +138,8 @@ export default function NotesPage() {
       stopReindexPolling();
       setReindexWatch({ phase: 'polling', jobId: res.jobId });
       pollReindexJob(res.jobId);
-    } catch {
-      setError('재색인에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '재색인에 실패했습니다.'));
     } finally {
       setReindexing(false);
     }
@@ -186,8 +187,8 @@ export default function NotesPage() {
       const res = await notes.list(undefined, selectedBucket);
       setItems(res.items);
       setNotice('노트를 생성했습니다.');
-    } catch {
-      setError('노트 생성에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '노트 생성에 실패했습니다.'));
     }
   }
 

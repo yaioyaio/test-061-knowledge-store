@@ -20,6 +20,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { auth, ApiError, buckets, settings } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 /** 지시 43 D-36: 로그인 성공 뒤 '다음 경로'를 고른다.
  *  지시 50 D-39: 판정 근거를 '버킷 수'에서 '설정 완료 값 + 버킷 수'로 바꾼다 —
@@ -100,10 +101,11 @@ function LoginForm() {
       if (err instanceof ApiError && err.problem.status === 401) {
         setError('비밀번호가 올바르지 않습니다.');
       } else if (err instanceof ApiError && err.problem.detail) {
-        // 지시 63 D-49: 서버가 보낸 안내 문구(호스트 가드 거부 등)를 그대로 보여준다.
-        setError(err.problem.detail);
+        // 지시 65 D-51: 서버 detail 자리도 userMessage 로 합친다 —
+        // 호스트 거부·스토어 잠김은 조치 문구가, 그 외는 detail 그대로.
+        setError(userMessage(err, err.problem.detail));
       } else {
-        setError('로그인 중 오류가 발생했습니다.');
+        setError(userMessage(err, '로그인 중 오류가 발생했습니다.'));
       }
     } finally {
       setSubmitting(false);

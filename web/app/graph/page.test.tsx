@@ -123,4 +123,26 @@ describe('그래프 탐색기 화면', () => {
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
+
+  it('스토어 잠김(502 store-busy)이면 스토어 문구를 보여 준다 (지시 65 D-51)', async () => {
+    stubFetch({
+      '/graph/explore': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: '스토어 사용 중',
+          status: 502,
+        },
+      },
+    });
+    const watch = watchUnhandledErrors();
+    render(<GraphExplorerPage />);
+    await waitFor(() =>
+      expect(
+        screen.getByText('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+      ).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
 });

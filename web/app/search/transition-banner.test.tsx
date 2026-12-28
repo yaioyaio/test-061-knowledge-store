@@ -85,4 +85,30 @@ describe('전환 중 배너 (25)', () => {
       screen.queryByText(/통합 모드 전환 진행 중/),
     ).not.toBeInTheDocument();
   });
+
+  it('스토어 잠김(502 store-busy)이면 스토어 문구를 보여 준다 (지시 65 D-51)', async () => {
+    const fn = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: '스토어 사용 중',
+          status: 502,
+        }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    global.fetch = fn;
+    render(<SearchPage />);
+
+    fireEvent.change(screen.getByLabelText('검색어'), {
+      target: { value: '스토어' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+    );
+  });
 });

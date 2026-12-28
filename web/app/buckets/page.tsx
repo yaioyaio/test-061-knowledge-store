@@ -26,6 +26,7 @@ import {
   PurgeChallenge,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
 interface PurgeConfirm {
@@ -64,7 +65,7 @@ export default function BucketManagePage() {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
       } else {
-        setError('버킷 목록을 불러오지 못했습니다.');
+        setError(userMessage(err, '버킷 목록을 불러오지 못했습니다.'));
       }
     } finally {
       setLoading(false);
@@ -79,8 +80,8 @@ export default function BucketManagePage() {
       await buckets.create(newName.trim());
       setNewName('');
       await load();
-    } catch {
-      setError('버킷 생성에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '버킷 생성에 실패했습니다.'));
     } finally {
       setCreating(false);
     }
@@ -90,8 +91,8 @@ export default function BucketManagePage() {
     try {
       await buckets.archive(id);
       await load();
-    } catch {
-      setError('아카이브에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '아카이브에 실패했습니다.'));
     }
   }
 
@@ -104,7 +105,7 @@ export default function BucketManagePage() {
       if (err instanceof ApiError && err.problem.status === 501) {
         setError('아직 지원하지 않는 기능입니다.');
       } else {
-        setError('복원에 실패했습니다.');
+        setError(userMessage(err, '복원에 실패했습니다.'));
       }
     }
   }
@@ -135,7 +136,7 @@ export default function BucketManagePage() {
           });
           setTypedName('');
         } else {
-          setError('완전 삭제 미리보기를 받지 못했습니다.');
+          setError(userMessage(err, '완전 삭제 미리보기를 받지 못했습니다.'));
         }
         return;
       }
@@ -143,7 +144,7 @@ export default function BucketManagePage() {
         setError(err.problem.detail ?? '완전 삭제할 수 없는 버킷입니다.');
         return;
       }
-      setError('완전 삭제를 준비하지 못했습니다.');
+      setError(userMessage(err, '완전 삭제를 준비하지 못했습니다.'));
     }
   }
 
@@ -169,7 +170,7 @@ export default function BucketManagePage() {
             '확인 정보가 유효하지 않습니다. 다시 시도하세요.'
         );
       } else {
-        setError('완전 삭제에 실패했습니다.');
+        setError(userMessage(err, '완전 삭제에 실패했습니다.'));
       }
       setConfirm(null);
       setTypedName('');
