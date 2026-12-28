@@ -19,17 +19,23 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
-          },
-          "401": {
-            "description": "인증 실패",
+            "description": "로그인 성공 — 세션 쿠키 설정",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/LoginResult"
                 }
               }
             }
+          },
+          "401": {
+            "description": "자격 증명 불일치 (session-expired)"
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패"
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -117,18 +123,24 @@
           "auth"
         ],
         "responses": {
-          "200": {
-            "description": "성공"
-          },
-          "401": {
-            "description": "인증 실패",
+          "201": {
+            "description": "계정 생성됨",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/AccountCreateResult"
                 }
               }
             }
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·비밀번호 8자 미만"
+          },
+          "409": {
+            "description": "계정이 이미 존재 (store-busy)"
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -169,7 +181,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "변경된 워크스페이스",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -180,6 +199,15 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·이름이 비어 있음"
+          },
+          "404": {
+            "description": "워크스페이스 행 없음 (validation-failed)"
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -416,7 +444,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "수정된 버킷",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bucket"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -427,6 +462,15 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·수정할 열이 하나도 없음"
+          },
+          "404": {
+            "description": "없는 버킷 (bucket-not-found)"
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         },
         "parameters": [
@@ -523,7 +567,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "복원된 버킷",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketRestoreResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -534,6 +585,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "아카이브되지 않았거나 없는 버킷 (bucket-not-found)"
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         },
         "parameters": [
@@ -1501,7 +1558,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "연결 해제됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoDisconnectResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -1514,14 +1578,13 @@
             }
           },
           "422": {
-            "description": "저장소 경로 검증 실패 — 원격 저장소 URL, REPO_ROOT 미설정, 루트 밖 경로",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "description": "경로 검증 실패 (validation-failed) — 원격 주소·루트 밖·없는 경로·파일·루트 미설정"
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·bucketId 또는 path 없음"
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -2782,7 +2845,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "정리된 알림 수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationBatchResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2793,6 +2863,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -2805,7 +2878,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "읽음 표시한 알림 수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationBatchResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -2816,6 +2896,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -3054,7 +3137,14 @@
         ],
         "responses": {
           "202": {
-            "description": "복원 완료 (백업 폴더 내용을 제자리로 되돌림)"
+            "description": "복원 완료 (백업 폴더 내용을 제자리로 되돌림)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRestoreResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -3097,14 +3187,7 @@
             }
           },
           "500": {
-            "description": "기타 실패",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "description": "서버 내부 오류 (internal-error)"
           }
         },
         "parameters": [
@@ -3157,7 +3240,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "변경된 설정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsUpdateResult"
+                }
+              }
+            }
           },
           "400": {
             "description": "값의 타입·범위 오류 (`onboarding.completed` 제외 키)",
@@ -3188,6 +3278,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -3230,7 +3323,14 @@
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "연결 시험 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmBackendTestResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",
@@ -3241,6 +3341,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "서버 내부 오류 (internal-error)"
           }
         }
       }
@@ -5945,6 +6048,127 @@
           "migrationId",
           "status",
           "snapshotId"
+        ]
+      },
+      "BucketRestoreResult": {
+        "type": "object",
+        "description": "버킷 복원 결과 (buckethandler Restore 373행) — 아카이브 삭제 결과와 달리 보관 시각이 없다(복원은 archived_at 를 NULL 로 지운다).",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "RepoDisconnectResult": {
+        "type": "object",
+        "description": "저장소 연결 해제 결과 (ingesthandler DisconnectRepo 1229행) — 연결 해제하고 취소한 잡 수. 이력은 보존되므로 실행 중·대기 잡만 캔슬된다.",
+        "properties": {
+          "disconnected": {
+            "type": "boolean"
+          },
+          "cancelledJobs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "disconnected",
+          "cancelledJobs"
+        ]
+      },
+      "LoginResult": {
+        "type": "object",
+        "description": "로그인 결과 (authhandler Login 120행) — 세션 토큰 원문은 본문이 아니라 쿠키로만 전달된다(보안 가이드 M-3). 그래서 여기 없는 토큰 칸이 있다.",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "expiresAt"
+        ]
+      },
+      "AccountCreateResult": {
+        "type": "object",
+        "description": "계정 생성 결과 (authhandler Setup 84행) — 표시 이름만 돌려준다. 비밀번호는 해시해서 저장하고 응답에 싣지 않는다.",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "displayName"
+        ]
+      },
+      "NotificationBatchResult": {
+        "type": "object",
+        "description": "알림 일괄 처리 결과 (ntfhandler) — DELETE /notifications/purge 는 {purged}(149행), POST /notifications/read-all 은 {markedRead}(120행) 를 싣는다. 키 이름이 달라 하나로 묶었으므로 각 응답이 자기 키만 싣는다 — 두 칸 모두 required 가 아니다(한쪽만 있다).",
+        "properties": {
+          "purged": {
+            "type": "integer"
+          },
+          "markedRead": {
+            "type": "integer"
+          }
+        },
+        "required": []
+      },
+      "BackupRestoreResult": {
+        "type": "object",
+        "description": "백업 복원 결과 (backuphandler Restore 214행) — 되돌린 파일 수. 명세 §4.8 본문과 같은 모양이다.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "restoredFiles": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "restoredFiles"
+        ]
+      },
+      "SettingsUpdateResult": {
+        "type": "object",
+        "description": "설정 변경 결과 (settinghandler Update 202행) — 실제로 쓴 설정 키 수. 요청에 없던 키는 세지 않는다.",
+        "properties": {
+          "updated": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ]
+      },
+      "LlmBackendTestResult": {
+        "type": "object",
+        "description": "LLM 백엔드 연결 시험 결과 (settinghandler LlmBackendTest 295행) — 상태 조회와 달리 모델·configured 를 싣지 않는다(연결 시험은 도달성만 본다).",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "reachable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "endpoint",
+          "reachable"
         ]
       }
     }
