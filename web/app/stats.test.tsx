@@ -186,6 +186,10 @@ describe('홈 화면 통계', () => {
     await waitFor(() => {
       expect(screen.getByText('등록된 버킷이 없습니다.')).toBeInTheDocument();
     });
+    // 지시 40 — 버킷 0개 상태에 온보딩 마법사 진입 링크가 보인다.
+    expect(
+      screen.getByText('온보딩 마법사 열기 (워크스페이스 → 첫 버킷)'),
+    ).toBeInTheDocument();
   });
 
   it('버킷 목록 실패는 버킷 영역에만 알리고 통계는 유지한다 (지시 38 G5)', async () => {

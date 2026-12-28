@@ -211,6 +211,13 @@ export default function OverviewPage() {
             {bucketsLoaded ? '등록된 버킷이 없습니다.' : '버킷 불러오는 중…'}
           </Text>
         ) : null}
+        {/* 버킷 0개면 온보딩 마법사 진입 링크 (지시 40 — 첫 실행 판정용 서버 값이
+            없어 경로로만 연다. 브라우저 저장소 판정은 쓰지 않는다). */}
+        {bucketsLoaded && !bucketError && bucketList.length === 0 && (
+          <Link href="/onboarding">
+            <Button label="온보딩 마법사 열기 (워크스페이스 → 첫 버킷)" />
+          </Link>
+        )}
       </Stack>
 
       <Stack gap={2}>
