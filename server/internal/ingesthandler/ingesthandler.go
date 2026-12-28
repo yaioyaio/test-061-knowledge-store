@@ -59,11 +59,17 @@ type Handler struct {
 	maxFileCount   int   // 요청당 최대 파일 개수 (기본 MaxUploadFileCount)
 
 	wikiTrigger WikiTrigger // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+	tagTrigger  TagTrigger  // 태그 재계산 트리거 (지시 28 D-15) — nil이면 트리거 안 함
 	runner      JobRunner   // 워커 실행기 (지시 22) — nil이면 실행 안 함
 	graphWriter GraphWriter // 그래프 적재 (지시 23 B1) — nil이면 커밋 시 그래프 적재 생략
 	storeLoader StoreLoader // 커밋 전 스토어 초기화 (지시 23 B2) — nil이면 생략
 	notifier    Notifier    // 알림 발행 (지시 26 D-7) — nil이면 발행 안 함
 	retention   int         // 알림 보관 기간 (일) — 설정에서 주입 (지시 26 D-9)
+}
+
+// TagTrigger는 태그 재계산 요청 인터페이스다. 구현체: tagtrigger.Trigger.
+type TagTrigger interface {
+	Request()
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
@@ -126,6 +132,11 @@ func (h *Handler) SetRunner(r JobRunner) {
 // SetWikiTrigger는 위키 트리거를 주입한다 (지시 12-B).
 func (h *Handler) SetWikiTrigger(t WikiTrigger) {
 	h.wikiTrigger = t
+}
+
+// SetTagTrigger는 태그 재계산 트리거를 주입한다 (지시 28 D-15).
+func (h *Handler) SetTagTrigger(t TagTrigger) {
+	h.tagTrigger = t
 }
 
 // SetGraphWriter는 커밋 시점 그래프 적재기를 주입한다 (지시 23 B1).
@@ -867,6 +878,11 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	// ⑤ 위키 자동 재생성 트리거 (지시 12-B)
 	if bucketID != "" && h.wikiTrigger != nil {
 		h.wikiTrigger.Request(bucketID)
+	}
+
+	// 지시 28 D-15: 인제스트 커밋 성공 뒤 태그 재계산 요청 — 실패는 로그만 (태그는 파생물).
+	if h.tagTrigger != nil {
+		h.tagTrigger.Request()
 	}
 
 	// 지시 26 D-7 N1: 인제스트 커밋 성공 알림 — 발행 실패는 본 작업을 실패시키지 않는다 (D-8)

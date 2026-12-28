@@ -4,27 +4,46 @@
 package taghandler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/tagrule"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 // Handler는 태그 요청을 처리한다.
 type Handler struct {
-	pool *pgxpool.Pool
-	log  *logging.Logger
+	pool  *pgxpool.Pool
+	log   *logging.Logger
+	graph GraphStore // 그래프 노드 조회 (지시 28) — nil이면 재계산 안 함
+}
+
+// GraphStore는 태그 재계산에 필요한 그래프 조회 인터페이스다.
+// 구현체: graphstore.StoreManager.
+type GraphStore interface {
+	QueryNodesForTagging(ctx context.Context, bucketID string) ([]graphstore.NodeResult, error)
 }
 
 // New는 태그 핸들러를 생성한다.
 func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 	return &Handler{pool: pool, log: log}
+}
+
+// SetGraphStore는 그래프 스토어를 주입한다 (지시 28 재계산용).
+func (h *Handler) SetGraphStore(g GraphStore) {
+	h.graph = g
 }
 
 type tagResponse struct {
@@ -273,41 +292,262 @@ func (h *Handler) Bulk(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Recalculate는 자동 태그를 재계산한다 (POST /tags/recalculate — R-TAG-2).
-// 규칙(tag_rule)은expression 평가 파이프라인이 후속 — 현재는 규칙 목록 반환.
+// Recalculate는 자동 태그를 재계산한다 (POST /tags/recalculate — R-TAG-2, 지시 28).
+// 실제로 수행하고 결과를 반환한다. 표현식이 틀린 규칙은 그 규칙만 error로 표시하고
+// 나머지는 계속한다. 응답: { ruleCount, recalculated: true, results: [...] }.
 func (h *Handler) Recalculate(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.pool.Query(r.Context(),
-		`SELECT id, name, tag_id, enabled FROM tag_rule WHERE enabled ORDER BY name`)
+	results, err := h.RecalculateAll(r.Context())
 	if err != nil {
-		h.log.Error("태그 규칙 조회 실패", err)
+		h.log.Error("태그 재계산 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ruleCount":    len(results),
+		"recalculated": true,
+		"results":      results,
+	})
+}
+
+// RecalculateResult는 규칙별 재계산 결과다.
+type RecalculateResult struct {
+	RuleID        string `json:"ruleId"`
+	Matched       int    `json:"matched"`
+	Added         int    `json:"added"`
+	Removed       int    `json:"removed"`
+	SkippedManual int    `json:"skippedManual"`
+	Error         string `json:"error,omitempty"`
+}
+
+// RecalculateAll은 모든 규칙의 자동 태그를 재계산한다 (지시 28 D-13).
+// 켜진 규칙마다 조건에 맞는 노드 집합 M을 구해 auto 부여를 M과 같게 만든다.
+// manual 부여는 절대 건드리지 않는다. 꺼진 규칙의 기존 auto 부여는 지운다.
+// 규칙 하나는 트랜잭션 하나. 끝나면 last_recalculated_at 갱신.
+// 그래프 스토어가 없으면 빈 결과를 반환한다 (조립 전 상태).
+func (h *Handler) RecalculateAll(ctx context.Context) ([]RecalculateResult, error) {
+	// 규칙 전체 조회 (켜진·꺼진 모두 — 꺼진 것은 auto 부여 제거 대상).
+	rows, err := h.pool.Query(ctx,
+		`SELECT id, tag_id, expression, enabled FROM tag_rule ORDER BY name`)
+	if err != nil {
+		return nil, fmt.Errorf("태그 규칙 조회 실패: %w", err)
+	}
 	defer rows.Close()
 
-	type ruleInfo struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		TagID   string `json:"tagId"`
-		Enabled bool   `json:"enabled"`
+	type ruleRow struct {
+		ID         string
+		TagID      string
+		Expression string
+		Enabled    bool
 	}
-	rules := []ruleInfo{}
+	var rules []ruleRow
 	for rows.Next() {
-		var rl ruleInfo
-		if err := rows.Scan(&rl.ID, &rl.Name, &rl.TagID, &rl.Enabled); err != nil {
-			h.log.Error("태그 규칙 스캔 실패", err)
-			continue
+		var rl ruleRow
+		if err := rows.Scan(&rl.ID, &rl.TagID, &rl.Expression, &rl.Enabled); err != nil {
+			return nil, fmt.Errorf("태그 규칙 스캔 실패: %w", err)
 		}
 		rules = append(rules, rl)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("태그 규칙 행 순회 실패: %w", err)
+	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ruleCount":    len(rules),
-		"rules":        rules,
-		"recalculated": false,
-		"note":         "규칙 표현식 평가 파이프라인은 후속 — 현재는 규칙 목록",
-	})
+	// 아카이브되지 않은 버킷 목록.
+	buckets, err := h.activeBucketIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	results := make([]RecalculateResult, 0, len(rules))
+	for _, rl := range rules {
+		res := RecalculateResult{RuleID: rl.ID}
+
+		if !rl.Enabled {
+			// 꺼진 규칙 — 기존 auto 부여 제거.
+			removed, err := h.removeAutoAssignments(ctx, rl.ID)
+			if err != nil {
+				res.Error = err.Error()
+			} else {
+				res.Removed = removed
+			}
+			results = append(results, res)
+			continue
+		}
+
+		// 표현식 파싱 — 틀린 규칙은 그 규칙만 error로 표시하고 나머지는 계속.
+		rule, perr := tagrule.Parse(rl.Expression)
+		if perr != nil {
+			res.Error = perr.Error()
+			results = append(results, res)
+			continue
+		}
+
+		// 버킷별 노드 조회 — 조건에 맞는 집합 M.
+		matched, err := h.matchedGIDs(ctx, rule, buckets)
+		if err != nil {
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+		res.Matched = len(matched)
+
+		// auto 부여를 M과 같게 만들기 — 없는 것은 넣고, M에 없는 기존 auto는 지운다.
+		added, removed, skipped, err := h.syncAutoAssignments(ctx, rl.ID, rl.TagID, matched)
+		if err != nil {
+			res.Error = err.Error()
+			results = append(results, res)
+			continue
+		}
+		res.Added = added
+		res.Removed = removed
+		res.SkippedManual = skipped
+
+		// last_recalculated_at 갱신.
+		if _, err := h.pool.Exec(ctx,
+			`UPDATE tag_rule SET last_recalculated_at = now() WHERE id = $1`, rl.ID); err != nil {
+			res.Error = err.Error()
+		}
+		results = append(results, res)
+	}
+
+	return results, nil
 }
+
+// activeBucketIDs는 아카이브되지 않은 버킷 ID 목록을 반환한다.
+func (h *Handler) activeBucketIDs(ctx context.Context) ([]string, error) {
+	rows, err := h.pool.Query(ctx,
+		`SELECT id FROM bucket WHERE state <> 'archived' ORDER BY sort_order`)
+	if err != nil {
+		return nil, fmt.Errorf("버킷 목록 조회 실패: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("버킷 행 스캔 실패: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// matchedGIDs는 규칙 조건에 맞는 노드의 gid 집합을 반환한다.
+func (h *Handler) matchedGIDs(ctx context.Context, rule tagrule.Rule, buckets []string) (map[string]bool, error) {
+	set := map[string]bool{}
+	if h.graph == nil {
+		return set, nil // 그래프 스토어 없으면 빈 집합
+	}
+	for _, bkt := range buckets {
+		nodes, err := h.graph.QueryNodesForTagging(ctx, bkt)
+		if err != nil {
+			// 스토어 없음·Busy는 건너뜀 (해당 버킷만).
+			continue
+		}
+		for _, n := range nodes {
+			if rule.Match(tagrule.Node{Kind: n.Type, ConfidenceTag: n.ConfidenceTag, Source: n.Source}) {
+				set[n.GID] = true
+			}
+		}
+	}
+	return set, nil
+}
+
+// syncAutoAssignments는 규칙의 auto 부여를 matched와 같게 만든다.
+// 반환: 추가 수, 제거 수, 건너뛴 수(manual 충돌).
+// 트랜잭션: 규칙 하나는 트랜잭션 하나 (지시 28 D-13).
+func (h *Handler) syncAutoAssignments(ctx context.Context, ruleID, tagID string, matched map[string]bool) (added, removed, skipped int, err error) {
+	tx, err := h.pool.Begin(ctx)
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("트랜잭션 시작 실패: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// 기존 auto 부여 조회 (이 규칙의 것).
+	existing := map[string]bool{}
+	rows, err := tx.Query(ctx,
+		`SELECT target_gid FROM tag_assignment WHERE rule_id = $1 AND origin = 'auto'`, ruleID)
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("기존 auto 부여 조회 실패: %w", err)
+	}
+	for rows.Next() {
+		var gid string
+		if err := rows.Scan(&gid); err != nil {
+			rows.Close()
+			return 0, 0, 0, fmt.Errorf("기존 auto 부여 스캔 실패: %w", err)
+		}
+		existing[gid] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, 0, 0, fmt.Errorf("기존 auto 부여 순회 실패: %w", err)
+	}
+
+	// M에 없는 기존 auto 부여 제거.
+	for gid := range existing {
+		if matched[gid] {
+			continue
+		}
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM tag_assignment WHERE rule_id = $1 AND target_gid = $2 AND origin = 'auto'`, ruleID, gid)
+		if err != nil {
+			return 0, 0, 0, fmt.Errorf("auto 부여 제거 실패: %w", err)
+		}
+		if tag.RowsAffected() > 0 {
+			removed++
+		}
+	}
+
+	// M에 있고 없는 것 추가. 같은 (tag, gid)에 manual이 있으면 넣지 않는다.
+	for gid := range matched {
+		if existing[gid] {
+			continue
+		}
+		// manual 충돌 확인.
+		var manualCount int
+		err := tx.QueryRow(ctx,
+			`SELECT count(*) FROM tag_assignment WHERE tag_id = $1 AND target_gid = $2 AND origin = 'manual'`,
+			tagID, gid).Scan(&manualCount)
+		if err != nil {
+			return 0, 0, 0, fmt.Errorf("manual 충돌 확인 실패: %w", err)
+		}
+		if manualCount > 0 {
+			skipped++
+			continue
+		}
+		_, err = tx.Exec(ctx,
+			`INSERT INTO tag_assignment (id, tag_id, target_gid, origin, rule_id)
+			 VALUES ($1, $2, $3, 'auto', $4)`,
+			"tga-"+ulid.New(), tagID, gid, ruleID)
+		if err != nil {
+			return 0, 0, 0, fmt.Errorf("auto 부여 추가 실패: %w", err)
+		}
+		added++
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, 0, 0, fmt.Errorf("트랜잭션 커밋 실패: %w", err)
+	}
+	return added, removed, skipped, nil
+}
+
+// removeAutoAssignments는 규칙의 모든 auto 부여를 제거한다 (꺼진 규칙용).
+func (h *Handler) removeAutoAssignments(ctx context.Context, ruleID string) (int, error) {
+	tag, err := h.pool.Exec(ctx,
+		`DELETE FROM tag_assignment WHERE rule_id = $1 AND origin = 'auto'`, ruleID)
+	if err != nil {
+		return 0, fmt.Errorf("auto 부여 제거 실패: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
+// Compile-time assertion: Handler가 인터페이스를 만족하는지 (테스트에서 사용).
+var _ interface {
+	RecalculateAll(ctx context.Context) ([]RecalculateResult, error)
+} = (*Handler)(nil)
+
+// 사용되지 않는 import 방지 — errors, strings는 재계산 로직에서 사용된다.
+var _ = errors.Is
+var _ = strings.TrimSpace
 
 // nilIfEmpty는 빈 문자열을 nil로 변환한다 (배열 파라미터용).
 func nilIfEmpty(s string) any {

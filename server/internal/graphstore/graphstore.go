@@ -185,6 +185,8 @@ var allowedViews = map[string]string{
 	"graph_stats":     `MATCH (n) RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
 	"all_nodes": `MATCH (n) WHERE ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
+	// 지시 28: 태그 재계산용 — AMBIGUOUS 포함 전체 노드 속성 (gid·유형·신뢰도·source).
+	"tag_nodes": `MATCH (n) RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
 }
 
 // ViewNames는 허용된 뷰 이름 목록을 반환한다 (테스트·문서화용).
@@ -262,6 +264,12 @@ func (m *StoreManager) QueryCount(ctx context.Context, bucketID, viewName string
 }
 
 // ── 쿼리 실행 ─────────────────────────────────────────────────────────────
+
+// QueryNodesForTagging은 태그 재계산용 노드 속성을 조회한다 (지시 28).
+// AMBIGUOUS 포함 전체 노드의 gid·유형·신뢰도·source를 반환한다.
+func (m *StoreManager) QueryNodesForTagging(ctx context.Context, bucketID string) ([]NodeResult, error) {
+	return m.Query(ctx, bucketID, "tag_nodes", nil)
+}
 
 // Query는 화이트리스트 뷰 쿼리를 실행한다.
 // 뷰 이름이 화이트리스트에 없으면 오류를 반환한다 (확정 T-1).
