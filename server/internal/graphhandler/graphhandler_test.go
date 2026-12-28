@@ -36,9 +36,12 @@ func (d *dummyBucketService) BucketName(bucketID string) string {
 }
 
 // TestCommunitiesWithRealStore는 실제 스토어가 있는 버킷으로 커뮤니티 목록을 조회한다 (지시 13).
-// 스토어가 없으면 스킵한다. 지시 28 Z2: 임시 폴더 사용 — 테스트가 server/stores를 더럽히지 않는다.
+// 지시 28 Z2: 임시 폴더 사용 — 테스트가 server/stores를 더럽히지 않는다.
+// 지시 77 D-63: '스토어가 없어서' 건너뛰지 않는다. 임시 폴더의 빈 스토리는 정해진 상태다 —
+// 스토어 파일이 없는 버킷의 조회는 오류가 아니라 200 + 빈 결과다(지시 56 D-42).
+// 그래서 기대 동작을 그대로 단언한다. 예전에는 500이 나오면 t.Skip했는데 그건 결함을
+// 가리는 것이었고, 실제로는 두 처리기 모두 200을 낸다(500은 버킷 목록 조회 실패에만 있다).
 func TestCommunitiesWithRealStore(t *testing.T) {
-	// 임시 스토어 디렉토리 — 상대 경로 '../../stores'는 테스트 실행 시 server/stores를 만든다.
 	storeDir := t.TempDir()
 	stores := graphstore.NewStoreManager(storeDir, 0)
 	svc := &dummyBucketService{buckets: []BucketInfo{
@@ -50,25 +53,46 @@ func TestCommunitiesWithRealStore(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.Communities(rec, req)
 
-	// 스토어가 없으면 500 또는 빈 결과 — 스킵
-	if rec.Code == http.StatusInternalServerError {
-		t.Skip("스토어 없음 또는 조회 실패 — 스킵")
-	}
 	if rec.Code != http.StatusOK {
-		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+		t.Fatalf("상태 = %d, 기대 200 (스토어 파일 없음 — 지시 56 D-42는 빈 결과다): %s",
+			rec.Code, rec.Body.String())
 	}
 
-	// 응답 확인 — 커뮤니티 목록이 있어야 함
-	if rec.Body.Len() == 0 {
-		t.Fatal("응답 본문이 비어 있음")
+	// 빈 스토어 — 커뮤니티가 없다. 목록은 비어 있는 배열이어야 한다 (null 아님).
+	var body struct {
+		Items []struct {
+			ID    string `json:"id"`
+			Label string `json:"label"`
+			Size  int    `json:"size"`
+		} `json:"items"`
+		Count int `json:"count"`
+		Meta  struct {
+			Note string `json:"note"`
+		} `json:"meta"`
 	}
-	// JSON 파싱은 생략 — 200과 본문 길이로 충분
-	t.Logf("커뮤니티 응답 길이: %d bytes", rec.Body.Len())
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("응답 파싱 실패: %v — 본문: %s", err, rec.Body.String())
+	}
+	if body.Items == nil {
+		t.Errorf("items = null, 기대 빈 배열 [] — 클라이언트가 순회할 수 있어야 한다")
+	}
+	if len(body.Items) != 0 {
+		t.Errorf("커뮤니티 수 = %d, 기대 0 (스토어 파일 없음)", len(body.Items))
+	}
+	if body.Count != 0 {
+		t.Errorf("count = %d, 기대 0", body.Count)
+	}
+	if body.Meta.Note == "" {
+		t.Errorf("meta.note = 빈 문자열, 기대 설명 문자열")
+	}
 }
 
 // TestExploreEdges는 그래프 탐색 간선을 검증한다 (지시 17-A, 지시 18-9).
 // 노드 3개·간선 2개 있는 대역 스토어에서 간선 2건이 반환되는지 확인.
 // 지시 28 Z2: 임시 폴더 사용 — 테스트가 server/stores를 더럽히지 않는다.
+// 지시 77 D-63: '스토어가 없어서' 건너뛰지 않는다 — 스토어 파일이 없는 버킷의 조회는
+// 200 + 빈 결과다(지시 56 D-42). 이 함수의 스토어는 비어 있으므로 그 모양을 단언한다.
+// 노드가 있는 경우는 아래 TestExploreWithSeededNodes가 본다.
 func TestExploreEdges(t *testing.T) {
 	storeDir := t.TempDir()
 	stores := graphstore.NewStoreManager(storeDir, 0)
@@ -81,15 +105,182 @@ func TestExploreEdges(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.Explore(rec, req)
 
-	// 스토어가 없으면 스킵
-	if rec.Code == http.StatusInternalServerError {
-		t.Skip("스토어 없음 — 스킵")
-	}
 	if rec.Code != http.StatusOK {
-		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+		t.Fatalf("상태 = %d, 기대 200 (스토어 파일 없음 — 지시 56 D-42는 빈 결과다): %s",
+			rec.Code, rec.Body.String())
 	}
-	// 응답에 edges 필드가 있어야 함
-	t.Logf("탐색 응답 길이: %d bytes", rec.Body.Len())
+
+	var body struct {
+		Nodes []map[string]any `json:"nodes"`
+		Edges []map[string]any `json:"edges"`
+		Meta  struct {
+			StoresQueried int `json:"storesQueried"`
+			NodeCount     int `json:"nodeCount"`
+			EdgeCount     int `json:"edgeCount"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("응답 파싱 실패: %v — 본문: %s", err, rec.Body.String())
+	}
+	if body.Nodes == nil {
+		t.Errorf("nodes = null, 기대 빈 배열 []")
+	}
+	if body.Edges == nil {
+		t.Errorf("edges = null, 기대 빈 배열 []")
+	}
+	if len(body.Nodes) != 0 || len(body.Edges) != 0 {
+		t.Errorf("노드 %d개·간선 %d개, 기대 모두 0 (스토어 파일 없음)",
+			len(body.Nodes), len(body.Edges))
+	}
+	// 조회에 성공한 스토어가 없으므로 세지 않는다 — 조회 실패를 성공으로 세지 않았다는 확인.
+	if body.Meta.StoresQueried != 0 {
+		t.Errorf("meta.storesQueried = %d, 기대 0 (스토어 파일 없음 — 실패한 스토어는 세지 않음)",
+			body.Meta.StoresQueried)
+	}
+	if body.Meta.NodeCount != 0 || body.Meta.EdgeCount != 0 {
+		t.Errorf("meta 노드 %d개·간선 %d개, 기대 모두 0",
+			body.Meta.NodeCount, body.Meta.EdgeCount)
+	}
+}
+
+// TestCommunitiesWithSeededNodes는 스토어에 노드가 실제로 있을 때 커뮤니티 목록이
+// 채워지는지 본다 (지시 77 D-63 (나)). 위 테스트는 빈 스토어 쪽만 본다 — 두 쪽을 다 봐야
+// '빈 결과가 아니라 조회를 못 한 것'을 구별할 수 있다.
+// 시드는 같은 패키지의 기존 헬퍼를 쓴다: 새 핸들러(버킷 xa·xb) + 임시 폴더 스토어 +
+// 크로스 버킷 링크 1건 → 노드 3개·간선 1건. relate가 필요하면 건너뛰지 않고 실패시킨다.
+// isolatedLinks 로 링크 기록 디렉토리를 임시 폴더로 격리한다 — 기본 디렉토리는 공유되어
+// 다른 실행이 남긴 링크에 걸려 중복(409)이 난다. 기존 링크 테스트가 쓰는 방식과 같다.
+func TestCommunitiesWithSeededNodes(t *testing.T) {
+	relateMissing(t)
+	isolatedLinks(t)
+
+	h, storeDir, _ := newCrossBucketHandler(t)
+	seedCrossBuckets(t, storeDir)
+
+	rec := httptest.NewRecorder()
+	h.CreateLink(rec, createLinkRequest(xaGID1,
+		`{"targetGid":"`+xbGID1+`","linkType":"REFERENCES"}`))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("링크 생성 상태 = %d, 기대 201 — 본문: %s", rec.Code, rec.Body.String())
+	}
+
+	recC := httptest.NewRecorder()
+	h.Communities(recC, httptest.NewRequest(http.MethodGet, "/api/v1/graph/communities", nil))
+	if recC.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 — 본문: %s", recC.Code, recC.Body.String())
+	}
+
+	var body struct {
+		Items []struct {
+			ID    string `json:"id"`
+			Label string `json:"label"`
+			Color string `json:"color"`
+			Size  int    `json:"size"`
+		} `json:"items"`
+		Count int `json:"count"`
+	}
+	if err := json.Unmarshal(recC.Body.Bytes(), &body); err != nil {
+		t.Fatalf("응답 파싱 실패: %v — 본문: %s", err, recC.Body.String())
+	}
+	if body.Items == nil {
+		t.Fatalf("items = null, 기대 비어 있지 않은 배열")
+	}
+	// 노드 3개를 심었으므로 커뮤니티가 최소 하나는 있어야 한다.
+	if len(body.Items) < 1 {
+		t.Fatalf("커뮤니티 수 = 0, 기대 최소 1 — 노드 3개를 심었다: %s", recC.Body.String())
+	}
+	if body.Count != len(body.Items) {
+		t.Errorf("count = %d, items 길이 = %d — 서로 같아야 한다", body.Count, len(body.Items))
+	}
+	// 각 커뮤니티에 노드가 정확히 한 번씩 배정되므로 크기의 합은 노드 수와 같다.
+	sizeSum := 0
+	for _, it := range body.Items {
+		if it.ID == "" || it.Color == "" {
+			t.Errorf("커뮤니티 %q 의 id/color 중 빈 칸 — id=%q color=%q", it.Label, it.ID, it.Color)
+		}
+		if it.Size <= 0 {
+			t.Errorf("커뮤니티 %q 크기 = %d, 기대 양수", it.Label, it.Size)
+		}
+		if it.Label == "" {
+			t.Errorf("커뮤니티 %q 라벨이 비어 있음", it.ID)
+		}
+		sizeSum += it.Size
+	}
+	if sizeSum != 3 {
+		t.Errorf("커뮤니티 크기 합 = %d, 기대 3 (심은 노드 수 — 각 노드는 한 커뮤니티에만 속한다)", sizeSum)
+	}
+}
+
+// TestExploreWithSeededNodes는 스토어에 노드·간선이 실제로 있을 때 탐색 결과가
+// 채워지는지 본다 (지시 77 D-63 (나)). 위 TestExploreEdges는 빈 스토어 쪽만 본다.
+func TestExploreWithSeededNodes(t *testing.T) {
+	relateMissing(t)
+	isolatedLinks(t)
+
+	h, storeDir, _ := newCrossBucketHandler(t)
+	seedCrossBuckets(t, storeDir)
+
+	rec := httptest.NewRecorder()
+	h.CreateLink(rec, createLinkRequest(xaGID1,
+		`{"targetGid":"`+xbGID1+`","linkType":"REFERENCES"}`))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("링크 생성 상태 = %d, 기대 201 — 본문: %s", rec.Code, rec.Body.String())
+	}
+
+	recE := httptest.NewRecorder()
+	h.Explore(recE, httptest.NewRequest(http.MethodGet, "/api/v1/graph/explore", nil))
+	if recE.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 — 본문: %s", recE.Code, recE.Body.String())
+	}
+
+	var body struct {
+		Nodes []struct {
+			GID      string `json:"gid"`
+			Label    string `json:"label"`
+			BucketID string `json:"bucketId"`
+		} `json:"nodes"`
+		Edges []struct {
+			SourceGID string `json:"sourceGid"`
+			TargetGID string `json:"targetGid"`
+			Type      string `json:"type"`
+		} `json:"edges"`
+		Meta struct {
+			StoresQueried int `json:"storesQueried"`
+			NodeCount     int `json:"nodeCount"`
+			EdgeCount     int `json:"edgeCount"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(recE.Body.Bytes(), &body); err != nil {
+		t.Fatalf("응답 파싱 실패: %v — 본문: %s", err, recE.Body.String())
+	}
+	// 심은 노드 3개(xa 2개 + xb 1개)가 다 나와야 한다.
+	if len(body.Nodes) != 3 {
+		t.Fatalf("노드 %d개, 기대 3 (심은 노드 수) — 본문: %s", len(body.Nodes), recE.Body.String())
+	}
+	// 심은 간선 1건이 나오거나 노드 집합 안의 간선이 있어야 한다. 최소 1건이면 충분하다 —
+	// 간선 수는 Louvain·중복 제거 정책의 영향을 받을 수 있어 정확 개수는 세지 않는다.
+	if len(body.Edges) < 1 {
+		t.Fatalf("간선 %d건, 기대 최소 1건 — 노드 3개·간선 1건을 심었다", len(body.Edges))
+	}
+	// meta는 돌려준 목록과 일치해야 한다.
+	if body.Meta.NodeCount != len(body.Nodes) {
+		t.Errorf("meta.nodeCount = %d, 반환 노드 = %d — 서로 같아야 한다",
+			body.Meta.NodeCount, len(body.Nodes))
+	}
+	if body.Meta.EdgeCount != len(body.Edges) {
+		t.Errorf("meta.edgeCount = %d, 반환 간선 = %d — 서로 같아야 한다",
+			body.Meta.EdgeCount, len(body.Edges))
+	}
+	// 두 버킷 스토어 모두 실재하므로 둘 다 조회에 성공한다.
+	if body.Meta.StoresQueried != 2 {
+		t.Errorf("meta.storesQueried = %d, 기대 2 (스토어가 있는 버킷 xa·xb)",
+			body.Meta.StoresQueried)
+	}
+	for _, e := range body.Edges {
+		if e.Type == "" {
+			t.Errorf("간선 %s→%s 의 유형이 비어 있음", e.SourceGID, e.TargetGID)
+		}
+	}
 }
 
 // TestSearchRejectsEmptyQuery는 빈 q 파라미터 거부를 검증한다.
