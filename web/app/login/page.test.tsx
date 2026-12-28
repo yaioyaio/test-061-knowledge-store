@@ -26,13 +26,35 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-/** 응답을 조립해 돌려주는 fetch 스텁 — 버킷 목록은 인자로 조립한다. */
-function stubFetch(bucketBody: unknown, bucketStatus = 200) {
-  const fn = vi.fn(async (input: RequestInfo | URL) => {
+/** 응답을 조립해 돌려주는 fetch 스텁 — 버킷 목록·설정 조회는 인자로 조립한다.
+ *  지시 50 D-39: 설정 조회도 판정에 쓰이므로 함께 답한다. */
+function stubFetch(
+  bucketBody: unknown,
+  bucketStatus = 200,
+  settingsBody: unknown = {
+    integrationMode: 'logical',
+    llmBackend: { provider: 'none', endpoint: '', model: '' },
+    notifications: { retentionDays: 30 },
+    search: { excludeAmbiguous: true },
+    session: { timeoutMinutes: 30 },
+    onboarding: { completed: false },
+    'ingest.excludedPatterns': [],
+  },
+  settingsStatus = 200
+) {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    calls.push({ url, init });
     if (url.includes('/auth/login')) {
       return new Response(JSON.stringify({ authenticated: true }), {
         status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.endsWith('/settings')) {
+      return new Response(JSON.stringify(settingsBody), {
+        status: settingsStatus,
         headers: { 'Content-Type': 'application/json' },
       });
     }
@@ -48,7 +70,7 @@ function stubFetch(bucketBody: unknown, bucketStatus = 200) {
     });
   });
   vi.stubGlobal('fetch', fn);
-  return fn;
+  return { fn, calls };
 }
 
 beforeEach(() => {
@@ -101,10 +123,11 @@ describe('로그인 후 진입 판정 (지시 43 D-36)', () => {
 
   it('인자가 있으면 외부 주소는 거부한다 — 같은 출처 경로만 허용', async () => {
     // 열려 있는 리다이렉트 방지 단위 검증.
-    expect(resolvePostLoginPath('/repos', 0)).toBe('/repos');
-    expect(resolvePostLoginPath('https://evil.example.com', 0)).toBe('/onboarding');
-    expect(resolvePostLoginPath('//evil.example.com', 0)).toBe('/onboarding');
-    expect(resolvePostLoginPath('/a', 0)).toBe('/a');
+    // 지시 50 D-39: 세 번째 인자는 완료 값이다 — 미완료·버킷 0개 조합으로 본다.
+    expect(resolvePostLoginPath('/repos', 0, false)).toBe('/repos');
+    expect(resolvePostLoginPath('https://evil.example.com', 0, false)).toBe('/onboarding');
+    expect(resolvePostLoginPath('//evil.example.com', 0, false)).toBe('/onboarding');
+    expect(resolvePostLoginPath('/a', 0, false)).toBe('/a');
 
     // 화면에서도 외부 주소를 넣어도 홈(또는 판정 결과)으로 간다.
     stubFetch({ items: [], count: 0 });
@@ -113,5 +136,93 @@ describe('로그인 후 진입 판정 (지시 43 D-36)', () => {
     await submitLogin();
     await waitFor(() => expect(pushMock).not.toHaveBeenCalledWith('https://evil.example.com'));
     expect(pushMock).toHaveBeenCalledWith('/onboarding');
+  });
+});
+
+// 지시 50 D-39: 판정 근거를 '버킷 수'에서 '설정 완료 값 + 버킷 수'로 바꾼다.
+describe('로그인 후 진입 판정 — 설정 완료 값 (지시 50 D-39)', () => {
+  /** 설정 응답을 조립한다. */
+  function cfg(completed: boolean) {
+    return {
+      integrationMode: 'logical',
+      llmBackend: { provider: 'none', endpoint: '', model: '' },
+      notifications: { retentionDays: 30 },
+      search: { excludeAmbiguous: true },
+      session: { timeoutMinutes: 30 },
+      onboarding: { completed },
+      'ingest.excludedPatterns': [],
+    };
+  }
+
+  it('미완료 + 버킷 0개 — 온보딩으로 보낸다', async () => {
+    stubFetch({ items: [], count: 0 }, 200, cfg(false));
+    render(<LoginPage />);
+    await submitLogin();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/onboarding'));
+  });
+
+  it('완료 + 버킷 있음 — 홈으로 보낸다', async () => {
+    stubFetch(
+      {
+        items: [
+          { id: 'b1', name: '버킷', ingestMode: 'manual', sortOrder: 1, integrationException: false, state: 'active', createdAt: 'x' },
+        ],
+        count: 1,
+      },
+      200,
+      cfg(true)
+    );
+    render(<LoginPage />);
+    await submitLogin();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/'));
+  });
+
+  it('미완료 + 버킷 1개 이상 — 홈으로 보내고 그 자리에서 완료로 저장한다', async () => {
+    // 기존 사용자가 로그인할 때마다 온보딩에 끌려가지 않아야 한다.
+    const { calls } = stubFetch(
+      {
+        items: [
+          { id: 'b1', name: '버킷', ingestMode: 'manual', sortOrder: 1, integrationException: false, state: 'active', createdAt: 'x' },
+        ],
+        count: 2,
+      },
+      200,
+      cfg(false)
+    );
+    render(<LoginPage />);
+    await submitLogin();
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/'));
+    // 완료 저장이 호출됐다 — 다음 로그인 때 다시 물리지 않는다.
+    await waitFor(() => {
+      const put = calls.find(
+        (c) => c.init?.method === 'PUT' && c.url.endsWith('/settings')
+      );
+      expect(put).toBeTruthy();
+      expect(JSON.parse(String(put?.init?.body))).toEqual({
+        onboarding: { completed: true },
+      });
+    });
+  });
+
+  it('설정 조회 실패 — 홈으로 보낸다 (로그인을 막지 않는다)', async () => {
+    stubFetch({ items: [], count: 0 }, 200, { title: 'Boom' }, 500);
+    render(<LoginPage />);
+    await submitLogin();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/'));
+    // 버킷이 0개라도 설정을 못 읽었으므로 온보딩으로 끌고 가지 않는다.
+    expect(pushMock).not.toHaveBeenCalledWith('/onboarding');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('완료 값은 서버만 권위다 — 브라우저 저장소에 남기지 않는다', async () => {
+    stubFetch({ items: [], count: 0 }, 200, cfg(false));
+    render(<LoginPage />);
+    await submitLogin();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/onboarding'));
+
+    // localStorage·sessionStorage에 온보딩 표시를 쓰지 않는다.
+    const stored = JSON.stringify({ ...localStorage, ...sessionStorage });
+    expect(stored).not.toContain('onboarding');
   });
 });

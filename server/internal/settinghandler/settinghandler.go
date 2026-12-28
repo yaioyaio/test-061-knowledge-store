@@ -35,6 +35,7 @@ type settingsResponse struct {
 	Notifications   notifResp      `json:"notifications"`
 	Search          searchResp     `json:"search"`
 	Session         sessionResp    `json:"session"`
+	Onboarding      onboardingResp `json:"onboarding"`
 	IngestExcluded  []string       `json:"ingest.excludedPatterns"`
 }
 
@@ -55,6 +56,12 @@ type searchResp struct {
 
 type sessionResp struct {
 	TimeoutMinutes int `json:"timeoutMinutes"`
+}
+
+// onboardingResp는 온보딩 진행 상태다 (지시 50 D-39 — 한계 L9 해소).
+// 설정 키-값 테이블에 행을 더하는 방식이라 DDL 변경이 없다.
+type onboardingResp struct {
+	Completed bool `json:"completed"`
 }
 
 // Get은 전체 설정을 반환한다 (GET /settings).
@@ -96,6 +103,10 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		Session: sessionResp{
 			TimeoutMinutes: asInt(values["sessionTimeoutMinutes"], 30),
 		},
+		// 지시 50 D-39: 온보딩 완료 값 — 행이 없으면 false (기본값).
+		Onboarding: onboardingResp{
+			Completed: asBool(values["onboardingCompleted"], false),
+		},
 		IngestExcluded: asStrings(values["ingestExcludedPatterns"], []string{}),
 	}
 
@@ -127,6 +138,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		"search.excludeAmbiguous":     "searchExcludeAmbiguous",
 		"session.timeoutMinutes":      "sessionTimeoutMinutes",
 		"ingest.excludedPatterns":     "ingestExcludedPatterns",
+		// 지시 50 D-39: 온보딩 완료 — 다시 보기 위해 true→false 로 되돌리는 것도 허용한다.
+		"onboarding.completed": "onboardingCompleted",
 	}
 
 	updated := 0
@@ -141,7 +154,12 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 		// 지시 18-3: 타입·범위 검증 — 틀린 값은 무시하지 않고 400
 		if !validateSettingValue(path, value) {
-			p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+			// 지시 50 D-39: 온보딩 완료는 불리언만 받는다 — 422로 구분해 알린다.
+			status := http.StatusBadRequest
+			if path == "onboarding.completed" {
+				status = http.StatusUnprocessableEntity
+			}
+			p := problem.New(problem.CodeValidationFailed, status)
 			p.Detail = "값의 타입·범위가 잘못됨: " + path
 			problem.Write(w, p)
 			return
@@ -164,9 +182,12 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, p)
 			return
 		}
+		// 지시 50 D-39: 시드 행이 없는 오래된 DB에서도 저장되도록 UPSERT로 쓴다.
+		// (기존 UPDATE는 행이 없으면 0행이라 저장이 조용히 유실됐다.)
 		tag, err := h.pool.Exec(r.Context(),
-			"UPDATE setting SET value = $1 WHERE key = $2",
-			valJSON, key)
+			`INSERT INTO setting (key, value) VALUES ($1, $2)
+			 ON CONFLICT (key) DO UPDATE SET value = $2`,
+			key, valJSON)
 		if err != nil {
 			h.log.Error("설정 변경 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -354,6 +375,10 @@ func validateSettingValue(path string, value any) bool {
 		n, ok := numericValue(value)
 		return ok && n >= 0
 	case "search.excludeAmbiguous":
+		_, ok := value.(bool)
+		return ok
+	case "onboarding.completed":
+		// 지시 50 D-39: 불리언만 받는다 ( true → false 되돌림도 허용 ).
 		_, ok := value.(bool)
 		return ok
 	case "ingest.excludedPatterns":

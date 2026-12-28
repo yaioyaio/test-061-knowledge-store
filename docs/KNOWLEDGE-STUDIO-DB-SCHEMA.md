@@ -1,6 +1,6 @@
 # 지식 스튜디오 DB 스키마 (DB SCHEMA)
 
-- 문서 버전: 0.7
+- 문서 버전: 0.8
 - 작성일: 2026-12-26
 - 상위 문서: [[`KNOWLEDGE-STUDIO-API-SPEC.md`](KNOWLEDGE-STUDIO-API-SPEC.html)](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2
 - 대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자
@@ -625,6 +625,11 @@ INSERT INTO setting (key, value) VALUES
   ('sessionTimeoutMinutes',      '30'),          -- §5 (API: session.timeoutMinutes)
   ('ingestExcludedPatterns',     '["빌드 출력","반복 문서"]');  -- R-ING-1 (API: ingest.excludedPatterns)
 
+-- 지시 50 D-39 (한계 L9 해소): 온보딩 완료 값은 마이그레이션 000002가 시드한다.
+--   000001에 없는 키를 기존 설치에 넣기 위해 별도 마이그레이션으로 두었다.
+--   값은 불리언이고 기본 false, 저장은 UPSERT라 행이 없어도 동작한다.
+--   INSERT INTO setting (key, value) VALUES ('onboardingCompleted', 'false');
+
 -- ---------------------------------------------------------------------------
 -- 15. 세션 (단일 사용자)
 --
@@ -710,6 +715,7 @@ COMMIT;
 | `search.excludeAmbiguous` | `searchExcludeAmbiguous` | R-SEA-4 |
 | `session.timeoutMinutes` | `sessionTimeoutMinutes` | §5 |
 | `ingest.excludedPatterns` | `ingestExcludedPatterns` | R-ING-1 |
+| `onboarding.completed` | `onboardingCompleted` | 지시 50 D-39 (한계 L9 해소) |
 
 **필드 이름 매핑** — API 응답 필드명과 이 스키마 컬럼명이 다른 경우다. 값 매핑(위 열거형 표)과 별개로 이름도 다르므로 애플리케이션 계층에서 매핑한다.
 
@@ -955,3 +961,4 @@ COMMIT;
 | 0.5 | 2026-12-27 | §8 미결정 표에 **상태 열 추가** — 확정 결정(SSOT는 착수 전 가이드 v0.4 §1)을 역반영해 D1~D6·D8~D10 9건을 "확정"으로, D7을 "미정(요구사항 §6 보류)"으로 표기. D9는 **DDL 개정·재검증이 착수 1단계 잔여**임을 명시(§4 DDL은 아직 64자 hex CHECK 구버전). 쟁점·선택지·영역 원본 텍스트는 그대로 유지 |
 | 0.6 | 2026-12-28 | **gid 예시 추가 (지시 22)** — 전역 gid 형식 주석에 예시 1줄 추가: `ws-01H2ZK8S4X:bkt-01H2ZK8S4Y:node-01H2ZK8S4Z`. D-1 확정 반영 — 가운데 마디는 버킷 ID(이름·슬러그 아님) |
 | 0.7 | 2026-12-28 | 설정 시드 행 1건 추가(지시 38 D-31) — `llmBackendModel` (기본 `""`, 빈 값이면 백엔드 기본 모델). `setting`이 키-값 구조라 열·제약을 바꾸지 않고 시드 행만 늘렸다. §4.1 점 표기 매핑 표에 `llmBackend.model` 행 추가. 스토어 PID 제약 주석 정정(지시 38 G2 — `store_running_needs_pid`는 기동 시 PID가 API 서버 자기 자신을 가리키며 상주 프로세스가 아니다) |
+| 0.8 | 2026-12-28 | 지시 50 D-39 — 설정 시드 행 1건 추가(한계 L9 해소): `onboardingCompleted` (기본 `false`, 불리언). DDL 변경 없음 — 테이블·열·제약 그대로이고 키-값 행만 늘었다(`llmBackendModel`과 같은 방식). 시드는 마이그레이션 `000002` (기존 설치에 넣기 위해 별도). §4.1 시드 목록 주석과 점 표기 매핑 표에 `onboarding.completed` 행 추가. 저장은 UPSERT라 시드 행이 없어도 동작한다 |

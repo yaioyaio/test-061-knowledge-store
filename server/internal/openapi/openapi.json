@@ -2635,6 +2635,7 @@
     "/settings": {
       "get": {
         "summary": "전체 설정 조회",
+        "description": "설정을 중첩 형태로 돌려준다. `onboarding.completed`(지시 50 D-39 — 한계 L9 해소)는 불리언이고 기본값은 `false`다.",
         "tags": [
           "settings"
         ],
@@ -2656,6 +2657,7 @@
       },
       "put": {
         "summary": "설정 변경",
+        "description": "중첩 형태 또는 점 표기 평탄 키를 받는다. `onboarding.completed`는 불리언만 받으며 그 외 값은 422다(지시 50 D-39). 저장은 UPSERT라 시드 행이 없어도 동작한다.",
         "tags": [
           "settings"
         ],
@@ -2663,8 +2665,28 @@
           "200": {
             "description": "성공"
           },
+          "400": {
+            "description": "값의 타입·범위 오류 (`onboarding.completed` 제외 키)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`onboarding.completed` 가 불리언이 아님 (지시 50 D-39)",
             "content": {
               "application/problem+json": {
                 "schema": {
