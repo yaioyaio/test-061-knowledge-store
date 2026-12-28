@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    {
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:function-AAA",
+      "label": "개념A",
+      "type": "Function",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 0.9,
+      "source": "src/a.ts",
+      "sourceId": "a"
+    },
+    {
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:class-BBB",
+      "label": "개념B",
+      "type": "Class",
+      "confidenceTag": "INFERRED",
+      "confidence": 0.6,
+      "source": "",
+      "sourceId": "b"
+    },
+    {
+      "gid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:unknown-CCC",
+      "label": "개념C",
+      "type": "",
+      "confidenceTag": "AMBIGUOUS",
+      "confidence": 0.3,
+      "source": "",
+      "sourceId": "c"
+    }
+  ],
+  "edges": [
+    {
+      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:function-AAA",
+      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:class-BBB",
+      "edgeType": "CALLS",
+      "confidenceTag": "EXTRACTED",
+      "confidence": 0.9,
+      "source": "src/a.ts"
+    },
+    {
+      "srcGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:class-BBB",
+      "dstGid": "ws-local:bkt-01H2ZK8S4YGOLDEN000001:unknown-CCC",
+      "edgeType": "USES",
+      "confidenceTag": "INFERRED",
+      "confidence": 0.6,
+      "source": ""
+    }
+  ]
+}
