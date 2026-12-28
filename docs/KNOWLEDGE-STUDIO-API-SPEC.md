@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.25
+- 문서 버전: 0.26
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -234,7 +234,7 @@ Workspace (1)
 | GET | `/workspace` | 워크스페이스 조회 (현재 1개) | §3.1 |
 | PATCH | `/workspace` | 워크스페이스 설정 변경 | |
 | GET | `/workspace/integration-mode` | 통합 모드 조회 | R-INT-1 |
-| PUT | `/workspace/integration-mode` | 통합 모드 변경 | 물리적 통합은 미구현 — 501 (지시 24 B4) |
+| PUT | `/workspace/integration-mode` | 통합 모드 변경 | 물리적 통합은 확인 토큰 2단계 (지시 32 D-22) |
 | GET | `/workspace/stats` | 통계 (버킷 수·노드 수·스토어 상태) | |
 
 **통합 모드 변경 — 물리적 통합은 명시적 확인 필요**
@@ -251,6 +251,11 @@ PUT /api/v1/workspace/integration-mode
 - **R-INT-2**: 기본값은 `logical`. `physical`는 `confirmToken` 없으면 422.
 - **R-INT-3**: 물리적 통합 시 원본 버킷 스토어는 삭제하지 않고 `archived`로 보존.
 - 전환은 비동기다. `202 Accepted` + 잡 ID를 반환하고 진행은 §4.7 마이그레이션 API로 폴링한다.
+- **확인 토큰 2단계 (지시 32 D-22)**: `confirmToken` 없이 보내면 실행하지 않고
+  `422` + 본문 확장 필드에 일회용 `confirmToken`(유효 5분, 서버 메모리, 1회용,
+  `sourceBuckets`·`targetBucket` 조합에 묶임)과 미리보기(원본 버킷별 노드·간선 수,
+  대상 버킷 이름)를 싣는다. 같은 본문+토큰 재요청 시 실행된다.
+  조합 불일치·만료·재사용은 `422`. 물리적 통합은 더 이상 `501`을 내보내지 않는다.
 
 ### 4.2 버킷
 
@@ -491,6 +496,48 @@ POST /api/v1/migration/physical
 - **R-MIG-1**: gid 보존, 관계 재바인딩, 병합 시점 스냅샷 생성.
 - **R-INT-3**: 원본 스토어는 `archived`로 보존, 삭제하지 않는다.
 - 진행 중에는 검색이 `transitioning` 상태로 표시된다 (R-INT-4).
+
+**확인 토큰 2단계 (지시 32 D-22)**
+
+물리적 통합(`POST /migration/physical`)과 물리→논리 복원(`POST /migration/restore-logical`)은
+모두 확인 토큰 2단계를 쓴다. `PUT /workspace/integration-mode`의 물리적 통합도 같은 토큰
+저장소를 사용하고 내부적으로 같은 실행기를 호출한다 (`202` + 잡 ID).
+
+1. **1차 (토큰 없음)**: 실행하지 않고 `422` 문제 응답 — 본문 확장 필드에
+   일회용 `confirmToken`(유효 5분, 서버 메모리, 1회용, `sourceBuckets`·`targetBucket`
+   조합에 묶임)과 미리보기(원본 버킷별 노드·간선 수, 대상 버킷 이름)를 싣는다.
+   이 시점에는 마이그레이션 행이 생성되지 않는다.
+2. **2차 (같은 본문 + 토큰)**: 토큰을 검증·소진한 뒤 실행 — `202` + 마이그레이션 ID,
+   백그라운드 실행기 시작. 조합 불일치·만료·재사용은 `422`.
+
+대상 버킷: 요청에 `targetBuckets`가 있으면 그것, 없으면 첫 원본 버킷 이름 + `-merged`로
+새 버킷을 생성한다.
+
+**논리 → 물리 6단계 (지시 32 D-23)** — 각 단계마다 `migration.steps`·`state`를 DB에 기록한다.
+
+| 단계 | 이름 | 내용 |
+|---|---|---|
+| ① | `validate` | 원본 2개 이상·존재·아카이브 아님·통합 예외 아님 아니면 `422`, 원본 스토어 실행 중 `409`, 진행 중 마이그레이션 `409` |
+| ② | `snapshot` | 백업 실행기로 스냅샷 생성 후 `succeeded` 확인, `snapshot_backup_id` 연결 (실패 시 `failed`·무변경) |
+| ③ | `prepare-target` | 대상 스토어 준비 (없으면 생성, 있으면 비어 있어야 — 노드 있으면 `422`) |
+| ④ | `copy-graph` | 원본 스토어마다 노드를 읽어 대상에 Upsert (gid 보존), 간선은 양 끝 gid로 재바인딩 |
+| ⑤ | `verify-integrity` | gid 집합 합집합 일치·간선 수 일치·중복 0 확인 (어긋나면 `failed` + 대상 스토어 `.failed-{시각}` 보관, 삭제 금지) |
+| ⑥ | `finalize` | 원본 버킷 `archived`, 스토어 파일 그대로, `integration_mode='physical'`, 마이그레이션 `succeeded`, 알림 |
+
+**물리 → 논리 복원 (지시 32 D-24)** — `POST /migration/restore-logical`.
+스냅샷에서 원본 버킷 스토어를 복원하고, 원본 `active`·대상 `archived`·모드 `logical`로 되돌린다.
+병합 이후 대상 버킷에만 추가된 노드는 원본으로 돌아가지 않는다 — 미리보기에
+"병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다"를 싣는다.
+
+**한계 (지시 32)**
+- 논리 → 물리(D-23)는 완성되었다. 물리 → 논리(D-24)도 스냅샷 복원 기반이다.
+- `tag_assignment`·`review_item`은 gid로 연결되므로 미변경이다.
+- `review_item`의 원본 버킷 ID는 복원 후에도 잔존할 수 있다 (한계 — 문서화).
+
+**오류**
+- `422`: 확인 토큰 없음·유효하지 않음 (확장 필드 `confirmToken` + 미리보기).
+- `409`: 원본 스토어 실행 중·진행 중 마이그레이션 존재.
+- `404`: 없는 버킷·마이그레이션.
 
 ### 4.8 스토어 관리
 
@@ -1048,3 +1095,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.23 | 2026-12-28 | 웹 테스트 도구 도입(지시 29 D-16·D-17) — §1.2 스택 표에 Vitest + @testing-library/react(+user-event, jest-dom) + jsdom 행 추가. 단위·컴포넌트 테스트, 브라우저 E2E 제외. 기술 스택 문서 v0.8과 동시 개정 |
 | 0.24 | 2026-12-28 | 태그 규칙 관리 엔드포인트 4종 추가(지시 30 D-18) — GET/POST /tags/rules, PATCH/DELETE /tags/rules/{ruleId}. 생성·수정 시 표현식 검증(틀리면 400), 없는 tagId 422, 이름 중복 409, 없는 ruleId 404. 성공 뒤 재계산 요청(D-15 재사용). 삭제 시 auto 부여는 FK CASCADE, manual 불변. 엔드포인트 83→87종(표 78→82) |
 | 0.25 | 2026-12-28 | 미구현(501) 2종 구현(지시 31) — 알림 재구축(§4.9): 원천 테이블(인제스트 잡·백업)을 훑어 지시 26 이벤트 키로 멱등 재발행, 검수 큐 임계·복원 완료는 대상 아님, 보관 기간 경과 원천 skip, 읽음 상태 보존. 응답을 `202 {jobId,status}` → `200 {scanned,created,skipped}`로 개정(단일 사용자·소량 데이터라 동기 처리). 스토어 재구축(§4.8): 버킷 단위(요청 본문 bucketId), 현재 스토어를 pre-rebuild-{시각}으로 보관 후 committed 잡 미리보기를 시간순 재적재, 검수 승인 반영(promoted_tag 승격), 2마디 gid 잡 skip, 실패 시 롤백, 수정(edit) 신뢰도는 review_item에 없어 태그만 복원하는 한계 명기. 물리적 통합(PUT /workspace/integration-mode의 physical)은 501 유지. 엔드포인트 수 87 유지 |
+| 0.26 | 2026-12-28 | 통합 모드 마이그레이션 실행기 구현(지시 32) — 물리적 통합(§4.1 PUT /workspace/integration-mode의 physical)과 마이그레이션(§4.7)의 확인 토큰 2단계(D-22): 토큰 없으면 422 + 확장 필드(일회용 토큰·미리보기), 있으면 실행(202 + 잡 ID). 물리적 통합 501 제거. 논리→물리 6단계(D-23): 검증·스냅샷·대상 준비·복사(gid 보존·관계 재바인딩)·무결성 검증·확정. 물리→논리 복원(D-24): 스냅샷 복원, 병합 이후 추가 노드는 대상 아카이브에만 남음. 백그라운드 실행(D-25), 검색 meta 전환 중 표시(D-26). 엔드포인트 수 87 유지 |

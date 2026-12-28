@@ -169,6 +169,185 @@ func jsonQuote(s string) string {
 	return string(b)
 }
 
+// ── 간선 읽기·쓰기 (지시 32 D-23 — 마이그레이션 복사·복원) ──────────────────
+
+// EdgeInput은 적재할 간선 한 건이다 — 양 끝은 gid로 지시한다 (관계 재바인딩의 근거, R-ID-1).
+type EdgeInput struct {
+	SrcGID   string `json:"srcGid"`
+	DstGID   string `json:"dstGid"`
+	EdgeType string `json:"edgeType"` // 빈 값이면 MERGE 시 기본 타입 사용
+}
+
+// EdgeResult는 조회된 간선 한 건이다.
+type EdgeResult struct {
+	SrcGID   string `json:"srcGid"`
+	DstGID   string `json:"dstGid"`
+	EdgeType string `json:"edgeType"`
+}
+
+// 쿼리는 고정이다 — 값은 반드시 --param으로 넘긴다 (쿼리 문자열에 값 이어 붙이기 금지).
+const (
+	// upsertEdgeQuery는 간선을 gid 조합으로 멱등 적재한다 (MERGE 패턴).
+	upsertEdgeQuery = `MATCH (a {gid: $srcGid}), (b {gid: $dstGid})
+MERGE (a)-[r:RELATED]->(b)
+SET r.edgeType = $edgeType`
+
+	// listEdgesQuery는 스토어의 전체 간선을 gid 쌍으로 읽는다.
+	listEdgesQuery = `MATCH (a)-[r]->(b) RETURN a.gid AS srcGid, b.gid AS dstGid, type(r) AS edgeType`
+
+	// countEdgesQuery는 간선 수를 센다 (무결성 검증용).
+	countEdgesQuery = `MATCH ()-[r]->() RETURN count(r) AS cnt`
+)
+
+// UpsertEdges는 간선을 대상 스토어에 적재한다 (지시 32 D-23 ④ — 관계 재바인딩).
+// 양 끝 gid가 대상 스토어에 있어야 하며, 없으면 그 간선은 건너뛴다.
+// 값은 --param으로 넘긴다.
+func (m *StoreManager) UpsertEdges(ctx context.Context, bucketID string, edges []EdgeInput) error {
+	for _, e := range edges {
+		if err := m.upsertEdge(ctx, bucketID, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// upsertEdge는 간선 하나를 MATCH+MERGE로 적재한다.
+func (m *StoreManager) upsertEdge(ctx context.Context, bucketID string, e EdgeInput) error {
+	storePath := m.StorePath(bucketID)
+	edgeType := e.EdgeType
+	if edgeType == "" {
+		edgeType = "RELATED"
+	}
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", "srcGid=" + jsonQuote(e.SrcGID),
+		"--param", "dstGid=" + jsonQuote(e.DstGID),
+		"--param", "edgeType=" + jsonQuote(edgeType),
+		upsertEdgeQuery,
+	}
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		return fmt.Errorf("graphstore: 간선 적재 실패: %w: %s", err, truncate(errStr, 200))
+	}
+	return nil
+}
+
+// edgeRow는 간선 조회 쿼리의 행이다.
+type edgeRow struct {
+	SrcGID   string `json:"srcGid"`
+	DstGID   string `json:"dstGid"`
+	EdgeType string `json:"edgeType"`
+}
+
+// ListEdges는 스토어의 전체 간선을 읽는다 (지시 32 D-23 ④ — 복사원 수집).
+// 내부 전용 고정 쿼리다 — 화이트리스트 원칙(T-1)상 외부 뷰로 노출하지 않는다.
+func (m *StoreManager) ListEdges(ctx context.Context, bucketID string) ([]EdgeResult, error) {
+	rows, err := m.queryEdgeRows(ctx, bucketID, listEdgesQuery)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]EdgeResult, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, EdgeResult{SrcGID: r.SrcGID, DstGID: r.DstGID, EdgeType: r.EdgeType})
+	}
+	return out, nil
+}
+
+// CountEdges는 스토어의 간선 수를 반환한다 (무결성 검증용 — 지시 32 D-23 ⑤).
+func (m *StoreManager) CountEdges(ctx context.Context, bucketID string) (int64, error) {
+	storePath := m.StorePath(bucketID)
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		countEdgesQuery,
+	}
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return 0, ErrStoreBusy
+		}
+		if strings.Contains(errStr, "not found") || strings.Contains(errStr, "no such file") {
+			return 0, nil // 스토어 없음 = 간선 0건
+		}
+		return 0, fmt.Errorf("graphstore: 간선 카운트 실패: %w: %s", err, truncate(errStr, 200))
+	}
+
+	var envelope struct {
+		Data []countRow `json:"data"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
+		return 0, fmt.Errorf("graphstore: 간선 카운트 파싱 실패: %w", err)
+	}
+	if len(envelope.Data) == 0 {
+		return 0, nil
+	}
+	return envelope.Data[0].Cnt, nil
+}
+
+// queryEdgeRows는 내부 전용 간선 쿼리를 실행한다 — 고정 쿼리만 사용 (T-1).
+func (m *StoreManager) queryEdgeRows(ctx context.Context, bucketID, query string) ([]edgeRow, error) {
+	storePath := m.StorePath(bucketID)
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		query,
+	}
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return nil, ErrStoreBusy
+		}
+		if strings.Contains(errStr, "not found") || strings.Contains(errStr, "no such file") {
+			return nil, nil // 스토어 없음 = 간선 0건
+		}
+		return nil, fmt.Errorf("graphstore: 간선 쿼리 실패: %w: %s", err, truncate(errStr, 200))
+	}
+
+	var envelope struct {
+		Data []edgeRow `json:"data"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
+		return nil, fmt.Errorf("graphstore: 간선 결과 파싱 실패: %w", err)
+	}
+	return envelope.Data, nil
+}
+
+// countRow는 카운트 쿼리의 행이다 (cnt 컬럼).
+type countRow struct {
+	Cnt int64 `json:"cnt"`
+}
+
 // ── 화이트리스트 뷰 (확정 T-1) ────────────────────────────────────────────
 // 이 목록에 없는 뷰 이름은 거부한다. 원시 Cypher 중계 금지.
 
