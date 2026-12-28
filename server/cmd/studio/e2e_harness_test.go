@@ -282,6 +282,9 @@ func (c e2eClient) do(method, path, body string) e2eResp {
 		rdr = strings.NewReader(body)
 	}
 	req := httptest.NewRequest(method, path, rdr)
+	// 지시 62 D-48: 호스트 가드가 있으므로 기본 Host(example.com)가 아니라
+	// 허용 목록에 있는 127.0.0.1을 넣는다 (기존 단언은 바꾸지 않는다).
+	req.Host = "127.0.0.1"
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -338,6 +341,8 @@ func (c e2eClient) upload(path string, files map[string]string) e2eResp {
 	}
 
 	req := httptest.NewRequest(http.MethodPost, path, &buf)
+	// 지시 62 D-48: 호스트 가드 — 허용 목록에 있는 Host를 넣는다.
+	req.Host = "127.0.0.1"
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: c.token})
 
