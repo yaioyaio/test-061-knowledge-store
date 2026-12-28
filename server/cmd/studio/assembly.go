@@ -538,6 +538,9 @@ func buildApp(cfg AppConfig) (*App, error) {
 
 		// 백업 라우트 (API 명세 §4.10)
 		backupStore := backupstore.New(pool)
+		// 지시 89: 백업 스토어에도 백업 루트를 주입한다 — 삭제 시 폴더를 지울 때
+		// 이 경로를 쓰므로 Scope와 같은 값을 줘야 임시 폴더에서 삭제된다.
+		backupStore.SetBackupRoot(backupRoot)
 		backup := backuphandler.New(backupStore, pool, log)
 
 		// 지시 26 D-7 N3: 백업 핸들러에 Notifier 주입
