@@ -50,8 +50,56 @@ type isoEnv struct {
 	root    string
 	calls   *e2eCallLog
 	client  e2eClient
-	// token은 G-2 로그인이 만든 세션 토큰이다.
+	// token은 로그인이 만든 세션 토큰이다.
 	token string
+}
+
+// isoSetupAndLogin은 격리 스키마에서 계정 생성과 로그인을 하고,
+// 이후 호출에 쓸 클라이언트를 토큰으로 교체한다.
+// 흐름 G·H·I가 같이 쓰는 공용 도우미다 (지시 89 (나) — 복사해 붙이지 않는다).
+//
+// 동작: 무작위 비밀번호로 계정 생성(201) → 로그인(200) → 세션 쿠키에서 토큰을 읽어
+// env.client.token에 넣는다. 반환값은 비밀번호다 (호출자가 다음 단계에서 재사용할 수 있다).
+func isoSetupAndLogin(t *testing.T, env *isoEnv, displayName string) string {
+	t.Helper()
+
+	// 무작위 비밀번호 (고정 문자열·출력·로그 금지).
+	password := randomPassword(t)
+
+	// 계정 생성 — 빈 스키마에서 최초 1회.
+	setup := env.client.post("/api/v1/auth/setup", map[string]any{
+		"password":    password,
+		"displayName": displayName,
+	})
+	setup.wantStatus(t, http.StatusCreated, "최초 계정 생성")
+
+	// 로그인 — 세션 쿠키를 읽어 클라이언트에 넣는다.
+	// e2eClient.do는 recorder의 쿠키를 버리므로 이 함수만 직접 요청을 보낸다.
+	loginBody := `{"password":"` + password + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
+		strings.NewReader(loginBody))
+	req.Host = "127.0.0.1"
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	env.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("직접 로그인 상태 = %d, 기대 200 (본문: %s)", rec.Code, truncate(rec.Body.String(), 300))
+	}
+	var token string
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == session.CookieName {
+			token = c.Value
+			break
+		}
+	}
+	if token == "" {
+		t.Fatal("로그인 응답에 세션 쿠키가 없음")
+	}
+	env.token = token
+	// 이후 호출에 쓸 클라이언트를 토큰으로 교체한다 — 미들웨어는 그대로 탄다.
+	env.client.token = token
+
+	return password
 }
 
 // e2eIsoSchemaName은 무작위 격리 스키마 이름을 만든다 (e2e_iso_ + 소문자·숫자 12자).

@@ -13,52 +13,18 @@ package main
 
 import (
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
-
-	"github.com/yaioyaio/knowledge-studio/server/internal/session"
 )
 
 // 흐름 H는 격리 스키마 하네스(newIsoEnv)를 그대로 쓴다. 워크스페이스 행을
 // 심지 않는 것은 이미 하네스의 기본 동작이다(지시 88 D-74 — 서버가 시작 때 보장).
-// 이 파일의 헬퍼는 로그인 쿠키를 읽어 클라이언트에 넣는 것뿐이다 (흐름 G-2에서
-// 반복되는 패턴을 재사용하지 않고 이 파일 안에서만 정의한다).
+// 계정 생성·로그인은 흐름 G·H·I가 같이 쓰는 공용 도우미(isoSetupAndLogin)를 쓴다
+// (지시 89 (나) — 복사해 붙이지 않는다).
 
 // TestE2EFlowHFirstRun은 빈 DB 첫 실행 경로를 밟는다.
 func TestE2EFlowHFirstRun(t *testing.T) {
 	env := newIsoEnv(t)
-
-	// 계정 생성 — 빈 스키마에서 최초 1회.
-	setup := env.client.post("/api/v1/auth/setup", map[string]any{
-		"password":    "흐름H-첫-실행-비밀번호",
-		"displayName": "흐름H",
-	})
-	setup.wantStatus(t, http.StatusCreated, "최초 계정 생성")
-
-	// 로그인 — 세션 쿠키를 읽어 클라이언트에 넣는다 (흐름 G-2와 같은 방식).
-	loginBody := `{"password":"흐름H-첫-실행-비밀번호"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
-		strings.NewReader(loginBody))
-	req.Host = "127.0.0.1"
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	env.handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("직접 로그인 상태 = %d, 기대 200 (본문: %s)", rec.Code, truncate(rec.Body.String(), 300))
-	}
-	var token string
-	for _, c := range rec.Result().Cookies() {
-		if c.Name == session.CookieName {
-			token = c.Value
-			break
-		}
-	}
-	if token == "" {
-		t.Fatal("로그인 응답에 세션 쿠키가 없음")
-	}
-	env.token = token
-	env.client.token = token
+	isoSetupAndLogin(t, env, "흐름H")
 
 	t.Run("01 워크스페이스 조회는 기본 워크스페이스를 돌려준다", func(t *testing.T) {
 		res := env.client.get("/api/v1/workspace/")
