@@ -58,6 +58,9 @@ func TestProtectedPathRequiresSession(t *testing.T) {
 		"/api/v1/stores",
 		"/api/v1/nodes/ws1:b:n1",
 		"/api/v1/openapi.json",
+		// 태그 규칙 관리 (지시 30 D-18) — 다른 변경 엔드포인트와 동일한 보호.
+		"/api/v1/tags/rules",
+		"/api/v1/tags/rules/trr-00000000000000000000000000",
 	}
 
 	for _, path := range protectedPaths {
