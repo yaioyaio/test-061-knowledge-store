@@ -127,15 +127,24 @@ func TestGetNotFound(t *testing.T) {
 	}
 }
 
-// TestRebuildOK는 재구축 요청이 501인지 확인한다 (지시 24 B2 — 거짓 성공 제거).
+// TestRebuildNotImplemented는 재구축이 더 이상 501이 아님을 확인한다 (지시 31 — 실제 구현).
+// 실제 재구축 동작 검증은 rebuild_test.go의 TestRebuildStore*가 담당한다.
 func TestRebuildNotImplemented(t *testing.T) {
 	h, _ := setup(t)
 
-	rec := do(t, h, "POST", "/stores/rebuild", "", "")
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("상태 = %d, 기대 501", rec.Code)
+	// 재구축 요청 — 본문 없음(501이 아니라 검증 실패 400이어야 한다).
+	req := httptest.NewRequest("POST", "/stores/rebuild", strings.NewReader(""))
+	rec := httptest.NewRecorder()
+	rctx := chi.NewRouteContext()
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	h.Rebuild(rec, req)
+
+	if rec.Code == http.StatusNotImplemented {
+		t.Fatalf("상태 = %d, 501은 더 이상 아님 (지시 31로 실제 구현)", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+	// 본문 없이는 400 (bucketId 필요).
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("상태 = %d, 기대 400 (본문 없음)", rec.Code)
 	}
+	problemType(t, rec)
 }

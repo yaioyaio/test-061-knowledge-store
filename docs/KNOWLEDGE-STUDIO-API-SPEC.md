@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.24
+- 문서 버전: 0.25
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -501,10 +501,24 @@ POST /api/v1/migration/physical
 | POST | `/stores/{bucketId}/start` | 기동 | F5 |
 | POST | `/stores/{bucketId}/stop` | 중지 | F5 |
 | POST | `/stores/{bucketId}/restart` | 재시작 | F5 |
-| POST | `/stores/rebuild` | 그래프 재구축 (파생물) | 미구현 — 501 (지시 24 D-6) |
+| POST | `/stores/rebuild` | 그래프 재구축 (파생물, 지시 31) | P1 |
 
 - 스토어 제어는 웹 전용이다 (R-APP-2).
 - `rebuild`는 그래프를 다시 만든다. 원본 마크다운(P1)은 건드리지 않는다.
+- **재구축은 버킷 단위다** — 경로에 버킷 ID가 없으므로 요청 본문으로 받는다:
+  `{ "bucketId": "bkt-..." }`. 없는 버킷은 404, 스토어 실행 중이면 409.
+- 절차 (지시 31 D-21): 현재 스토어 파일을 지우지 않고
+  `stores/{bucketId}.rl.pre-rebuild-{시각}`으로 이름을 바꿔 보관 →
+  그 버킷의 **committed 인제스트 잡 미리보기를 시간순으로 다시 UpsertNodes** →
+  검수 승인(approved) 결과를 반영(노드 신뢰도 태그를 `promoted_tag`로 승격) →
+  실패하면 새 파일을 치우고 보관본을 원래 이름으로 되돌린다.
+  끝나면 위키 트리거와 태그 재계산을 요청한다.
+- 2마디 gid(콜론 1개, v0.45 이전 형식)가 든 옛 미리보기는 건너뛰고 `skippedJobs`로 센다.
+- 보관본(pre-rebuild)은 자동 정리하지 않는다 — 사용자가 직접 지운다.
+- **한계**: 검수 수정(edit)으로 바꾼 신뢰도 값은 `review_item`에 남지 않는다 —
+  재구축 시에는 태그(`promoted_tag`)만 복원되고 신뢰도는 승인 규칙(1.0)으로 되돌아간다.
+- 응답: `200 { bucketId, jobs, nodes, skippedJobs, promoted }`
+  (`jobs` 재적재한 잡 수, `nodes` 재적재한 노드 수, `skippedJobs` 건너뛴 잡 수, `promoted` 검수 반영 수).
 
 ### 4.9 태그 · 알림
 
@@ -524,7 +538,7 @@ POST /api/v1/migration/physical
 | GET | `/notifications/unread-count` | 미읽음 수 (내비 배지) | R-NAV-5 |
 | POST | `/notifications/{id}/read` | 읽음 처리 | |
 | POST | `/notifications/read-all` | 전체 읽음 | |
-| POST | `/notifications/rebuild` | 알림 재구축 (파생물 재생성) | 미구현 — 501 (지시 24 D-6) |
+| POST | `/notifications/rebuild` | 알림 재구축 (파생물 재생성, 지시 31) | R-NTF-3 |
 | DELETE | `/notifications/purge` | 보관 기간 경과분 정리 | R-NTF-4 |
 
 **발행 이벤트 (지시 26 D-7)**
@@ -619,10 +633,25 @@ POST /api/v1/migration/physical
 `POST /notifications/rebuild`로 언제든 재구축할 수 있어야 한다. 이 엔드포인트가 없으면
 알림 손실이 데이터 손실처럼 보여 재구축 경로가 막힌다.
 
+재구축 (지시 31 D-20) = 원천 테이블을 다시 훑어 지시 26의 이벤트 키와 똑같은 키로
+Publish를 다시 호출한다. Publish는 `event_key` 중복이면 건너뛰므로 멱등하다.
+
+- 재구축 대상 원천: 인제스트 잡 `committed` → `ingest.committed:{jobId}`,
+  인제스트 잡 `failed` → `ingest.failed:{jobId}`, 백업 `succeeded` → `backup.succeeded:{backupId}`,
+  백업 `failed` → `backup.failed:{backupId}`.
+- 검수 큐 임계·복원 완료 알림은 원천 기록이 없으므로 재구축 대상이 **아니다**.
+- 보관 기간(retentionDays)보다 오래된 원천은 건너뛴다(`skipped`에 포함).
+- 기존 알림 행은 지우지 않는다 — 이미 읽은 알림의 읽음 상태가 보존된다.
+
+응답 (지시 31 — 명세 예시의 `202 { jobId, status: queued }`를 개정):
+
 ```
 POST /api/v1/notifications/rebuild
-→ 202 { "jobId": "job-...", "status": "queued" }
+→ 200 { "scanned": 7, "created": 5, "skipped": 2 }
 ```
+
+사유: 단일 사용자·소량 데이터라 동기로 처리해도 충분하고, 클라이언트가 결과를
+즉시 확인할 수 있다. 비동기 작업 큐를 도입할 이점이 없다 (변경 이력 0.25 참조).
 
 **보관 기간 (R-NTF-4)**
 
@@ -1018,3 +1047,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.22 | 2026-12-28 | 태그 자동 규칙 재계산 구현(지시 28) — 표현식 문법(D-12: kind·confidenceTag·sourcePrefix, AND 연결), 재계산 의미(D-13: auto 부여를 조건 집합과 동기화, manual 불변), AMBIGUOUS 정책(D-14), 인제스트 커밋·검수 판정 뒤 재계산 요청(D-15). §4.9에 재계산 응답·표현식 문법 표 추가. 엔드포인트 83 유지 |
 | 0.23 | 2026-12-28 | 웹 테스트 도구 도입(지시 29 D-16·D-17) — §1.2 스택 표에 Vitest + @testing-library/react(+user-event, jest-dom) + jsdom 행 추가. 단위·컴포넌트 테스트, 브라우저 E2E 제외. 기술 스택 문서 v0.8과 동시 개정 |
 | 0.24 | 2026-12-28 | 태그 규칙 관리 엔드포인트 4종 추가(지시 30 D-18) — GET/POST /tags/rules, PATCH/DELETE /tags/rules/{ruleId}. 생성·수정 시 표현식 검증(틀리면 400), 없는 tagId 422, 이름 중복 409, 없는 ruleId 404. 성공 뒤 재계산 요청(D-15 재사용). 삭제 시 auto 부여는 FK CASCADE, manual 불변. 엔드포인트 83→87종(표 78→82) |
+| 0.25 | 2026-12-28 | 미구현(501) 2종 구현(지시 31) — 알림 재구축(§4.9): 원천 테이블(인제스트 잡·백업)을 훑어 지시 26 이벤트 키로 멱등 재발행, 검수 큐 임계·복원 완료는 대상 아님, 보관 기간 경과 원천 skip, 읽음 상태 보존. 응답을 `202 {jobId,status}` → `200 {scanned,created,skipped}`로 개정(단일 사용자·소량 데이터라 동기 처리). 스토어 재구축(§4.8): 버킷 단위(요청 본문 bucketId), 현재 스토어를 pre-rebuild-{시각}으로 보관 후 committed 잡 미리보기를 시간순 재적재, 검수 승인 반영(promoted_tag 승격), 2마디 gid 잡 skip, 실패 시 롤백, 수정(edit) 신뢰도는 review_item에 없어 태그만 복원하는 한계 명기. 물리적 통합(PUT /workspace/integration-mode의 physical)은 501 유지. 엔드포인트 수 87 유지 |
