@@ -56,11 +56,17 @@ type Handler struct {
 	maxFileCount   int   // 요청당 최대 파일 개수 (기본 MaxUploadFileCount)
 
 	wikiTrigger WikiTrigger // 위키 자동 재생성 트리거 (지시 12-B) — nil이면 트리거 안 함
+	runner      JobRunner   // 워커 실행기 (지시 22) — nil이면 실행 안 함
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
 type WikiTrigger interface {
 	Request(bucketID string)
+}
+
+// JobRunner는 워커 실행 인터페이스다. 구현체: ingestrunner.ExecRunner.
+type JobRunner interface {
+	Start(jobID string)
 }
 
 // New는 인제스트 핸들러를 생성한다.
@@ -73,6 +79,11 @@ func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 		maxRequestSize: MaxUploadRequestSize,
 		maxFileCount:   MaxUploadFileCount,
 	}
+}
+
+// SetRunner는 워커 실행기를 설정한다 (지시 22).
+func (h *Handler) SetRunner(r JobRunner) {
+	h.runner = r
 }
 
 // SetWikiTrigger는 위키 트리거를 주입한다 (지시 12-B).
@@ -264,6 +275,11 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 22: 워커 실행기 호출
+	if h.runner != nil {
+		h.runner.Start(jobID)
+	}
+
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"jobId":  jobID,
@@ -448,6 +464,13 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	jobs := make([]uploadJobEntry, 0, len(saved))
 	for _, s := range saved {
 		jobs = append(jobs, uploadJobEntry{JobID: s.jobID, Name: s.name})
+	}
+
+	// 지시 22: 워커 실행기 호출 — 각 잡마다
+	if h.runner != nil {
+		for _, s := range saved {
+			h.runner.Start(s.jobID)
+		}
 	}
 
 	w.WriteHeader(http.StatusAccepted)

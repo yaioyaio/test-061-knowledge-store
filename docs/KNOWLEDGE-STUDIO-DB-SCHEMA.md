@@ -1,6 +1,6 @@
 # 지식 스튜디오 DB 스키마 (DB SCHEMA)
 
-- 문서 버전: 0.5
+- 문서 버전: 0.6
 - 작성일: 2026-12-26
 - 상위 문서: [[`KNOWLEDGE-STUDIO-API-SPEC.md`](KNOWLEDGE-STUDIO-API-SPEC.html)](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2
 - 대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자
@@ -215,6 +215,7 @@ $$;
 
 -- 전역 gid 형식: `<워크스페이스>:<버킷>:<유형>-<일련>` (요구사항 R-ID-1)
 -- Relate 내부 요소 ID와 달리 이 값은 이식·병합 시에도 변하지 않는다.
+-- 예시: ws-01H2ZK8S4X:bkt-01H2ZK8S4Y:node-01H2ZK8S4Z
 CREATE FUNCTION is_gid(v text) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$
   SELECT v ~ '^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$';
@@ -948,3 +949,4 @@ COMMIT;
 | 0.3 | 2026-12-26 | 문서 정합성 교정(사용자 확정 4건) — 설정 시드 보강 2건(`llmBackendEndpoint`, `ingestExcludedPatterns`, 미검증 — §6.2 주석), 설정 키 매핑 문서화(§4.1 점 표기 ↔ 평탄 키), 필드 이름 매핑 표 보강(§4.1), 미결정 3건 추가(D8~D10: 알림 재구축 잡 jobId 저장 위치·password_hash CHECK 대 argon2id 충돌·스토어 기본 상태). 상위 문서 버전 참조 (v0.6/v1.1) 갱신 |
 | 0.4 | 2026-12-27 | 백엔드 스택 개정 반영(사용자 확정 2026-12-27) — §1.2 접근 계층을 "Spring Boot 4.2.1 + JPA"에서 "Go `pgx` / Rust `sqlx`(컴파일 타임 검증)"로 교체, 검증 범위 밖 항목의 JPA 표기를 ORM/쿼리 매핑으로 갱신, 대상 독자 문구 정리. DDL·테이블·시드·검증 기록(§6)은 변경 없음 — 스택과 무관한 PostgreSQL 스키마 그대로 |
 | 0.5 | 2026-12-27 | §8 미결정 표에 **상태 열 추가** — 확정 결정(SSOT는 착수 전 가이드 v0.4 §1)을 역반영해 D1~D6·D8~D10 9건을 "확정"으로, D7을 "미정(요구사항 §6 보류)"으로 표기. D9는 **DDL 개정·재검증이 착수 1단계 잔여**임을 명시(§4 DDL은 아직 64자 hex CHECK 구버전). 쟁점·선택지·영역 원본 텍스트는 그대로 유지 |
+| 0.6 | 2026-12-28 | **gid 예시 추가 (지시 22)** — 전역 gid 형식 주석에 예시 1줄 추가: `ws-01H2ZK8S4X:bkt-01H2ZK8S4Y:node-01H2ZK8S4Z`. D-1 확정 반영 — 가운데 마디는 버킷 ID(이름·슬러그 아님) |

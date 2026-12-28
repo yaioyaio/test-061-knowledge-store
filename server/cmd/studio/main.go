@@ -320,12 +320,15 @@ func main() {
 }
 
 // databaseURL은 환경변수에서 DB 연결 문자열을 읽는다.
-// 기본값: 로컬 개발 DB (포트 5433).
+// 지시 22: 기본값 없음 — DATABASE_URL이 없으면 종료.
+// 접속 문자열을 로그·메시지에 싣지 않는다.
 func databaseURL() string {
-	if url := os.Getenv("DATABASE_URL"); url != "" {
-		return url
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		fmt.Fprintln(os.Stderr, "오류: DATABASE_URL 환경변수가 설정되지 않음")
+		os.Exit(2)
 	}
-	return "postgres://yaio@127.0.0.1:5433/knowledge_studio?sslmode=disable"
+	return url
 }
 
 // buildAddr은 PORT 환경변수에서 리스닝 주소를 조립한다.

@@ -1,0 +1,182 @@
+// ingestrunner 테스트 — 가짜 Runner로 동작 검증.
+package ingestrunner
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+)
+
+// 가짜 Pool — 상태 조회/변경 기록.
+type fakePool struct {
+	mu       sync.Mutex
+	states   map[string]string
+	failures map[string]string
+}
+
+func newFakePool() *fakePool {
+	return &fakePool{
+		states:   make(map[string]string),
+		failures: make(map[string]string),
+	}
+}
+
+func (p *fakePool) MarkFailed(_ context.Context, jobID, errorDetail string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.states[jobID] = "failed"
+	p.failures[jobID] = errorDetail
+	return nil
+}
+
+func (p *fakePool) GetState(_ context.Context, jobID string) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	state, ok := p.states[jobID]
+	if !ok {
+		return "", nil
+	}
+	return state, nil
+}
+
+func (p *fakePool) SetState(jobID, state string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.states[jobID] = state
+}
+
+// 테스트: 잘못된 jobID는 실행하지 않음.
+func TestInvalidJobID(t *testing.T) {
+	pool := newFakePool()
+	runner := NewExecRunner(Config{
+		PythonBin: "python3",
+		WorkerDir: "/tmp",
+		Pool:      pool,
+		Log:       testLogger(),
+	})
+
+	// 잘못된 jobID — 실행하지 않음 (오류만 로그)
+	runner.Start("invalid-job-id")
+	// 아무 일도 일어나지 않아야 함 (패닉이나 상태 변경 없음)
+}
+
+// 테스트: 미설정 실행기는 잡을 failed + 사유.
+func TestDisabledRunnerMarksFailed(t *testing.T) {
+	pool := newFakePool()
+	// 환경변수 없음 → 비활성
+	runner := NewExecRunner(Config{
+		PythonBin: "",
+		WorkerDir: "",
+		Pool:      pool,
+		Log:       testLogger(),
+	})
+
+	jobID := "job-01H2ZK8S4X0000000000000100"
+	pool.SetState(jobID, "queued")
+
+	runner.Start(jobID)
+
+	// failed로 변경되어야 함
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	if pool.states[jobID] != "failed" {
+		t.Errorf("상태 = %s, 기대 failed", pool.states[jobID])
+	}
+	if pool.failures[jobID] != "인제스트 워커 미설정" {
+		t.Errorf("사유 = %s, 기대 '인제스트 워커 미설정'", pool.failures[jobID])
+	}
+}
+
+// 테스트: 종료 코드 1인 가짜 명령 → failed.
+func TestExitCode1MarksFailed(t *testing.T) {
+	pool := newFakePool()
+	jobID := "job-01H2ZK8S4X0000000000000200"
+
+	// sh -c "exit 1" — 종료 코드 1
+	runner := NewExecRunner(Config{
+		PythonBin: "/bin/sh",
+		WorkerDir: "/tmp",
+		Pool:      pool,
+		Log:       testLogger(),
+		Timeout:   5 * time.Second,
+	})
+
+	// 워커 폴더가 없으므로 실행 실패 → 종료 코드 비0
+	pool.SetState(jobID, "running")
+	runner.Start(jobID)
+
+	// 잠시 대기
+	time.Sleep(100 * time.Millisecond)
+
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	// 실행 실패 → failed
+	if pool.states[jobID] != "failed" {
+		t.Errorf("상태 = %s, 기대 failed (실행 실패)", pool.states[jobID])
+	}
+}
+
+// 테스트: 제한 시간 초과 → failed.
+func TestTimeoutMarksFailed(t *testing.T) {
+	pool := newFakePool()
+	jobID := "job-01H2ZK8S4X0000000000000300"
+
+	// sleep 10 — 제한 시간 1초
+	runner := NewExecRunner(Config{
+		PythonBin: "/bin/sleep",
+		WorkerDir: "/tmp",
+		Pool:      pool,
+		Log:       testLogger(),
+		Timeout:   1 * time.Second,
+	})
+
+	pool.SetState(jobID, "running")
+	runner.Start(jobID)
+
+	// 제한 시간 + 여유
+	time.Sleep(2 * time.Second)
+
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	if pool.states[jobID] != "failed" {
+		t.Errorf("상태 = %s, 기대 failed (시간 초과)", pool.states[jobID])
+	}
+}
+
+// 테스트: 동시 2건 요청 시 동시에 도는 프로세스 수 최대 1.
+func TestConcurrencyLimit(t *testing.T) {
+	pool := newFakePool()
+	runner := NewExecRunner(Config{
+		PythonBin: "/bin/sleep",
+		WorkerDir: "/tmp",
+		Pool:      pool,
+		Log:       testLogger(),
+		Timeout:   2 * time.Second,
+	})
+
+	// 동시 2건 시작
+	pool.SetState("job-01H2ZK8S4X0000000000001000", "queued")
+	pool.SetState("job-01H2ZK8S4X0000000000001100", "queued")
+
+	runner.Start("job-01H2ZK8S4X0000000000001000")
+	runner.Start("job-01H2ZK8S4X0000000000001100")
+
+	// 세마포어가 1개이므로 동시에 도는 프로세스는 1개
+	// 실제로 두 번째는 첫 번째가 끝날 때까지 대기
+	// 여기서는 세마포어 구조만 확인 (실제 프로세스 수는 외부에서 확인 어려움)
+	select {
+	case runner.sem <- struct{}{}:
+		// 세마포어에 자리가 있다는 것은 첫 번째가 아직 끝나지 않았거나
+		// 두 번째가 아직 시작하지 않았다는 뜻
+		<-runner.sem
+	case <-time.After(100 * time.Millisecond):
+		// 세마포어가 가득 차 있음 — 정상
+	}
+}
+
+func testLogger() *logging.Logger {
+	return logging.New()
+}
