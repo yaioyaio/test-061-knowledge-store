@@ -27,6 +27,22 @@ const FOREIGN = /[\u4E00-\u9FFF\u3040-\u30FF\u0400-\u04FF]/;
 // 한글 뒤 공백 + 영어 접속어 + 공백 + 한글·따옴표 (영어 접속어 오용)
 const CONNECTIVE = /[\uAC00-\uD7A3] (but|and|however|so) (?=[\uAC00-\uD7A3"'])/;
 
+// 지시 92 D-78 — 공백 없이 붙은 모양도 잡는다.
+// 위 규칙은 앞뒤 공백이 있는 모양만 잡아서 '실패…and류로' 같은 깨진 문장을
+// 그냥 통과시켰다(v0.110 변경 이력에 실제로 들어갔다).
+// 낱말 경계는 '앞뒤가 영문자·숫자가 아님'으로 본다 — 그래서 영어 낱말 속
+// and(standard·command·band)는 걸리지 않는다.
+const HAN = "\\uAC00-\\uD7A3";
+const KR_PUNCT = "\\u2026\\u00B7"; // 말줄임(…)·가운뎃점(·)
+// (a) 앞이 공백 없이 한글 또는 한국어 문장부호에 붙음 — '했다but', '실패…and'
+const CONNECTIVE_GLUED_BEFORE = new RegExp(
+  `(?<![A-Za-z0-9])[${HAN}${KR_PUNCT}](but|and|however|so)(?![A-Za-z])`
+);
+// (b) 뒤가 공백 없이 한글 또는 한국어 문장부호에 붙음 — 'and류로', 'so류'
+const CONNECTIVE_GLUED_AFTER = new RegExp(
+  `(?<![A-Za-z0-9])(but|and|however|so)[${HAN}${KR_PUNCT}](?![A-Za-z])`
+);
+
 // 접속어 검사용: 코드 펜스(``` … ```)와 인라인 코드(`…`)를 공백으로 지운 사본.
 // 한자 검사용 사본은 만들지 않는다 — 펜스 안도 검사한다 (지시 86).
 // 줄 수는 원본과 맞추기 위해 글자만 치환하고 줄바꿈은 보존한다.
@@ -77,6 +93,14 @@ for (const rel of targets) {
     const conn = connLines[i].match(CONNECTIVE);
     if (conn) {
       findings.push(`${rel}:${lineNo}: ${conn[0].trim()}`);
+    }
+
+    // 3) 공백 없이 붙은 영어 접속어 (지시 92 D-78) — 같은 사본(펜스 밖)에서.
+    const glued =
+      connLines[i].match(CONNECTIVE_GLUED_BEFORE) ||
+      connLines[i].match(CONNECTIVE_GLUED_AFTER);
+    if (glued) {
+      findings.push(`${rel}:${lineNo}: ${glued[0]}`);
     }
   });
 }
