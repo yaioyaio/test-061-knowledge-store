@@ -161,7 +161,7 @@ func TestApproveSetsApprovedState(t *testing.T) {
 	bktID := seedBucket(t, pool)
 	gid := seedReviewItem(t, pool, bktID, "pending")
 
-	tag, conf, err := store.Approve(ctx, gid)
+	tag, conf, err := store.Approve(ctx, gid, nil)
 	if err != nil {
 		t.Fatalf("Approve 실패: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestApproveSetsApprovedState(t *testing.T) {
 // TestApproveNotFound는 없는 항목 승인이 ErrNotFound인지 확인한다.
 func TestApproveNotFound(t *testing.T) {
 	store, _ := setup(t)
-	_, _, err := store.Approve(context.Background(), "ws01:bkt-000000000000000000000000:none")
+	_, _, err := store.Approve(context.Background(), "ws01:bkt-000000000000000000000000:none", nil)
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("에러 = %v, 기대 ErrNotFound", err)
 	}
@@ -206,7 +206,7 @@ func TestApproveNonPending(t *testing.T) {
 	bktID := seedBucket(t, pool)
 	gid := seedReviewItem(t, pool, bktID, "rejected")
 
-	_, _, err := store.Approve(ctx, gid)
+	_, _, err := store.Approve(ctx, gid, nil)
 	if !errors.Is(err, ErrAlreadyDecided) {
 		t.Errorf("기존 거부 항목 재승인 에러 = %v, 기대 ErrAlreadyDecided", err)
 	}
@@ -219,7 +219,7 @@ func TestRejectSetsRejectedState(t *testing.T) {
 	bktID := seedBucket(t, pool)
 	gid := seedReviewItem(t, pool, bktID, "pending")
 
-	if err := store.Reject(ctx, gid); err != nil {
+	if err := store.Reject(ctx, gid, nil); err != nil {
 		t.Fatalf("Reject 실패: %v", err)
 	}
 
@@ -237,7 +237,7 @@ func TestRejectSetsRejectedState(t *testing.T) {
 // TestRejectNotFound는 없는 항목 거부가 ErrNotFound인지 확인한다.
 func TestRejectNotFound(t *testing.T) {
 	store, _ := setup(t)
-	err := store.Reject(context.Background(), "ws01:bkt-000000000000000000000000:none")
+	err := store.Reject(context.Background(), "ws01:bkt-000000000000000000000000:none", nil)
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("에러 = %v, 기대 ErrNotFound", err)
 	}
@@ -251,7 +251,7 @@ func TestEditApprovePromotedTag(t *testing.T) {
 	bktID := seedBucket(t, pool)
 	gid := seedReviewItem(t, pool, bktID, "pending")
 
-	tag, _, err := store.EditApprove(ctx, gid, "INFERRED", 1.0, "테스트 노트")
+	tag, _, err := store.EditApprove(ctx, gid, "INFERRED", 1.0, "테스트 노트", nil)
 	if err != nil {
 		t.Fatalf("EditApprove 실패: %v", err)
 	}
@@ -279,7 +279,7 @@ func TestEditApprovePromotedTag(t *testing.T) {
 func TestEditApproveInvalidTag(t *testing.T) {
 	store, _ := setup(t)
 	_, _, err := store.EditApprove(context.Background(), "ws01:bkt-000000000000000000000000:none",
-		"WRONG", 1.0, "")
+		"WRONG", 1.0, "", nil)
 	if !errors.Is(err, ErrInvalidTag) {
 		t.Errorf("에러 = %v, 기대 ErrInvalidTag", err)
 	}
