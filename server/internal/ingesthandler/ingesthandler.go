@@ -980,12 +980,25 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 
 	// 지시 23 D-4: 검수 큐에는 AMBIGUOUS 노드만 올린다 (R-SEA-4).
 	// 지시 41 D-33: 제외한 노드는 검수 큐에도 넣지 않는다.
+	// 지시 43 D-35: 재인제스트로 같은 노드가 다시 와도 검수 큐에 중복 넣지 않는다 —
+	// 같은 target_gid의 pending 항목이 있으면 건너뛴다 (고유 제약 위반 방지).
 	for _, n := range preview.Nodes {
 		if excluded[n.GID] {
 			continue // 지시 41 D-33: 선택 적재 — 제외한 노드는 검수 큐에도 넣지 않는다.
 		}
 		if n.ConfidenceTag != "AMBIGUOUS" {
 			continue
+		}
+		var pendingCount int
+		if err := tx.QueryRow(r.Context(),
+			`SELECT count(*) FROM review_item WHERE target_gid = $1 AND state = 'pending'`,
+			n.GID).Scan(&pendingCount); err != nil {
+			h.log.Error("검수 큐 중복 확인 실패 (커밋)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if pendingCount > 0 {
+			continue // 이미 검수 대기 중 — 재인제스트로 덮어쓰지 않는다.
 		}
 		reviewID, err := newReviewID()
 		if err != nil {

@@ -112,9 +112,14 @@ type NodeInput struct {
 // upsertNodeQuery는 고정 쿼리다 — MERGE로 멱등 보장 (지시 23 B1).
 // 값은 반드시 --param으로 넘긴다 (쿼리 문자열에 값 이어 붙이기 금지).
 // 화이트리스트 뷰가 n.name으로 검색하므로 name 속성에도 라벨을 넣는다 (스키마 일관성).
+// 지시 43 D-35: 검수 결과가 재인제스트로 되돌려지지 않는다 — 이미 있는 노드는
+// 구조 속성(label·name·source·createdAt)만 갱신하고
+// confidenceTag·confidence는 ON CREATE(첫 적재)에서만 쓴다.
+// 승인·거부·수정으로 바뀐 신뢰도 표기는 커밋이 다시 불러도 유지된다.
+// 문서 잡(무작위 ULID gid)은 한 번만 적재되므로 기존 동작과 동일하다.
 const upsertNodeQuery = `MERGE (n {gid: $gid})
-SET n.label = $label, n.name = $label, n.confidenceTag = $confidenceTag, n.confidence = $confidence,
-    n.source = $source, n.createdAt = $createdAt
+ON CREATE SET n.confidenceTag = $confidenceTag, n.confidence = $confidence
+SET n.label = $label, n.name = $label, n.source = $source, n.createdAt = $createdAt
 RETURN n.gid AS gid`
 
 // UpsertNodes는 미리보기 노드를 그래프에 적재한다 (지시 23 B1, D-3).
