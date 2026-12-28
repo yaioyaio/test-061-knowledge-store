@@ -448,6 +448,8 @@ class IngestWorker:
         - 파일 없음
 
         저장소(repository) 잡의 로컬 경로 처리는 기존 방식 유지 (지시 10).
+        노트(note) 잡은 노트 루트 기준 상대 경로 (지시 57 D-43 (5)) — 위와 같은
+        거부 규칙으로 루트 밖·심링크를 막는다.
         경로 원문은 어떤 로그에도 싣지 않는다 (보안).
         """
         import os
@@ -498,6 +500,11 @@ class IngestWorker:
                 raise SourceReadError("심링크는 허용하지 않습니다")
 
             target = real_path
+        elif job.kind == JobKind.NOTE:
+            # 노트 잡: 서버가 노트 루트 기준 상대 경로('{bucketId}/{noteId}.md')로
+            # 넘긴다 (지시 57 D-43 (5) — 서버 절대 경로를 싣지 않는다).
+            # 노트 루트와 조인한 뒤 같은 규칙으로 루트 밖·심링크를 거부한다.
+            target = self._join_note_root(ref, job.id)
         else:
             # 저장소(repository) 등: 기존 방식 — 경로가 파일이면 읽기
             target = ref
@@ -511,6 +518,57 @@ class IngestWorker:
         except (OSError, UnicodeDecodeError) as e:
             self.log.error("소스 읽기 실패", err=e, jobId=job.id)
             raise SourceReadError("소스 읽기 실패") from e
+
+    def _join_note_root(self, ref: str, job_id: str) -> str:
+        """노트 소스 참조를 노트 루트와 합쳐 경로를 만든다 (지시 57 D-43 (5)).
+
+        거부 조건은 업로드와 같은 규칙이다 — 절대 경로·'..' 마디·루트 밖·심링크는
+        모두 SourceReadError. 사유만 담고 경로 원문은 담지 않는다 (보안).
+        경로가 통과하면 합친 경로를 돌려준다 (실제 읽기는 호출자가 한다).
+        """
+        import os
+
+        if not ref:
+            raise SourceReadError("소스 참조 없음")
+
+        note_root = os.path.realpath(self._notes_root())
+
+        if os.path.isabs(ref):
+            self.log.error("절대 경로 노트 참조 거부", jobId=job_id)
+            raise SourceReadError("절대 경로 소스 참조는 허용하지 않습니다")
+
+        if ".." in ref.replace("\\", "/").split("/"):
+            self.log.error("경로 순회 노트 참조 거부", jobId=job_id)
+            raise SourceReadError("'..' 경로는 허용하지 않습니다")
+
+        joined = os.path.join(note_root, ref)
+        real_path = os.path.realpath(joined)
+
+        if not (real_path == note_root or real_path.startswith(note_root + os.sep)):
+            self.log.error("노트 루트 밖 경로 거부", jobId=job_id)
+            raise SourceReadError("노트 루트 밖 경로는 읽을 수 없습니다")
+
+        if os.path.islink(joined):
+            self.log.error("심링크 노트 참조 거부", jobId=job_id)
+            raise SourceReadError("심링크는 허용하지 않습니다")
+
+        return real_path
+
+    def _notes_root(self) -> str:
+        """노트 루트 반환 — 서버와 동일 값 (지시 56 D-42).
+
+        우선순위: NOTES_ROOT 환경변수 → 저장소 구조 기준 기본값.
+        서버 기본값(ws-local/notes)과 같은 폴더를 가리킨다.
+        기본값은 실행 폴더가 아니라 이 모듈 파일 위치에서 계산한다.
+        """
+        import os
+
+        env = os.environ.get("NOTES_ROOT")
+        if env:
+            return os.path.abspath(env)
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.abspath(os.path.join(here, "..", ".."))
+        return os.path.join(repo_root, "ws-local", "notes")
 
     def _upload_root(self) -> str:
         """업로드 루트 반환 — 서버와 동일 값 (지시 11-B).

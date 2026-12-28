@@ -58,7 +58,7 @@ func do(t *testing.T, h *Handler, method, path, paramKey, paramValue, body strin
 
 	handled := true
 	switch {
-	case method == "GET" && path == "/notes":
+	case method == "GET" && (path == "/notes" || strings.HasPrefix(path, "/notes?")):
 		h.List(rec, req)
 	case method == "GET" && strings.Contains(path, "/notes/"):
 		h.Get(rec, req)
@@ -147,8 +147,10 @@ func TestCreateOK(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
-	if resp.Title != "테스트 노트" {
-		t.Errorf("제목 = %s, 기대 '테스트 노트'", resp.Title)
+	// 지시 57 D-43: 제목의 원본은 본문이다 — 본문에 1단계 제목 줄이 있으면
+	// 그 글자를 쓴다 (요청 title 은 제목 줄이 없을 때만 앞으로 붙는다).
+	if resp.Title != "제목" {
+		t.Errorf("제목 = %s, 기대 '제목' (본문의 1단계 제목 줄)", resp.Title)
 	}
 }
 
