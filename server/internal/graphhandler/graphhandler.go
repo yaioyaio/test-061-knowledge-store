@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -618,6 +619,8 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetLinks는 나가는 링크를 반환한다 (GET /nodes/{gid}/links).
+// 지시 37 D-27: 대상이 외부 참조(다른 버킷)면 대상 버킷 스토어에서 라벨·유형·신뢰도를 읽어 채운다.
+// 대상 버킷이 아카이브·삭제됐으면 dangling: true로 돌려주고 오류로 만들지 않는다.
 func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 	if gid == "" {
@@ -650,6 +653,29 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 37 D-27: 크로스 버킷 대상 보강 — 라벨이 비어 있으면 대상 버킷 스토어에서 읽어 채운다.
+	for i := range results {
+		item := &results[i]
+		if item.Label != "" {
+			continue // 같은 버킷 대상은 이미 채워짐
+		}
+		dstBucket := extractBucketFromGID(item.GID)
+		if dstBucket == "" || dstBucket == bucketID {
+			continue
+		}
+		dstResults, err := h.stores.Query(r.Context(), dstBucket, "node_detail", map[string]any{"gid": item.GID})
+		if err != nil || len(dstResults) == 0 {
+			// 대상 버킷 아카이브·삭제 — dangling 표시 (오류 아님).
+			item.Label = ""
+			item.Dangling = true
+			continue
+		}
+		item.Label = dstResults[0].Label
+		item.Type = dstResults[0].Type
+		item.ConfidenceTag = dstResults[0].ConfidenceTag
+		item.Confidence = dstResults[0].Confidence
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"items": results,
 		"count": len(results),
@@ -657,6 +683,9 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetBacklinks는 역링크를 반환한다 (GET /nodes/{gid}/backlinks — 화면 27).
+// 지시 37 D-27: 대상 gid의 버킷 스토어 + 아카이브되지 않은 다른 모든 버킷 스토어에서
+// '그 gid를 가리키는 간선'을 모은다. 버킷 수만큼 조회하므로 병렬로 하되 동시 4개 제한,
+// 스토어 하나가 실패해도 나머지는 돌려주고 meta에 failedStores 수를 싣는다.
 func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 	if gid == "" {
@@ -679,19 +708,65 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	results, err := h.stores.Query(r.Context(), bucketID, "backlinks", map[string]any{
-		"gid":   gid,
-		"limit": limit,
-	})
+	// 조회 대상 버킷 목록 — 대상 gid의 버킷 + 활성 버킷 전체 (지시 37 D-27).
+	buckets, err := h.bucketSvc.ListBuckets(r.Context())
 	if err != nil {
-		h.log.Error("역링크 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
+		h.log.Error("버킷 목록 조회 실패 (백링크)", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
+	}
+	targetBuckets := []string{bucketID}
+	seen := map[string]bool{bucketID: true}
+	for _, b := range buckets {
+		if !seen[b.ID] {
+			targetBuckets = append(targetBuckets, b.ID)
+			seen[b.ID] = true
+		}
+	}
+
+	// 병렬 조회 — 동시 4개 제한 (지시 37 D-27).
+	type storeResult struct {
+		items []graphstore.NodeResult
+		err   error
+	}
+	results := make([]storeResult, len(targetBuckets))
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for i, b := range targetBuckets {
+		wg.Add(1)
+		go func(idx int, bucket string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			items, err := h.stores.Query(r.Context(), bucket, "backlinks", map[string]any{
+				"gid":   gid,
+				"limit": limit,
+			})
+			results[idx] = storeResult{items: items, err: err}
+		}(i, b)
+	}
+	wg.Wait()
+
+	// 결과 병합 — 실패한 스토어는 건너뛰고 failedStores 수를 센다.
+	var merged []graphstore.NodeResult
+	failedStores := 0
+	for _, res := range results {
+		if res.err != nil {
+			failedStores++
+			h.log.Error("백링크 스토어 조회 실패", res.err)
+			continue
+		}
+		merged = append(merged, res.items...)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": results,
-		"count": len(results),
+		"items": merged,
+		"count": len(merged),
+		"meta": map[string]any{
+			"storesQueried": len(targetBuckets),
+			"failedStores":  failedStores,
+			"note":          "크로스 버킷 백링크 — 활성 버킷 스토어를 모두 조회",
+		},
 	})
 }
 

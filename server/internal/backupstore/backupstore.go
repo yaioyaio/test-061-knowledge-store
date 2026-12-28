@@ -47,11 +47,31 @@ type Store struct {
 	pool *pgxpool.Pool
 	// copyFn는 복원 시 파일 복사 함수 (지시 30 — 테스트 주입용). nil이면 실제 복사.
 	copyFn func(src, dst string) (int64, string, error)
+	// backupRoot는 백업 폴더 루트 (지시 37 Z1). 빈 값이면 "backups" (운영 기본).
+	// 테스트는 t.TempDir()로 교체해 실제 작업 폴더 쓰기를 막는다.
+	backupRoot string
 }
 
 // New는 연결 풀을 받아 스토어를 만든다.
 func New(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
+}
+
+// SetBackupRoot는 백업 폴더 루트를 교체한다 (지시 37 Z1 — 테스트 주입용).
+// 빈 값은 무시된다(운영 기본 "backups" 유지).
+func (s *Store) SetBackupRoot(root string) {
+	if root != "" {
+		s.backupRoot = root
+	}
+}
+
+// backupDir은 백업 ID의 폴더 경로를 반환한다.
+func (s *Store) backupDir(id string) string {
+	root := s.backupRoot
+	if root == "" {
+		root = "backups"
+	}
+	return filepath.Join(root, id)
 }
 
 // List는 백업 목록을 반환한다 (GET /backups).
@@ -134,10 +154,10 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 		return ErrStillRunning
 	}
 
-	// 지시 18-8: 백업 폴더 삭제 (경로 정규화 확인)
-	backupDir := filepath.Clean(filepath.Join("backups", id))
-	if strings.HasPrefix(backupDir, "backups/") && !strings.Contains(backupDir, "..") {
-		_ = os.RemoveAll(backupDir)
+	// 지시 18-8: 백업 폴더 삭제 (경로 정규화 확인 — 루트 밖을 가리키면 지우지 않음)
+	backupDirPath := s.backupDir(id)
+	if !strings.Contains(backupDirPath, "..") {
+		_ = os.RemoveAll(backupDirPath)
 	}
 
 	return nil
@@ -174,7 +194,7 @@ func (s *Store) Execute(ctx context.Context, id string, includesGraph bool, stor
 		return 0, fmt.Errorf("backupstore: 그래프 제외 백업은 아직 구현되지 않았습니다")
 	}
 
-	backupDir := filepath.Join("backups", id)
+	backupDir := s.backupDir(id)
 	if err := os.MkdirAll(backupDir, 0o755); err != nil {
 		s.markFailed(ctx, id, err)
 		return 0, fmt.Errorf("backupstore: 백업 디렉토리 생성 실패: %w", err)

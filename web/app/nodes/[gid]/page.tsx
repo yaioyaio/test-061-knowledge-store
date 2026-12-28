@@ -30,7 +30,7 @@ function tagVariant(tag: string): 'success' | 'warning' | 'error' | 'neutral' {
   return 'neutral';
 }
 
-/** 연결 카드 — 나가는 링크(→) 또는 역링크(←). */
+/** 연결 카드 — 나가는 링크(→) 또는 역링크(←). 지시 37: 크로스 버킷 대상·dangling 표시. */
 function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 'in' }) {
   const prefix = direction === 'out' ? '→' : '←';
   return (
@@ -44,15 +44,32 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
     >
       <Stack direction="horizontal" gap={2}>
         <Text weight="medium">
-          {prefix} {item.label}
+          {prefix} {item.label || item.gid}
         </Text>
-        {item.confidenceTag && <Badge label={item.confidenceTag} variant={tagVariant(item.confidenceTag)} />}
+        {item.dangling ? (
+          <Badge label="대상을 찾을 수 없음" variant="warning" />
+        ) : (
+          item.confidenceTag && (
+            <Badge label={item.confidenceTag} variant={tagVariant(item.confidenceTag)} />
+          )
+        )}
         {item.confidence != null && item.confidence < 1 && (
           <Text color="secondary" size="xsm">confidence {item.confidence}</Text>
         )}
       </Stack>
       {item.edgeType && (
         <Text color="secondary" size="xsm">관계: {item.edgeType}</Text>
+      )}
+      {/* 지시 37 D-27: 타 버킷 노드 — 대상 버킷 ID를 라벨 아래 표시 */}
+      {item.gid.includes(':') && !item.dangling && (
+        <Text color="secondary" size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
+          {item.gid}
+        </Text>
+      )}
+      {item.dangling && (
+        <Text color="secondary" size="xsm">
+          대상 버킷이 아카이브·삭제되어 정보를 읽을 수 없습니다 ({item.gid})
+        </Text>
       )}
     </Stack>
   );

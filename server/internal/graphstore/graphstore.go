@@ -31,6 +31,14 @@ const defaultTimeout = 10 * time.Second
 type StoreManager struct {
 	storeDir string
 	timeout  time.Duration
+	// queryHook은 테스트용 쿼리 후킹 (지시 37 — 실패 주입). nil이면 정상 실행.
+	// 반환값: (결과, 에러). 에러를 반환하면 쿼리를 실행하지 않고 에러로 처리한다.
+	queryHook func(bucketID, viewName string) ([]NodeResult, error)
+}
+
+// SetQueryHook은 테스트용 쿼리 후킹을 주입한다 (지시 37 — 스토어 실패 주입 테스트용).
+func (m *StoreManager) SetQueryHook(fn func(bucketID, viewName string) ([]NodeResult, error)) {
+	m.queryHook = fn
 }
 
 // NewStoreManager는 스토어 디렉토리와 쿼리 타임아웃을 받아 생성한다.
@@ -205,6 +213,15 @@ SET r.edgeType = $edgeType`
 
 	// upsertManualEdgeQuery는 수동 링크 간선을 속성까지 멱등 적재한다 (지시 36 A2).
 	// 요구사항 §5.5 — 엣지에 confidence·source·created_at 속성이 필수이므로 함께 저장한다.
+	// 지시 37 D-27: 대상이 이 스토어에 없으면 '외부 참조 노드'를 만들어 간선을 잇는다.
+	// 외부 참조 노드는 gid만 갖고 external=true — 검색·통계·탐색·태그·브라우저에서 제외한다.
+	// 3단계: ① 대상 존재 확인 ② 없으면 외부 참조 노드 생성 ③ 간선 MERGE (멱등).
+	nodeExistsQuery = `MATCH (n {gid: $gid}) RETURN count(n) AS cnt`
+
+	upsertExternalRefQuery = `MATCH (a {gid: $srcGid})
+CREATE (b:Node {gid: $dstGid, external: true})
+CREATE (a)-[:RELATED]->(b)`
+
 	upsertManualEdgeQuery = `MATCH (a {gid: $srcGid}), (b {gid: $dstGid})
 MERGE (a)-[r:RELATED]->(b)
 SET r.edgeType = $edgeType, r.confidenceTag = 'EXTRACTED', r.confidence = 1.0,
@@ -243,12 +260,62 @@ func (m *StoreManager) UpsertManualEdges(ctx context.Context, bucketID string, e
 }
 
 // upsertManualEdge는 수동 링크 간선 하나를 MATCH+MERGE로 적재한다.
+// 지시 37 D-27: 대상 노드가 이 스토어에 없으면 외부 참조 노드를 먼저 만든다 (3단계 — 멱등).
 func (m *StoreManager) upsertManualEdge(ctx context.Context, bucketID string, e ManualEdgeInput) error {
 	storePath := m.StorePath(bucketID)
 	edgeType := e.EdgeType
 	if edgeType == "" {
 		edgeType = "RELATED"
 	}
+
+	// ① 대상 노드 존재 확인 (지시 37 D-27).
+	countArgs := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", "gid=" + jsonQuote(e.DstGID),
+		nodeExistsQuery,
+	}
+	countCmd := exec.CommandContext(ctx, "relate", countArgs...)
+	var countStdout, countStderr bytes.Buffer
+	countCmd.Stdout = &countStdout
+	countCmd.Stderr = &countStderr
+	if err := countCmd.Run(); err != nil {
+		errStr := countStderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		return fmt.Errorf("graphstore: 대상 노드 확인 실패: %w: %s", err, truncate(errStr, 200))
+	}
+	targetExists := parseCountResult(countStdout.String()) > 0
+
+	// ② 대상이 없으면 외부 참조 노드 생성 (지시 37 D-27).
+	if !targetExists {
+		refArgs := []string{
+			"query",
+			"--database", storePath,
+			"--mode", "json",
+			"--max-rows", "0",
+			"--timeout", m.timeout.String(),
+			"--param", "srcGid=" + jsonQuote(e.SrcGID),
+			"--param", "dstGid=" + jsonQuote(e.DstGID),
+			upsertExternalRefQuery,
+		}
+		refCmd := exec.CommandContext(ctx, "relate", refArgs...)
+		var refStderr bytes.Buffer
+		refCmd.Stderr = &refStderr
+		if err := refCmd.Run(); err != nil {
+			errStr := refStderr.String()
+			if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+				return ErrStoreBusy
+			}
+			return fmt.Errorf("graphstore: 외부 참조 노드 생성 실패: %w: %s", err, truncate(errStr, 200))
+		}
+	}
+
+	// ③ 간선 MERGE + 속성 저장 (기존 Same 패턴).
 	args := []string{
 		"query",
 		"--database", storePath,
@@ -275,6 +342,22 @@ func (m *StoreManager) upsertManualEdge(ctx context.Context, bucketID string, e 
 		return fmt.Errorf("graphstore: 수동 링크 간선 적재 실패: %w: %s", err, truncate(errStr, 200))
 	}
 	return nil
+}
+
+// parseCountResult는 카운트 쿼리 결과를 파싱한다 — 첫 행의 첫 숫자 컬럼.
+func parseCountResult(stdout string) int64 {
+	var envelope struct {
+		Data []struct {
+			Cnt int64 `json:"cnt"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		return 0
+	}
+	if len(envelope.Data) == 0 {
+		return 0
+	}
+	return envelope.Data[0].Cnt
 }
 
 // upsertEdge는 간선 하나를 MATCH+MERGE로 적재한다.
@@ -418,20 +501,23 @@ type countRow struct {
 // 이 목록에 없는 뷰 이름은 거부한다. 원시 Cypher 중계 금지.
 
 var allowedViews = map[string]string{
-	"search_nodes":    `MATCH (n) WHERE n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
-	"count_ambiguous": `MATCH (n) WHERE n.name CONTAINS $q AND n.confidenceTag = 'AMBIGUOUS' RETURN count(n) AS cnt`,
+	// 지시 37 D-27: 외부 참조 노드(external=true)는 검색·통계·탐색·태그·브라우저에서 제외한다.
+	"search_nodes":    `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
+	"count_ambiguous": `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND n.confidenceTag = 'AMBIGUOUS' RETURN count(n) AS cnt`,
 	"node_detail":     `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
-	"neighbors":       `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"backlinks":       `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"links":           `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	// 지시 37 D-27: links/backlinks/neighbors는 대상이 외부 참조여도 보여준다 —
+	// 대상 버킷 스토어에서 정보를 읽어 채우거나 dangling으로 표시한다 (제외 대상 아님).
+	"neighbors": `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"backlinks": `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"links":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
 	// 지시 18-6: 유형 필터 있는 간선 뷰 (코드 심볼)
 	"backlinks_typed": `MATCH (m)-[r]->(n) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
 	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"graph_stats":     `MATCH (n) RETURN count(n) AS nodeCount`,
+	"graph_stats":     `MATCH (n) WHERE n.external IS NULL RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
-	"all_nodes": `MATCH (n) WHERE ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
+	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence LIMIT $limit`,
 	// 지시 28: 태그 재계산용 — AMBIGUOUS 포함 전체 노드 속성 (gid·유형·신뢰도·source).
-	"tag_nodes": `MATCH (n) RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
+	"tag_nodes": `MATCH (n) WHERE n.external IS NULL RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
 }
 
 // ViewNames는 허용된 뷰 이름 목록을 반환한다 (테스트·문서화용).
@@ -456,6 +542,8 @@ type NodeResult struct {
 	Source        string  `json:"source,omitempty"`
 	Excerpt       string  `json:"excerpt,omitempty"`
 	EdgeType      string  `json:"edgeType,omitempty"` // 간선 조회 시 간선 타입
+	// 지시 37 D-27: 대상 버킷 아카이브·삭제로 대상을 못 찾으면 true (links 조회 전용).
+	Dangling bool `json:"dangling,omitempty"`
 }
 
 // Stats는 스토어 통계를 담는다.
@@ -519,6 +607,11 @@ func (m *StoreManager) QueryNodesForTagging(ctx context.Context, bucketID string
 // Query는 화이트리스트 뷰 쿼리를 실행한다.
 // 뷰 이름이 화이트리스트에 없으면 오류를 반환한다 (확정 T-1).
 func (m *StoreManager) Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]NodeResult, error) {
+	// 지시 37: 테스트용 실패 주입 — 훅이 있으면 그 결과를 쓴다.
+	if m.queryHook != nil {
+		return m.queryHook(bucketID, viewName)
+	}
+
 	query, ok := allowedViews[viewName]
 	if !ok {
 		return nil, fmt.Errorf("graphstore: 허용되지 않은 뷰: %q (화이트리스트, 확정 T-1)", viewName)
@@ -568,11 +661,11 @@ type graphStatsRow struct {
 }
 
 // GetStats는 스토어 통계를 반환한다.
-// 노드 수와 엣지 수는 별개 집계 쿼리로 조회한다 (이중 MATCH 패턴 미지원 대응).
+// 지시 37 D-27: 외부 참조 노드는 통계에서 제외한다 (노드 수 기준).
 func (m *StoreManager) GetStats(ctx context.Context, bucketID string) (*Stats, error) {
 	stats := &Stats{}
 
-	nodeResults, err := m.queryRaw(ctx, bucketID, `MATCH (n) RETURN count(n) AS nodeCount`)
+	nodeResults, err := m.queryRaw(ctx, bucketID, `MATCH (n) WHERE n.external IS NULL RETURN count(n) AS nodeCount`)
 	if err != nil {
 		return nil, err
 	}

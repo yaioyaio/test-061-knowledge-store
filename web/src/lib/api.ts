@@ -250,12 +250,28 @@ export interface NodeLinkItem {
   excerpt?: string;
   /** 간선 조회 시 간선 타입 (예: REFERENCES). */
   edgeType?: string;
+  /** 지시 37 D-27: 대상 버킷 아카이브·삭제로 대상을 못 찾으면 true (크로스 버킷 링크 조회 전용). */
+  dangling?: boolean;
 }
 
 /** 링크·백링크·이웃 목록 응답 ({items, count}). */
 export interface NodeListResponse {
   items: NodeLinkItem[];
   count: number;
+}
+
+/** 지시 37 D-27: 백링크 조회 메타 — 크로스 버킷 조회 범위 정보. */
+export interface BacklinksMeta {
+  /** 조회한 버킷 스토어 수. */
+  storesQueried: number;
+  /** 조회 실패한 스토어 수 (나머지는 정상 반환). */
+  failedStores: number;
+  note?: string;
+}
+
+/** 백링크 응답 — 크로스 버킷 조회 메타 포함. */
+export interface BacklinksResponse extends NodeListResponse {
+  meta?: BacklinksMeta;
 }
 
 /** 노드 원문 맥락 (GET /nodes/{gid}/context 응답 — 화면 22). */
@@ -338,9 +354,9 @@ export const graph = {
   getLinks: (gid: string, limit = 50) =>
     request<NodeListResponse>(`/nodes/${encodeURIComponent(gid)}/links?limit=${limit}`),
 
-  /** 역링크 (GET /nodes/{gid}/backlinks — 화면 27). */
+  /** 역링크 (GET /nodes/{gid}/backlinks — 화면 27, 크로스 버킷 조회 메타 포함). */
   getBacklinks: (gid: string, limit = 50) =>
-    request<NodeListResponse>(`/nodes/${encodeURIComponent(gid)}/backlinks?limit=${limit}`),
+    request<BacklinksResponse>(`/nodes/${encodeURIComponent(gid)}/backlinks?limit=${limit}`),
 
   /** 원문 맥락 (GET /nodes/{gid}/context — 화면 22 검수 컨텍스트). */
   getContext: (gid: string) =>
