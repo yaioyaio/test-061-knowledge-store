@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 const STATE_LABEL: Record<string, string> = {
   running: '실행 중',
@@ -39,7 +40,7 @@ export default function StoreManagePage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('스토어 목록을 불러오지 못했습니다.');
+          setError(userMessage(err, '스토어 목록을 불러오지 못했습니다.'));
         }
       } finally {
         setLoading(false);
@@ -59,8 +60,8 @@ export default function StoreManagePage() {
           item.bucketId === bucketId ? updated : item,
         ),
       );
-    } catch {
-      setError('스토어 제어에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '스토어 제어에 실패했습니다.'));
     } finally {
       setBusy(null);
     }
@@ -86,7 +87,7 @@ export default function StoreManagePage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '재구축에 실패했습니다.');
       } else {
-        setError('재구축에 실패했습니다.');
+        setError(userMessage(err, '재구축에 실패했습니다.'));
       }
     } finally {
       setRebuildBusy(null);

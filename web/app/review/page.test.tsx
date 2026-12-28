@@ -130,6 +130,33 @@ describe('검수 큐 화면', () => {
     expect(screen.getByRole('button', { name: itemA.targetGid })).toBeInTheDocument();
   });
 
+  it('스토어 잠김(502 store-busy)이면 스토어 문구를 보여 준다 (지시 65 D-51)', async () => {
+    stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: '스토어 사용 중',
+          status: 502,
+        },
+      },
+    });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('승인'));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+    );
+    // 항목 유지 — 목록에 남아 있다.
+    expect(screen.getByRole('button', { name: itemA.targetGid })).toBeInTheDocument();
+  });
+
   // 지시 39 H1: 고쳐서 승인 (POST /review/items/{gid}/edit).
   it('고쳐서 승인 — 편집 양식을 열고 수정 승인 시 edit 경로로 POST 한다', async () => {
     const fn = stubFetch({

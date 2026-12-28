@@ -17,6 +17,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { tags, TagItem, TagRule, ApiError } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 export default function TagsPage() {
   const [items, setItems] = useState<TagItem[]>([]);
@@ -46,7 +47,7 @@ export default function TagsPage() {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
       } else {
-        setError('태그 목록을 불러오지 못했습니다.');
+        setError(userMessage(err, '태그 목록을 불러오지 못했습니다.'));
       }
     } finally {
       setLoading(false);
@@ -61,8 +62,8 @@ export default function TagsPage() {
       await tags.create(newName.trim());
       setNewName('');
       await load();
-    } catch {
-      setError('태그 생성에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '태그 생성에 실패했습니다.'));
     } finally {
       setCreating(false);
     }
@@ -72,8 +73,8 @@ export default function TagsPage() {
     try {
       await tags.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
-    } catch {
-      setError('태그 삭제에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '태그 삭제에 실패했습니다.'));
     }
   }
 
@@ -96,7 +97,7 @@ export default function TagsPage() {
       if (err instanceof ApiError) {
         setRuleError(err.problem.detail ?? '규칙 생성에 실패했습니다.');
       } else {
-        setRuleError('규칙 생성에 실패했습니다.');
+        setRuleError(userMessage(err, '규칙 생성에 실패했습니다.'));
       }
     }
   }
@@ -107,8 +108,8 @@ export default function TagsPage() {
       await tags.updateRule(rule.id, { enabled: !rule.enabled });
       const rl = await tags.listRules();
       setRules(rl.rules);
-    } catch {
-      setRuleError('규칙 설정 변경에 실패했습니다.');
+    } catch (err) {
+      setRuleError(userMessage(err, '규칙 설정 변경에 실패했습니다.'));
     }
   }
 
@@ -120,8 +121,8 @@ export default function TagsPage() {
       await tags.deleteRule(rule.id);
       const rl = await tags.listRules();
       setRules(rl.rules);
-    } catch {
-      setRuleError('규칙 삭제에 실패했습니다.');
+    } catch (err) {
+      setRuleError(userMessage(err, '규칙 삭제에 실패했습니다.'));
     }
   }
 
@@ -210,7 +211,7 @@ export default function TagsPage() {
       if (err instanceof ApiError) {
         setBulkError(err.problem.detail ?? err.problem.title ?? '일괄 작업에 실패했습니다.');
       } else {
-        setBulkError('일괄 작업에 실패했습니다.');
+        setBulkError(userMessage(err, '일괄 작업에 실패했습니다.'));
       }
     } finally {
       setBulkBusy(false);

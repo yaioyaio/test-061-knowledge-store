@@ -34,6 +34,7 @@ import {
   settings,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 const STATE_LABEL: Record<string, string> = {
   queued: '대기',
@@ -78,7 +79,7 @@ export default function IngestPage() {
           setSelectedBucket(res.items[0].id);
         }
       })
-      .catch(() => setError('버킷 목록을 불러오지 못했습니다.'))
+      .catch((err) => setError(userMessage(err, '버킷 목록을 불러오지 못했습니다.')))
       .finally(() => setLoading(false));
 
     // 백엔드 상태는 설정 로드와 별개로 읽는다 — 실패해도 화면은 쓸 수 있다.
@@ -96,7 +97,7 @@ export default function IngestPage() {
       ingest
         .bucketStatus(bucketId)
         .then((res) => setJobs(res.items))
-        .catch(() => setError('인제스트 상태를 불러오지 못했습니다.')),
+        .catch((err) => setError(userMessage(err, '인제스트 상태를 불러오지 못했습니다.'))),
     [],
   );
 
@@ -126,8 +127,8 @@ export default function IngestPage() {
           job.id === jobId ? { ...job, state: 'cancelled' } : job,
         ),
       );
-    } catch {
-      setError('잡 취소에 실패했습니다.');
+    } catch (err) {
+      setError(userMessage(err, '잡 취소에 실패했습니다.'));
     }
   }
 
@@ -142,9 +143,10 @@ export default function IngestPage() {
       setPreview(res);
     } catch (err) {
       if (err instanceof ApiError) {
-        setPreviewError(err.problem.detail ?? err.problem.title ?? '미리보기를 불러오지 못했습니다.');
+        // 지시 65 D-51: 호스트 거부·스토어 잠김은 조치 문구를, 그 외는 detail 그대로.
+        setPreviewError(userMessage(err, err.problem.detail ?? err.problem.title ?? '미리보기를 불러오지 못했습니다.'));
       } else {
-        setPreviewError('미리보기를 불러오지 못했습니다.');
+        setPreviewError(userMessage(err, '미리보기를 불러오지 못했습니다.'));
       }
     } finally {
       setPreviewLoading(null);
@@ -188,7 +190,7 @@ export default function IngestPage() {
       if (err instanceof ApiError) {
         setPreviewError(err.problem.detail ?? err.problem.title ?? '적재에 실패했습니다.');
       } else {
-        setPreviewError('적재에 실패했습니다.');
+        setPreviewError(userMessage(err, '적재에 실패했습니다.'));
       }
     } finally {
       setCommitting(null);
@@ -216,7 +218,7 @@ export default function IngestPage() {
       } else if (err instanceof Error && err.message.includes('404')) {
         setUploadError('버킷을 찾을 수 없습니다.');
       } else {
-        setUploadError('업로드에 실패했습니다.');
+        setUploadError(userMessage(err, '업로드에 실패했습니다.'));
       }
     } finally {
       setUploading(false);

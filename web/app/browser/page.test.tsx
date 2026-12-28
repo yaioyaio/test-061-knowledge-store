@@ -109,4 +109,28 @@ describe('데이터 브라우저 화면', () => {
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
+
+  it('호스트 거부(403 host-not-allowed)면 조치 안내 문구를 보여 준다 (지시 65 D-51)', async () => {
+    stubFetch({
+      '/nodes/': {
+        status: 403,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/host-not-allowed',
+          title: '허용되지 않는 호스트',
+          status: 403,
+        },
+      },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: 'ws1:bkt-1:n1' } });
+    fireEvent.click(screen.getByText('조회'));
+    await waitFor(() =>
+      expect(
+        screen.getByText('이 주소로는 서버에 요청할 수 없습니다. 서버 환경변수 ALLOWED_HOSTS에 지금 접속한 주소의 호스트 이름을 추가한 뒤 서버를 다시 시작하세요.'),
+      ).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
 });

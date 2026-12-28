@@ -16,6 +16,7 @@ import {
   RestorePreview,
   MigrationStatusResponse,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 // 이 화면은 마이그레이션 ID를 라우트 파라미터로 받고 실시간 폴링한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -90,7 +91,7 @@ export default function MigrationStatusPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('마이그레이션 상태를 불러오지 못했습니다.');
+          setError(userMessage(err, '마이그레이션 상태를 불러오지 못했습니다.'));
         }
         // 조회 실패는 재시도 (일시 오류 가능).
         timerRef.current = setTimeout(() => void poll(), 2000);

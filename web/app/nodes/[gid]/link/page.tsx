@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { search, graph, ApiError, NodeLinkItem } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 
 // 이 화면은 라우트 파라미터 gid로 동작한다 — 정적 프리렌더 금지.
@@ -64,7 +65,7 @@ export default function LinkCreatePage() {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
       } else {
-        setError('대상 노드 검색에 실패했습니다.');
+        setError(userMessage(err, '대상 노드 검색에 실패했습니다.'));
       }
       setTargets([]);
     } finally {
@@ -97,7 +98,7 @@ export default function LinkCreatePage() {
           setError(err.problem.detail ?? '링크 생성에 실패했습니다.');
         }
       } else {
-        setError('링크 생성에 실패했습니다.');
+        setError(userMessage(err, '링크 생성에 실패했습니다.'));
       }
     } finally {
       setCreating(false);

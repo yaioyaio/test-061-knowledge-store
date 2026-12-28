@@ -29,6 +29,7 @@ import {
   workspace,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 
 /** 마법사 단계 — 목업의 5단계를 그대로 따른다 (1단계는 /setup). */
@@ -138,7 +139,7 @@ export default function OnboardingWizardPage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '이름을 저장하지 못했습니다.');
       } else {
-        setError('이름을 저장하지 못했습니다.');
+        setError(userMessage(err, '이름을 저장하지 못했습니다.'));
       }
     } finally {
       setWsSaving(false);
@@ -158,7 +159,7 @@ export default function OnboardingWizardPage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? 'LLM 설정을 저장하지 못했습니다.');
       } else {
-        setError('LLM 설정을 저장하지 못했습니다.');
+        setError(userMessage(err, 'LLM 설정을 저장하지 못했습니다.'));
       }
     } finally {
       setLlmSaving(false);
@@ -179,7 +180,7 @@ export default function OnboardingWizardPage() {
         setError(err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.');
       } else {
         setLlmTestResult('연결 확인 실패');
-        setError('연결 확인에 실패했습니다.');
+        setError(userMessage(err, '연결 확인에 실패했습니다.'));
       }
     }
   }
@@ -219,7 +220,7 @@ export default function OnboardingWizardPage() {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '버킷을 만들지 못했습니다.');
       } else {
-        setError('버킷을 만들지 못했습니다.');
+        setError(userMessage(err, '버킷을 만들지 못했습니다.'));
       }
     } finally {
       setBucketSaving(false);

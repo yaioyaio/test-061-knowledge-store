@@ -186,6 +186,32 @@ describe('노트 화면 기본 기능', () => {
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
+
+  it('호스트 거부(403 host-not-allowed)면 조치 안내 문구를 보여 준다 (지시 65 D-51)', async () => {
+    stubFetch({ state: 'queued' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            type: 'https://knowledge-studio.dev/errors/host-not-allowed',
+            title: '허용되지 않는 호스트',
+            status: 403,
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await waitFor(() =>
+      expect(
+        screen.getByText('이 주소로는 서버에 요청할 수 없습니다. 서버 환경변수 ALLOWED_HOSTS에 지금 접속한 주소의 호스트 이름을 추가한 뒤 서버를 다시 시작하세요.'),
+      ).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
 });
 
 describe('노트 화면 재색인 폴링 안내 (지시 61 D-47)', () => {

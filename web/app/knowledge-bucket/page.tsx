@@ -30,6 +30,7 @@ import {
   IngestJob,
   ApiError,
 } from '@/src/lib/api';
+import { userMessage } from '@/src/lib/user-message';
 
 /** 최종 업로드 표시 — 커밋된 문서 업로드 잡의 끝난 시각 중 최신. */
 function formatLastUpload(jobs: IngestJob[]): string {
@@ -62,7 +63,7 @@ export default function KnowledgeBucketPage() {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
         } else {
-          setError('버킷 목록을 불러오지 못했습니다.');
+          setError(userMessage(err, '버킷 목록을 불러오지 못했습니다.'));
         }
       })
       .finally(() => setLoading(false));
@@ -83,8 +84,8 @@ export default function KnowledgeBucketPage() {
         setStats(statsRes);
         setJobs(jobRes.items);
       })
-      .catch(() => {
-        if (!cancelled) setError('버킷 통계를 불러오지 못했습니다.');
+      .catch((err) => {
+        if (!cancelled) setError(userMessage(err, '버킷 통계를 불러오지 못했습니다.'));
       });
     return () => {
       cancelled = true;
