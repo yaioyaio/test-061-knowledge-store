@@ -311,4 +311,39 @@ describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
     // 워크스페이스 칸은 나타나지 않는다 — 조회 실패를 조용히 둔다.
     expect(screen.queryByText('통합 모드: 논리적')).not.toBeInTheDocument();
   });
+
+  // 지시 49 P2: 서버가 이름 필드를 생략해도 홈이 죽지 않는다.
+  it('이름 없는 워크스페이스 응답에도 홈이 렌더링되고 저장 버튼은 비활성이다 (지시 49 P2)', async () => {
+    stubFetch({
+      '/auth/session': { status: 200, body: session },
+      '/workspace/stats': {
+        status: 200,
+        body: {
+          buckets: { total: 3, active: 2 },
+          stores: { total: 2, running: 1, available: 2 },
+          graph: { nodeCount: 10, edgeCount: 20 },
+        },
+      },
+      '/workspace/integration-mode': { status: 200, body: { mode: 'logical' } },
+      // name 필드 자체가 없다 — 서버가 빈 이름을 생략하는 경우.
+      '/workspace': {
+        status: 200,
+        body: { id: 'ws-1', integrationMode: 'logical' },
+      },
+    });
+    render(<OverviewPage />);
+
+    // 화면이 살아 있다 — 제목·버킷 목록·워크스페이스 칸이 모두 보인다.
+    await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
+    expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+    expect(screen.getByText('워크스페이스')).toBeInTheDocument();
+
+    // 이름 칸은 빈 값이고, 저장 버튼은 비활성이다 (빈 이름은 저장하지 않는다).
+    // Astryx Button은 aria-disabled로 알린다 (네이티브 disabled 아님).
+    expect(screen.getByLabelText('이름')).toHaveValue('');
+    expect(screen.getByText('저장').closest('button')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
 });
