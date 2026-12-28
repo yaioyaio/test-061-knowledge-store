@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/tagrule"
 )
@@ -35,7 +36,7 @@ func scanLastRecalc(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
-	s := t.UTC().Format("2006-01-02T15:04:05Z07:00")
+	s := apitime.Format(*t)
 	return &s
 }
 

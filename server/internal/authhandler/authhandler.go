@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -119,7 +120,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"sessionId": sess.ID,
-		"expiresAt": sess.ExpiresAt,
+		"expiresAt": apitime.Format(sess.ExpiresAt),
 	})
 }
 
@@ -137,11 +138,12 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 // SessionResponse는 현재 세션 조회 응답이다.
-// ExpiresAt은 포인터 — 미인증 시 zero time이 직렬화되는 것을 방지한다.
+// ExpiresAt은 포인터 문자열 — 미인증 시 필드가 빠진다(지금 쓰는 표현을 유지,
+// 지시 93 (가)). 값이 있으면 명세 2.6절 모양(UTC 초 단위 'Z')이다.
 type SessionResponse struct {
-	Authenticated bool       `json:"authenticated"`
-	SessionID     string     `json:"sessionId,omitempty"`
-	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
+	Authenticated bool    `json:"authenticated"`
+	SessionID     string  `json:"sessionId,omitempty"`
+	ExpiresAt     *string `json:"expiresAt,omitempty"`
 }
 
 // CurrentSession은 현재 세션 상태를 반환한다 (GET /auth/session).
@@ -158,7 +160,7 @@ func (h *Handler) CurrentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	expiresAt := sess.ExpiresAt
+	expiresAt := apitime.Format(sess.ExpiresAt)
 	writeJSON(w, http.StatusOK, SessionResponse{
 		Authenticated: true,
 		SessionID:     sess.ID,

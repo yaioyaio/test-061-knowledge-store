@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -675,7 +676,7 @@ func (h *Handler) Snapshots(w http.ResponseWriter, r *http.Request) {
 			h.log.Error("스냅샷 스캔 실패", err)
 			continue
 		}
-		s.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+		s.CreatedAt = apitime.Format(createdAt)
 		items = append(items, s)
 	}
 
