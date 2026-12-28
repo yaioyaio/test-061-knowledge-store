@@ -87,6 +87,21 @@ type JobRunner interface {
 // 구현체: graphstore.StoreManager.
 type GraphWriter interface {
 	UpsertNodes(ctx context.Context, bucketID string, nodes []NodeInput) error
+	// UpsertEdges는 미리보기 간선을 적재한다 (지시 42 D-34 — 간선 추출 지원).
+	// 양 끝 gid가 스토어에 없으면 graphstore가 건너뛴다.
+	UpsertEdges(ctx context.Context, bucketID string, edges []EdgeInput) error
+}
+
+// EdgeInput은 커밋 시점에 적재할 간선 입력이다 (지시 42 D-34).
+// 양 끝은 미리보기에서 gid로 변환된 값으로 지시한다.
+type EdgeInput struct {
+	SrcGID        string  `json:"srcGid"`
+	DstGID        string  `json:"dstGid"`
+	EdgeType      string  `json:"edgeType"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
+	CreatedAt     string  `json:"createdAt"`
 }
 
 // NodeInput은 커밋 시점에 적재할 노드 입력이다 (지시 23 B1).
@@ -320,7 +335,8 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 지시 37 (B) D-28: 경로 검증 — 원격 저장소 거부, 로컬 경로는 REPO_ROOT 아래만.
-	if _, err := validateRepoPath(req.Path); err != nil {
+	resolvedPath, err := validateRepoPath(req.Path)
+	if err != nil {
 		var pathErr repoPathValidationError
 		if errors.As(err, &pathErr) {
 			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
@@ -343,11 +359,36 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 지시 37 (B) D-28: 추출 미지원 동안에는 잡을 만들지 않는다 — 501 반환.
-	// (현재 워커는 저장소 추출을 지원하지 않으므로, 검증만 통과해도 진행할 수 없다.)
-	p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
-	p.Detail = "저장소 인제스트는 아직 지원되지 않습니다 (추출 워커 미구현)"
-	problem.Write(w, p)
+	// 지시 42 D-34: 저장소 인제스트 지원 — 잡을 만들고 202 반환.
+	// 워커는 '{저장소}/graphify-out/graph.json'을 읽어 변환한다 (Graphify 자동 실행은 안 함).
+	jobID, err := newJobID()
+	if err != nil {
+		h.log.Error("잡 ID 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// source_ref는 검증된 저장소 경로 — 워커가 이 경로 아래 graphify-out/graph.json을 읽음.
+	if _, err := h.pool.Exec(r.Context(),
+		`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at)
+		 VALUES ($1, $2, 'repository', 'queued', $3, now())`,
+		jobID, bucketID, resolvedPath); err != nil {
+		h.log.Error("저장소 인제스트 잡 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// 워커 실행 — 기존 ingestrunner 경로 (실패해도 잡은 queued 상태 유지).
+	if h.runner != nil {
+		h.runner.Start(jobID)
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"jobId":  jobID,
+		"status": "queued",
+		"kind":   "repository",
+	})
 }
 
 type uploadSkip struct {
@@ -709,11 +750,23 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 // 미리보기의 gid가 어긋나면 400이고 아무것도 쓰지 않는다.
 var gidShapeRe = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$`)
 
-// commitPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...], "excludedGids": [...]}.
+// commitPreview는 미리보기 JSON 구조다 — 워커가 저장한 {"nodes": [...], "edges": [...], "excludedGids": [...]}.
 // 지시 41 D-33: 선택 적재를 위해 excludedGids를 같은 열에 함께 저장한다 (열 추가 금지).
+// 지시 42 D-34: 간선을 위해 edges를 같은 열에 함께 저장한다 (열 추가 금지).
 type commitPreview struct {
 	Nodes        []previewNode `json:"nodes"`
+	Edges        []previewEdge `json:"edges,omitempty"`
 	ExcludedGids []string      `json:"excludedGids,omitempty"`
+}
+
+// previewEdge는 미리보기 간선 한 건이다 (지시 42 D-34) — 양 끝은 미리보기 노드의 gid.
+type previewEdge struct {
+	SrcGID        string  `json:"srcGid"`
+	DstGID        string  `json:"dstGid"`
+	EdgeType      string  `json:"edgeType"`
+	ConfidenceTag string  `json:"confidenceTag"`
+	Confidence    float64 `json:"confidence"`
+	Source        string  `json:"source"`
 }
 
 // previewNode는 미리보기 노드 한 건이다.
@@ -880,6 +933,35 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		if len(nodes) > 0 {
 			if err := h.graphWriter.UpsertNodes(r.Context(), bucketID, nodes); err != nil {
 				h.log.Error("그래프 적재 실패 (커밋)", err)
+				// 잡은 preview_ready 그대로 — 다시 커밋 가능 (멱등)
+				problem.Write(w, problem.New(problem.CodeStoreBusy, http.StatusBadGateway))
+				return
+			}
+		}
+	}
+
+	// 지시 42 D-34: 간선 적재 — 미리보기에 edges가 있으면 적재한다.
+	// 제외한 노드를 끝으로 가진 간선은 넣지 않는다 (지시 41 D-33과 맞물림).
+	// 양 끝 gid가 스토어에 없으면 graphstore가 건너뛴다 (기존 규칙).
+	if h.graphWriter != nil && len(preview.Edges) > 0 {
+		edges := make([]EdgeInput, 0, len(preview.Edges))
+		for _, e := range preview.Edges {
+			if excluded[e.SrcGID] || excluded[e.DstGID] {
+				continue // 지시 41 D-33 + 지시 42: 제외한 노드에 닿는 간선은 넣지 않는다.
+			}
+			edges = append(edges, EdgeInput{
+				SrcGID:        e.SrcGID,
+				DstGID:        e.DstGID,
+				EdgeType:      e.EdgeType,
+				ConfidenceTag: e.ConfidenceTag,
+				Confidence:    e.Confidence,
+				Source:        e.Source,
+				CreatedAt:     nowISO(),
+			})
+		}
+		if len(edges) > 0 {
+			if err := h.graphWriter.UpsertEdges(r.Context(), bucketID, edges); err != nil {
+				h.log.Error("간선 적재 실패 (커밋)", err)
 				// 잡은 preview_ready 그대로 — 다시 커밋 가능 (멱등)
 				problem.Write(w, problem.New(problem.CodeStoreBusy, http.StatusBadGateway))
 				return
