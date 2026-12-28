@@ -95,7 +95,7 @@ func seedActiveBucket(t *testing.T, pool *pgxpool.Pool) string {
 // 백업 범위 확인 — 노트 2개·업로드 1개·스토어 파일 → 매니페스트 항목 수와 해시 일치,
 // 상태 succeeded, 크기 합계.
 func TestExecuteScopedBackupAll(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 
@@ -156,7 +156,7 @@ func TestExecuteScopedBackupAll(t *testing.T) {
 
 // includesGraph=false → graph/ 없음, notes/ 있음, succeeded.
 func TestExecuteScopedGraphExcluded(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 
@@ -194,7 +194,7 @@ func TestExecuteScopedGraphExcluded(t *testing.T) {
 
 // 담을 것이 하나도 없으면 failed + 사유.
 func TestExecuteScopedNothingToBackup(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 
 	// 임시 폴더만 있고 아무것도 없음
@@ -224,7 +224,7 @@ func TestExecuteScopedNothingToBackup(t *testing.T) {
 
 // 심볼릭 링크는 복사되지 않음 (건너뜀 수 매니페스트 기록).
 func TestExecuteScopedSkipsSymlinks(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 
@@ -267,7 +267,7 @@ func TestExecuteScopedSkipsSymlinks(t *testing.T) {
 // 복원: 백업 후 노트 1개를 바꾸고 1개를 지운 뒤 복원 → 내용이 백업 시점과 같고,
 // 바뀐 파일이 pre-restore 폴더에 남아 있음.
 func TestRestoreRevertsChanges(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 
@@ -344,7 +344,7 @@ func TestRestoreRevertsChanges(t *testing.T) {
 
 // 매니페스트 해시 불일치(백업 파일을 변조) → 오류 응답이고 현재 파일 불변.
 func TestRestoreManifestMismatch(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 
@@ -392,7 +392,7 @@ func TestRestoreManifestMismatch(t *testing.T) {
 
 // 스토어 실행 중 → 409이고 불변.
 func TestRestoreStoreRunning(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	bucketID := seedActiveBucket(t, pool)
 
@@ -472,7 +472,7 @@ func TestRestoreRollbackLastFileFailure(t *testing.T) {
 // 세 파일 모두 복원 전 내용·해시로 돌아왔는지, pre-restore 폴더가 비었는지 확인한다.
 func runRollbackScenario(t *testing.T, failIndex int) {
 	t.Helper()
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 
@@ -580,7 +580,7 @@ func runRollbackScenario(t *testing.T, failIndex int) {
 // 지시 36 A4 — 백업에 링크 기록 파일이 포함되고 복원 시 함께 복원되는지 검증한다.
 // 시나리오: 백업 → 링크 추가 → 복원 → 추가한 링크가 사라진다 (백업 시점 상태로 되돌아감).
 func TestBackupRestoreLinkRecords(t *testing.T) {
-	store, pool := setup(t)
+	store, pool, _ := setup(t)
 	ctx := context.Background()
 	seedActiveBucket(t, pool)
 

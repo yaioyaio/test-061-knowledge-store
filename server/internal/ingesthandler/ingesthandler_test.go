@@ -165,42 +165,45 @@ func problemType(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return p.Type
 }
 
-// TestConnectRepoOK는 저장소 연결이 202 + 잡 생성(상태 'queued')인지 확인한다.
-// 열거형: job_kind에 'repository', job_state에 'queued' (스키마).
+// TestConnectRepoOK는 저장소 연결이 경로 검증을 통과해도 501을 반환하는지 확인한다.
+// 지시 37 (B) D-28: 추출 미지원 동안에는 잡을 만들지 않는다.
 func TestConnectRepoOK(t *testing.T) {
 	h, pool := setup(t)
 	bktID := seedBucket(t, pool)
 
-	body := `{"path":"/repos/demo"}`
+	// 임시 디렉토리를 REPO_ROOT로 설정하고 그 아래 경로로 테스트.
+	tmpDir := t.TempDir()
+	t.Setenv("REPO_ROOT", tmpDir)
+	subDir := filepath.Join(tmpDir, "repos")
+	if err := os.Mkdir(subDir, 0o755); err != nil {
+		t.Fatalf("임시 디렉토리 생성 실패: %v", err)
+	}
+
+	body := `{"path":"` + subDir + `"}`
 	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("상태 = %d, 기대 501 (본문: %s)", rec.Code, rec.Body.String())
 	}
 
 	var resp struct {
-		JobID  string `json:"jobId"`
-		Status string `json:"status"`
-		Kind   string `json:"kind"`
+		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
-	if resp.Status != "queued" {
-		t.Errorf("status = %s, 기대 queued", resp.Status)
-	}
-	if resp.Kind != "repository" {
-		t.Errorf("kind = %s, 기대 repository", resp.Kind)
+	if !strings.HasSuffix(resp.Type, "/not-implemented") {
+		t.Errorf("problem type = %s, not-implemented 기대", resp.Type)
 	}
 
-	// DB 재조회: 잡이 실제로 'queued'로 기록됐는지
-	var state string
+	// 잡이 생성되지 않았는지 확인.
+	var count int
 	err := pool.QueryRow(context.Background(),
-		"SELECT state::text FROM ingest_job WHERE id = $1", resp.JobID).Scan(&state)
+		"SELECT COUNT(*) FROM ingest_job WHERE bucket_id = $1 AND kind = 'repository'", bktID).Scan(&count)
 	if err != nil {
-		t.Fatalf("재조회 실패: %v", err)
+		t.Fatalf("잡 수 조회 실패: %v", err)
 	}
-	if state != "queued" {
-		t.Errorf("DB 상태 = %s, 기대 queued", state)
+	if count != 0 {
+		t.Errorf("잡 수 = %d, 기대 0 (501이므로 잡을 만들면 안 됨)", count)
 	}
 }
 
@@ -219,11 +222,16 @@ func TestConnectRepoNoPath(t *testing.T) {
 }
 
 // TestConnectRepoBucketNotFound는 없는 버킷이 404 bucket-not-found인지 확인한다.
+// 지시 37 (B) D-28: 경로 검증이 먼저이므로 유효한 로컬 경로를 사용해야 버킷 확인까지 도달한다.
 func TestConnectRepoBucketNotFound(t *testing.T) {
 	h, _ := setup(t)
 
+	// 임시 디렉토리를 REPO_ROOT로 설정하고 그 아래 경로로 테스트.
+	tmpDir := t.TempDir()
+	t.Setenv("REPO_ROOT", tmpDir)
+
 	rec := do(t, h, "POST", "/buckets/bkt-72HFE865V215DE1CTEWH0AVNH9/ingest/repos",
-		"bucketId", "bkt-72HFE865V215DE1CTEWH0AVNH9", `{"path":"/x"}`)
+		"bucketId", "bkt-72HFE865V215DE1CTEWH0AVNH9", `{"path":"`+tmpDir+`"}`)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("상태 = %d, 기대 404", rec.Code)
 	}
@@ -502,18 +510,26 @@ func TestDisconnectRepoMissingFields(t *testing.T) {
 }
 
 // TestDisconnectRepoOK는 연결 해제가 실행 중/대기 잡만 취소하는지 확인한다.
+// 지시 37 (B) D-28: 경로 검증을 통과해야 잡 취소까지 도달한다.
 func TestDisconnectRepoOK(t *testing.T) {
 	h, pool := setup(t)
 	bktID := seedBucket(t, pool)
 	jobID := seedJob(t, pool, bktID, "queued", false)
-	// 소스 참조를 저장소 경로로 맞춤
+
+	// 임시 디렉토리를 REPO_ROOT로 설정하고 그 아래 경로를 잡 source_ref로 맞춤.
+	tmpDir := t.TempDir()
+	t.Setenv("REPO_ROOT", tmpDir)
+	repoPath := filepath.Join(tmpDir, "disc")
+	if err := os.Mkdir(repoPath, 0o755); err != nil {
+		t.Fatalf("임시 디렉토리 생성 실패: %v", err)
+	}
 	_, err := pool.Exec(context.Background(),
-		"UPDATE ingest_job SET kind = 'repository', source_ref = '/repos/disc' WHERE id = $1", jobID)
+		"UPDATE ingest_job SET kind = 'repository', source_ref = $1 WHERE id = $2", repoPath, jobID)
 	if err != nil {
 		t.Fatalf("잡 수정 실패: %v", err)
 	}
 
-	body := `{"bucketId":"` + bktID + `","path":"/repos/disc"}`
+	body := `{"bucketId":"` + bktID + `","path":"` + repoPath + `"}`
 	rec := do(t, h, "POST", "/ingest/repositories", "", "", body)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200", rec.Code)
@@ -1030,7 +1046,7 @@ func (r *fakeRunner) count() int {
 	return len(r.started)
 }
 
-// 테스트: 업로드 후 Start가 잡 수만큼 호출됨.
+// 테스트: 저장소 연결이 501을 반환하므로 Runner.Start가 호출되지 않음 (지시 37 D-28).
 func TestRunnerStartCalledOnUpload(t *testing.T) {
 	h, pool := setup(t)
 
@@ -1041,16 +1057,24 @@ func TestRunnerStartCalledOnUpload(t *testing.T) {
 	// 테스트 버킷 생성
 	bktID := seedBucket(t, pool)
 
-	// 저장소 연결 요청
-	body := `{"path":"/tmp/test"}`
-	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
-
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("상태 = %d, 기대 202", rec.Code)
+	// 임시 디렉토리를 REPO_ROOT로 설정하고 그 아래 경로로 테스트.
+	tmpDir := t.TempDir()
+	t.Setenv("REPO_ROOT", tmpDir)
+	subDir := filepath.Join(tmpDir, "test")
+	if err := os.Mkdir(subDir, 0o755); err != nil {
+		t.Fatalf("임시 디렉토리 생성 실패: %v", err)
 	}
 
-	// Runner.Start가 호출되어야 함
-	if runner.count() < 1 {
-		t.Errorf("Runner.Start 호출 수 = %d, 기대 1 이상", runner.count())
+	// 저장소 연결 요청 — 지시 37 (B) D-28: 추출 미지원이므로 501.
+	body := `{"path":"` + subDir + `"}`
+	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
+
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("상태 = %d, 기대 501", rec.Code)
+	}
+
+	// Runner.Start가 호출되지 않아야 함 (501이므로).
+	if runner.count() != 0 {
+		t.Errorf("Runner.Start 호출 수 = %d, 기대 0 (501이므로 호출 안 됨)", runner.count())
 	}
 }

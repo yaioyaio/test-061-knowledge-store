@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { graph, ApiError, NodeLinkItem } from '@/src/lib/api';
+import { graph, ApiError, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -27,6 +27,8 @@ export default function BacklinksPage() {
   const gid = decodeGid(rawGid);
 
   const [items, setItems] = useState<NodeLinkItem[]>([]);
+  // 지시 37 D-27: 크로스 버킷 백링크 조회 메타 — '스토어 N개 조회 완료' 표시.
+  const [meta, setMeta] = useState<BacklinksMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +50,7 @@ export default function BacklinksPage() {
         const res = await graph.getBacklinks(gid);
         if (!active) return;
         setItems(res.items);
+        setMeta(res.meta ?? null);
         setError(null);
       } catch (err) {
         if (!active) return;
@@ -92,11 +95,11 @@ export default function BacklinksPage() {
     });
   }, [items, confidenceFilter, edgeTypeFilter, innerQuery]);
 
-  /** 버킷 그룹 — bucketId 없으면 '기타'. 목업처럼 그룹 타이틀에 개수를 단다. */
+  /** 버킷 그룹 — bucketId 없으면 gid 2번째 마디에서 유추 (지시 37: 백링크 항목은 bucketId 미포함). */
   const groups = useMemo(() => {
     const map = new Map<string, NodeLinkItem[]>();
     for (const item of filtered) {
-      const key = item.bucketId ?? '기타';
+      const key = item.bucketId ?? item.gid.split(':')[1] ?? '기타';
       const list = map.get(key) ?? [];
       list.push(item);
       map.set(key, list);
@@ -239,9 +242,11 @@ export default function BacklinksPage() {
         </Text>
       )}
 
-      {/* 하단 상태바 (목업 형식 — 스토어 수는 API가 없어 건수만 표시, 보고) */}
+      {/* 하단 상태바 (목업 형식) — 지시 37: 스토어 조회 완료 표시 */}
       <Text color="secondary" size="xsm">
         역링크 뷰 (N6) · 역링크 {items.length}건 · 링크 스토어(F3) 기반
+        {meta ? ` · 스토어 ${meta.storesQueried}개 조회 완료` : ''}
+        {meta && meta.failedStores > 0 ? ` (실패 ${meta.failedStores}개)` : ''}
       </Text>
     </Stack>
   );
