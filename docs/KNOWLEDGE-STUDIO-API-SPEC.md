@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.21
+- 문서 버전: 0.22
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -538,6 +538,49 @@ POST /api/v1/migration/physical
 - 검수 큐 임계는 `GET /review/queue/stats`의 규칙을 재사용한다 (기본 10건). 하루 한 번만 발행 (eventKey에 날짜 포함).
 - 마이그레이션 결과·스토어 프로세스 이상 알림은 만들지 않는다 (원천 기능이 미구현).
 
+**태그 자동 규칙 재계산 (지시 28 D-12·D-13)**
+
+`POST /tags/recalculate`는 실제로 자동 태그를 재계산하고 결과를 반환한다.
+
+```json
+{
+  "ruleCount": 2,
+  "recalculated": true,
+  "results": [
+    { "ruleId": "trr-...", "matched": 3, "added": 2, "removed": 1, "skippedManual": 0 }
+  ]
+}
+```
+
+- 표현식이 틀린 규칙은 그 규칙만 `error`로 표시하고 나머지는 계속한다.
+- 각 규칙은 트랜잭션 하나로 처리된다. 끝나면 `last_recalculated_at`이 갱신된다.
+- 꺼진 규칙의 기존 auto 부여는 지워진다.
+- 같은 `(tag, gid)`에 manual 부여가 있으면 auto를 넣지 않고 `skippedManual`에 센다
+  (UNIQUE 충돌 방지 — manual은 절대 건드리지 않는다).
+
+**규칙 표현식 문법 (D-12)**
+
+`필드=값` 조건을 ` AND ` 로 이은 형태다. 필드는 세 개뿐이다:
+
+| 필드 | 의미 | 대조 |
+|---|---|---|
+| `kind` | 노드 유형 | 완전 일치 |
+| `confidenceTag` | `EXTRACTED` \| `INFERRED` \| `AMBIGUOUS` | 완전 일치 |
+| `sourcePrefix` | 노드 `source`가 이 값으로 시작 | 접두어 일치 |
+
+예: `kind=concept AND confidenceTag=EXTRACTED`, `sourcePrefix=uploads/`
+
+- 대소문자를 구분한다. 값 양끝 공백은 제거한다.
+- 같은 필드 중복, 모르는 필드, 빈 값, `OR`, 괄호, `=` 없음은 오류다.
+- **AMBIGUOUS 노드 (D-14)**: 규칙에 `confidenceTag=AMBIGUOUS`가 명시된 경우에만 대상이 된다.
+  명시하지 않은 규칙은 AMBIGUOUS 노드에 걸지 않는다 (기본 조회 정책 R-SEA-4).
+- 파서는 `server/internal/tagrule` 패키지에 있다 (나중에 넓힐 수 있게 분리).
+
+**재계산 요청 시점 (D-15)**
+
+인제스트 커밋 성공 뒤와 검수 판정 성공 뒤에 재계산을 한 번 요청한다. 위키 트리거와
+같은 방식의 비동기·중복 합치기(전역 1건)이고, 실패는 로그만 남긴다 — 태그는 파생물이다.
+
 - **R-TAG-3**: 태그 정의는 버킷 삭제(아카이브)와 무관하게 보존된다.
 - **R-TAG-5**: 일괄 작업은 대상 수를 먼저 반환하는 `?dryRun=true`를 지원한다.
 - **R-NTF-2**: `severity`는 `action-required` \& `info` 두 값뿐이다.
@@ -945,3 +988,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.19 | 2026-12-28 | 검수 승인·편집의 원자성(지시 25) — §4.6에 502 명문화(그래프 반영 실패 시 항목은 pending 유지, 재시도 가능). 오픈API에 검수 approve·edit의 502, 복원·재구축·통합 모드의 501 응답 추가. 웹 복원 화면은 501을 "아직 지원하지 않는 기능입니다"로 표시 |
 | 0.20 | 2026-12-28 | 알림 발행 연결(지시 26) — §4.9에 발행 이벤트 표 추가(인제스트 커밋·실패, 백업 성공·실패, 검수 큐 임계). 발행 실패는 본 작업 실패시키지 않음(D-8). 보관 기간은 설정에서 읽음(D-9) |
 | 0.21 | 2026-12-28 | 백업 범위 확대 + 복원 구현(지시 27) — 백업에 원본 노트·업로드 폴더 포함(D-10), 그래프 제외 시에도 원본을 담으므로 succeeded. 복원(POST /backups/{backupId}/restore)은 501을 걷어내고 실제 복원(D-11): 현재 파일을 pre-restore 보관 폴더로 옮긴 뒤 복사, 실패 시 되돌림. 매니페스트 해시 불일치 422, 스토어 실행 중 409. 엔드포인트 83 유지 |
+| 0.22 | 2026-12-28 | 태그 자동 규칙 재계산 구현(지시 28) — 표현식 문법(D-12: kind·confidenceTag·sourcePrefix, AND 연결), 재계산 의미(D-13: auto 부여를 조건 집합과 동기화, manual 불변), AMBIGUOUS 정책(D-14), 인제스트 커밋·검수 판정 뒤 재계산 요청(D-15). §4.9에 재계산 응답·표현식 문법 표 추가. 엔드포인트 83 유지 |

@@ -1775,12 +1775,54 @@
     "/tags/recalculate": {
       "post": {
         "summary": "자동 태그 재계산",
+        "description": "규칙 표현식을 평가해 auto 부여를 재계산한다 (지시 28). 표현식이 틀린 규칙은 그 규칙만 error로 표시하고 나머지는 계속한다.",
         "tags": [
           "tags"
         ],
         "responses": {
           "200": {
-            "description": "성공"
+            "description": "재계산 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ruleCount": {
+                      "type": "integer"
+                    },
+                    "recalculated": {
+                      "type": "boolean"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ruleId": {
+                            "type": "string"
+                          },
+                          "matched": {
+                            "type": "integer"
+                          },
+                          "added": {
+                            "type": "integer"
+                          },
+                          "removed": {
+                            "type": "integer"
+                          },
+                          "skippedManual": {
+                            "type": "integer"
+                          },
+                          "error": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "인증 실패",

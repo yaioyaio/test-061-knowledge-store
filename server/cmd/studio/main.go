@@ -41,6 +41,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/storehandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 	"github.com/yaioyaio/knowledge-studio/server/internal/taghandler"
+	"github.com/yaioyaio/knowledge-studio/server/internal/tagtrigger"
 	"github.com/yaioyaio/knowledge-studio/server/internal/wikihandler"
 	"github.com/yaioyaio/knowledge-studio/server/internal/wikitrigger"
 	"github.com/yaioyaio/knowledge-studio/server/internal/workspacehandler"
@@ -173,8 +174,23 @@ func main() {
 		bucketHandler.StoreCreator = storeSvc
 		bucketHandler.StorePathFn = storePathFn
 
+		// 태그 라우트 (API 명세 §4.9) — 인제스트·검수 핸들러보다 먼저 생성해
+		// 태그 재계산 트리거를 두 핸들러에 주입한다 (지시 28 D-15).
+		tagHandler := taghandler.New(pool, log)
+		// 지시 28: 태그 재계산에 그래프 스토어 주입 — 노드 속성 조회용.
+		tagHandler.SetGraphStore(graphStores)
+
+		// 지시 28 D-15: 태그 재계산 트리거 — 인제스트 커밋·검수 판정 성공 뒤에 요청.
+		// wikitrigger와 같은 방식의 비동기·중복 합치기 (전역 1건).
+		// 핸들러의 RecalculateAll은 결과를 반환하지만 트리거에서는 무시한다.
+		tagTrigger := tagtrigger.New(func(c context.Context) error {
+			_, err := tagHandler.RecalculateAll(c)
+			return err
+		}, log, ctx)
+
 		ingestHandler := ingesthandler.New(pool, log)
 		ingestHandler.SetWikiTrigger(wikiTrigger)
+		ingestHandler.SetTagTrigger(tagTrigger)
 		ingestHandler.SetGraphWriter(&graphWriterAdapter{mgr: graphStores})
 		ingestHandler.SetStoreLoader(ingesthandler.NewStoreLoaderAdapter(storeSvc, "stores", storePathFn))
 
@@ -260,6 +276,7 @@ func main() {
 		// 검수 큐 라우트 (API 명세 §4.6)
 		reviewStore := reviewstore.New(pool)
 		review := reviewhandler.New(reviewStore, log, graphStores, wikiTrigger)
+		review.SetTagTrigger(tagTrigger)
 
 		api.Route("/review", func(rv chi.Router) {
 			rv.Get("/queue", review.List)
@@ -269,9 +286,7 @@ func main() {
 			rv.Post("/items/{gid}/edit", review.Edit)
 		})
 
-		// 태그 라우트 (API 명세 §4.9)
-		tagHandler := taghandler.New(pool, log)
-
+		// 태그 라우트 (API 명세 §4.9) — 핸들러·트리거는 위에서 생성 (지시 28 D-15).
 		api.Route("/tags", func(tg chi.Router) {
 			tg.Get("/", tagHandler.List)
 			tg.Post("/", tagHandler.Create)
