@@ -28,6 +28,16 @@ type Handler struct {
 	graphStores GraphStore
 	// PurgeTokens는 완전 삭제 확인 토큰 발급소 — 서버 메모리에 유지.
 	PurgeTokens map[string]string
+	// StoreCreator는 버킷 생성 시 스토어 행을 만드는 인터페이스 (지시 23 B2).
+	// 구현체: storesvc.Service. nil이면 스토어 생성 생략 (기존 동작).
+	StoreCreator StoreCreator
+	// StorePathFn은 버킷 ID → 스토어 경로 함수 (지시 23 B2). nil이면 기본 경로.
+	StorePathFn func(bucketID string) string
+}
+
+// StoreCreator는 스토어 행 생성 인터페이스다. 구현체: storesvc.Service.
+type StoreCreator interface {
+	CreateStore(ctx context.Context, bucketID, storePath string) error
 }
 
 // GraphStore는 그래프 통계 조회 인터페이스다. 구현체: graphstore.StoreManager.
@@ -143,12 +153,39 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		order = &tmp
 	}
 
-	_, err = h.pool.Exec(r.Context(),
+	// 지시 23 B2: 버킷과 스토어를 같은 트랜잭션으로 생성 —
+	// 스토어 생성 실패 시 버킷 행을 남기지 않는다.
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		h.log.Error("버킷 생성 트랜잭션 시작 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+
+	_, err = tx.Exec(r.Context(),
 		`INSERT INTO bucket (id, workspace_id, name, ingest_mode, sort_order, state)
 		 VALUES ($1, $2, $3, $4::ingest_mode, $5, 'active')`,
 		id, wsID, req.Name, mode, *order)
 	if err != nil {
 		h.log.Error("버킷 생성 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	// 스토어 행 생성 (지시 23 B2) — StoreCreator가 있으면 함께 생성
+	if h.StoreCreator != nil {
+		storePath := h.storePathFor(id)
+		if err := h.StoreCreator.CreateStore(r.Context(), id, storePath); err != nil {
+			// 스토어 생성 실패 → 버킷 생성도 실패 (트랜잭션 롤백)
+			h.log.Error("스토어 생성 실패 (버킷 생성 함께 실패)", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		h.log.Error("버킷 생성 커밋 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
@@ -161,6 +198,14 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		SortOrder:  *order,
 		State:      "active",
 	})
+}
+
+// storePathFor는 버킷 ID에 대응하는 스토어 경로를 반환한다 (지시 23 B2).
+func (h *Handler) storePathFor(bucketID string) string {
+	if h.StorePathFn != nil {
+		return h.StorePathFn(bucketID)
+	}
+	return "stores/" + bucketID + ".rl"
 }
 
 // Update는 버킷을 수정한다 (PATCH /buckets/{bucketId} — R-BKT-1).

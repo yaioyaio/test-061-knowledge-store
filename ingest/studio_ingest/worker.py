@@ -1,9 +1,10 @@
 """인제스트 워커 — 잡 실행 파이프라인.
 
-착수 5단계: 저장소/문서 → 시맨틱 추출 → 검수 큐 적재.
+착수 5단계: 저장소/문서 → 시맨틱 추출 → 미리보기 저장.
 R-ING-1: 장시간 잡 직렬 실행 — 같은 버킷의 잡은 하나씩.
 
 실행 형상: 잡 구동형 (확정 T-6) — 상시 서버가 아니라 잡 단위 실행.
+지시 23 D-5: 커밋 경로는 Go 서버가 담당 — 워커는 추출→미리보기까지만.
 """
 
 from __future__ import annotations
@@ -23,6 +24,26 @@ from studio_ingest.ulid import new as new_ulid
 
 # 지시 22 D-1: gid 형식 — '{워크스페이스ID}:{버킷ID}:{유형}-{ULID}'
 GID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$")
+
+
+# 지시 23 A3: 우리가 만든 예외 — 메시지는 그대로 노출 허용 (접속 문자열을 싣지 않기로 설계됨)
+_SAFE_ERROR_TYPES = ("SourceReadError", "ValueError")
+
+
+def safe_error_message(e: BaseException) -> str:
+    """예외를 error_detail/로그에 남길 안전한 문자열로 변환한다 (지시 23 A3).
+
+    DB 드라이버 예외 문자열에는 접속 주소·계정이 섞일 수 있다.
+    우리가 만든 예외(SourceReadError, ValueError)의 메시지는 그대로 허용하고,
+    그 외에는 예외 클래스 이름과 미리 정한 짧은 사유만 남긴다.
+    접속 문자열 모양('://')이 섞이면 무조건 일반 문구로 대체한다.
+    """
+    type_name = type(e).__name__
+    if type_name in _SAFE_ERROR_TYPES:
+        msg = str(e)
+        if "://" not in msg:
+            return f"{type_name}: {msg}"
+    return f"{type_name}: 내부 오류 (사유 미기록 — 접속 정보 보호)"
 
 
 def make_gid(workspace_id: str, bucket_id: str, node_type: str = "node") -> str:
@@ -93,12 +114,14 @@ class SemanticNode:
 class IngestWorker:
     """인제스트 워커 — 잡을 받아 파이프라인을 실행한다.
 
-    책임:
+    책임 (지시 23 D-5 이후):
     1. 잡 조회/생성 (PG)
     2. 소스 수집 (저장소 클론 또는 파일 읽기)
     3. 시맨틱 추출 (LLM 백엔드 — R-ING-2, 로컬 Ollama 우선)
-    4. 검수 큐 적재 (review_item)
+    4. 미리보기 저장 (ingest_job.preview)
     5. 상태 전이 기록 (ingest_job)
+
+    커밋(검수 큐 적재·그래프 반영)은 Go 서버가 담당한다.
     """
 
     def __init__(self, dsn: str) -> None:
@@ -153,42 +176,14 @@ class IngestWorker:
             return 0
 
         except Exception as e:
-            self._transition(job_id, JobState.FAILED, error=str(e))
-            self.log.error("잡 실패", err=e, jobId=job_id)
+            # 지시 23 A3: 접속 문자열 보호 — 안전한 메시지 변환 후 기록
+            safe_msg = safe_error_message(e)
+            self._transition(job_id, JobState.FAILED, error=safe_msg)
+            self.log.error("잡 실패", errorType=type(e).__name__, jobId=job_id)
             return 1
 
-    def commit_job(self, job_id: str) -> int:
-        """미리보기 확정 → 적재. 반환: 종료 코드."""
-        self.log.info("잡 확정 시작", jobId=job_id)
-
-        job = self._load_job(job_id)
-        if job is None:
-            self.log.error("잡을 찾을 수 없음", jobId=job_id)
-            return 1
-
-        if job.state != JobState.PREVIEW_READY:
-            self.log.error(
-                "미리보기 준비 상태가 아님",
-                jobId=job_id,
-                state=job.state.value,
-            )
-            return 1
-
-        # 검수 큐 적재 — 시맨틱 추출 결과를 review_item에 넣음
-        # 지시 22: 예외 시 잡을 failed로 만든다
-        if job.preview:
-            try:
-                self._enqueue_review_items(job, job.preview)
-            except Exception as e:
-                self._transition(job_id, JobState.FAILED, error=f"검수 큐 적재 실패: {e}")
-                self.log.error("검수 큐 적재 실패", err=e, jobId=job_id)
-                return 1
-
-        # 상태 전이: preview_ready → committed
-        self._transition(job_id, JobState.COMMITTED)
-
-        self.log.info("적재 완료", jobId=job_id)
-        return 0
+    # 지시 23 D-5: 커밋 경로는 Go 서버가 담당한다.
+    # 워커는 추출→미리보기까지만 — commit 하위 명령과 검수 큐 적재는 삭제됨.
 
     # ── 내부 메서드 ──────────────────────────────────────────────────────
 
@@ -456,54 +451,16 @@ class IngestWorker:
         repo_root = os.path.abspath(os.path.join(here, "..", ".."))
         return os.path.join(repo_root, "server", "uploads")
 
-    def _enqueue_review_items(self, job: IngestJob, preview: dict[str, Any]) -> None:
-        """검수 큐에 적재한다 — review_item 테이블.
-
-        지시 22: 예외를 삼키지 않고 상위로 전파한다.
-        호출자(commit_job)에서 잡을 failed로 만든다.
-        """
-        import psycopg
-
-        nodes = preview.get("nodes", [])
-        if not nodes:
-            return
-
-        with psycopg.connect(self.dsn) as conn:
-            for node in nodes:
-                # AMBIGUOUS가 아닌 것만 큐에 (R-SEA-4: AMBIGUOUS는 검수 대상 아님)
-                # 실제 스펙: confidenceTag가 AMBIGUOUS이면 검수 큐 제외
-                if node.get("confidenceTag") == "AMBIGUOUS":
-                    continue
-
-                review_id = f"rev-{new_ulid()}"
-                conn.execute(
-                    "INSERT INTO review_item (id, bucket_id, target_gid, target_kind, "
-                    "confidence_at_submit, promoted_tag) "
-                    "VALUES (%s, %s, %s, 'node', %s, %s)",
-                    (
-                        review_id,
-                        job.bucket_id,
-                        node["gid"],
-                        node.get("confidence"),
-                        "EXTRACTED",
-                    ),
-                )
-            conn.commit()
-
-        self.log.info(
-            "검수 큐 적재 완료",
-            jobId=job.id,
-            count=len(nodes),
-        )
+    # 지시 23 D-5: 검수 큐 적재는 삭제됨 — 커밋 경로의 적재는 Go 서버가 담당한다.
 
 
 def main() -> int:
     """인제스트 워커 엔트리포인트.
 
     사용법:
-        studio-ingest run <jobId>       — 잡 실행
-        studio-ingest commit <jobId>    — 미리보기 확정 → 적재
+        studio-ingest run <jobId>       — 잡 실행 (추출 → 미리보기)
 
+    지시 23 D-5: 커밋은 Go 서버가 담당 — 워커에는 run 명령만 남는다.
     지시 22: DATABASE_URL 환경변수가 없으면 종료 코드 2.
     접속 문자열을 로그·메시지에 싣지 않는다.
     """
@@ -518,15 +475,13 @@ def main() -> int:
 
     args = sys.argv[1:]
     if len(args) < 2:
-        print("사용법: studio-ingest <run|commit> <jobId>", file=sys.stderr)
+        print("사용법: studio-ingest run <jobId>", file=sys.stderr)
         return 2
 
     command, job_id = args[0], args[1]
 
     if command == "run":
         return worker.run_job(job_id)
-    elif command == "commit":
-        return worker.commit_job(job_id)
     else:
         print(f"알 수 없는 명령: {command}", file=sys.stderr)
         return 2

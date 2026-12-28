@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.16
+- 문서 버전: 0.17
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -438,6 +438,17 @@ Content-Type: multipart/form-data
 
 추출 결과는 즉시 적재하지 않고 미리보기로 검수한 뒤 `commit`한다.
 이 단계가 없으면 LLM 추출 오류가 원본 원칙(P1)과 어긋난 파생물을 그대로 만들게 된다.
+
+**커밋 동작 (지시 23 — D-3·D-4·D-5)**
+
+`POST /ingest/jobs/{jobId}/commit`의 세부:
+
+- **순서**: ① 잡이 `preview_ready`인지 확인(아니면 409/404) → ② 미리보기의 gid 전부 `is_gid` 정규식 검사(어긋나면 **400**, 아무것도 쓰지 않음) → ③ 그래프에 노드 적재 → ④ DB 트랜잭션(AMBIGUOUS 노드 검수 큐 삽입 + 잡 `committed`) → ⑤ 위키 트리거.
+- **그래프 적재**: 미리보기 노드를 Relate 스토어에 `MERGE`로 적재한다 — 같은 gid로 두 번 불러도 노드 하나(멱등). 값은 `--param`으로 넘긴다. 미리보기에 간선이 있으면 간선도 같은 방식으로 넣고, 없으면 노드만 넣는다(간선 추출은 새로 만들지 않는다).
+- **검수 큐**: **AMBIGUOUS 노드만** 올린다(R-SEA-4 — 신뢰도 낮은 노드는 검수 큐로 분리). `target_kind`은 `node`, `promoted_tag`는 스키마 기본(`EXTRACTED`).
+- **스토어 초기화**: 커밋 전에 버킷 스토어가 없으면 만든다. 버킷 생성 시에도 같은 함수로 스토어 행을 함께 만든다(스토어 생성 실패 시 버킷 생성도 실패).
+- **실패 처리**: ③(그래프 적재)이 실패하면 잡은 `preview_ready` 그대로 두고 502/500 문제 응답. ④가 실패해도 ③은 멱등이므로 다시 커밋하면 된다.
+- **응답**: 명세에 본문 정의가 없으므로 **204 No Content**를 유지한다.
 
 ### 4.6 검수 큐
 
@@ -885,3 +896,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.14 | 2026-12-28 | §4.4 위키 생성 시 고아 페이지 정리 명문화(지시 15-A) — 생성 성공 시 같은 버킷의 페이지 중 이번 결과 slug 집합에 없는 행을 삭제. 생성 실패·0건이면 정리하지 않음. 새 엔드포인트 추가 없음 |
 | 0.15 | 2026-12-28 | §4.10에 PUT /settings 요청 본문 명문화(지시 18-3·19) — 중첩 형태 허용(점 표기 평탄 키 병행), 알 수 없는 키·타입·범위 오류는 400 validation-failed. GET /settings/llm-backend 응답에 `configured`·`reachable` 필드 명기(지시 17-B) — 도달 확인은 2초 타임아웃 HTTP, 엔드포인트 URL 로그 금지. 새 엔드포인트 추가 없음 |
 | 0.16 | 2026-12-28 | §4.10 엔드포인트 안전화(지시 20) — 허용 스킴 http·https, 사용자정보·빈 호스트 거부, 리다이렉트 미추종(3xx→false), 프로바이더별 확인 경로(ollama→/api/tags, openai-compatible→/v1/models). 프로바이더 열거형 `openai`→`openai-compatible` 정정. 알림 응답 `level`→`severity` 정합(명세 §4.9) — 웹 API 타입 동기화. 새 엔드포인트 추가 없음 |
+| 0.17 | 2026-12-28 | 커밋 시 그래프 적재 명문화(지시 23) — §4.5 커밋 동작 신설: 적재 순서(상태 확인→gid 검사→그래프 적재→검수 큐·상태 전이→위키 트리거), AMBIGUOUS 노드만 검수 큐(R-SEA-4), 잘못된 gid 400, 멱등 MERGE, 스토어 초기화. 워커는 추출·미리보기까지만(커밋 하위 명령 삭제). 새 엔드포인트 추가 없음(83 유지) |
