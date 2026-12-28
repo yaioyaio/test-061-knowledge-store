@@ -11,12 +11,15 @@ import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { graph, NodeDetail, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { useBucketNames } from '@/src/lib/use-bucket-names';
 
 export default function DataBrowserPage() {
   const [gid, setGid] = useState('');
   const [node, setNode] = useState<NodeDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 버킷 이름 매핑 — 노드 상세 화면과 같은 방식 (목록 조회 실패해도 노드 표시는 계속).
+  const bucketNames = useBucketNames();
   const router = useRouter();
 
   async function handleLookup() {
@@ -80,8 +83,9 @@ export default function DataBrowserPage() {
             <Stack direction="horizontal" gap={2} hAlign="end">
               <Badge label={node.type} />
               <Badge label={node.confidenceTag} />
-              {/* 노드 상세 응답에 버킷 이름은 없다 (GET /nodes/{gid}) — 버킷 식별자를 보여 준다. */}
-              <Badge label={node.bucketId} />
+              {/* 노드 상세 응답에 버킷 이름은 없다 (GET /nodes/{gid}) — 버킷 목록 값으로 푼다.
+                  목록에 없으면(조회 실패·아카이브) 식별자를 보여 준다. 노드 상세 화면과 같다. */}
+              <Badge label={bucketNames[node.bucketId] || node.bucketId} />
             </Stack>
           </Stack>
 
