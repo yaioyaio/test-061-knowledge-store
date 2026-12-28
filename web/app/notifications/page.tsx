@@ -111,6 +111,9 @@ export default function NotificationsPage() {
             >
               <Stack direction="horizontal" gap={2} hAlign="end">
                 <Text weight="semibold">{item.title}</Text>
+                {item.severity === 'action-required' && (
+                  <Badge label="조치 필요" />
+                )}
                 {!item.read && (
                   <Button
                     label="읽음"

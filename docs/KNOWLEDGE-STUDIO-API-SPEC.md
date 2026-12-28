@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.22
+- 문서 버전: 0.23
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -28,6 +28,7 @@ v0.7에서 백엔드를 스프링 부트(단일 JVM)에서 **경량 멀티 언�
 | 계층 | 기술 | 버전 | 근거 |
 |---|---|---|---|
 | 프런트엔드 | Next.js (App Router) | **16.5.3** | 2026-12-17 릴리스, 16 계열 최신 안정화 |
+| 웹 테스트 | Vitest + @testing-library/react (+ user-event, jest-dom) + jsdom | 최신 안정 | 단위·컴포넌트 테스트 (지시 29 D-16), 브라우저 E2E 제외 |
 | 패키지 매니저 | pnpm | **10.x** (현재 10.34.10) | 10 계열 안정 라인 |
 | 백엔드 — API 서버 | Go (`net/http` 또는 Echo/Chi) | 최신 안정 | 단일 바이너리·최소 메모리, Relate 자식 프로세스 관리 간결 |
 | 백엔드 — 인제스트 | Python (FastAPI + LLM 클라이언트) | 최신 안정 | 시맨틱 추출 파이프라인(Graphify 스킬) 생태계 정합 |
@@ -989,3 +990,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.20 | 2026-12-28 | 알림 발행 연결(지시 26) — §4.9에 발행 이벤트 표 추가(인제스트 커밋·실패, 백업 성공·실패, 검수 큐 임계). 발행 실패는 본 작업 실패시키지 않음(D-8). 보관 기간은 설정에서 읽음(D-9) |
 | 0.21 | 2026-12-28 | 백업 범위 확대 + 복원 구현(지시 27) — 백업에 원본 노트·업로드 폴더 포함(D-10), 그래프 제외 시에도 원본을 담으므로 succeeded. 복원(POST /backups/{backupId}/restore)은 501을 걷어내고 실제 복원(D-11): 현재 파일을 pre-restore 보관 폴더로 옮긴 뒤 복사, 실패 시 되돌림. 매니페스트 해시 불일치 422, 스토어 실행 중 409. 엔드포인트 83 유지 |
 | 0.22 | 2026-12-28 | 태그 자동 규칙 재계산 구현(지시 28) — 표현식 문법(D-12: kind·confidenceTag·sourcePrefix, AND 연결), 재계산 의미(D-13: auto 부여를 조건 집합과 동기화, manual 불변), AMBIGUOUS 정책(D-14), 인제스트 커밋·검수 판정 뒤 재계산 요청(D-15). §4.9에 재계산 응답·표현식 문법 표 추가. 엔드포인트 83 유지 |
+| 0.23 | 2026-12-28 | 웹 테스트 도구 도입(지시 29 D-16·D-17) — §1.2 스택 표에 Vitest + @testing-library/react(+user-event, jest-dom) + jsdom 행 추가. 단위·컴포넌트 테스트, 브라우저 E2E 제외. 기술 스택 문서 v0.8과 동시 개정 |
