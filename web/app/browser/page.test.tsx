@@ -1,0 +1,112 @@
+/**
+ * 데이터 브라우저 화면 컴포넌트 테스트 (지시 61 B2).
+ * 노드 GID 입력 → 상세 조회 동작을 검증한다. fetch는 전부 가짜.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import DataBrowserPage from './page';
+import { fatalErrors, watchUnhandledErrors } from '@/src/test-utils/unhandled';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** fetch 스텁 — 경로별 응답을 정하고 호출을 기록한다. */
+function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+  const calls: string[] = [];
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    for (const [path, res] of Object.entries(routes)) {
+      if (url.includes(path)) {
+        return new Response(JSON.stringify(res.body), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+    return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+const nodeDetail = {
+  gid: 'ws1:bkt-1:n1',
+  label: '스토어 분할 규칙',
+  type: 'Concept',
+  confidenceTag: 'EXTRACTED',
+  bucketName: '지식',
+  confidence: 0.9,
+  source: 'docs/store.md',
+  excerpt: '발췌 문장입니다.',
+};
+
+describe('데이터 브라우저 화면', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('노드를 조회하면 상세(유형·발췌)를 표시한다', async () => {
+    stubFetch({
+      '/nodes/': { status: 200, body: nodeDetail },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
+    fireEvent.click(screen.getByText('조회'));
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getByText('발췌 문장입니다.')).toBeInTheDocument();
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('GID가 비어 있으면 조회 버튼을 누를 수 없다', async () => {
+    stubFetch({});
+    render(<DataBrowserPage />);
+    const lookupButton = () => screen.getByText('조회').closest('button');
+    expect(lookupButton()?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('없는 노드(404)를 조회하면 "찾을 수 없습니다" 문구를 보인다', async () => {
+    stubFetch({
+      '/nodes/': { status: 404, body: { type: 'about:blank', title: 'NotFound', status: 404 } },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: 'ws1:bkt-1:nope' } });
+    fireEvent.click(screen.getByText('조회'));
+    await waitFor(() =>
+      expect(screen.getByText('노드를 찾을 수 없습니다.')).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('서버 오류(500)에서 죽지 않고 오류 문구를 보인다', async () => {
+    stubFetch({
+      '/nodes/': { status: 500, body: { type: 'about:blank', title: 'Error', status: 500 } },
+    });
+    const watch = watchUnhandledErrors();
+    render(<DataBrowserPage />);
+    fireEvent.change(screen.getByLabelText('GID'), { target: { value: 'ws1:bkt-1:n1' } });
+    fireEvent.click(screen.getByText('조회'));
+    await waitFor(() =>
+      expect(screen.getByText('노드 조회에 실패했습니다.')).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+});

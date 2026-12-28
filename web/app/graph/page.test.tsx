@@ -1,0 +1,126 @@
+/**
+ * 그래프 탐색기 화면 컴포넌트 테스트 (지시 61 B2).
+ * 노드 목록 표시와 신뢰도 필터 동작을 검증한다. fetch는 전부 가짜.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import GraphExplorerPage from './page';
+import { fatalErrors, watchUnhandledErrors } from '@/src/test-utils/unhandled';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** fetch 스텁 — 경로별 응답을 정하고 호출을 기록한다. */
+function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+  const calls: string[] = [];
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    for (const [path, res] of Object.entries(routes)) {
+      if (url.includes(path)) {
+        return new Response(JSON.stringify(res.body), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+    return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+const node = {
+  gid: 'ws1:bkt-1:n1',
+  label: '스토어 분할 규칙',
+  type: 'Concept',
+  confidenceTag: 'EXTRACTED',
+  bucketName: '지식',
+  confidence: 0.9,
+};
+
+describe('그래프 탐색기 화면', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('노드 목록을 표시한다', async () => {
+    stubFetch({
+      '/graph/explore': {
+        status: 200,
+        body: {
+          nodes: [node],
+          meta: { storesQueried: 1, nodeCount: 1 },
+        },
+      },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    const watch = watchUnhandledErrors();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('신뢰도 필터를 바꾸면 다시 조회한다', async () => {
+    const { calls } = stubFetch({
+      '/graph/explore': {
+        status: 200,
+        body: { nodes: [node], meta: { storesQueried: 1, nodeCount: 1 } },
+      },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore'))).toHaveLength(1));
+
+    fireEvent.click(screen.getByText('모호 제외'));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.includes('/graph/explore'))).toHaveLength(2),
+    );
+    expect(calls.filter((c) => c.includes('exclude-ambiguous'))).toHaveLength(1);
+  });
+
+  it('빈 노드 목록에서 죽지 않고 안내 문구를 보인다', async () => {
+    stubFetch({
+      '/graph/explore': {
+        status: 200,
+        body: { nodes: [], meta: { storesQueried: 0, nodeCount: 0 } },
+      },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    const watch = watchUnhandledErrors();
+    render(<GraphExplorerPage />);
+    await waitFor(() =>
+      expect(screen.getByText(/노드가 없습니다/)).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('서버 오류에서 죽지 않고 오류 문구를 보인다', async () => {
+    stubFetch({
+      '/graph/explore': { status: 500, body: { type: 'about:blank', title: 'Error', status: 500 } },
+    });
+    const watch = watchUnhandledErrors();
+    render(<GraphExplorerPage />);
+    await waitFor(() =>
+      expect(screen.getByText('그래프를 불러오지 못했습니다.')).toBeInTheDocument(),
+    );
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+});

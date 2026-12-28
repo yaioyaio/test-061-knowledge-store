@@ -1,0 +1,362 @@
+/**
+ * 노트 화면 컴포넌트 테스트 (지시 61 B2).
+ * 목록·본문·저장·생성과 재색인 폴링 안내(지시 61 D-47)를 검증한다.
+ * fetch는 전부 가짜 — 실제 서버·네트워크 호출 금지. 기존 화면 테스트의 방식
+ * (스토어·인제스트 테스트)을 그대로 따른다.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import NotesPage from './page';
+import { fatalErrors, watchUnhandledErrors } from '@/src/test-utils/unhandled';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** 재색인 응답 — POST /notes/{id}/reindex는 202와 jobId를 준다. */
+const REINDEX_BODY = { jobId: 'job-1', status: 'queued' };
+
+/**
+ * fetch 스텁 — 경로별 응답을 정하고 호출(method+url)을 기록한다.
+ * 구체적 경로를 먼저 맞춘다: 재색인 > 잡 단건 > 노트 단건 > 노트 목록 > 버킷 목록.
+ * override가 있으면 호출 전에 먼저 시도한다 (테스트별 특수 응답 — 지시 61 B2).
+ */
+function stubFetch(
+  job: { state: string; errorDetail?: string },
+  override?: (url: string, init?: RequestInit) => Response | null,
+) {
+  const calls: Array<{ url: string; method: string }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, method: init?.method ?? 'GET' });
+    const overridden = override?.(url, init);
+    if (overridden) return overridden;
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    if (url.includes('/reindex')) return json(REINDEX_BODY, 202);
+    if (url.includes('/ingest/jobs/')) {
+      return json({
+        id: 'job-1',
+        state: job.state,
+        ...(job.errorDetail ? { errorDetail: job.errorDetail } : {}),
+        kind: 'note',
+        createdAt: '2026-12-28T00:00:00Z',
+      });
+    }
+    if (url.split('?')[0].endsWith('/api/v1/notes') && init?.method === 'POST') {
+      return json(
+        { id: 'note-2', bucketId: 'bkt-1', title: '새 노트', path: 'notes/note-2.md', sizeBytes: 0, updatedAt: '2026-12-28T00:00:00Z' },
+        201,
+      );
+    }
+    if (url.includes('/notes/') && init?.method === 'PUT') {
+      return json({ id: 'note-1', saved: true });
+    }
+    if (url.includes('/notes/note-1')) {
+      return json({
+        id: 'note-1',
+        bucketId: 'bkt-1',
+        title: '테스트 노트',
+        path: 'notes/note-1.md',
+        sizeBytes: 123,
+        body: '# 테스트\n본문입니다.',
+        updatedAt: '2026-12-28T00:00:00Z',
+      });
+    }
+    if (url.includes('/notes')) {
+      return json({
+        items: [
+          { id: 'note-1', bucketId: 'bkt-1', title: '테스트 노트', path: 'notes/note-1.md', sizeBytes: 123, updatedAt: '2026-12-28T00:00:00Z' },
+        ],
+        count: 1,
+      });
+    }
+    if (url.split('?')[0].endsWith('/api/v1/buckets')) {
+      return json({
+        items: [
+          { id: 'bkt-1', name: '지식', ingestMode: 'semi_auto', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-01-01T00:00:00Z' },
+        ],
+        count: 1,
+      });
+    }
+    return json({ type: 'about:blank', title: 'NotFound', status: 404 }, 404);
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, calls };
+}
+
+/** 노트를 열어 편집기까지 연다. */
+async function openEditor() {
+  await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+  fireEvent.click(screen.getByText('테스트 노트'));
+  await waitFor(() => expect(screen.getByLabelText('본문 (마크다운)')).toBeInTheDocument());
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('노트 화면 기본 기능', () => {
+  it('버킷·노트 목록을 표시한다', async () => {
+    stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('지식')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+  });
+
+  it('노트를 선택하면 본문을 표시한다', async () => {
+    stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await openEditor();
+    // 지시 61: 마크다운 본문은 줄바꿈을 유지한다 (TextArea).
+    expect(screen.getByLabelText('본문 (마크다운)')).toHaveValue('# 테스트\n본문입니다.');
+  });
+
+  it('본문을 바꾸고 저장하면 PUT /notes/{id}가 나간다', async () => {
+    const { calls } = stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await openEditor();
+    fireEvent.change(screen.getByLabelText('본문 (마크다운)'), { target: { value: '# 수정' } });
+    const saveButton = () => screen.getByText('저장').closest('button');
+    await waitFor(() => expect(saveButton()?.getAttribute('aria-disabled')).not.toBe('true'));
+    fireEvent.click(screen.getByText('저장'));
+    await waitFor(() => expect(screen.getByText('저장했습니다.')).toBeInTheDocument());
+    const put = calls.find((c) => c.method === 'PUT' && c.url.includes('/notes/note-1'));
+    expect(put).toBeTruthy();
+  });
+
+  it('새 노트를 생성하면 POST /notes가 나간다', async () => {
+    const { calls } = stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('노트 제목'), { target: { value: '새 노트' } });
+    const createButton = () => screen.getByText('생성').closest('button');
+    await waitFor(() => expect(createButton()?.getAttribute('aria-disabled')).not.toBe('true'));
+    fireEvent.click(screen.getByText('생성'));
+    await waitFor(() => expect(screen.getByText('노트를 생성했습니다.')).toBeInTheDocument());
+    const post = calls.find((c) => c.method === 'POST' && c.url.split('?')[0].endsWith('/api/v1/notes'));
+    expect(post).toBeTruthy();
+  });
+
+  it('빈 목록(버킷·노트 없음)에서도 죽지 않고 안내 문구를 보인다', async () => {
+    stubFetch({ state: 'queued' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ items: [], count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('이 버킷에 노트가 없습니다.')).toBeInTheDocument());
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('서버 오류(500)에서 죽지 않고 오류 문구를 보인다', async () => {
+    stubFetch({ state: 'queued' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ type: 'about:blank', title: 'Error', status: 500 }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('버킷 목록을 불러오지 못했습니다.')).toBeInTheDocument());
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+});
+
+describe('노트 화면 재색인 폴링 안내 (지시 61 D-47)', () => {
+  it('재색인 → 진행 중 → 미리보기 준비 문구와 인제스트 화면 링크가 보인다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubFetch({ state: 'preview_ready' });
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await openEditor();
+
+    fireEvent.click(screen.getByText('재색인'));
+    // 진행 중 문구
+    await waitFor(() => expect(screen.getByText('재색인 중…')).toBeInTheDocument());
+    // 첫 폴링 틱(2초) 후 미리보기 준비됨
+    await vi.advanceTimersByTimeAsync(2_100);
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과가 준비됐습니다/)).toBeInTheDocument(),
+    );
+    expect(screen.getByText('인제스트 화면으로').closest('a')?.getAttribute('href')).toBe('/ingest');
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+    vi.useRealTimers();
+  });
+
+  it('재색인 실패 시 실패 문구와 서버 사유를 표시한다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubFetch({ state: 'failed', errorDetail: 'LLM 백엔드 오류' });
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await openEditor();
+
+    fireEvent.click(screen.getByText('재색인'));
+    await vi.advanceTimersByTimeAsync(2_100);
+    await waitFor(() => expect(screen.getByText(/재색인에 실패했습니다/)).toBeInTheDocument());
+    expect(screen.getByText(/LLM 백엔드 오류/)).toBeInTheDocument();
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+    vi.useRealTimers();
+  });
+
+  it('60초 넘게 진행 중이면 시간 초과 문구와 링크가 보인다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubFetch({ state: 'running' });
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await openEditor();
+
+    fireEvent.click(screen.getByText('재색인'));
+    // 진행 중에는 계속 폴링한다 (2초 간격).
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(screen.getByText('재색인 중…')).toBeInTheDocument();
+    // 60초 초과 — 시간 초과 안내.
+    await vi.advanceTimersByTimeAsync(55_000);
+    await waitFor(() => expect(screen.getByText(/아직 처리 중입니다/)).toBeInTheDocument());
+    expect(screen.getByText('인제스트 화면으로').closest('a')?.getAttribute('href')).toBe('/ingest');
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+    vi.useRealTimers();
+  });
+
+  it('재색인 요청이 실패하면 실패 문구를 표시한다', async () => {
+    const watch = watchUnhandledErrors();
+    // 재색인 POST만 500 — 나머지는 기본 스텁.
+    stubFetch(
+      { state: 'queued' },
+      (url) =>
+        url.includes('/reindex')
+          ? new Response(JSON.stringify({ type: 'about:blank', title: 'Error', status: 500 }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          : null,
+    );
+    render(<NotesPage />);
+    await openEditor();
+    fireEvent.click(screen.getByText('재색인'));
+    await waitFor(() => expect(screen.getByText('재색인에 실패했습니다.')).toBeInTheDocument());
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+  });
+
+  it('다른 노트를 고르면 폴링이 중단된다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { calls } = stubFetch(
+      { state: 'running' },
+      (url) => {
+        // 노트 목록에 두 번째 노트를 넣어 실제로 다른 노트를 연다.
+        if (url.includes('/notes') && !url.includes('/notes/')) {
+          return new Response(
+            JSON.stringify({
+              items: [
+                { id: 'note-1', bucketId: 'bkt-1', title: '테스트 노트', path: 'notes/note-1.md', sizeBytes: 123, updatedAt: '2026-12-28T00:00:00Z' },
+                { id: 'note-2', bucketId: 'bkt-1', title: '두 번째 노트', path: 'notes/note-2.md', sizeBytes: 45, updatedAt: '2026-12-28T00:00:00Z' },
+              ],
+              count: 2,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url.includes('/notes/note-2')) {
+          return new Response(
+            JSON.stringify({ id: 'note-2', bucketId: 'bkt-1', title: '두 번째 노트', path: 'notes/note-2.md', sizeBytes: 45, body: '두 번째 본문', updatedAt: '2026-12-28T00:00:00Z' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return null;
+      },
+    );
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('두 번째 노트')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('테스트 노트'));
+    await waitFor(() => expect(screen.getByText('재색인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('재색인'));
+    await vi.advanceTimersByTimeAsync(2_100);
+    const before = calls.filter((c) => c.url.includes('/ingest/jobs/')).length;
+    expect(before).toBeGreaterThan(0);
+
+    // 다른 노트를 고른다 — 폴링은 중단된다 (지시 61 D-47 (2)).
+    fireEvent.click(screen.getByText('두 번째 노트'));
+    await waitFor(() => expect(screen.queryByText('재색인 중…')).not.toBeInTheDocument());
+    const afterImmediate = calls.filter((c) => c.url.includes('/ingest/jobs/')).length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    const afterWait = calls.filter((c) => c.url.includes('/ingest/jobs/')).length;
+    expect(afterWait).toBe(afterImmediate);
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+    vi.useRealTimers();
+  });
+
+  it('화면을 떠나면 폴링 타이머가 정리된다 (미처리 오류 0)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { calls } = stubFetch({ state: 'running' });
+    const watch = watchUnhandledErrors();
+    const { unmount } = render(<NotesPage />);
+    await openEditor();
+
+    fireEvent.click(screen.getByText('재색인'));
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(calls.filter((c) => c.url.includes('/ingest/jobs/')).length).toBeGreaterThan(0);
+
+    unmount();
+    const before = calls.filter((c) => c.url.includes('/ingest/jobs/')).length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    // 언마운트 뒤에는 잡 조회가 더 나가지 않는다.
+    expect(calls.filter((c) => c.url.includes('/ingest/jobs/')).length).toBe(before);
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+    vi.useRealTimers();
+  });
+
+  it('빈 잡 응답(정규화)에서 죽지 않는다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // 잡 조회가 완전히 빈 응답을 준다 — 정규화가 칸을 빈 값으로 채운다.
+    stubFetch(
+      { state: 'queued' },
+      (url) =>
+        url.includes('/ingest/jobs/')
+          ? new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+          : null,
+    );
+    const watch = watchUnhandledErrors();
+    render(<NotesPage />);
+    await openEditor();
+    fireEvent.click(screen.getByText('재색인'));
+    await vi.advanceTimersByTimeAsync(10_000);
+    // 죽지 않고 진행 중 문구가 유지된다.
+    expect(screen.getByText('재색인 중…')).toBeInTheDocument();
+    expect(fatalErrors(watch.errors())).toHaveLength(0);
+    watch.restore();
+    vi.useRealTimers();
+  });
+});
