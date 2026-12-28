@@ -12,12 +12,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
 import {
   graph,
-  buckets,
   ApiError,
   NodeDetail,
   NodeLinkItem,
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { nodePath, decodeGid, codeGraphPath } from '@/src/lib/gid';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -86,7 +86,8 @@ export default function NodeDetailPage() {
   const [node, setNode] = useState<NodeDetail | null>(null);
   const [outLinks, setOutLinks] = useState<NodeLinkItem[]>([]);
   const [backLinks, setBackLinks] = useState<NodeLinkItem[]>([]);
-  const [bucketNames, setBucketNames] = useState<Record<string, string>>({});
+  // 버킷 이름 매핑 — 목록 조회는 best-effort (실패해도 노드 표시는 계속).
+  const bucketNames = useBucketNames();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,17 +101,6 @@ export default function NodeDetailPage() {
         return;
       }
       try {
-        // 버킷 이름 매핑 — 버킷 목록 조회는 best-effort (실패해도 노드 표시는 계속).
-        buckets
-          .list()
-          .then((res) => {
-            if (!active) return;
-            const names: Record<string, string> = {};
-            for (const b of res.items) names[b.id] = b.name;
-            setBucketNames(names);
-          })
-          .catch(() => undefined);
-
         const [nodeRes, linksRes, backlinksRes] = await Promise.all([
           graph.getNode(gid),
           graph.getLinks(gid),
