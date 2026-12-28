@@ -37,6 +37,9 @@ type ExecRunner struct {
 	baseCtx   context.Context // 서버 수명 컨텍스트 (지시 23 A2) — 취소되면 자식 종료
 	notifier  Notifier        // 알림 발행 (지시 26 D-7 N2) — nil이면 발행 안 함
 	retention int             // 알림 보관 기간 (일) — 설정에서 주입 (지시 26 D-9)
+	// notesRoot — 서버가 실제로 쓰는 노트 루트 (절대 경로). 지시 58 D-44:
+	// 워커에 NOTES_ROOT로 항상 넘긴다. 비어 있으면 서버 환경변수를 통과시킨다.
+	notesRoot string
 
 	sem       chan struct{} // 동시 실행 1개 세마포어
 	wg        sync.WaitGroup
@@ -69,6 +72,9 @@ type Config struct {
 	BaseCtx   context.Context // 서버 수명 컨텍스트 (지시 23 A2) — nil이면 Background
 	Notifier  Notifier        // 알림 발행 (지시 26 D-7 N2) — nil이면 발행 안 함
 	Retention int             // 알림 보관 기간 (일) (지시 26 D-9)
+	// NotesRoot — 서버가 쓰는 노트 루트 (지시 58 D-44). 조립이 절대 경로로 주입한다.
+	// 값이 있으면 워커 환경에 NOTES_ROOT로 넘기고, 없으면 서버 환경변수를 통과시킨다.
+	NotesRoot string
 }
 
 // NewExecRunner는 ExecRunner를 생성한다.
@@ -90,6 +96,7 @@ func NewExecRunner(cfg Config) *ExecRunner {
 		baseCtx:   baseCtx,
 		notifier:  cfg.Notifier,
 		retention: cfg.Retention,
+		notesRoot: cfg.NotesRoot,
 		sem:       make(chan struct{}, 1),
 		timeout:   timeout,
 		shutdownC: make(chan struct{}),
@@ -246,6 +253,10 @@ func (r *ExecRunner) handleTimeout(jobID string) {
 // 예전 목록에는 DATABASE_URL·UPLOAD_ROOT·PATH·HOME만 있어서 저장소 잡이
 // 워커에서 '저장소 루트 미설정'으로 실패했다 — 워커(studio_ingest/worker.py)는
 // 이 값으로 저장소 경로를 검증한다(명세 §4.5: 로컬 경로는 REPO_ROOT 아래만 허용).
+//
+// 지시 58 D-44: 노트 루트도 넘긴다. 서버 기본 노트 루트는 실행 폴더 기준이라
+// 워커 기본값(저장소 루트 기준)과 다른 폴더를 볼 수 있었다 — 서버가 실제로 쓰는
+// 폴더를 주입값으로 덮어쓴다. 서버 환경변수 NOTES_ROOT가 있어도 주입값이 이긴다.
 func (r *ExecRunner) buildEnv() []string {
 	env := os.Environ()
 	var filtered []string
@@ -256,14 +267,25 @@ func (r *ExecRunner) buildEnv() []string {
 		"REPO_ROOT":    true,
 		"PATH":         true,
 		"HOME":         true,
+		// NOTES_ROOT는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다.
+		"NOTES_ROOT": true,
 	}
 	for _, e := range env {
 		for k := range allowed {
 			if len(e) > len(k) && e[:len(k)+1] == k+"=" {
+				if k == "NOTES_ROOT" && r.notesRoot != "" {
+					// 주입값이 있으면 서버 환경변수 값은 버린다 (한 번만 넘어가게).
+					continue
+				}
 				filtered = append(filtered, e)
 				break
 			}
 		}
+	}
+
+	// 지시 58 D-44: 주입된 노트 루트를 항상 넘긴다 (값은 로그에 싣지 않는다).
+	if r.notesRoot != "" {
+		filtered = append(filtered, "NOTES_ROOT="+r.notesRoot)
 	}
 	return filtered
 }

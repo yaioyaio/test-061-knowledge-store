@@ -27,6 +27,19 @@ type Handler struct {
 	pool     *pgxpool.Pool
 	log      *logging.Logger
 	notesDir string // 마크다운 원본 루트 (예: ws-local/notes)
+	runner   JobRunner
+}
+
+// JobRunner는 워커 실행 인터페이스다 (지시 59 D-45) — ingesthandler.JobRunner와
+// 같은 메서드 집합을 쓴다. 구현체: ingestrunner.ExecRunner.
+type JobRunner interface {
+	Start(jobID string)
+}
+
+// SetRunner는 워커 실행기를 설정한다 (지시 59 D-45) — 문서 업로드와 같은 방식.
+// 실행기가 없으면 재색인 잡은 queued 로 남는다 (기존 동작).
+func (h *Handler) SetRunner(r JobRunner) {
+	h.runner = r
 }
 
 // New는 노트 핸들러를 생성한다.
@@ -284,6 +297,13 @@ func (h *Handler) Reindex(w http.ResponseWriter, r *http.Request) {
 		h.log.Error("재색인 잡 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
+	}
+
+	// 지시 59 D-45: 잡 행을 넣은 뒤 곧바로 워커를 시작한다 — 문서 업로드
+	// (ingesthandler)와 같은 방식. 실행기가 없으면 잡은 queued 로 남는다.
+	// 아직 끝나지 않은 재색인 잡을 막는 정책은 문서 업로드 쪽에도 없다 — 그대로 새 잡을 만든다.
+	if h.runner != nil {
+		h.runner.Start(jobID)
 	}
 
 	w.WriteHeader(http.StatusAccepted)

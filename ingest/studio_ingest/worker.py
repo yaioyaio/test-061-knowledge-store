@@ -555,11 +555,16 @@ class IngestWorker:
         return real_path
 
     def _notes_root(self) -> str:
-        """노트 루트 반환 — 서버와 동일 값 (지시 56 D-42).
+        """노트 루트 반환 — 서버와 동일 값 (지시 56 D-42, 지시 58 D-44 정렬).
 
-        우선순위: NOTES_ROOT 환경변수 → 저장소 구조 기준 기본값.
-        서버 기본값(ws-local/notes)과 같은 폴더를 가리킨다.
-        기본값은 실행 폴더가 아니라 이 모듈 파일 위치에서 계산한다.
+        우선순위: NOTES_ROOT 환경변수 → 단독 실행용 기본값.
+        기본값은 실행 폴더가 아니라 이 모듈 파일 위치에서 계산한다:
+        ingest/studio_ingest/worker.py → 본 디렉터리의 ../.. = 저장소 루트 →
+        server/ws-local/notes. 서버 기본 노트 루트(실행 폴더 기준 'ws-local/notes',
+        서버는 저장소의 server 폴더에서 실행)와 같은 폴더를 가리킨다
+        (테스트: test_notes_root_default_matches_server).
+        평상시에는 서버가 NOTES_ROOT를 항상 넘긴다(지시 58 D-44) — 이 기본값은
+        워커를 단독으로 실행할 때의 값이다.
         """
         import os
 
@@ -568,7 +573,7 @@ class IngestWorker:
             return os.path.abspath(env)
         here = os.path.dirname(os.path.abspath(__file__))
         repo_root = os.path.abspath(os.path.join(here, "..", ".."))
-        return os.path.join(repo_root, "ws-local", "notes")
+        return os.path.join(repo_root, "server", "ws-local", "notes")
 
     def _upload_root(self) -> str:
         """업로드 루트 반환 — 서버와 동일 값 (지시 11-B).
