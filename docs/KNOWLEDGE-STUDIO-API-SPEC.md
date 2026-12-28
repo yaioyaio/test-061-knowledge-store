@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.18
+- 문서 버전: 0.19
 - 작성일: 2026-12-27
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -469,6 +469,8 @@ POST /api/v1/review/items/{gid}/approve
 - 승인 시 `INFERRED`/`AMBIGUOUS` → `EXTRACTED`로 승격되고 신뢰도가 갱된다.
 - 거부는 큐에서만 제외하며 원본 데이터는 보존한다 (F6).
 - 검수는 웹 전용이다 (R-APP-2: 원문 대조가 필요해 넓은 화면이 요구됨).
+- **502**: 그래프 반영이 실패하면 항목은 `pending` 상태로 롤백되고 502 문제 응답을 받는다
+  (지시 25 — 거짓 성공 제거, 재시도 가능).
 
 ### 4.7 통합 모드 마이그레이션
 
@@ -899,3 +901,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.16 | 2026-12-28 | §4.10 엔드포인트 안전화(지시 20) — 허용 스킴 http·https, 사용자정보·빈 호스트 거부, 리다이렉트 미추종(3xx→false), 프로바이더별 확인 경로(ollama→/api/tags, openai-compatible→/v1/models). 프로바이더 열거형 `openai`→`openai-compatible` 정정. 알림 응답 `level`→`severity` 정합(명세 §4.9) — 웹 API 타입 동기화. 새 엔드포인트 추가 없음 |
 | 0.17 | 2026-12-28 | 커밋 시 그래프 적재 명문화(지시 23) — §4.5 커밋 동작 신설: 적재 순서(상태 확인→gid 검사→그래프 적재→검수 큐·상태 전이→위키 트리거), AMBIGUOUS 노드만 검수 큐(R-SEA-4), 잘못된 gid 400, 멱등 MERGE, 스토어 초기화. 워커는 추출·미리보기까지만(커밋 하위 명령 삭제). 새 엔드포인트 추가 없음(83 유지) |
 | 0.18 | 2026-12-28 | 거짓 성공 제거(지시 24 D-6) — 복원·재구축·물리적 통합 등 실제 구현 없이 2xx를 반환하던 엔드포인트를 501(not-implemented)로 변경. §2.4 오류 코드 표에 501 행 추가, 해당 엔드포인트 설명에 "미구현 — 501" 명기. 엔드포인트 보존(83 유지). 백업 생성도 그래프 제외 시 0바이트 성공 대신 failed 처리 |
+| 0.19 | 2026-12-28 | 검수 승인·편집의 원자성(지시 25) — §4.6에 502 명문화(그래프 반영 실패 시 항목은 pending 유지, 재시도 가능). 오픈API에 검수 approve·edit의 502, 복원·재구축·통합 모드의 501 응답 추가. 웹 복원 화면은 501을 "아직 지원하지 않는 기능입니다"로 표시 |

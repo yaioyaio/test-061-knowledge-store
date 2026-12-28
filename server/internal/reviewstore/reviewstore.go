@@ -98,105 +98,23 @@ func (s *Store) Stats(ctx context.Context) (map[string]any, error) {
 
 // Approve는 검수 항목을 승인한다 — 신뢰도 승격 (F6).
 // 반환: 승격된 태그와 신뢰도.
-func (s *Store) Approve(ctx context.Context, gid string) (string, float64, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return "", 0, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	var state string
-	err = tx.QueryRow(ctx,
-		"SELECT state FROM review_item WHERE target_gid = $1", gid).Scan(&state)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, ErrNotFound
-	}
-	if err != nil {
-		return "", 0, err
-	}
-	if state != "pending" {
-		return "", 0, ErrAlreadyDecided
-	}
-
-	// 승인: 큐 항목 결정 + 노드 신뢰도 승격은 스토어 계층에서 수행
-	// (여기서는 메타데이터만 — 그래프 승격은 후속, 노드가 Relate에 있음)
-	// 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지
-	tag, err := tx.Exec(ctx,
-		"UPDATE review_item SET state = 'approved', decided_at = now() WHERE target_gid = $1 AND state = 'pending'",
-		gid)
-	if err != nil {
-		return "", 0, err
-	}
-	if tag.RowsAffected() == 0 {
-		// 대기 중이 아님 — 이미 판정됨
-		var currentState string
-		err := tx.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&currentState)
-		if err != nil {
-			return "", 0, ErrNotFound
-		}
-		return "", 0, ErrAlreadyDecided
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return "", 0, err
-	}
-	return "EXTRACTED", 1.0, nil
-}
-
-// Reject는 검수 항목을 거부한다 — 큐에서만 제외, 원본 보존 (F6).
-// 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지
-func (s *Store) Reject(ctx context.Context, gid string) error {
-	// 먼저 상태 확인
-	var state string
-	err := s.pool.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if state != "pending" {
-		return ErrAlreadyDecided
-	}
-
-	tag, err := s.pool.Exec(ctx,
-		"UPDATE review_item SET state = 'rejected', decided_at = now() WHERE target_gid = $1 AND state = 'pending'",
-		gid)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		// 동시성으로 인해 대기 중이 아님
-		return ErrAlreadyDecided
-	}
-	return nil
+// 지시 25: 콜백(callback)으로 그래프 반영을 받는다 — 콜백이 실패하면 롤백.
+// 그래프 반영이 실패했을 때 항목은 pending으로 남아 다시 시도할 수 있다.
+func (s *Store) Approve(ctx context.Context, gid string, callback func(ctx context.Context) error) (string, float64, error) {
+	tag := "EXTRACTED"
+	return s.decide(ctx, gid, "approved", &tag, callback)
 }
 
 // EditApprove는 수정 후 승인한다 (POST /review/items/{gid}/edit — F6).
 // 요청: { confidenceTag, confidence, note? }.
 // confidenceTag는 승격 태그(promoted_tag)로 반영 — 유효 값: EXTRACTED|INFERRED|AMBIGUOUS.
 // 지시 24 A2: 반환 confidence는 요청한 값이다 (1.0 고정 금지).
-// 지시 24 A3: 없는 gid는 ErrNotFound(404), 이미 판정된 항목은 ErrAlreadyDecided(409).
-// 지시 24 A4: 이 함수는 DB만 변경한다 — 그래프 반영은 핸들러에서 먼저 수행한다.
-func (s *Store) EditApprove(ctx context.Context, gid string, tag string, confidence float64, note string) (string, float64, error) {
+// 지시 25: 콜백(callback)으로 그래프 반영을 받는다 — 콜백이 실패하면 롤백.
+func (s *Store) EditApprove(ctx context.Context, gid string, tag string, confidence float64, note string, callback func(ctx context.Context) error) (string, float64, error) {
 	switch tag {
 	case "EXTRACTED", "INFERRED", "AMBIGUOUS":
 	default:
 		return "", 0, ErrInvalidTag
-	}
-
-	// 지시 24 A3: 존재 여부와 상태 먼저 확인 — 404/409 구별
-	var state string
-	err := s.pool.QueryRow(ctx,
-		"SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, ErrNotFound
-	}
-	if err != nil {
-		return "", 0, err
-	}
-	if state != "pending" {
-		return "", 0, ErrAlreadyDecided
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -206,6 +124,7 @@ func (s *Store) EditApprove(ctx context.Context, gid string, tag string, confide
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	// 승격 태그 수정 + 승인 결정 (원자적) — 상태 조건으로 동시성 방지
+	// 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지
 	res, err := tx.Exec(ctx,
 		`UPDATE review_item
 		 SET promoted_tag = $2::confidence_tag, state = 'approved', decided_at = now(),
@@ -216,8 +135,23 @@ func (s *Store) EditApprove(ctx context.Context, gid string, tag string, confide
 		return "", 0, err
 	}
 	if res.RowsAffected() == 0 {
-		// 동시성으로 인해 대기 중이 아님
+		// 없는 gid는 ErrNotFound, 이미 판정된 항목은 ErrAlreadyDecided (지시 24 A3)
+		var state string
+		err := tx.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", 0, ErrNotFound
+		}
+		if err != nil {
+			return "", 0, err
+		}
 		return "", 0, ErrAlreadyDecided
+	}
+
+	// 지시 25: 콜백(그래프 반영) 실행 — 실패하면 롤백
+	if callback != nil {
+		if err := callback(ctx); err != nil {
+			return "", 0, err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -225,6 +159,78 @@ func (s *Store) EditApprove(ctx context.Context, gid string, tag string, confide
 	}
 	// 지시 24 A2: 반환 confidence는 요청한 값
 	return tag, confidence, nil
+}
+
+// decide는 승인·거부의 공통 로직이다 — 조건부 갱신 → 콜백 → 커밋.
+// 지시 25: 조건부 갱신이 0행이면 ErrNotFound/ErrAlreadyDecided를 반환하고,
+// 콜백(그래프 반영)이 실패하면 롤백하고 그 오류를 돌려준다.
+// promotedTag가 nil이 아니면 승격 태그로 반영한다.
+func (s *Store) decide(ctx context.Context, gid, state string, promotedTag *string, callback func(ctx context.Context) error) (string, float64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var tagResult string
+	var confResult float64
+	if promotedTag != nil {
+		// 승인 — 태그와 신뢰도 반환
+		tagResult = *promotedTag
+		confResult = 1.0
+	}
+
+	// 조건부 갱신 — 지시 18-2: 이미 판정된 행 덮어쓰기 방지
+	var query string
+	var res interface{ RowsAffected() int64 }
+	if promotedTag != nil {
+		query = `UPDATE review_item SET state = $2, promoted_tag = $3::confidence_tag, decided_at = now() WHERE target_gid = $1 AND state = 'pending'`
+		r, err := tx.Exec(ctx, query, gid, state, *promotedTag)
+		if err != nil {
+			return "", 0, err
+		}
+		res = r
+	} else {
+		query = `UPDATE review_item SET state = $2, decided_at = now() WHERE target_gid = $1 AND state = 'pending'`
+		r, err := tx.Exec(ctx, query, gid, state)
+		if err != nil {
+			return "", 0, err
+		}
+		res = r
+	}
+
+	if res.RowsAffected() == 0 {
+		// 없는 gid는 ErrNotFound, 이미 판정된 항목은 ErrAlreadyDecided (지시 24 A3)
+		var currentState string
+		err := tx.QueryRow(ctx, "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&currentState)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", 0, ErrNotFound
+		}
+		if err != nil {
+			return "", 0, err
+		}
+		return "", 0, ErrAlreadyDecided
+	}
+
+	// 지시 25: 콜백(그래프 반영) 실행 — 실패하면 롤백
+	if callback != nil {
+		if err := callback(ctx); err != nil {
+			return "", 0, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", 0, err
+	}
+	return tagResult, confResult, nil
+}
+
+// Reject는 검수 항목을 거부한다 — 큐에서만 제외, 원본 보존 (F6).
+// 지시 18-2: 상태 조건 추가 — 이미 판정된 행 덮어쓰기 방지.
+// 지시 25: 거부도 콜백을 받는다 — 거부도 그래프를 건드리는 경우를 대비해 일관된 구조.
+func (s *Store) Reject(ctx context.Context, gid string, callback func(ctx context.Context) error) error {
+	_, _, err := s.decide(ctx, gid, "rejected", nil, callback)
+	return err
 }
 
 // itoa는 작은 양의 정수를 문자열로 변환한다 (쿼리 조립용).

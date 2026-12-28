@@ -78,8 +78,13 @@ export default function BucketManagePage() {
     try {
       await buckets.restore(id);
       await load();
-    } catch {
-      setError('복원에 실패했습니다.');
+    } catch (err) {
+      // 지시 25: 501이면 "아직 지원하지 않는 기능입니다", 그 외는 기존 메시지
+      if (err instanceof ApiError && err.problem.status === 501) {
+        setError('아직 지원하지 않는 기능입니다.');
+      } else {
+        setError('복원에 실패했습니다.');
+      }
     }
   }
 
