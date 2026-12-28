@@ -116,3 +116,67 @@ describe('알림 화면', () => {
     await waitFor(() => expect(screen.queryByText('미읽음 1')).not.toBeInTheDocument());
   });
 });
+
+// 지시 39 H5: 재구축(R-NTF-3)과 경과분 정리(R-NTF-4).
+describe('재구축 · 경과분 정리 (지시 39)', () => {
+  it('재구축 확인 후 POST /notifications/rebuild 가 나가고 결과를 표시한다', async () => {
+    const fn = stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications/rebuild': { status: 200, body: { scanned: 7, created: 2, skipped: 5 } },
+      '/notifications?': { status: 200, body: { items: [], count: 0 } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('재구축'));
+
+    await waitFor(() => {
+      const post = fn.mock.calls
+        .map((c) => String(c[0]))
+        .some((u) => u.includes('/notifications/rebuild'));
+      expect(post).toBe(true);
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/원천 7건 스캔 · 새로 생성 2건 · 건너뜀 5건/)).toBeInTheDocument(),
+    );
+  });
+
+  it('재구축 확인을 취소하면 호출하지 않는다', async () => {
+    const fn = stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: [], count: 0 } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('재구축'));
+
+    const rebuild = fn.mock.calls.filter((c) => String(c[0]).includes('/rebuild'));
+    expect(rebuild).toHaveLength(0);
+  });
+
+  it('경과분 정리 — 확인 후 DELETE /notifications/purge, 삭제 수를 표시한다', async () => {
+    const fn = stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications/purge': { status: 200, body: { purged: 3 } },
+      '/notifications?': { status: 200, body: { items: [], count: 0 } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('경과분 정리')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('경과분 정리'));
+
+    await waitFor(() => {
+      const del = fn.mock.calls
+        .map((c) => String(c[0]))
+        .some((u) => u.includes('/notifications/purge'));
+      expect(del).toBe(true);
+    });
+    await waitFor(() =>
+      expect(screen.getByText('경과분 3건 정리')).toBeInTheDocument(),
+    );
+  });
+});

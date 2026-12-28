@@ -129,4 +129,85 @@ describe('검수 큐 화면', () => {
     // 항목 유지 — 목록에 남아 있다 (행은 노드 맥락 진입 링크).
     expect(screen.getByRole('button', { name: itemA.targetGid })).toBeInTheDocument();
   });
+
+  // 지시 39 H1: 고쳐서 승인 (POST /review/items/{gid}/edit).
+  it('고쳐서 승인 — 편집 양식을 열고 수정 승인 시 edit 경로로 POST 한다', async () => {
+    const fn = stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': { status: 200, body: { gid: itemA.targetGid, confidenceTag: 'INFERRED', confidence: 0.7 } },
+    });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('고쳐서 승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('고쳐서 승인'));
+
+    // 편집 양식이 열린다 — 명세에 있는 세 필드만.
+    await waitFor(() => expect(screen.getByText('신뢰도·유형 수정 후 승인')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('수정 승인'));
+
+    await waitFor(() => {
+      const post = fn.mock.calls
+        .map((c) => String(c[0]))
+        .some((u) => u.includes('/api/v1/review/items/') && u.endsWith('/edit'));
+      expect(post).toBe(true);
+    });
+    // 성공 후 목록에서 사라진다.
+    await waitFor(() =>
+      expect(screen.queryByText('신뢰도·유형 수정 후 승인')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('고쳐서 승인 502 — 서버 detail 을 표시하고 항목은 유지된다', async () => {
+    stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': {
+        status: 502,
+        body: {
+          type: 'about:blank',
+          title: 'store-busy',
+          status: 502,
+          detail: '그래프 반영에 실패했습니다. 항목은 대기 상태로 남아 있습니다.',
+        },
+      },
+    });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('고쳐서 승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('고쳐서 승인'));
+    await waitFor(() => expect(screen.getByText('수정 승인')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('수정 승인'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('그래프 반영에 실패했습니다'),
+    );
+    // 항목 유지 — 편집 양식은 열려 있고 목록 행도 남아 있다.
+    expect(screen.getByText('신뢰도·유형 수정 후 승인')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: itemA.targetGid })).toBeInTheDocument();
+  });
+
+  it('고쳐서 승인 — 신뢰도가 0~1 밖이면 서버를 부르지 않고 안내한다', async () => {
+    const fn = stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+    });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('고쳐서 승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('고쳐서 승인'));
+    await waitFor(() => expect(screen.getByText('신뢰도 (0~1)')).toBeInTheDocument());
+
+    // 신뢰도 칸에 범위 밖 값을 넣고 제출한다 — 검증은 서버와 같은 규칙(0~1)이라
+    // 클라이언트에서 먼저 막는다. 값 편집은 입력 요소에 직접 바꾼다.
+    const confidenceInput = screen.getByLabelText('신뢰도 (0~1)');
+    fireEvent.change(confidenceInput, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('수정 승인'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('신뢰도는 0~1 사이 숫자여야 합니다.'),
+    );
+    const editCalls = fn.mock.calls.filter((c) => String(c[0]).includes('/edit'));
+    expect(editCalls).toHaveLength(0);
+  });
 });

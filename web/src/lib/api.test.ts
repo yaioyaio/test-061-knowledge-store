@@ -5,7 +5,20 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, auth, notes, search } from './api';
+import {
+  ApiError,
+  auth,
+  ingest,
+  notes,
+  notifications,
+  review,
+  search,
+  settings,
+  stores,
+  tags,
+  wiki,
+  workspace,
+} from './api';
 
 /** 호출 기록 — (URL, init) 쌍을 담는다. */
 type FetchCall = { url: string; init?: RequestInit };
@@ -133,5 +146,137 @@ describe('쿼리 문자열 조립', () => {
     const url = calls[0]?.url ?? '';
     expect(url).toContain('q=a+b');
     expect(url).toContain('bucketId=bkt-1');
+  });
+});
+
+describe('미연결 엔드포인트 연결 (지시 39)', () => {
+  /** 호출마다 새 Response 를 만든 스텁 — 본문 재사용 금지. */
+  function stubFetchFn(body: unknown, status = 200) {
+    const calls: FetchCall[] = [];
+    const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init });
+      return jsonResponse(status, body);
+    });
+    vi.stubGlobal('fetch', fn);
+    return { fn, calls };
+  }
+
+  it('workspace.get/update — GET·PATCH /workspace 경로와 본문', async () => {
+    const { calls } = stubFetchFn({ id: 'ws-1', name: '내 워크스페이스', integrationMode: 'logical' });
+    const info = await workspace.get();
+    expect(calls[0]?.url).toContain('/api/v1/workspace');
+    expect(calls[0]?.init?.method).toBeUndefined(); // GET
+    expect(info.name).toBe('내 워크스페이스');
+
+    await workspace.update('새 이름');
+    const patch = calls[1];
+    expect(patch?.url).toContain('/api/v1/workspace');
+    expect(patch?.init?.method).toBe('PATCH');
+    expect(JSON.parse(String(patch?.init?.body))).toEqual({ name: '새 이름' });
+  });
+
+  it('notifications.rebuild — POST /notifications/rebuild', async () => {
+    const { calls } = stubFetchFn({ scanned: 5, created: 2, skipped: 3 });
+    const res = await notifications.rebuild();
+    expect(calls[0]?.url).toContain('/api/v1/notifications/rebuild');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(res).toEqual({ scanned: 5, created: 2, skipped: 3 });
+  });
+
+  it('notifications.purge — DELETE /notifications/purge', async () => {
+    const { calls } = stubFetchFn({ purged: 4 });
+    const res = await notifications.purge();
+    expect(calls[0]?.url).toContain('/api/v1/notifications/purge');
+    expect(calls[0]?.init?.method).toBe('DELETE');
+    expect(res).toEqual({ purged: 4 });
+  });
+
+  it('review.edit — POST /review/items/{gid}/edit 경로 인코딩과 본문', async () => {
+    const { calls } = stubFetchFn({ gid: 'a:b:c', confidenceTag: 'EXTRACTED', confidence: 0.9 });
+    await review.edit('a:b:c', { confidenceTag: 'EXTRACTED', confidence: 0.9, note: '확인' });
+    expect(calls[0]?.url).toContain('/api/v1/review/items/');
+    expect(calls[0]?.url).toContain('/edit');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      confidenceTag: 'EXTRACTED',
+      confidence: 0.9,
+      note: '확인',
+    });
+  });
+
+  it('tags.bulk — POST /tags/bulk 와 ?dryRun=true 변형', async () => {
+    const { calls } = stubFetchFn({ batchId: 'b1', action: 'assign', affected: 2 });
+    const body = { action: 'assign' as const, tagId: 'tag-1', targetGids: ['g1', 'g2'] };
+    await tags.bulk(body);
+    expect(calls[0]?.url).toContain('/api/v1/tags/bulk');
+    expect(calls[0]?.url).not.toContain('dryRun');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(body);
+
+    await tags.bulk(body, true);
+    expect(calls[1]?.url).toContain('/tags/bulk?dryRun=true');
+  });
+
+  it('tags.recalculate — POST /tags/recalculate', async () => {
+    const { calls } = stubFetchFn({ ruleCount: 1, recalculated: true, results: [] });
+    await tags.recalculate();
+    expect(calls[0]?.url).toContain('/api/v1/tags/recalculate');
+    expect(calls[0]?.init?.method).toBe('POST');
+  });
+
+  it('stores.rebuild — POST /stores/rebuild 경로와 본문', async () => {
+    const { calls } = stubFetchFn({
+      bucketId: 'bkt-1', jobs: 1, nodes: 3, skippedJobs: 0, promoted: 0, links: 1, skippedLinks: 0,
+    });
+    const res = await stores.rebuild('bkt-1');
+    expect(calls[0]?.url).toContain('/api/v1/stores/rebuild');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ bucketId: 'bkt-1' });
+    expect(res.nodes).toBe(3);
+  });
+
+  it('wiki.generate — POST /wiki/generate, bucketId 유무에 따른 본문', async () => {
+    const { calls } = stubFetchFn({ generated: 2, pages: [], meta: {} });
+    await wiki.generate();
+    expect(calls[0]?.url).toContain('/api/v1/wiki/generate');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({});
+
+    await wiki.generate('bkt-1');
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ bucketId: 'bkt-1' });
+  });
+
+  it('settings.llmBackend/llmBackendTest — 경로·메서드', async () => {
+    const { calls } = stubFetchFn({
+      provider: 'ollama', endpoint: 'http://x', model: '', configured: true, reachable: true,
+    });
+    await settings.llmBackend();
+    expect(calls[0]?.url).toContain('/api/v1/settings/llm-backend');
+    expect(calls[0]?.init?.method).toBeUndefined(); // GET
+
+    await settings.llmBackendTest();
+    expect(calls[1]?.url).toContain('/api/v1/settings/llm-backend/test');
+    expect(calls[1]?.init?.method).toBe('POST');
+  });
+
+  it('ingest.previewJob — POST /ingest/jobs/{jobId}/preview 경로 인코딩', async () => {
+    const { calls } = stubFetchFn({ jobId: 'ij:1', state: 'preview_ready', preview: { nodes: [] } });
+    await ingest.previewJob('job-1');
+    expect(calls[0]?.url).toContain('/api/v1/ingest/jobs/job-1/preview');
+    expect(calls[0]?.init?.method).toBe('POST');
+  });
+
+  it('ingest.commitJob — POST /ingest/jobs/{jobId}/commit 경로 인코딩', async () => {
+    const calls: FetchCall[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), init });
+        return new Response(null, { status: 204 });
+      }),
+    );
+    await ingest.commitJob('job-1');
+    expect(calls[0]?.url).toContain('/api/v1/ingest/jobs/job-1/commit');
+    expect(calls[0]?.init?.method).toBe('POST');
   });
 });

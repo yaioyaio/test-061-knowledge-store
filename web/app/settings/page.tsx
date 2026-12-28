@@ -4,6 +4,7 @@
  * 설정 화면 (화면 15) — 전체 설정 조회 + 주요 항목 편집.
  * 규격: 목업 SCREEN-15-SETTINGS, API 명세 §4.10 GET/PUT /settings.
  * 편집 가능: 알림 보관 기간, 세션 만료, 모호 노드 제외, LLM 엔드포인트.
+ * 지시 39 H6: LLM 백엔드 상태 조회 + 연결 확인 추가 (목업 15의 '연결 테스트').
  */
 
 import { useEffect, useState } from 'react';
@@ -16,7 +17,14 @@ import {
   Text,
   TextInput,
 } from '@astryxdesign/core';
-import { settings, auth, Settings, ApiError } from '@/src/lib/api';
+import {
+  settings,
+  auth,
+  Settings,
+  LlmBackendStatus,
+  LlmBackendTestResult,
+  ApiError,
+} from '@/src/lib/api';
 
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -32,6 +40,13 @@ export default function SettingsPage() {
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState(false);
 
+  // LLM 백엔드 연결 확인 상태 (지시 39 H6).
+  // 주소를 콘솔·저장소에 남기지 않는다 — 상태 불리언만 화면에 표시한다.
+  const [llmStatus, setLlmStatus] = useState<LlmBackendStatus | null>(null);
+  const [llmTesting, setLlmTesting] = useState(false);
+  const [llmTestResult, setLlmTestResult] = useState<LlmBackendTestResult | null>(null);
+  const [llmError, setLlmError] = useState<string | null>(null);
+
   const router = useRouter();
 
   useEffect(() => {
@@ -46,7 +61,37 @@ export default function SettingsPage() {
         }
       })
       .finally(() => setLoading(false));
+
+    // 백엔드 상태는 설정 로드와 별개로 읽는다 — 실패해도 화면은 쓸 수 있다.
+    settings
+      .llmBackend()
+      .then(setLlmStatus)
+      .catch(() => {
+        // 상태 조회 실패는 조용히 둔다 (연결 확인 버튼으로 재시도 가능).
+      });
   }, [router]);
+
+  /** 연결 확인 (지시 39 H6) — 결과를 상태 문구로만 보여 준다. */
+  async function handleLlmTest() {
+    setLlmTesting(true);
+    setLlmError(null);
+    setLlmTestResult(null);
+    try {
+      const res = await settings.llmBackendTest();
+      setLlmTestResult(res);
+      setLlmStatus((prev) =>
+        prev ? { ...prev, reachable: res.reachable } : prev,
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setLlmError(err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.');
+      } else {
+        setLlmError('연결 확인에 실패했습니다.');
+      }
+    } finally {
+      setLlmTesting(false);
+    }
+  }
 
   async function handleSave() {
     if (!cfg) return;
@@ -206,6 +251,34 @@ export default function SettingsPage() {
         <Text color="secondary" size="xsm">
           비워 두면 백엔드 기본 모델을 씁니다.
         </Text>
+
+        {/* LLM 백엔드 연결 확인 (지시 39 H6) — 목업 15의 '연결 테스트' 자리.
+            주소를 콘솔·저장소에 남기지 않는다 — 상태만 표시한다. */}
+        <Stack direction="horizontal" gap={2}>
+          <Button
+            label={llmTesting ? '확인 중…' : '연결 확인'}
+            isDisabled={llmTesting}
+            clickAction={handleLlmTest}
+          />
+          {llmStatus && (
+            <Text color="secondary" size="xsm">
+              상태: {llmStatus.configured ? '설정됨' : '미설정'} ·{' '}
+              {llmStatus.reachable ? '연결됨' : '도달 불가'}
+            </Text>
+          )}
+        </Stack>
+        {llmTestResult && (
+          <Text color="secondary" size="xsm">
+            {llmTestResult.reachable
+              ? '연결됩니다.'
+              : '연결되지 않습니다. 엔드포인트와 프로바이더 설정을 확인하세요.'}
+          </Text>
+        )}
+        {llmError && (
+          <Text color="accent" role="alert">
+            {llmError}
+          </Text>
+        )}
       </Stack>
 
       <Switch

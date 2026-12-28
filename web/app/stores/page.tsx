@@ -1,15 +1,17 @@
 'use client';
 
 /**
- * 스토어 화면 (화면 13) — 스토어 목록 + 기동/중지/재시작.
+ * 스토어 화면 (화면 13) — 스토어 목록 + 기동/중지/재시작 + 그래프 재구축.
  * 규격: 목업 SCREEN-13-STORE-MANAGE, API 명세 §4.8.
  * 스토어 제어는 웹 전용 (R-APP-2). 버킷당 스토어 1개 (R-STORE).
+ * 지시 39 H4: 재구축(POST /stores/rebuild) 추가 — 목업 13의 작업 열에 단다.
+ * 기존 스토어를 보관 후 다시 만드는 작업이라 확인 대화를 거친다.
  */
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
-import { stores, StoreItem, ApiError } from '@/src/lib/api';
+import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
 
 const STATE_LABEL: Record<string, string> = {
   running: '실행 중',
@@ -23,6 +25,9 @@ export default function StoreManagePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 재구축 결과 (지시 39 H4) — 서버가 준 수를 그대로 표시한다.
+  const [rebuildResult, setRebuildResult] = useState<StoreRebuildResult | null>(null);
+  const [rebuildBusy, setRebuildBusy] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -58,6 +63,33 @@ export default function StoreManagePage() {
       setError('스토어 제어에 실패했습니다.');
     } finally {
       setBusy(null);
+    }
+  }
+
+  /**
+   * 그래프 재구축 (지시 39 H4). 기존 스토어를 보관한 뒤 미리보기 노드를
+   * 시간순 재적재한다 — 되돌리기가 번거로우므로 확인 대화를 거친다.
+   * 스토어가 실행 중이면 서버가 409 로 막는다 (먼저 중지하라는 안내가 온다).
+   */
+  async function handleRebuild(bucketId: string) {
+    const ok = window.confirm(
+      '그래프를 재구축할까요? 기존 스토어를 보관한 뒤 미리보기 노드를 다시 적재합니다.',
+    );
+    if (!ok) return;
+    setRebuildBusy(bucketId);
+    setError(null);
+    setRebuildResult(null);
+    try {
+      const res = await stores.rebuild(bucketId);
+      setRebuildResult(res);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.problem.detail ?? err.problem.title ?? '재구축에 실패했습니다.');
+      } else {
+        setError('재구축에 실패했습니다.');
+      }
+    } finally {
+      setRebuildBusy(null);
     }
   }
 
@@ -123,9 +155,30 @@ export default function StoreManagePage() {
                   isDisabled={busy === item.bucketId}
                   clickAction={() => act(item.bucketId, 'restart')}
                 />
+                {/* 그래프 재구축 (지시 39 H4) — 확인 대화 후 실행. */}
+                <Button
+                  label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'}
+                  isDisabled={rebuildBusy === item.bucketId}
+                  clickAction={() => handleRebuild(item.bucketId)}
+                />
               </Stack>
             </Stack>
           ))}
+        </Stack>
+      )}
+
+      {/* 재구축 결과 (지시 39 H4) — 서버가 준 수만 표시한다. */}
+      {rebuildResult && (
+        <Stack gap={1}>
+          <Text weight="semibold">재구축 결과</Text>
+          <Text size="xsm">
+            재적재 노드 {rebuildResult.nodes}건 · 잡 {rebuildResult.jobs}건 ·
+            건너뛴 잡 {rebuildResult.skippedJobs}건
+          </Text>
+          <Text size="xsm">
+            검수 반영 {rebuildResult.promoted}건 · 다시 넣은 링크{' '}
+            {rebuildResult.links}건 · 건너뛴 링크 {rebuildResult.skippedLinks}건
+          </Text>
         </Stack>
       )}
     </Stack>
