@@ -29,6 +29,20 @@ func TestE2ENoteRootIsAssemblyPath(t *testing.T) {
 			"body":     "# 노트 폴더 위치\n\n조립이 준 폴더에 써야 한다.\n",
 		})
 		res.wantStatus(t, http.StatusCreated, "노트 생성")
+
+		// 지시 57 X3: 생성 응답의 제목·경로를 잡아 둔다 — 조회·목록에서 같은
+		// 값이 나와야 하고 경로는 서버 절대 경로가 아니어야 한다.
+		created := res.JSON(t)
+		st.noteID = str(t, created, "id")
+		if got := str(t, created, "title"); got != "노트 폴더 위치" {
+			t.Errorf("생성 제목 = %q, 기대 '노트 폴더 위치' (본문 1단계 제목 줄)", got)
+		}
+		if want := st.bucketID + "/" + st.noteID + ".md"; str(t, created, "path") != want {
+			t.Errorf("생성 경로 = %q, 기대 %q", str(t, created, "path"), want)
+		}
+		if strings.Contains(string(res.Body), env.paths.NotesDir) {
+			t.Errorf("생성 응답에 노트 폴더 경로가 있음: %s", truncate(string(res.Body), 200))
+		}
 	})
 
 	t.Run("02 노트는 조립이 준 폴더에 생긴다", func(t *testing.T) {
@@ -76,6 +90,32 @@ func TestE2ENoteRootIsAssemblyPath(t *testing.T) {
 		}
 		if got := str(t, items[0], "bucketId"); got != st.bucketID {
 			t.Errorf("노트 버킷 = %q, 기대 %q", got, st.bucketID)
+		}
+		// 지시 57 X3: 목록의 제목·경로가 생성과 같다.
+		if got := str(t, items[0], "title"); got != "노트 폴더 위치" {
+			t.Errorf("목록 제목 = %q, 기대 '노트 폴더 위치'", got)
+		}
+		if want := st.bucketID + "/" + st.noteID + ".md"; str(t, items[0], "path") != want {
+			t.Errorf("목록 경로 = %q, 기대 %q", str(t, items[0], "path"), want)
+		}
+		if strings.Contains(string(list.Body), env.paths.NotesDir) {
+			t.Errorf("목록 응답에 노트 폴더 경로가 있음: %s", truncate(string(list.Body), 200))
+		}
+	})
+
+	t.Run("05 조회도 같은 제목·상대 경로를 준다", func(t *testing.T) {
+		// 지시 57 X3 — 목록과 조회가 다른 답을 주면 안 된다.
+		res := env.client.get("/api/v1/notes/" + st.noteID)
+		res.wantStatus(t, http.StatusOK, "노트 조회")
+
+		if got := str(t, res.JSON(t), "title"); got != "노트 폴더 위치" {
+			t.Errorf("조회 제목 = %q, 기대 '노트 폴더 위치'", got)
+		}
+		if want := st.bucketID + "/" + st.noteID + ".md"; str(t, res.JSON(t), "path") != want {
+			t.Errorf("조회 경로 = %q, 기대 %q", str(t, res.JSON(t), "path"), want)
+		}
+		if strings.Contains(string(res.Body), env.paths.NotesDir) {
+			t.Errorf("조회 응답에 노트 폴더 경로가 있음: %s", truncate(string(res.Body), 200))
 		}
 	})
 }
