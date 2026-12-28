@@ -62,6 +62,8 @@ type Handler struct {
 	runner      JobRunner   // 워커 실행기 (지시 22) — nil이면 실행 안 함
 	graphWriter GraphWriter // 그래프 적재 (지시 23 B1) — nil이면 커밋 시 그래프 적재 생략
 	storeLoader StoreLoader // 커밋 전 스토어 초기화 (지시 23 B2) — nil이면 생략
+	notifier    Notifier    // 알림 발행 (지시 26 D-7) — nil이면 발행 안 함
+	retention   int         // 알림 보관 기간 (일) — 설정에서 주입 (지시 26 D-9)
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
@@ -98,6 +100,12 @@ type StoreLoader interface {
 	EnsureStore(ctx context.Context, bucketID string) error
 }
 
+// Notifier는 알림 발행 인터페이스다 (지시 26 D-7).
+// 구현체: ntfstore.Store의 Publish.
+type Notifier interface {
+	Publish(ctx context.Context, eventKey, level, title string, body, targetScreen *string, targetParams []byte, retentionDays int) error
+}
+
 // New는 인제스트 핸들러를 생성한다.
 func New(pool *pgxpool.Pool, log *logging.Logger) *Handler {
 	return &Handler{
@@ -128,6 +136,16 @@ func (h *Handler) SetGraphWriter(gw GraphWriter) {
 // SetStoreLoader는 커밋 전 스토어 초기화기를 주입한다 (지시 23 B2).
 func (h *Handler) SetStoreLoader(sl StoreLoader) {
 	h.storeLoader = sl
+}
+
+// SetNotifier는 알림 발행기를 주입한다 (지시 26 D-7).
+func (h *Handler) SetNotifier(n Notifier) {
+	h.notifier = n
+}
+
+// SetRetentionDays는 알림 보관 기간을 주입한다 (지시 26 D-9).
+func (h *Handler) SetRetentionDays(days int) {
+	h.retention = days
 }
 
 // DefaultUploadRoot는 업로드 루트를 반환한다 — 지시 11-B.
@@ -851,7 +869,85 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		h.wikiTrigger.Request(bucketID)
 	}
 
+	// 지시 26 D-7 N1: 인제스트 커밋 성공 알림 — 발행 실패는 본 작업을 실패시키지 않는다 (D-8)
+	if h.notifier != nil {
+		h.publishCommitNotification(r.Context(), jobID, bucketID, len(preview.Nodes), h.countPendingReview(r.Context(), bucketID))
+	}
+
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// publishCommitNotification은 인제스트 커밋 성공 알림을 발행한다 (지시 26 D-7 N1).
+// 발행 실패는 로그만 남기고 계속한다 (D-8 — 알림은 파생물).
+func (h *Handler) publishCommitNotification(ctx context.Context, jobID, bucketID string, nodeCount, pendingCount int) {
+	eventKey := "ingest.committed:" + jobID
+	title := "인제스트 완료"
+	body := formatBody(nodeCount, pendingCount)
+
+	// 검수 대기가 1건 이상이면 검수 큐 화면, 아니면 인제스트 화면
+	targetScreen := "/ingest"
+	if pendingCount > 0 {
+		targetScreen = "/review"
+	}
+
+	if err := h.notifier.Publish(ctx, eventKey, "info", title, &body, &targetScreen, nil, h.retention); err != nil {
+		h.log.Error("알림 발행 실패 (인제스트 커밋)", err)
+	}
+
+	// 지시 26 D-7 N4: 검수 큐 임계 초과 알림 — 커밋으로 대기 수가 늘어난 직후 판정
+	h.checkReviewThreshold(ctx, bucketID)
+}
+
+// checkReviewThreshold는 검수 큐 임계 초과 알림을 발행한다 (지시 26 D-7 N4).
+// 임계 판정은 reviewstore.Stats의 규칙을 재사용한다 (기본 10건).
+// 하루 한 번만 (eventKey에 날짜 포함).
+func (h *Handler) checkReviewThreshold(ctx context.Context, bucketID string) {
+	if h.notifier == nil {
+		return
+	}
+
+	var pending int
+	err := h.pool.QueryRow(ctx,
+		"SELECT count(*) FROM review_item WHERE bucket_id = $1 AND state = 'pending'",
+		bucketID).Scan(&pending)
+	if err != nil {
+		h.log.Error("검수 큐 대기 수 조회 실패", err)
+		return
+	}
+
+	const threshold = 10 // reviewstore.Stats와 동일 규칙
+	if pending <= threshold {
+		return
+	}
+
+	eventKey := "review.threshold:" + bucketID + ":" + time.Now().UTC().Format("2006-01-02")
+	title := "검수 큐 임계 초과"
+	targetScreen := "/review"
+	targetParams := []byte(`{"confidence":"AMBIGUOUS"}`)
+
+	if err := h.notifier.Publish(ctx, eventKey, "action-required", title, nil, &targetScreen, targetParams, h.retention); err != nil {
+		h.log.Error("알림 발행 실패 (검수 큐 임계)", err)
+	}
+}
+
+// countPendingReview는 버킷의 검수 큐 대기 수를 반환한다.
+func (h *Handler) countPendingReview(ctx context.Context, bucketID string) int {
+	var count int
+	err := h.pool.QueryRow(ctx,
+		"SELECT count(*) FROM review_item WHERE bucket_id = $1 AND state = 'pending'",
+		bucketID).Scan(&count)
+	if err != nil {
+		return 0
+	}
+	return count
+}
+
+// formatBody는 알림 본문을 포맷한다.
+func formatBody(nodeCount, pendingCount int) string {
+	if pendingCount > 0 {
+		return "노드 " + strconv.Itoa(nodeCount) + "개, 검수 대기 " + strconv.Itoa(pendingCount) + "건"
+	}
+	return "노드 " + strconv.Itoa(nodeCount) + "개"
 }
 
 // nowISO는 현재 시각을 ISO-8601 문자열로 반환한다.

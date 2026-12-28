@@ -178,12 +178,35 @@ func main() {
 		ingestHandler.SetGraphWriter(&graphWriterAdapter{mgr: graphStores})
 		ingestHandler.SetStoreLoader(ingesthandler.NewStoreLoaderAdapter(storeSvc, "stores", storePathFn))
 
+		// 지시 26 D-7: 알림 발행 연결 — ntfStore를 Notifier로 사용.
+		// 지시 26 D-9: 보관 기간은 설정의 notifications.retentionDays(기본 30)를 읽어 사용.
+		ntfStore := ntfstore.New(pool)
+		var retentionDays int
+		_ = pool.QueryRow(context.Background(),
+			"SELECT value FROM setting WHERE key = 'notificationsRetentionDays'").Scan(&retentionDays)
+		if retentionDays <= 0 {
+			retentionDays = 30
+		}
+
 		// 지시 22: 워커 실행기 조립 — 잡 생성 시 Runner.Start 호출.
 		// 지시 23 A2: 서버 수명 컨텍스트에서 파생 — 서버 종료 시 자식 워커도 끝난다.
+		// 지시 26 D-7 N2: 실행기에 Notifier 주입 — 인제스트 실패 알림 발행.
 		runnerPool := ingestrunner.NewPGPool(pool)
-		ingestRunner := ingestrunner.NewFromEnvCtx(runnerPool, log, ctx)
+		ingestRunner := ingestrunner.NewExecRunner(ingestrunner.Config{
+			PythonBin: os.Getenv("INGEST_PYTHON"),
+			WorkerDir: os.Getenv("INGEST_DIR"),
+			Pool:      runnerPool,
+			Log:       log,
+			BaseCtx:   ctx,
+			Notifier:  ntfStore,
+			Retention: retentionDays,
+		})
 		ingestHandler.SetRunner(ingestRunner)
 		defer ingestRunner.Shutdown()
+
+		// 인제스트 핸들러에 Notifier 주입 (지시 26 D-7 N1, N4)
+		ingestHandler.SetNotifier(ntfStore)
+		ingestHandler.SetRetentionDays(retentionDays)
 
 		api.Route("/stores", func(s chi.Router) {
 			s.Get("/", store.List)
@@ -220,8 +243,10 @@ func main() {
 		})
 
 		// 알림 라우트 (API 명세 §4.9)
-		ntfStore := ntfstore.New(pool)
 		ntf := ntfhandler.New(ntfStore, log)
+
+		// 지시 26 D-7: 알림 발행 연결 — ntfStore를 Notifier로 사용.
+		// 인제스트 핸들러와 실행기에는 이미 위에서 주입함.
 
 		api.Route("/notifications", func(n chi.Router) {
 			n.Get("/", ntf.List)
@@ -281,6 +306,10 @@ func main() {
 		// 백업 라우트 (API 명세 §4.10)
 		backupStore := backupstore.New(pool)
 		backup := backuphandler.New(backupStore, pool, log)
+
+		// 지시 26 D-7 N3: 백업 핸들러에 Notifier 주입
+		backup.SetNotifier(ntfStore)
+		backup.SetRetentionDays(retentionDays)
 
 		api.Route("/backups", func(b chi.Router) {
 			b.Get("/", backup.List)
