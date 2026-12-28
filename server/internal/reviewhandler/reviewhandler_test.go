@@ -522,3 +522,99 @@ func TestReviewEditNotFound(t *testing.T) {
 		t.Fatalf("edit 상태 = %d, 기대 404", rec.Code)
 	}
 }
+
+// 지시 25 테스트 — 그래프 반영 실패 시 롤백과 재시도.
+
+// Approve → 502, review_item은 pending 유지, 같은 요청을 그래프 정상 상태에서
+// 다시 보내면 200이다 (재시도 가능).
+func TestApproveGraphFailureRollsBack(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	graph := &fakeGraphStore{failNext: true}
+	h.graphStores = graph
+
+	gid := "ws01:" + bktID + ":review-approve-rollback"
+	seedItem(t, pool, bktID, gid)
+
+	// 첫 번째 승인 — 그래프 실패 → 502
+	rec := do(t, h, "POST", "/review/items/"+gid+"/approve", gid, "")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("승인 상태 = %d, 기대 502", rec.Code)
+	}
+
+	// review_item은 pending 유지
+	var state string
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if state != "pending" {
+		t.Errorf("review_item 상태 = %s, 기대 pending (롤백됨)", state)
+	}
+
+	// 두 번째 승인 — 그래프 정상 (failNext는 이미 false) → 200
+	rec = do(t, h, "POST", "/review/items/"+gid+"/approve", gid, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("재시도 승인 상태 = %d, 기대 200", rec.Code)
+	}
+
+	// 상태 확인 — approved
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if state != "approved" {
+		t.Errorf("재시도 후 상태 = %s, 기대 approved", state)
+	}
+}
+
+// Edit → 502, pending 유지, 재시도 성공 시 노드가 요청 값.
+func TestEditGraphFailureRollsBack(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	graph := &fakeGraphStore{failNext: true}
+	h.graphStores = graph
+
+	gid := "ws01:" + bktID + ":review-edit-rollback"
+	seedItem(t, pool, bktID, gid)
+
+	body := `{"confidenceTag":"INFERRED","confidence":0.7}`
+	// 첫 번째 편집 — 그래프 실패 → 502
+	rec := do(t, h, "POST", "/review/items/"+gid+"/edit", gid, body)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("편집 상태 = %d, 기대 502", rec.Code)
+	}
+
+	// review_item은 pending 유지
+	var state string
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if state != "pending" {
+		t.Errorf("review_item 상태 = %s, 기대 pending (롤백됨)", state)
+	}
+
+	// 두 번째 편집 — 그래프 정상 → 200, 요청 값 반영
+	rec = do(t, h, "POST", "/review/items/"+gid+"/edit", gid, body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("재시도 편집 상태 = %d, 기대 200", rec.Code)
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if conf, ok := resp["confidence"].(float64); !ok || conf != 0.7 {
+		t.Errorf("응답 confidence = %v, 기대 0.7", resp["confidence"])
+	}
+
+	// 상태 확인 — approved
+	pool.QueryRow(context.Background(), "SELECT state::text FROM review_item WHERE target_gid = $1", gid).Scan(&state)
+	if state != "approved" {
+		t.Errorf("재시도 후 상태 = %s, 기대 approved", state)
+	}
+
+	// 그래프 Promote 인자 확인 — 요청 값
+	if len(graph.promotes) < 2 {
+		t.Fatalf("Promote 호출 수 = %d, 기대 2 이상", len(graph.promotes))
+	}
+	last := graph.promotes[len(graph.promotes)-1]
+	if last.tag != "INFERRED" || last.confidence != 0.7 {
+		t.Errorf("마지막 Promote = tag:%s confidence:%f, 기대 tag:INFERRED confidence:0.7",
+			last.tag, last.confidence)
+	}
+}

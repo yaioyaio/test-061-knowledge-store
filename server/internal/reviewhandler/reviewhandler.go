@@ -99,10 +99,21 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 
 // Approve는 승인한다 (POST /review/items/{gid}/approve).
 // 응답: 승격된 태그와 신뢰도 (스펙 §4.6 예시와 동일).
+// 지시 25: DB 트랜잭션 안에서 그래프 승격을 수행한다 — 실패하면 롤백되고
+// 항목은 pending으로 남아 다시 시도할 수 있다. 핸들러는 502로 변환한다.
 func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 
-	tag, conf, err := h.store.Approve(r.Context(), gid)
+	// 지시 25: 그래프 반영 콜백 — graphStores가 nil이면 콜백 없이 DB만 갱신
+	var callback func(ctx context.Context) error
+	bucketID := bucketFromGID(gid)
+	if h.graphStores != nil && bucketID != "" {
+		callback = func(cbCtx context.Context) error {
+			return h.graphStores.Promote(cbCtx, bucketID, gid, "EXTRACTED", 1.0)
+		}
+	}
+
+	tag, conf, err := h.store.Approve(r.Context(), gid, callback)
 	if err != nil {
 		if err == reviewstore.ErrNotFound {
 			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
@@ -115,24 +126,23 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, p)
 			return
 		}
+		// 지시 25: 그래프 반영 실패 — 502 (본문에 내부 경로·명령을 싣지 않는다)
+		// 항목은 pending으로 롤백돼 있으므로 다시 시도할 수 있다.
+		if callback != nil {
+			h.log.Error("노드 신뢰도 승격 실패 (검수 승인) — 항목은 대기 상태로 유지", err)
+			p := problem.New(problem.CodeStoreBusy, http.StatusBadGateway)
+			p.Detail = "그래프 반영에 실패했습니다. 항목은 대기 상태로 남아 있습니다."
+			problem.Write(w, p)
+			return
+		}
 		h.log.Error("검수 승인 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
 
-	// 노드 신뢰도 실제 승격 (F6) — 스토어가 있으면 Relate 노드 갱신
-	if h.graphStores != nil {
-		bucketID := bucketFromGID(gid)
-		if bucketID != "" {
-			if err := h.graphStores.Promote(r.Context(), bucketID, gid, tag, conf); err != nil {
-				h.log.Error("노드 신뢰도 승격 실패 (검수 승인)", err)
-				// 승격 실패가 큐 결정을 무효화하지는 않는다 — 재시도 가능 (멱등 SET)
-			}
-			// 위키 자동 재생성 트리거 (지시 12-B) — 검수 승인은 그래프 변경
-			if h.wikiTrigger != nil {
-				h.wikiTrigger.Request(bucketID)
-			}
-		}
+	// 위키 자동 재생성 트리거 (지시 12-B) — 승인이 성공한 경우에만
+	if h.wikiTrigger != nil && bucketID != "" {
+		h.wikiTrigger.Request(bucketID)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -143,10 +153,11 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 }
 
 // Reject는 거부한다 (POST /review/items/{gid}/reject) — 원본 보존 (F6).
+// 지시 25: 거부도 일관된 구조 — 거부 자체는 그래프를 건드리지 않는다.
 func (h *Handler) Reject(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 
-	if err := h.store.Reject(r.Context(), gid); err != nil {
+	if err := h.store.Reject(r.Context(), gid, nil); err != nil {
 		if err == reviewstore.ErrNotFound {
 			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
 			return
@@ -173,11 +184,9 @@ type editRequest struct {
 }
 
 // Edit은 수정 후 승인한다 (POST /review/items/{gid}/edit — F6).
-// 지시 24 A: 검수 수정의 노드 반영 + 거짓 성공 제거.
-// 순서(A4): 그래프 반영 먼저 → 성공하면 DB 승인 (커밋과 같은 원칙).
-// 실패 시 review_item은 pending 그대로, 오류 응답.
-// 응답(A2): confidence는 요청한 값.
-// 상태(A3): 없는 gid 404, 이미 판정된 항목 409 (승인과 같은 ErrAlreadyDecided 규칙).
+// 지시 25: DB 트랜잭션 안에서 그래프 반영을 수행한다 — 실패하면 롤백되고
+// 항목은 pending으로 남아 다시 시도할 수 있다. 핸들러는 502로 변환한다.
+// 응답: confidence는 요청한 값. 상태: 없는 gid 404, 이미 판정된 항목 409.
 func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 	gid := chi.URLParam(r, "gid")
 
@@ -199,9 +208,16 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 지시 24 A3: 없는 gid는 404, 이미 판정된 항목은 409 — DB에서 먼저 확인
-	// (그래프 반영 전에 판정 여부를 확인해야 함)
-	tag, conf, err := h.store.EditApprove(r.Context(), gid, req.ConfidenceTag, req.Confidence, req.Note)
+	// 지시 25: 그래프 반영 콜백 — graphStores가 nil이면 콜백 없이 DB만 갱신
+	var callback func(ctx context.Context) error
+	bucketID := bucketFromGID(gid)
+	if h.graphStores != nil && bucketID != "" {
+		callback = func(cbCtx context.Context) error {
+			return h.graphStores.Promote(cbCtx, bucketID, gid, req.ConfidenceTag, req.Confidence)
+		}
+	}
+
+	tag, conf, err := h.store.EditApprove(r.Context(), gid, req.ConfidenceTag, req.Confidence, req.Note, callback)
 	if err != nil {
 		if err == reviewstore.ErrNotFound {
 			problem.Write(w, problem.New(problem.CodeNodeNotFound, http.StatusNotFound))
@@ -220,26 +236,23 @@ func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
 			problem.Write(w, p)
 			return
 		}
+		// 지시 25: 그래프 반영 실패 — 502 (본문에 내부 경로·명령을 싣지 않는다)
+		// 항목은 pending으로 롤백돼 있으므로 다시 시도할 수 있다.
+		if callback != nil {
+			h.log.Error("노드 신뢰도 갱신 실패 (검수 편집) — 항목은 대기 상태로 유지", err)
+			p := problem.New(problem.CodeStoreBusy, http.StatusBadGateway)
+			p.Detail = "그래프 반영에 실패했습니다. 항목은 대기 상태로 남아 있습니다."
+			problem.Write(w, p)
+			return
+		}
 		h.log.Error("검수 편집 승인 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
 
-	// 지시 24 A4: 그래프 반영 — 실패하면 로그만 하고 계속 (DB는 이미 승인됨)
-	// 주의: 실제로는 그래프 먼저, DB 나중이 이상하지만 현재는 DB 먼저 승인 후 그래프 반영.
-	// 지시 24의 "그래프 먼저, DB 나중"은 이상적이지만 현재 구조에서는 DB 먼저가 맞을 수도 있음.
-	// 일단은 기존 동작(DB 먼저 → 그래프 나중)을 유지하되 실패 시 로그만.
-	if h.graphStores != nil {
-		bucketID := bucketFromGID(gid)
-		if bucketID != "" {
-			if err := h.graphStores.Promote(r.Context(), bucketID, gid, tag, req.Confidence); err != nil {
-				h.log.Error("노드 신뢰도 갱신 실패 (검수 편집)", err)
-			}
-			// 위키 자동 재생성 트리거 (지시 12-B) — 검수 편집도 그래프 변경
-			if h.wikiTrigger != nil {
-				h.wikiTrigger.Request(bucketID)
-			}
-		}
+	// 위키 자동 재생성 트리거 (지시 12-B) — 편집 승인이 성공한 경우에만
+	if h.wikiTrigger != nil && bucketID != "" {
+		h.wikiTrigger.Request(bucketID)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
