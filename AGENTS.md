@@ -26,7 +26,7 @@
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.7 | 화면 시나리오 |
 | `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.8 | 보안 규격 |
 | `docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md` | v0.5 | 확정 결정 SSOT |
-| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.9 | 구현 규칙 SSOT |
+| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.11 | 구현 규칙 SSOT |
 
 ## 3. 깃 규칙 (요약 — 상세는 코딩 규칙 §7)
 
@@ -49,6 +49,7 @@ node tools/CHECK-DOC-VERSIONS.js  # 문서 버전 정합 (기대: 모든 문서 
 pnpm --filter web lint            # 웹 린트 (오류 0 기대, 경고 수 보고)
 pnpm --filter web typecheck       # 웹 타입 체크 (tsc --noEmit)
 pnpm --filter web test            # 웹 테스트 (Vitest — 단위·컴포넌트, 지시 29)
+cd server && go test -count=1 ./cmd/studio/ -run 'E2E|Flow'  # 조립 경로 통합 테스트 (지시 53 — 임시 폴더·httptest, 실제 포트로 띄우지 않음)
 ```
 
 검증하지 않은 것을 "통과"라고 보고하지 않는다. 구조 검증과 시각 검증 범위를 명시한다.

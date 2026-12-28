@@ -177,6 +177,18 @@ func (h *Handler) SetRetentionDays(days int) {
 	h.retention = days
 }
 
+// SetUploadRoot는 업로드 루트를 주입한다 (지시 53 T1).
+// 빈 값은 무시한다 — 기본 루트(DefaultUploadRoot)를 유지한다.
+// 조립(assembly.go)이 폴더 경로를 Config로 받아 여기 넘긴다:
+// 테스트는 실제 작업 폴더 대신 임시 폴더를 써야 하므로 경로 자리가 필요했다.
+// 값은 워커에도 같은 값으로 넘어가야 한다(실행기가 UPLOAD_ROOT를 넘긴다 — 지시 11-B).
+func (h *Handler) SetUploadRoot(root string) {
+	if root == "" {
+		return
+	}
+	h.uploadRoot = root
+}
+
 // DefaultUploadRoot는 업로드 루트를 반환한다 — 지시 11-B.
 // 우선순위: UPLOAD_ROOT 환경변수 → 저장소 구조 기준 기본값(서버 실행 폴더의 형제
 // 폴더 '../../server/uploads'에서 계산 — 실행 폴더가 달라도 같은 폴더를 가리켜야 한다).
@@ -629,13 +641,22 @@ func (h *Handler) validateUploadFile(fh *multipart.FileHeader) (string, string, 
 }
 
 // sanitizeFilename은 파일명에서 위험 문자를 제거한다.
-// 경로 구분자·'..'·제어 문자·유니코드 공백류는 '_'로 치환하고,
-// 남은 문제 문자(개별 '.' 포함 '..')는 제거한다.
+// 경로 구분자·제어 문자·유니코드 공백류는 '_'로 치환한다.
+//
+// '.'은 보존한다 (지시 53 통합 테스트가 caught한 결함 7).
+// 예전 코드는 '.'도 '_'로 치환해서 '게이트설계.md'가 '게이트설계_md'가 됐다.
+// 그 결과 확장자가 사라져 원문 맥락 조회(지시 44 D-37)가 항상
+// '허용되지 않는 확장자'로 실패했다 — 업로드 문서는 원문 맥락이 전혀 안 나왔고,
+// 업로드 응답의 파일명도 원본과 달랐다.
+//
+// 경로는 이미 validateUploadFile이 filepath.Base로 잘라 넘기고
+// '.'·'..' 전용 이름은 거부한다. 여기서 '.'을 살려도 경로 순회는 불가하고,
+// 연속된 점('..')만 '_'로 접어 나중에 이 함수가 다른 경로에 쓰여도 안전하다.
 func sanitizeFilename(name string) string {
 	var b strings.Builder
 	for _, r := range name {
 		switch {
-		case r == '/' || r == '\\' || r == '.':
+		case r == '/' || r == '\\':
 			b.WriteRune('_')
 		case unicode.IsControl(r):
 			b.WriteRune('_')
@@ -645,11 +666,15 @@ func sanitizeFilename(name string) string {
 			b.WriteRune(r)
 		}
 	}
-	out := b.String()
-	if out == "" {
+	// 연속된 점 2개 이상을 '_'로 접는다 ('..' 성분 방지 — 반복 치환으로 모두 처리).
+	collapsed := b.String()
+	for strings.Contains(collapsed, "..") {
+		collapsed = strings.ReplaceAll(collapsed, "..", "_")
+	}
+	if collapsed == "" {
 		return ""
 	}
-	return out
+	return collapsed
 }
 
 // saveUploadFile은 업로드 파트를 dst에 저장한다.
@@ -722,9 +747,12 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 워커는 {"nodes": [...]} 객체로 저장 (지시 18-1)
+	// 워커는 {"nodes": [...]} 객체로 저장 (지시 18-1).
+	// 지시 42 D-34: 저장소 ETL은 간선도 미리보기에 싣는다 — 조회도 함께 내보내야 한다.
+	// 예전에는 노드만 읽어서 저장소 잡의 간선이 미리보기에서 사라져 보였다.
 	var previewObj struct {
 		Nodes []map[string]any `json:"nodes"`
+		Edges []map[string]any `json:"edges"`
 	}
 	if len(preview) > 0 {
 		if err := json.Unmarshal(preview, &previewObj); err != nil {
@@ -737,11 +765,18 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 	if nodes == nil {
 		nodes = []map[string]any{}
 	}
+	edges := previewObj.Edges
+	if edges == nil {
+		edges = []map[string]any{}
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"jobId":   jobID,
-		"state":   state,
-		"preview": map[string]any{"nodes": nodes},
+		"jobId": jobID,
+		"state": state,
+		"preview": map[string]any{
+			"nodes": nodes,
+			"edges": edges,
+		},
 		"meta": map[string]any{
 			"note": "추출 결과는 워커가 생성 — 미리보기 검수 후 commit으로 적재 (R-ING-1)",
 		},
