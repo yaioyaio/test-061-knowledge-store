@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.52
+- 문서 버전: 0.53
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1173,8 +1173,10 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
   스키마에는 서버가 실제로 내보내는 필드만 넣고, 없는 필드를 미리 적지 않는다.
 - 적용 범위: 통합 테스트가 부르는 연산 전부에 2xx JSON 스키마를 둔다.
   본문을 내보내지 않는 `204`는 스키마 대상이 아니다.
-  지시 67에서 2차분(흐름 D)까지 붙여 **부르는 연산 62개 전부에 2xx 스키마**를 가졌다
-  (총 87개 중). 남은 25개는 아래 '스키마를 붙이지 않은 연산' 표와 같다.
+  지시 67에서 2차분(흐름 D)까지 붙여 **부르는 연산 62개 전부에 2xx 스키마**를 가졌다.
+  지시 74에서 나머지 본문 있는 연산까지 붙여, 지금은 **본문이 있는 2xx 76개 전부에
+  2xx 스키마**를 가졌다 (총 87개 중). 남은 11개는 전부 `204`(본문 없음)라 붙일 것이
+  없다 — 아래 '스키마를 붙이지 않은 연산' 표가 그 목록과 같다.
 - 같은 모양은 `components.schemas`에 PascalCase로 넣고 `$ref`로 참조한다.
 - nullable 필드는 `nullable: true`로 표시한다 (검사기가 이 형태를 읽는다).
 - 계약 검사: 통합 테스트의 정리 단계가 호출 기록(메서드·경로·상태·본문)을
@@ -1223,24 +1225,71 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
   (`$ref: "job"`) 오픈API를 고쳤다: 형식을 `application/json`으로, 스키마를
   처리기가 `202` 뒤에 실제로 쓰는 JSON에서 읽은 `WorkspaceSwitchJob`(통합 모드
   전환)·`MigrationJobStart`(병합·복원 잡 시작)로 바꿨다. 서버는 그대로다.
+- **본문이 있는 연산에는 예외 없이 2xx 스키마를 붙인다** (지시 74 D-60). 위 구조
+  검사는 깨진 참조와 형식만 보므로 '성공 코드는 있는데 본문 스키마가 아예 없다'는
+  못 본다. 그 사이새 응답 코드가 실제와 어긋난 곳도 있었다. 그래서 처리기를 한 건씩
+  끝까지 읽고 연산 11개의 성공 코드·본문·오류 코드를 실측해 오픈API에 적었다.
+  - **실행으로 검증한 네 개** (새 흐름 F `cmd/studio/e2e_flow_f_test.go`, 자기
+    버킷·자기 테스트 세션만 사용):
+    `PATCH /buckets/{bucketId}` 200(이름 변경과 목록 재조회 일치, 수정할 열 없는
+    요청 `400`), `POST /buckets/{bucketId}/restore` 200(아카이브 뒤 복원과 재조회,
+    활성 버킷·없는 버킷 `404`), `POST /ingest/repositories` 200(원격 주소 `422`,
+    필수 칸 없음 `400`, 임시 저장소 루트 아래 폴더로 성공), `POST /auth/login` 401
+    (틀린 비밀번호 — 하네스는 세션을 DB에 직접 만들어 로그인을 호출하지 않으므로
+    이 한 건이 유일한 로그인 기록이다). 로그인 시도 횟수 제한·잠금은 코드에 없다
+    (`authstore.Login`은 대조 실패 시 `ErrInvalidCredentials`만 반환하고 세션을
+    만들지 않는다) 그래서 다른 테스트의 로그인에 영향이 없다.
+  - **코드 읽기로 적은 일곱 개** (전역 상태·외부 호출이라 부르지 않음):
+    `POST /auth/setup`·`PATCH /workspace`·`DELETE /notifications/purge`·
+    `POST /notifications/read-all`·`POST /backups/{backupId}/restore`·
+    `PUT /settings`·`POST /settings/llm-backend/test`.
+  - **응답 코드를 정정한 두 곳**: `POST /auth/setup`은 문서에 `200`이 있었으나
+    핸들러가 `201`을 낸다(명세 본문도 성공 코드를 적지 않고 '이후 409'만 적으므로
+    서버가 맞다) → 오픈API를 `201`로 고쳤다. 그리고 `401`을 삭제했다 — 핸들러가
+    `401`을 내지 않고, 미들웨어가 `/api/v1/auth/*` 전체를 면제하므로(`authmw.go`
+    59행) 이 연산은 `401`을 낼 수 없다. `POST /ingest/repositories`의 명세 `202
+    {jobId, status, kind}` 문구는 **연결**(`POST /buckets/{bucketId}/ingest/repos`)
+    쪽 것이고 연결 해제는 `200`이 맞으므로 코드는 그대로다. 두 건 모두 서버는 실제
+    동작이 맞았고 문서를 실제에 맞췄다.
+  - 스키마는 처리기가 실제로 싣는 키로 적었다. 버킷 수정 응답은 기존 `Bucket`과
+    모양이 같아 재사용했고, 워크스페이스 수정은 기존 `Workspace`를 재사용했다.
+- **표에서 구분한다 — 실행 검증과 코드 읽기**: 아래 표의 '검증' 열이 `실행`이면
+  통합 테스트가 실제로 불러서 확인한 것이고, `코드`이면 처리기를 읽고 적은 것이다.
+  후자는 서버 동작을 바꾸지 않는 범위에서 한계가 있다(실제로 내보내지 않은 응답을
+  검사기가 읽지 않으므로).
 
-스키마를 붙이지 않은 연산 (25개):
+스키마를 붙이지 않은 연산 — 전부 `204`(본문 없음)라 붙일 것이 없는 11개:
 
-| 연산 | 붙이지 않는 이유 |
-|---|---|
-| `POST /auth/login`·`/auth/password`·`/auth/setup` | 하네스는 세션을 DB에 직접 만든다 — 실제 비밀번호가 필요한 2xx 경로를 타지 않는다 |
-| `POST /auth/logout` | 흐름 D가 부른다 — 응답이 `204`(본문 없음)라 JSON 스키마 대상이 아니다 |
-| `PATCH /workspace`·`PUT /workspace/integration-mode` | 워크스페이스 행은 전역 단일 행 — 다른 테스트와 겹친다 |
-| `PUT /settings`·`POST /settings/llm-backend/test` | 전역 설정을 바꾸고 실제 네트워크에 닿는다 |
-| `DELETE /notifications/purge`·`POST /notifications/read-all`·`/rebuild` | 전역 알림에 닿는다 |
-| `POST /backups/{backupId}/restore` | 원본 파일을 되돌려 다른 흐름에 닿는다 |
-| `PATCH /buckets/{bucketId}`·`POST /buckets/{bucketId}/restore` | 버킷 상태 전이 — 아카이브/복원 경로는 다른 흐름의 정리와 겹친다 |
-| `DELETE /buckets/{bucketId}/purge` | 응답이 `204`(본문 없음)라 JSON 스키마 대상이 아니다 |
-| `POST /ingest/repositories` | 저장소 경로 인자가 실제 파일계에 닿는다 |
-| `POST /migration/physical`·`POST /migration/restore-logical` | 버킷 데이터를 옮긴다 |
-| `POST /stores/{bucketId}/restart` | 기동+중지의 조합 — 흐름 D가 start·stop으로 같은 응답 모양을 덮는다 |
-| `DELETE /tags/{tagId}`·`DELETE /tags/rules/{ruleId}` | 흐름 D가 부른다 — 응답이 `204`라 JSON 스키마 대상이 아니다 |
-| `DELETE /ingest/jobs/{jobId}`·`POST /review/items/{gid}/reject` | 흐름 D가 부른다 — 응답이 `204`라 JSON 스키마 대상이 아니다 |
+| 연산 | 성공 코드 | 검증 | 붙이지 않는 이유 |
+|---|---|---|---|
+| `POST /auth/logout`·`POST /auth/password` | `204` | 실행 | 본문이 없음 |
+| `POST /ingest/jobs/{jobId}/commit`·`DELETE /ingest/jobs/{jobId}` | `204` | 실행 | 본문이 없음 |
+| `POST /review/items/{gid}/reject` | `204` | 실행 | 본문이 없음 |
+| `PATCH /tags/{tagId}`·`DELETE /tags/{tagId}`·`DELETE /tags/rules/{ruleId}` | `204` | 실행 | 본문이 없음 |
+| `POST /notifications/{id}/read` | `204` | 실행 | 본문이 없음 |
+| `DELETE /buckets/{bucketId}/purge` | `204` | 코드 | 본문이 없음 |
+| `DELETE /backups/{backupId}` | `204` | 코드 | 본문이 없음 |
+
+지시 74로 붙인 연산 11개와 검증 방식:
+
+| 연산 | 성공 코드 | 검증 | 본문 스키마 |
+|---|---|---|---|
+| `PATCH /buckets/{bucketId}` | `200` | 실행 | `Bucket` (기존 재사용) |
+| `POST /buckets/{bucketId}/restore` | `200` | 실행 | `BucketRestoreResult` |
+| `POST /ingest/repositories` | `200` | 실행 | `RepoDisconnectResult` |
+| `POST /auth/login` | `200` | 실행 | `LoginResult` |
+| `POST /auth/setup` | `201` (정정) | 코드 | `AccountCreateResult` |
+| `PATCH /workspace` | `200` | 코드 | `Workspace` (기존 재사용) |
+| `DELETE /notifications/purge` | `200` | 코드 | `NotificationBatchResult` |
+| `POST /notifications/read-all` | `200` | 코드 | `NotificationBatchResult` |
+| `POST /backups/{backupId}/restore` | `202` | 코드 | `BackupRestoreResult` |
+| `PUT /settings` | `200` | 코드 | `SettingsUpdateResult` |
+| `POST /settings/llm-backend/test` | `200` | 코드 | `LlmBackendTestResult` |
+
+본문은 있는데 스키마가 없던 연산은 **없다**. 위 일곱 개('코드')는 전역 상태·외부
+호출(워크스페이스 행, 설정, 전체 알림, 원본 파일 되돌림, 최초 계정 생성)이라 통합
+테스트로 부르지 않는다 — 응답 모양은 처리기 코드의 실측이지만 실행 검증은 받지
+못했다.
 
 ### 6.3 경로와 접근
 
@@ -1491,3 +1540,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.50 | 2026-12-29 | 지시 71 D-57 — 지시 70이 집계한 문서 불일치를 해소하고 계약 검사를 모든 연산으로 올렸다: 없는 `gid`에 노드 상세·원문 확장 컨텍스트가 내는 `404`를 오픈API에 넣었다(§3.4). 완전 삭제 확인 `422`는 확장 멤버 `confirmToken`·`expiresAt`·`preview`를 싣는데 문서의 그 422는 평범한 문제 응답을 참조했으므로, 새 스키마 컴포넌트 `PurgeConfirmProblem` 하나를 추가해 참조하게 했다(§4.2) — 문제 응답 표준 필드에 위 세 개를 더한 형태이고 `preview` 내부는 핸들러 `purgePreview` 구조와 단위 테스트가 고정한 값이다. 서버 응답은 바꾸지 않았다(서버가 실제 동작이 맞고 문서를 실제에 맞췄다). 계약 검사(§6.2)는 문서에 없는 응답 코드와 오류 본문 불일치를 모든 연산에서 실패로 처리하고 예외 목록을 없앴다. `components.schemas` 68개에서 69개로 한 개 늘었고 연산 87개·경로 72개는 그대로다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.51 | 2026-12-29 | 지시 72 D-58 — 통합 모드·마이그레이션의 확인 토큰 1차 단계를 통합 테스트로 부르고 오픈API를 실제 응답에 맞췄다: 세 연산(`PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical`)의 성공 코드가 오픈API에는 `200`인데 핸들러는 전부 `202`를 내보냈다 — 명세 본문(§4.3·§4.7)이 `202`와 같으므로 오픈API를 맞췄고 서버는 그대로다. 핸들러를 끝까지 읽고 내는 코드 전부를 적었다 — 통합 모드 변경에 `400`·`500`, 물리 통합에 `400`·`404`·`409`·`422`·`500`, 복원에 같은.setCode, 진행 상태 조회에 `404`·`500`. 내지 않는 코드는 적지 않았다. 토큰 1차 `422` 본문은 새 스키마 컴포넌트 `ConfirmTokenProblem` 하나를 추가해 참조한다 — 문제 응답 표준 필드에 `confirmToken`·`expiresIn`(항상 300)·`preview`를 더한 형태고, `preview`는 세 연산이 싣는 키의 합집합이며 공통 키만 `required`로 두었다(2차의 토큰 불일치·만료는 확장 멤버 없이 표준 필드만 싣는다). 새 통합 테스트 흐름 E(`cmd/studio/e2e_flow_e_test.go`)가 토큰 없는 물리 통합 `422`와 세 필드, 소스 2개 미만의 `400`, 틀린 토큰의 `422`, 없는 마이그레이션 ID의 복원·조회 `404`를 단언하고, 1차 뒤 통합 모드 값이 그대로인 것도 확인한다. 토큰을 소진해 실행하는 2차 요청은 부르지 않는다(통합 모드를 실제로 바꾼다). `components.schemas` 69개에서 70개로 한 개 늘었고 연산 87개·경로 72개는 그대로다. 서버 응답·핸들러 동작은 바꾸지 않았다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.52 | 2026-12-29 | 지시 73 D-59 — 오픈API에 들어 있던 깨진 참조 세 건을 고치고 문서 자체의 구조 검사를 단위 테스트로 묶었다: `PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical` 의 `202`가 본문 형식 `application/problem+json`에 스키마 `$ref: "job"`으로 적혀 있었다 — `job`은 `components.schemas`에 없는 이름이고 접두도 없는 깨진 참조이며, 성공 응답인데 오류 형식이란 것도 어긋나다. 통합 테스트가 토큰을 소진하지 않는 2차 요청을 부르지 않아 계약 검사가 이 응답을 읽지 못했으므로 아무 테스트도 잡지 못했다. 형식을 `application/json`으로, 스키마를 처리기가 `202` 뒤에 실제로 쓰는 JSON에서 읽은 `WorkspaceSwitchJob`(통합 모드 전환 — workspacehandler 160행 논리 분기는 jobId·status·mode, 222행 물리 분기는 거기에 migrationId)·`MigrationJobStart`(병합 246행은 migrationId·status·snapshotId·sourceBucket·targetBucket·steps, 복원 577행은 migrationId·status·snapshotId·restores)로 바꿨다. 서버는 그대로다. 새 스키마 컴포넌트는 이 둘뿐이고 `components.schemas`는 70개에서 72개다. 새 단위 테스트 `server/internal/openapi/structure_test.go`가 문서 구조를 네 가지로 검사한다(서버를 띄우지 않음, DB 불필요) — ① 모든 `$ref`가 `#/components/schemas/이름` 형식이고 그 이름이 문서에 있다, ② `2xx` 응답 본문 형식에 `application/problem+json`이 없다, ③ `4xx`·`5xx` 응답에 본문이 있으면 형식이 `application/problem+json`이다, ④ `components.schemas`의 모든 스키마가 어딘가에서 참조된다. 검사가 처음 잡은 위반은 6건(깨진 참조 3 + 그 세 곳의 2xx 문제 형식 3)이었고 ③④는 위반 0건이었다. 검사는 문서 사본에 위반을 주입해 실제로 잡는지도 함께 단언한다 — 검사를 쓰기만 하고 타지 않은 채로 통과라고 우기지 않기 위해서다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음, 서버 응답 변경 없음. 엔드포인트 87 유지 |
+| 0.53 | 2026-12-29 | 지시 74 D-60 — 본문이 있는데 2xx 스키마가 없던 연산에 스키마를 붙이고 응답 코드를 실측에 맞췄다: 처리기를 한 건씩 끝까지 읽고 연산 11개의 성공 코드·본문·오류 코드를 적었다. 실행으로 검증한 네 개는 새 통합 테스트 흐름 F(`cmd/studio/e2e_flow_f_test.go`, 자기 버킷·자기 테스트 세션만 사용)가 부른다 — `PATCH /buckets/{bucketId}` 200(이름 변경과 목록 재조회 일치, 수정할 열 없는 요청 `400`), `POST /buckets/{bucketId}/restore` 200(아카이브 뒤 복원과 재조회, 활성 버킷·없는 버킷 `404`), `POST /ingest/repositories` 200(원격 주소 `422`, 필수 칸 없음 `400`, 임시 저장소 루트 아래 폴더로 성공), `POST /auth/login` 401(틀린 비밀번호 — 하네스는 세션을 DB에 직접 만들어 로그인을 호출하지 않으므로 이 한 건이 유일한 로그인 기록이다. 시도 횟수 제한·잠금은 코드에 없고 대조 실패 시 세션을 만들지 않으므로 다른 테스트에 영향이 없다). 코드 읽기로 적은 일곱 개는 전역 상태·외부 호출이라 부르지 않았다 — `POST /auth/setup`·`PATCH /workspace`·`DELETE /notifications/purge`·`POST /notifications/read-all`·`POST /backups/{backupId}/restore`·`PUT /settings`·`POST /settings/llm-backend/test`. 응답 코드를 정정한 두 곳: `POST /auth/setup`은 오픈API에 `200`이 있었으나 핸들러가 `201`을 내보낸다(명세 본문도 성공 코드를 적지 않고 '이후 409'만 적으므로 서버가 맞다) → 오픈API를 `201`로 고쳤고, 내지 않는 `401`을 삭제했다(미들웨어가 `/api/v1/auth/*` 전체를 면제하므로 이 연산은 `401`을 낼 수 없다). 명세의 `POST /ingest/repositories` `202 {jobId, status, kind}` 문구는 연결(`POST /buckets/{bucketId}/ingest/repos`) 쪽 것이므로 연결 해제의 `200`은 그대로다. 두 건 모두 서버는 실제 동작이 맞았고 문서를 실제에 맞췄다. 스키마는 기존 것 두 개(`Bucket`·`Workspace`)를 재사용하고 새 여덟 개를 추가했다(`BucketRestoreResult`·`RepoDisconnectResult`·`LoginResult`·`AccountCreateResult`·`NotificationBatchResult`·`BackupRestoreResult`·`SettingsUpdateResult`·`LlmBackendTestResult`) — `components.schemas`는 72개에서 80개다. 연산 87개·경로 72개 유지, 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. §6.2의 '스키마 미부착' 표는 본문 없는 `204` 11개로 줄었고 실행 검증과 코드 읽기를 열로 구분해 적었다 |
