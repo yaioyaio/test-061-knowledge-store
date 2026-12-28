@@ -6,17 +6,21 @@ package buckethandler
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -26,13 +30,30 @@ type Handler struct {
 	log  *logging.Logger
 	// graphStores는 버킷 통계의 그래프 통계(노드·엣지 수) 조회용 — nil이면 생략.
 	graphStores GraphStore
-	// PurgeTokens는 완전 삭제 확인 토큰 발급소 — 서버 메모리에 유지.
-	PurgeTokens map[string]string
+	// PurgeTokens는 완전 삭제 확인 토큰 발급소 (지시 51 D-40 — conftoken 재사용).
+	// 지시 32의 물리 통합 토큰과 같은 규칙: 32바이트·1회용·만료·버킷 ID에 묶임.
+	PurgeTokens *conftoken.Store
+	// StoreDir은 그래프 스토어 파일 루트 (기본 "stores") — 완전 삭제 보관 이동용.
+	StoreDir string
+	// LinksDir은 링크 기록 파일 루트 (기본 "ws-local/links") — 같은 이유로 보관 이동.
+	LinksDir string
+	// PurgeNotifier는 완전 삭제 알림 발행기 (지시 51 D-40) — nil이면 발행 안 함.
+	PurgeNotifier Notifier
+	// RetentionDays는 알림 보관 기간 (일) — 설정에서 주입.
+	RetentionDays int
 	// StoreCreator는 버킷 생성 시 스토어 행을 만드는 인터페이스 (지시 23 B2).
 	// 구현체: storesvc.Service. nil이면 스토어 생성 생략 (기존 동작).
 	StoreCreator StoreCreator
 	// StorePathFn은 버킷 ID → 스토어 경로 함수 (지시 23 B2). nil이면 기본 경로.
 	StorePathFn func(bucketID string) string
+	// moveFn은 파일 이동 훅 (테스트 전용 — 실패 주입). nil이면 os.Rename.
+	moveFn func(src, dst string) error
+}
+
+// Notifier는 알림 발행 인터페이스다 (backuphandler·ingestrunner와 같은 시그니처).
+// 구현체: ntfstore.Store의 Publish.
+type Notifier interface {
+	Publish(ctx context.Context, eventKey, level, title string, body, targetScreen *string, targetParams []byte, retentionDays int) error
 }
 
 // StoreCreator는 스토어 행 생성 인터페이스다. 구현체: storesvc.Service.
@@ -45,13 +66,19 @@ type GraphStore interface {
 	GetStats(ctx context.Context, bucketID string) (*graphstore.Stats, error)
 }
 
+// 기본 디렉터리 — 테스트에서 임시 경로로 바꿔 쓰기 위한 상수다.
+const (
+	defaultStoreDir = "stores"
+	defaultLinksDir = "ws-local/links"
+)
+
 // New는 버킷 핸들러를 생성한다. graphStores는 선택 (nil 허용).
 func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
 	return &Handler{
 		pool:        pool,
 		log:         log,
 		graphStores: graphStores,
-		PurgeTokens: map[string]string{},
+		PurgeTokens: conftoken.New(),
 	}
 }
 
@@ -327,59 +354,300 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// purgePreview는 완전 삭제 미리보기다 (지시 51 D-40 — 1차 응답에 싣는다).
+// 노트 보존(true)을 항상 알린다 — 마크다운 원본은 R-BKT-2대로 어떤 경우에도 보존된다.
+type purgePreview struct {
+	BucketName     string `json:"bucketName"`
+	NodeCount      int    `json:"nodeCount"`
+	LinkCount      int    `json:"linkCount"`
+	NotesPreserved bool   `json:"notesPreserved"`
+	Warning        string `json:"warning"`
+}
+
+// purgeWarning은 완전 삭제 경고 문구다 (API 명세 §4.2 — 원본 보존 경고).
+const purgeWarning = "마크다운 원본은 보존됩니다. 그래프 스토어는 되돌릴 수 없습니다."
+
 // Purge는 완전 삭제한다 (DELETE /buckets/{bucketId}/purge — R-BKT-2).
-// 확인 토큰 필요 — 토큰은 아카이브 시 발급되지 않고, purge 요청 시 사전 발급 필요.
-// 여기서는 단순화: 확인 토큰을 요청 본문에서 받아 대조 (발급은 후속 — 현재는
-// 임의 토큰 허용 금지이므로 410을 반환하지 않고 검증 실패로 처리).
+//
+// 지시 51 D-40 — 한계 L8 해소. 2단계 확인 (지시 32의 conftoken 방식 재사용, 새 엔드포인트 없음):
+//
+//	1차(토큰 없음): 아무것도 바꾸지 않고 422 문제 응답 — 확장 필드에 일회용
+//	  confirmToken(유효 5분, 버킷 ID에 묶임)과 미리보기(버킷 이름·노드·링크 수,
+//	  노트 보존, 되돌릴 수 없음 경고)를 싣는다.
+//	2차(같은 토큰 + bucketName): 실행 — DB state='purged', 스토어·링크 파일을
+//	  보관 폴더로 이동. 파일은 지우지 않는다(os.Remove 계열 호출 없음).
+//
+// 이름 불일치·토큰 불일치·만료는 422이고 아무것도 바꾸지 않는다.
+// 활성 버킷·마이그레이션 진행 중은 409이다.
 func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 
 	var body struct {
 		ConfirmToken string `json:"confirmToken"`
+		BucketName   string `json:"bucketName"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ConfirmToken == "" {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
-		return
-	}
+	// 본문이 없거나 잘못됐어도 1차(토큰 없음)로 본다 — 미리보기만 돌려준다.
+	_ = json.NewDecoder(r.Body).Decode(&body)
 
-	// 토큰 검증 — 발급 저장소에서 확인
-	stored, ok := h.PurgeTokens[bucketID]
-	if !ok || stored != body.ConfirmToken {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
-		return
-	}
-
-	tag, err := h.pool.Exec(r.Context(),
-		`UPDATE bucket SET state = 'purged', purged_at = now(), updated_at = now()
-		 WHERE id = $1 AND state = 'archived'`, bucketID)
+	// 버킷 존재·상태 확인 — 미리보기에도 같은 검증을 쓴다.
+	var name, state string
+	err := h.pool.QueryRow(r.Context(),
+		"SELECT name, state::text FROM bucket WHERE id = $1", bucketID).
+		Scan(&name, &state)
 	if err != nil {
-		h.log.Error("버킷 완전 삭제 실패", err)
-		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-		return
-	}
-	if tag.RowsAffected() == 0 {
 		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
 		return
 	}
 
-	delete(h.PurgeTokens, bucketID)
+	if body.ConfirmToken == "" {
+		// 대상 조건 — 아카이브된 버킷만 완전 삭제할 수 있다 (R-BKT-2).
+		// 1차에서도 알린다: 미리보기만 받고 실행에서 막히는 것보다 낫다.
+		if state != "archived" {
+			h.writeNotArchived(w, state)
+			return
+		}
+		if h.purgeBlocked(r) {
+			h.writeMigrationBusy(w)
+			return
+		}
+
+		preview := h.buildPurgePreview(r, bucketID, name)
+		// 토큰은 버킷 ID에 묶인다 — 소스 없음, 대상만 (지시 32 조합 규칙 재사용).
+		tok := h.PurgeTokens.Issue(nil, bucketID, preview)
+		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p.Detail = "완전 삭제는 확인 절차가 필요합니다. 미리보드를 확인한 뒤 버킷 이름을 입력해 confirmToken과 함께 다시 요청하세요."
+		p.Extensions = map[string]any{
+			"confirmToken": tok,
+			"expiresAt":    time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339),
+			"preview":      preview,
+		}
+		problem.Write(w, p)
+		return
+	}
+
+	// 2차 — 토큰 검증. 만료·재사용·다른 버킷 발급은 모두 422이고 아무것도 바꾸지 않는다.
+	ok, reason := h.PurgeTokens.Consume(body.ConfirmToken, nil, bucketID)
+	if !ok {
+		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		switch reason {
+		case "expired":
+			p.Detail = "확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요."
+		case "mismatch":
+			p.Detail = "확인 토큰이 다른 버킷에 발급되었습니다."
+		default:
+			p.Detail = "확인 토큰이 유효하지 않습니다. 다시 요청하세요."
+		}
+		problem.Write(w, p)
+		return
+	}
+
+	// 이름 확인 — 사용자가 미리보기의 이름을 그대로 다시 입력해야 실행된다.
+	if body.BucketName != name {
+		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p.Detail = "버킷 이름이 일치하지 않습니다. 미리보기의 이름과 정확히 같은지 확인하세요."
+		problem.Write(w, p)
+		return
+	}
+
+	// 실행 단계 대상 조건 — 1차 이후 상태가 바뀌었을 수 있으므로 다시 확인한다.
+	if state != "archived" {
+		h.writeNotArchived(w, state)
+		return
+	}
+	if h.purgeBlocked(r) {
+		h.writeMigrationBusy(w)
+		return
+	}
+
+	// 실행 순서: ① 파일 보관 이동 → ② DB 갱신.
+	// 파일 이동이 실패하면 DB를 건드리지 않는다 (되돌릴 여지를 남긴다).
+	// DB 갱신이 실패하면 파일을 원위치로 되돌린다.
+	archivePath, err := h.moveStoreAside(r, bucketID)
+	if err != nil {
+		h.log.Error("버킷 스토어 보관 이동 실패", err)
+		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
+		p.Detail = "스토어를 보관 폴더로 옮기지 못했습니다. 버킷은 그대로 남아 있습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 지시 51 D-40: 아카이브 시각을 비운다.
+	// DB 제약 bucket_archive_coherent 는 (state='archived') = (archived_at IS NOT NULL)을
+	// 강제한다 — state를 'purged'로 바꾸면서 archived_at을 남기면 제약을 위반한다.
+	// 아카이브 이력은 삭제 시각(purged_at)이 대신 대체한다.
+	tag, err := h.pool.Exec(r.Context(),
+		`UPDATE bucket SET state = 'purged', archived_at = NULL,
+		        purged_at = now(), updated_at = now()
+		 WHERE id = $1 AND state = 'archived'`, bucketID)
+	if err != nil || tag.RowsAffected() == 0 {
+		// DB 실패 — 파일을 원위치로 되돌린다 (이동 전 상태로).
+		if rbErr := h.restoreFromArchive(r, bucketID, archivePath); rbErr != nil {
+			h.log.Error("버킷 스토어 원위치 되돌리기 실패", rbErr)
+		}
+		if err != nil {
+			h.log.Error("버킷 완전 삭제 실패", err)
+		}
+		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
+		p.Detail = "버킷을 완전히 삭제하지 못했습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 알림 — 발행 실패는 로그만 (알림은 파생물).
+	h.publishPurged(r.Context(), bucketID)
 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// PurgeToken은 완전 삭제 확인 토큰을 발급한다 (내부 사용 — 화면 12의 확인 절차).
-// 스펙에 독립 엔드포인트가 없으므로 핸들러 메서드로만 유지.
-func (h *Handler) issuePurgeToken(bucketID string) string {
-	buf := make([]byte, 16)
-	_, _ = rand.Read(buf)
-	token := hex.EncodeToString(buf)
-	h.PurgeTokens[bucketID] = token
-	return token
+// purgeBlocked는 이 버킷이 마이그레이션의 소스·대상으로 묶여 있으면 true다.
+func (h *Handler) purgeBlocked(r *http.Request) bool {
+	bucketID := chi.URLParam(r, "bucketId")
+	var busy bool
+	_ = h.pool.QueryRow(r.Context(),
+		`SELECT EXISTS(
+			SELECT 1 FROM migration
+			WHERE state IN ('pending','running')
+			  AND (source_bucket_ids && $1 OR target_bucket_id = ANY($1)))`,
+		[]string{bucketID}).Scan(&busy)
+	return busy
 }
 
-// IssueToken은 테스트·내부 호출용 토큰 발급 래퍼다.
-func (h *Handler) IssueToken(bucketID string) string {
-	return h.issuePurgeToken(bucketID)
+// writeNotArchived는 활성(또는 이미 삭제된) 버킷에 대한 409다.
+func (h *Handler) writeNotArchived(w http.ResponseWriter, state string) {
+	p := problem.New(problem.CodeBucketArchived, http.StatusConflict)
+	if state == "active" {
+		p.Detail = "활성 버킷은 완전히 삭제할 수 없습니다. 먼저 아카이브하세요."
+	} else {
+		p.Detail = "이미 완전히 삭제된 버킷입니다."
+	}
+	problem.Write(w, p)
+}
+
+// writeMigrationBusy는 마이그레이션 진행 중 409다.
+func (h *Handler) writeMigrationBusy(w http.ResponseWriter) {
+	p := problem.New(problem.CodeMigrationInProgress, http.StatusConflict)
+	p.Detail = "이 버킷에 대한 마이그레이션이 진행 중입니다. 완료된 뒤 다시 시도하세요."
+	problem.Write(w, p)
+}
+
+// buildPurgePreview는 미리보기를 만든다 — 버킷 이름·노드 수·링크 수, 노트 보존.
+// 그래프 통계는 선택(graphStores nil이면 0)이고, 실패해도 미리보기를 막지 않는다.
+func (h *Handler) buildPurgePreview(r *http.Request, bucketID, name string) purgePreview {
+	pv := purgePreview{BucketName: name, NotesPreserved: true, Warning: purgeWarning}
+	if h.graphStores != nil {
+		if st, err := h.graphStores.GetStats(r.Context(), bucketID); err == nil && st != nil {
+			pv.NodeCount = int(st.NodeCount)
+			pv.LinkCount = int(st.RelCount)
+		}
+	}
+	return pv
+}
+
+// moveStoreAside는 스토어 파일·링크 기록 파일을 보관 폴더로 옮긴다.
+// 지시 51 D-40: 파일을 지우지 않고 옮기기만 한다(os.Remove 계열 호출 없음).
+// 반환값은 보관 디렉터리 경로 — DB 실패 시 되돌리리에 쓴다.
+// 스토어 파일이 없어도(없을 수 있다) 성공으로 본다. 링크 파일만 있어도 옮긴다.
+func (h *Handler) moveStoreAside(r *http.Request, bucketID string) (string, error) {
+	storeDir := h.StoreDir
+	if storeDir == "" {
+		storeDir = defaultStoreDir
+	}
+	linksDir := h.LinksDir
+	if linksDir == "" {
+		linksDir = defaultLinksDir
+	}
+
+	stamp := time.Now().UTC().Format("20060102T150405")
+	archiveDir := filepath.Join(storeDir, "purged", bucketID+"-"+stamp)
+
+	storeSrc := filepath.Join(storeDir, bucketID+".rl")
+	linkSrc := filepath.Join(linksDir, bucketID+".md")
+
+	_, storeErr := os.Stat(storeSrc)
+	_, linkErr := os.Stat(linkSrc)
+	if storeErr != nil && linkErr != nil {
+		// 둘 다 없다 — 옮길 것이 없다 (성공).
+		return "", nil
+	}
+
+	if err := os.MkdirAll(archiveDir, 0o755); err != nil {
+		return "", fmt.Errorf("보관 폴더 생성 실패: %w", err)
+	}
+
+	moved := 0
+	move := h.moveFn
+	if move == nil {
+		move = os.Rename
+	}
+
+	if storeErr == nil {
+		if err := move(storeSrc, filepath.Join(archiveDir, bucketID+".rl")); err != nil {
+			return archiveDir, fmt.Errorf("스토어 파일 이동 실패: %w", err)
+		}
+		moved++
+	}
+	if linkErr == nil {
+		if err := move(linkSrc, filepath.Join(archiveDir, bucketID+".md")); err != nil {
+			return archiveDir, fmt.Errorf("링크 기록 이동 실패: %w", err)
+		}
+		moved++
+	}
+	if moved == 0 {
+		return "", nil
+	}
+	return archiveDir, nil
+}
+
+// restoreFromArchive는 DB 실패 뒤 파일을 원위치로 되돌린다.
+func (h *Handler) restoreFromArchive(r *http.Request, bucketID, archiveDir string) error {
+	if archiveDir == "" {
+		return nil
+	}
+	storeDir := h.StoreDir
+	if storeDir == "" {
+		storeDir = defaultStoreDir
+	}
+	linksDir := h.LinksDir
+	if linksDir == "" {
+		linksDir = defaultLinksDir
+	}
+	move := h.moveFn
+	if move == nil {
+		move = os.Rename
+	}
+
+	storeDst := filepath.Join(storeDir, bucketID+".rl")
+	linkDst := filepath.Join(linksDir, bucketID+".md")
+
+	for _, pair := range [][2]string{
+		{filepath.Join(archiveDir, bucketID+".rl"), storeDst},
+		{filepath.Join(archiveDir, bucketID+".md"), linkDst},
+	} {
+		if _, err := os.Stat(pair[0]); err != nil {
+			continue // 그 파일은 없었다
+		}
+		if err := os.MkdirAll(filepath.Dir(pair[1]), 0o755); err != nil {
+			return err
+		}
+		if err := move(pair[0], pair[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// publishPurged는 완전 삭제 알림을 발행한다 (지시 51 D-40).
+// 발행 실패는 로그만 남기고 계속한다 — 알림은 파생물 (지시 26 D-8).
+func (h *Handler) publishPurged(ctx context.Context, bucketID string) {
+	if h.PurgeNotifier == nil {
+		return
+	}
+	p := ntfevent.BucketPurged(bucketID)
+	targetScreen := &p.TargetScreen
+	if err := h.PurgeNotifier.Publish(ctx, p.EventKey, p.Level, p.Title,
+		p.Body, targetScreen, p.TargetParams, h.RetentionDays); err != nil {
+		h.log.Error("알림 발행 실패 (버킷 완전 삭제)", err)
+	}
 }
 
 // Stats는 버킷 통계를 반환한다 (GET /buckets/{bucketId}/stats — 화면 02·03).

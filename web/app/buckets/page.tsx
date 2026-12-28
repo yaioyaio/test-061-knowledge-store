@@ -1,9 +1,11 @@
 'use client';
 
 /**
- * 버킷 관리 화면 (화면 12) — 버킷 목록 + 생성 + 수정 + 아카이브/복원.
+ * 버킷 관리 화면 (화면 12) — 버킷 목록 + 생성 + 수정 + 아카이브/복원 + 완전 삭제.
  * 규격: 목업 SCREEN-12-BUCKET-MANAGE, API 명세 §4.2.
  * 삭제 정책 (Q1): 아카이브로 이동, 완전 삭제는 별도 절차.
+ * 지시 51 D-40: 완전 삭제 2단계 확인 (한계 L8 해소) — 미리보기 + 버킷 이름 재입력.
+ * 토큰은 메모리에만 둔다 (브라우저 저장소·주소·콘솔 금지).
  */
 
 import { useEffect, useState } from 'react';
@@ -16,7 +18,20 @@ import {
   Text,
   TextInput,
 } from '@astryxdesign/core';
-import { buckets, backups, BucketItem, ArchiveItem, ApiError } from '@/src/lib/api';
+import {
+  buckets,
+  backups,
+  BucketItem,
+  ArchiveItem,
+  PurgeChallenge,
+  ApiError,
+} from '@/src/lib/api';
+
+/** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
+interface PurgeConfirm {
+  bucketId: string;
+  challenge: PurgeChallenge;
+}
 
 export default function BucketManagePage() {
   const [items, setItems] = useState<BucketItem[]>([]);
@@ -25,6 +40,12 @@ export default function BucketManagePage() {
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 지시 51 D-40: 완전 삭제 확인 — 토큰은 이 상태에만 있다.
+  const [confirm, setConfirm] = useState<PurgeConfirm | null>(null);
+  const [typedName, setTypedName] = useState('');
+  const [purging, setPurging] = useState(false);
+
   const router = useRouter();
 
   useEffect(() => {
@@ -88,6 +109,79 @@ export default function BucketManagePage() {
     }
   }
 
+  /** 지시 51 D-40: 완전 삭제 1차 — 미리보기·토큰을 받는다 (아무것도 바꾸지 않는다). */
+  async function startPurge(bucketId: string) {
+    setError(null);
+    try {
+      await buckets.purgeChallenge(bucketId);
+      // 204 가 오면 서버가 이미 지운 것이다 — 목록을 갱신한다 (방어).
+      await load();
+      return;
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 422) {
+        const problem = err.problem as ApiError['problem'] & {
+          confirmToken?: string;
+          expiresAt?: string;
+          preview?: PurgeChallenge['preview'];
+        };
+        if (problem.confirmToken && problem.preview) {
+          setConfirm({
+            bucketId,
+            challenge: {
+              confirmToken: problem.confirmToken,
+              expiresAt: problem.expiresAt ?? '',
+              preview: problem.preview as PurgeChallenge['preview'],
+            },
+          });
+          setTypedName('');
+        } else {
+          setError('완전 삭제 미리보기를 받지 못했습니다.');
+        }
+        return;
+      }
+      if (err instanceof ApiError && err.problem.status === 409) {
+        setError(err.problem.detail ?? '완전 삭제할 수 없는 버킷입니다.');
+        return;
+      }
+      setError('완전 삭제를 준비하지 못했습니다.');
+    }
+  }
+
+  /** 지시 51 D-40: 완전 삭제 2차 — 토큰 + 다시 입력한 이름으로 실행한다. */
+  async function executePurge() {
+    if (!confirm) return;
+    setPurging(true);
+    setError(null);
+    try {
+      await buckets.purge(
+        confirm.bucketId,
+        confirm.challenge.confirmToken,
+        typedName
+      );
+      setConfirm(null);
+      setTypedName('');
+      await load();
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 422) {
+        // 만료·이름 불일치·토큰 재사용 — 확인을 닫고 이유를 알린다.
+        setError(
+          err.problem.detail ??
+            '확인 정보가 유효하지 않습니다. 다시 시도하세요.'
+        );
+      } else {
+        setError('완전 삭제에 실패했습니다.');
+      }
+      setConfirm(null);
+      setTypedName('');
+    } finally {
+      setPurging(false);
+    }
+  }
+
+  /** 실행 버튼 활성 조건 — 입력이 미리보기의 버킷 이름과 정확히 같을 때만. */
+  const nameMatches =
+    confirm !== null && typedName === confirm.challenge.preview.bucketName;
+
   if (loading) {
     return (
       <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
@@ -124,7 +218,7 @@ export default function BucketManagePage() {
         </Stack>
       </Stack>
 
-      {/* 버킷 목록 */}
+      {/* 버킷 목록 — 활성 버킷에는 '완전 삭제'를 보이지 않는다 (지시 51). */}
       {items.length === 0 ? (
         <Text color="secondary">활성 버킷이 없습니다.</Text>
       ) : (
@@ -148,7 +242,7 @@ export default function BucketManagePage() {
         </Stack>
       )}
 
-      {/* 아카이브된 버킷 */}
+      {/* 아카이브된 버킷 — 여기서만 완전 삭제한다 (지시 51). */}
       {archives.length > 0 && (
         <Stack gap={3}>
           <Heading level={2}>아카이브된 버킷</Heading>
@@ -161,12 +255,62 @@ export default function BucketManagePage() {
               <Text color="secondary" size="xsm">
                 {item.bucketId} · {item.archivedAt}
               </Text>
-              <Button
-                label="복원"
-                clickAction={() => handleRestore(item.bucketId)}
-              />
+              <Stack direction="horizontal" gap={2}>
+                <Button
+                  label="복원"
+                  clickAction={() => handleRestore(item.bucketId)}
+                />
+                <Button
+                  label="완전 삭제"
+                  isDisabled={purging}
+                  clickAction={() => startPurge(item.bucketId)}
+                />
+              </Stack>
             </Stack>
           ))}
+        </Stack>
+      )}
+
+      {/* 지시 51 D-40: 완전 삭제 확인 대화 상자 */}
+      {confirm && (
+        <Stack gap={3} role="dialog" aria-label="완전 삭제 확인">
+          <Heading level={2}>완전 삭제 확인</Heading>
+          <Text weight="semibold">
+            {confirm.challenge.preview.bucketName}
+          </Text>
+          <Text color="secondary" size="sm">
+            노드 {confirm.challenge.preview.nodeCount}개 · 링크{' '}
+            {confirm.challenge.preview.linkCount}개
+          </Text>
+          <Text color="secondary" size="sm">
+            마크다운 원본은 보존됩니다.
+          </Text>
+          <Text color="accent" role="alert">
+            {confirm.challenge.preview.warning}
+          </Text>
+          <Text color="secondary" size="xsm">
+            실행하려면 버킷 이름을 그대로 입력하세요.
+          </Text>
+          <TextInput
+            label="버킷 이름"
+            value={typedName}
+            onChange={setTypedName}
+          />
+          <Stack direction="horizontal" gap={2}>
+            <Button
+              label={purging ? '삭제 중…' : '완전 삭제 실행'}
+              isDisabled={!nameMatches || purging}
+              clickAction={executePurge}
+            />
+            <Button
+              label="취소"
+              isDisabled={purging}
+              clickAction={() => {
+                setConfirm(null);
+                setTypedName('');
+              }}
+            />
+          </Stack>
         </Stack>
       )}
 
@@ -174,6 +318,10 @@ export default function BucketManagePage() {
       <Stack gap={2}>
         <Text color="secondary" size="xsm">
           삭제는 아카이브로 이동합니다. 마크다운 원본은 자동 삭제되지 않습니다 (Q1).
+        </Text>
+        <Text color="secondary" size="xsm">
+          완전 삭제는 아카이브된 버킷만 가능하고, 스토어 파일은 보관 폴더로
+          옮겨집니다. 보관 폴더를 비우는 작업은 직접 수행해야 합니다.
         </Text>
       </Stack>
     </Stack>

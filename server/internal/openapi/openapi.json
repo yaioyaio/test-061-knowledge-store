@@ -357,16 +357,57 @@
     },
     "/buckets/{bucketId}/purge": {
       "delete": {
-        "summary": "완전 삭제 (별도 확인 절차)",
+        "summary": "완전 삭제 (2단계 확인 절차)",
+        "description": "지시 51 D-40 — 한계 L8 해소. 같은 경로를 두 번 부른다.\n1차(본문 없음): 아무것도 바꾸지 않고 422 로 일회용 confirmToken(32바이트, 5분, 버킷 ID 에 묶임, 1회용)과 미리보기(bucketName, nodeCount, linkCount, notesPreserved, warning)를 돌려준다.\n2차(confirmToken + bucketName): 실행 — state='purged', 스토어·링크 파일은 보관 폴더(purged/{bucketId}-{타임스탬프}/)로 옮긴다. 파일을 지우는 코드는 없고 노트·업로드 원본은 보존된다(R-BKT-2). 보관 폴더 비우기는 사용자가 직접 한다.\n대상 조건: state='archived' 만 가능. 활성 버킷·마이그레이션 진행 중은 409.",
         "tags": [
           "buckets"
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmToken": {
+                    "type": "string",
+                    "description": "1차 응답의 토큰. 없으면 1차(미리보기)다."
+                  },
+                  "bucketName": {
+                    "type": "string",
+                    "description": "미리보기의 버킷 이름과 정확히 같아야 한다."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
-            "description": "성공"
+          "204": {
+            "description": "완전 삭제 성공 (본문 없음)"
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "대상이 아님 — 활성 버킷(먼저 아카이브)·이미 삭제됨·마이그레이션 진행 중",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "1차 미리보기(확장 필드 confirmToken·expiresAt·preview) 또는 확인 실패 — 이름 불일치·토큰 불일치·만료·재사용. 아무것도 바꾸지 않는다.",
             "content": {
               "application/problem+json": {
                 "schema": {
