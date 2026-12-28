@@ -87,6 +87,21 @@ export interface SearchResponse {
   };
 }
 
+/** 지시 63 D-49: 호스트 가드 거부(403 host-not-allowed)의 사용자 안내 문구. */
+const HOST_NOT_ALLOWED_MESSAGE =
+  '이 주소로는 서버에 요청할 수 없습니다. 서버 환경변수 ALLOWED_HOSTS에 지금 접속한 주소의 호스트 이름을 추가한 뒤 서버를 다시 시작하세요.';
+
+/** 문제 코드가 host-not-allowed면 안내 문구를 실은 복사본을 돌려준다. */
+function withHostNotAllowedDetail(problem: Problem): Problem {
+  if (
+    problem.status === 403 &&
+    problem.type.endsWith('/host-not-allowed')
+  ) {
+    return { ...problem, detail: HOST_NOT_ALLOWED_MESSAGE };
+  }
+  return problem;
+}
+
 /** 공통 fetch — Problem 에러 변환 포함. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
@@ -106,7 +121,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         status: res.status,
       };
     }
-    throw new ApiError(problem);
+    throw new ApiError(withHostNotAllowedDetail(problem));
   }
 
   if (res.status === 204) return undefined as T;
@@ -793,7 +808,7 @@ export const ingest = {
           status: res.status,
         };
       }
-      throw new ApiError(problem);
+      throw new ApiError(withHostNotAllowedDetail(problem));
     }
     return res.json() as Promise<UploadResponse>;
   },

@@ -3,8 +3,11 @@
 package hostguard
 
 import (
+	"errors"
 	"net/http"
 	"strings"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
 // Middleware는 Host·Origin 검사를 미들웨어로 반환한다.
@@ -54,14 +57,13 @@ type Logger interface {
 }
 
 // deny는 403 + 문제 응답을 보낸다 (본문에 보낸 값 없음).
+// 지시 63 D-49: 문제 패키지의 표준 형식·코드(host-not-allowed)를 쓴다.
 func deny(w http.ResponseWriter, r *http.Request, log Logger, reason string) {
 	// 로그: 이유만, 값은 싣지 않는다 (R-AUTH-4 — 호스트·Origin 값 노출 금지).
 	log.Warn("호스트 거부: " + reason)
 
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(http.StatusForbidden)
 	// 문제 형식 — 본문에 Host·Origin 값 없음.
-	w.Write([]byte(`{"type":"https://knowledge-studio.dev/errors/forbidden","title":"Forbidden","status":403}`))
+	problem.Write(w, problem.New(problem.CodeHostNotAllowed, http.StatusForbidden))
 }
 
 // normalizeHosts는 허용 목록을 소문자로 정규화한다.
@@ -121,10 +123,10 @@ func extractHostFromOrigin(origin string) string {
 
 // ParseAllowedHosts는 환경변수 ALLOWED_HOSTS를 파싱한다.
 // 형식: 쉼표로 구분한 호스트 목록 (포트 없이, 대소문자 무시).
-// 오류 시 (빈 목록, false) — 값은 로그에 싣지 않는다.
-func ParseAllowedHosts(value string) ([]string, bool) {
+// 오류 시 (빈 목록, 오류) — 값은 문구·오류에 싣지 않는다.
+func ParseAllowedHosts(value string) ([]string, error) {
 	if value == "" {
-		return nil, true
+		return nil, nil
 	}
 	parts := strings.Split(value, ",")
 	out := make([]string, 0, len(parts))
@@ -135,9 +137,12 @@ func ParseAllowedHosts(value string) ([]string, bool) {
 		}
 		// 검증: 스킴·경로·공백·와일드카드 금지.
 		if strings.Contains(p, "://") || strings.Contains(p, "/") || strings.Contains(p, "*") || strings.ContainsAny(p, " \t\n") {
-			return nil, false
+			return nil, errBadAllowedHosts
 		}
 		out = append(out, p)
 	}
-	return out, true
+	return out, nil
 }
+
+// errBadAllowedHosts는 ALLOWED_HOSTS 형식 오류다 (값 없음).
+var errBadAllowedHosts = errors.New("환경변수 ALLOWED_HOSTS 형식 오류")
