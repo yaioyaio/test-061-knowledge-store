@@ -173,6 +173,55 @@ def test_read_source_text_missing_file_raises(tmp_path, monkeypatch) -> None:
         worker._read_source_text(_doc_job("job-x/nonexistent.md"))
 
 
+def _note_job(source_ref: str) -> IngestJob:
+    return IngestJob(
+        id="job-note-test",
+        bucket_id="bkt-test",
+        kind=JobKind.NOTE,
+        source_ref=source_ref,
+    )
+
+
+def test_read_source_text_note_kind_accepts_rel_ref(tmp_path, monkeypatch) -> None:
+    """노트 잡은 노트 루트 기준 상대 경로를 읽는다 (지시 57 D-43 (5))."""
+    notes_root = tmp_path / "notes"
+    bucket_dir = notes_root / "bkt-01J8ZK4N2R"
+    bucket_dir.mkdir(parents=True)
+    (bucket_dir / "note-abc.md").write_text("# 노트 제목\n\n본문\n", encoding="utf-8")
+    monkeypatch.setenv("NOTES_ROOT", str(notes_root))
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+    job = _note_job("bkt-01J8ZK4N2R/note-abc.md")
+
+    assert "# 노트 제목" in worker._read_source_text(job)
+
+
+def test_read_source_text_note_kind_rejects_absolute(tmp_path, monkeypatch) -> None:
+    """노트 잡의 절대 경로 참조는 거부한다 — 서버 절대 경로를 싣지 않는 규칙."""
+    notes_root = tmp_path / "notes"
+    notes_root.mkdir()
+    outside = tmp_path / "outside.md"
+    outside.write_text("# 밖\n", encoding="utf-8")
+    monkeypatch.setenv("NOTES_ROOT", str(notes_root))
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    with pytest.raises(SourceReadError):
+        worker._read_source_text(_note_job(str(outside)))
+
+
+def test_read_source_text_note_kind_rejects_outside_root(tmp_path, monkeypatch) -> None:
+    """노트 루트 밖 경로('..' 포함)는 거부한다."""
+    notes_root = tmp_path / "notes"
+    notes_root.mkdir()
+    monkeypatch.setenv("NOTES_ROOT", str(notes_root))
+
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+
+    with pytest.raises(SourceReadError):
+        worker._read_source_text(_note_job("bkt-x/../../outside.md"))
+
+
 def test_read_source_text_repository_kind_unchanged(tmp_path) -> None:
     """저장소(repository) 잡의 로컬 경로 처리는 기존 방식 유지 (지시 10·11)."""
     f = tmp_path / "repo.md"

@@ -51,6 +51,7 @@ type flowAState struct {
 	secondNode   string         // 두 번째 버킷에 커밋한 노드
 	tagRuleID    string         // 태그 규칙
 	backupID     string         // 백업 행 ID
+	noteID       string         // 노트 ID (지시 57 제목·경로 확인용)
 	before       map[string]any // 재구축 전 통계·링크
 }
 
