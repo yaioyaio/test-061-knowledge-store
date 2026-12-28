@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.53
+- 문서 버전: 0.54
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1280,8 +1280,8 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
 | `POST /auth/login` | `200` | 실행 | `LoginResult` |
 | `POST /auth/setup` | `201` (정정) | 코드 | `AccountCreateResult` |
 | `PATCH /workspace` | `200` | 코드 | `Workspace` (기존 재사용) |
-| `DELETE /notifications/purge` | `200` | 코드 | `NotificationBatchResult` |
-| `POST /notifications/read-all` | `200` | 코드 | `NotificationBatchResult` |
+| `DELETE /notifications/purge` | `200` | 코드 | `NotificationPurgeResult` |
+| `POST /notifications/read-all` | `200` | 코드 | `NotificationReadAllResult` |
 | `POST /backups/{backupId}/restore` | `202` | 코드 | `BackupRestoreResult` |
 | `PUT /settings` | `200` | 코드 | `SettingsUpdateResult` |
 | `POST /settings/llm-backend/test` | `200` | 코드 | `LlmBackendTestResult` |
@@ -1290,6 +1290,15 @@ v0.7에서 스프링도크(springdoc)를 제거했다. OpenAPI 문서는 **Go AP
 호출(워크스페이스 행, 설정, 전체 알림, 원본 파일 되돌림, 최초 계정 생성)이라 통합
 테스트로 부르지 않는다 — 응답 모양은 처리기 코드의 실측이지만 실행 검증은 받지
 못했다.
+
+**공유 스키마를 연산별로 나눈다** (지시 75 D-61). 위 표의 알림 두 연산은 처음에 한
+스키마(`NotificationBatchResult`)를 공유했는데, 두 처리기가 각자 다른 키 하나만
+싣는다(`DELETE /notifications/purge` 는 `purged`, `POST /notifications/read-all` 은
+`markedRead`). 그러므로 두 칸 모두 `required`로 둘 수 없어 비워 두었는데, 그건
+'한쪽만 있어도 통과'라는 뜻이라 계약 검사가 약해진다. 지시 74가 남긴 결함이다.
+연산별 스키마 `NotificationPurgeResult`(`purged`)·`NotificationReadAllResult`
+(`markedRead`)로 나누고 각각 그 키를 `required`에 넣었다. 기존 공유 스키마는
+삭제했다 — `components.schemas`는 80개에서 81개다.
 
 ### 6.3 경로와 접근
 
@@ -1541,3 +1550,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.51 | 2026-12-29 | 지시 72 D-58 — 통합 모드·마이그레이션의 확인 토큰 1차 단계를 통합 테스트로 부르고 오픈API를 실제 응답에 맞췄다: 세 연산(`PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical`)의 성공 코드가 오픈API에는 `200`인데 핸들러는 전부 `202`를 내보냈다 — 명세 본문(§4.3·§4.7)이 `202`와 같으므로 오픈API를 맞췄고 서버는 그대로다. 핸들러를 끝까지 읽고 내는 코드 전부를 적었다 — 통합 모드 변경에 `400`·`500`, 물리 통합에 `400`·`404`·`409`·`422`·`500`, 복원에 같은.setCode, 진행 상태 조회에 `404`·`500`. 내지 않는 코드는 적지 않았다. 토큰 1차 `422` 본문은 새 스키마 컴포넌트 `ConfirmTokenProblem` 하나를 추가해 참조한다 — 문제 응답 표준 필드에 `confirmToken`·`expiresIn`(항상 300)·`preview`를 더한 형태고, `preview`는 세 연산이 싣는 키의 합집합이며 공통 키만 `required`로 두었다(2차의 토큰 불일치·만료는 확장 멤버 없이 표준 필드만 싣는다). 새 통합 테스트 흐름 E(`cmd/studio/e2e_flow_e_test.go`)가 토큰 없는 물리 통합 `422`와 세 필드, 소스 2개 미만의 `400`, 틀린 토큰의 `422`, 없는 마이그레이션 ID의 복원·조회 `404`를 단언하고, 1차 뒤 통합 모드 값이 그대로인 것도 확인한다. 토큰을 소진해 실행하는 2차 요청은 부르지 않는다(통합 모드를 실제로 바꾼다). `components.schemas` 69개에서 70개로 한 개 늘었고 연산 87개·경로 72개는 그대로다. 서버 응답·핸들러 동작은 바꾸지 않았다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. 엔드포인트 87 유지, DDL 변경 없음 |
 | 0.52 | 2026-12-29 | 지시 73 D-59 — 오픈API에 들어 있던 깨진 참조 세 건을 고치고 문서 자체의 구조 검사를 단위 테스트로 묶었다: `PUT /workspace/integration-mode`·`POST /migration/physical`·`POST /migration/restore-logical` 의 `202`가 본문 형식 `application/problem+json`에 스키마 `$ref: "job"`으로 적혀 있었다 — `job`은 `components.schemas`에 없는 이름이고 접두도 없는 깨진 참조이며, 성공 응답인데 오류 형식이란 것도 어긋나다. 통합 테스트가 토큰을 소진하지 않는 2차 요청을 부르지 않아 계약 검사가 이 응답을 읽지 못했으므로 아무 테스트도 잡지 못했다. 형식을 `application/json`으로, 스키마를 처리기가 `202` 뒤에 실제로 쓰는 JSON에서 읽은 `WorkspaceSwitchJob`(통합 모드 전환 — workspacehandler 160행 논리 분기는 jobId·status·mode, 222행 물리 분기는 거기에 migrationId)·`MigrationJobStart`(병합 246행은 migrationId·status·snapshotId·sourceBucket·targetBucket·steps, 복원 577행은 migrationId·status·snapshotId·restores)로 바꿨다. 서버는 그대로다. 새 스키마 컴포넌트는 이 둘뿐이고 `components.schemas`는 70개에서 72개다. 새 단위 테스트 `server/internal/openapi/structure_test.go`가 문서 구조를 네 가지로 검사한다(서버를 띄우지 않음, DB 불필요) — ① 모든 `$ref`가 `#/components/schemas/이름` 형식이고 그 이름이 문서에 있다, ② `2xx` 응답 본문 형식에 `application/problem+json`이 없다, ③ `4xx`·`5xx` 응답에 본문이 있으면 형식이 `application/problem+json`이다, ④ `components.schemas`의 모든 스키마가 어딘가에서 참조된다. 검사가 처음 잡은 위반은 6건(깨진 참조 3 + 그 세 곳의 2xx 문제 형식 3)이었고 ③④는 위반 0건이었다. 검사는 문서 사본에 위반을 주입해 실제로 잡는지도 함께 단언한다 — 검사를 쓰기만 하고 타지 않은 채로 통과라고 우기지 않기 위해서다. 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음, 서버 응답 변경 없음. 엔드포인트 87 유지 |
 | 0.53 | 2026-12-29 | 지시 74 D-60 — 본문이 있는데 2xx 스키마가 없던 연산에 스키마를 붙이고 응답 코드를 실측에 맞췄다: 처리기를 한 건씩 끝까지 읽고 연산 11개의 성공 코드·본문·오류 코드를 적었다. 실행으로 검증한 네 개는 새 통합 테스트 흐름 F(`cmd/studio/e2e_flow_f_test.go`, 자기 버킷·자기 테스트 세션만 사용)가 부른다 — `PATCH /buckets/{bucketId}` 200(이름 변경과 목록 재조회 일치, 수정할 열 없는 요청 `400`), `POST /buckets/{bucketId}/restore` 200(아카이브 뒤 복원과 재조회, 활성 버킷·없는 버킷 `404`), `POST /ingest/repositories` 200(원격 주소 `422`, 필수 칸 없음 `400`, 임시 저장소 루트 아래 폴더로 성공), `POST /auth/login` 401(틀린 비밀번호 — 하네스는 세션을 DB에 직접 만들어 로그인을 호출하지 않으므로 이 한 건이 유일한 로그인 기록이다. 시도 횟수 제한·잠금은 코드에 없고 대조 실패 시 세션을 만들지 않으므로 다른 테스트에 영향이 없다). 코드 읽기로 적은 일곱 개는 전역 상태·외부 호출이라 부르지 않았다 — `POST /auth/setup`·`PATCH /workspace`·`DELETE /notifications/purge`·`POST /notifications/read-all`·`POST /backups/{backupId}/restore`·`PUT /settings`·`POST /settings/llm-backend/test`. 응답 코드를 정정한 두 곳: `POST /auth/setup`은 오픈API에 `200`이 있었으나 핸들러가 `201`을 내보낸다(명세 본문도 성공 코드를 적지 않고 '이후 409'만 적으므로 서버가 맞다) → 오픈API를 `201`로 고쳤고, 내지 않는 `401`을 삭제했다(미들웨어가 `/api/v1/auth/*` 전체를 면제하므로 이 연산은 `401`을 낼 수 없다). 명세의 `POST /ingest/repositories` `202 {jobId, status, kind}` 문구는 연결(`POST /buckets/{bucketId}/ingest/repos`) 쪽 것이므로 연결 해제의 `200`은 그대로다. 두 건 모두 서버는 실제 동작이 맞았고 문서를 실제에 맞췄다. 스키마는 기존 것 두 개(`Bucket`·`Workspace`)를 재사용하고 새 여덟 개를 추가했다(`BucketRestoreResult`·`RepoDisconnectResult`·`LoginResult`·`AccountCreateResult`·`NotificationBatchResult`·`BackupRestoreResult`·`SettingsUpdateResult`·`LlmBackendTestResult`) — `components.schemas`는 72개에서 80개다. 연산 87개·경로 72개 유지, 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음. §6.2의 '스키마 미부착' 표는 본문 없는 `204` 11개로 줄었고 실행 검증과 코드 읽기를 열로 구분해 적었다 |
+| 0.54 | 2026-12-29 | 지시 75 D-61 — 공유하던 알림 스키마를 연산별로 나눴다: 지시 74가 붙인 `NotificationBatchResult` 를 `DELETE /notifications/purge` 와 `POST /notifications/read-all` 이 공유했는데 두 처리기가 각자 다른 키 하나만 싣는다(ntfhandler Purge 149행 `purged`, MarkAllRead 120행 `markedRead`). 그러므로 두 칸 모두 `required`로 둘 수 없어 비워 두었는데 그건 '한쪽만 있어도 통과'라는 뜻이라 계약 검사가 약해진다. 연산별 스키마 `NotificationPurgeResult`(`purged`)·`NotificationReadAllResult`(`markedRead`)로 나누고 각각 그 키를 `required`에 넣었다 — 기존 공유 스키마는 삭제했고 새 스키마는 이 둘뿐이다. `components.schemas`는 80개에서 81개, 연산 87개·경로 72개 유지. 서버 응답·핸들러 동작 변경 없음, 엔드포인트(경로·메서드)·테이블·열·설정 키 추가 없음, 새 의존성 없음 |
