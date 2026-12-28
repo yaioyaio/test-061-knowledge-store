@@ -1039,6 +1039,8 @@ export interface Settings {
   notifications: { retentionDays: number };
   search: { excludeAmbiguous: boolean };
   session: { timeoutMinutes: number };
+  /** 지시 50 D-39: 온보딩 완료 여부 — 한계 L9 해소. */
+  onboarding: { completed: boolean };
   'ingest.excludedPatterns': string[];
 }
 

@@ -114,6 +114,30 @@ export default function SettingsPage() {
   }
 
   // 비밀번호 변경 (R-AUTH-6 — 성공 시 세션 만료, 재로그인 필요)
+  // 지시 50 D-39: 온보딩 다시 보기 — 값을 false로 바꾸고 마법사로 간다.
+  const [replayBusy, setReplayBusy] = useState(false);
+  const [replayError, setReplayError] = useState<string | null>(null);
+
+  /** 온보딩 다시 보기 (지시 50 D-39 — 한계 L9 해소).
+   *  완료 값을 false로 되돌린 뒤 /onboarding 으로 이동한다.
+   *  저장이 실패하면 이동하지 않고 알린다 (이동만 하면 다음에 또 끝난 것으로 보인다). */
+  async function replayOnboarding() {
+    setReplayBusy(true);
+    setReplayError(null);
+    try {
+      await settings.update({ onboarding: { completed: false } });
+      router.push('/onboarding');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setReplayError(err.problem.detail ?? err.problem.title ?? '온보딩을 열지 못했습니다.');
+      } else {
+        setReplayError('온보딩을 열지 못했습니다.');
+      }
+    } finally {
+      setReplayBusy(false);
+    }
+  }
+
   async function handleChangePassword() {
     if (!currentPw || !newPw) {
       setPwError('모든 필드를 입력하세요.');
@@ -319,6 +343,21 @@ export default function SettingsPage() {
           label={pwSaving ? '변경 중…' : '비밀번호 변경'}
           isDisabled={pwSaving || !currentPw || !newPw}
           clickAction={handleChangePassword}
+        />
+      </Stack>
+
+      {/* 온보딩 다시 보기 (지시 50 D-39) — 관리 영역 맨 아래.
+          목업 15에 자리가 없어 최소한으로 둔다. */}
+      <Stack gap={3}>
+        <Heading level={2}>온보딩</Heading>
+        <Text color="secondary" size="sm">
+          처음 사용될 때의 안내(온보딩 마법사)를 다시 볼 수 있습니다.
+        </Text>
+        {replayError && <Text color="accent" role="alert">{replayError}</Text>}
+        <Button
+          label={replayBusy ? '여는 중…' : '온보딩 다시 보기'}
+          isDisabled={replayBusy}
+          clickAction={replayOnboarding}
         />
       </Stack>
     </Stack>
