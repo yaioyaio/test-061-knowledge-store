@@ -3,13 +3,11 @@
 /**
  * 저장소 연결 + 인제스트 화면 (화면 20) — 인제스트 상태(05) 상단 진입.
  * 규격: 목업 SCREEN-20-REPO-INGEST, API 명세 §4.5.
- * 지시 36 (B) 주의 사항:
- * - 저장소 인제스트 입력 검증(보안 가이드 §4.2/§5.3의 SSRF·경로 탈출 차단)은
- *   서버·워커 어디에도 구현되어 있지 않다 — 고치지 않고 보고한다.
- *   이 화면은 제출을 비활성으로 유지해 검증 없는 실행 경로를 만들지 않는다.
- * - 워커(worker.py)가 저장소 파일 파싱을 아직 지원하지 않는다(후속 표기) —
- *   화면에 '저장소 인제스트는 아직 추출을 지원하지 않습니다'를 표시하고
- *   저장소 연결 버튼을 비활성으로 유지한다 (거짓 성공 금지).
+ * 지시 42 (D-34): 저장소 인제스트 ETL 지원 — 제출 활성.
+ * - 서버(POST /buckets/{bucketId}/ingest/repos)는 경로를 검증하고 잡을 만들고
+ *   202를 돌려준다. 원격 주소는 계속 거부(422).
+ * - 워커는 '{저장소}/graphify-out/graph.json'(Graphify 산출물)을 읽어 변환한다.
+ *   Graphify 자동 실행·실시간 감시·Gortex는 미지원 — 화면 안내로 알린다.
  * - 연결된 저장소 목록은 저장소 목록 전용 API가 없어 인제스트 소스(저장소 인제스트 잡)로
  *   표시한다. 진행률·상세 세부는 API가 없어 비활성+보고.
  */
@@ -41,6 +39,9 @@ export default function RepoIngestPage() {
   const [jobs, setJobs] = useState<IngestJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // 지시 42 D-34: 연결 제출 상태.
+  const [submitting, setSubmitting] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -78,6 +79,27 @@ export default function RepoIngestPage() {
       cancelled = true;
     };
   }, [selectedBucket]);
+
+  /** 지시 42 D-34: 저장소 연결 제출 — 잡 생성(202) 뒤 목록을 다시 불러온다. */
+  async function handleConnect() {
+    if (!selectedBucket || submitting) return;
+    setSubmitting(true);
+    setConnectError(null);
+    try {
+      await ingest.connectRepo(selectedBucket, repoPath.trim());
+      setRepoPath('');
+      const jobsRes = await ingest.bucketStatus(selectedBucket);
+      setJobs(jobsRes.items);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setConnectError(err.problem.detail ?? err.problem.title ?? '저장소 연결에 실패했습니다.');
+      } else {
+        setConnectError('저장소 연결에 실패했습니다.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -124,7 +146,7 @@ export default function RepoIngestPage() {
             </Stack>
           </Stack>
 
-          {/* 저장소 연결 폼 (목업 그대로) — 단, 추출 미지원이므로 제출 비활성. */}
+          {/* 저장소 연결 폼 (목업 그대로) — 지시 42 D-34: 제출 활성화. */}
           <Card>
             <Stack gap={2}>
               <Text weight="semibold">저장소 연결</Text>
@@ -149,15 +171,25 @@ export default function RepoIngestPage() {
                 </select>
               </Stack>
               <Stack direction="horizontal" gap={2}>
-                {/* 추출 미지원 — 워커가 저장소 파일 파싱을 하지 않으므로 제출 비활성 (거짓 성공 금지). */}
-                <Button label="저장소 연결" isDisabled />
+                <Button
+                  label="저장소 연결"
+                  isDisabled={submitting || repoPath.trim() === ''}
+                  clickAction={() => handleConnect()}
+                />
                 <Text color="secondary" size="xsm">
-                  연결 시 자동 인제스트 + 변경 감시 시작
+                  연결하면 인제스트 잡이 만들어집니다 (자동 실행)
                 </Text>
               </Stack>
-              <Text color="accent" size="xsm" role="status">
-                저장소 인제스트는 아직 추출을 지원하지 않습니다.
+              <Text color="secondary" size="xsm" role="status">
+                로컬 저장소 폴더 안의 graphify-out/graph.json (Graphify 산출물)을 읽어
+                적재합니다. 원격 주소는 지원하지 않고, 실시간 감시·Graphify 자동
+                실행은 하지 않습니다 — 먼저 Graphify로 산출물을 만들어 두세요.
               </Text>
+              {connectError && (
+                <Text color="accent" size="xsm" role="alert">
+                  {connectError}
+                </Text>
+              )}
             </Stack>
           </Card>
 

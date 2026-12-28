@@ -134,8 +134,8 @@ func TestRepoPathValidationAcceptsValidDir(t *testing.T) {
 	}
 }
 
-// TestConnectRepoReturns501OnValidPath는 검증 통과 후 501을 반환하는지 확인한다.
-// 지시 37 (B) D-28: 추출 미지원 동안에는 잡을 만들지 않는다.
+// TestConnectRepoReturns202OnValidPath는 검증 통과 후 잡을 만들고 202를 반환하는지 확인한다.
+// 지시 42 D-34: 501을 풀고 저장소 인제스트로 전환.
 func TestConnectRepoReturns501OnValidPath(t *testing.T) {
 	h, pool := setup(t)
 	bktID := seedBucket(t, pool)
@@ -150,8 +150,8 @@ func TestConnectRepoReturns501OnValidPath(t *testing.T) {
 
 	body := `{"path":"` + subDir + `"}`
 	rec := do(t, h, "POST", "/buckets/"+bktID+"/ingest/repos", "bucketId", bktID, body)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("상태 = %d, 기대 501 (본문: %s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
 	}
 
 	// 응답 본문에 임시 루트 절대 경로가 없어야 한다 (보안).
@@ -160,15 +160,15 @@ func TestConnectRepoReturns501OnValidPath(t *testing.T) {
 		t.Errorf("응답 본문에 절대 경로 노출: %s", bodyStr)
 	}
 
-	// 잡이 생성되지 않았는지 확인.
+	// 잡 1행이 생성됐는지 확인.
 	var count int
 	err := pool.QueryRow(context.Background(),
 		"SELECT COUNT(*) FROM ingest_job WHERE bucket_id = $1 AND kind = 'repository'", bktID).Scan(&count)
 	if err != nil {
 		t.Fatalf("잡 수 조회 실패: %v", err)
 	}
-	if count != 0 {
-		t.Errorf("잡 수 = %d, 기대 0 (501이므로 잡을 만들면 안 됨)", count)
+	if count != 1 {
+		t.Errorf("잡 수 = %d, 기대 1", count)
 	}
 }
 

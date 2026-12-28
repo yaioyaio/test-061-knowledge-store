@@ -39,10 +39,29 @@ func (a *graphWriterAdapter) UpsertNodes(ctx context.Context, bucketID string, n
 	return a.mgr.UpsertNodes(ctx, bucketID, gsnodes)
 }
 
-// 가짜 GraphWriter — UpsertNodes 호출 기록.
+// 지시 42 D-34: 간선 적재 어댑터.
+func (a *graphWriterAdapter) UpsertEdges(ctx context.Context, bucketID string, edges []EdgeInput) error {
+	gsed := make([]graphstore.EdgeInput, 0, len(edges))
+	for _, e := range edges {
+		gsed = append(gsed, graphstore.EdgeInput{
+			SrcGID:   e.SrcGID,
+			DstGID:   e.DstGID,
+			EdgeType: e.EdgeType,
+		})
+	}
+	return a.mgr.UpsertEdges(ctx, bucketID, gsed)
+}
+
+// 가짜 GraphWriter — UpsertNodes/UpsertEdges 호출 기록.
 type fakeGraphWriter struct {
 	calls    []upsertCall
+	edgeCall []edgeCall
 	failNext bool
+}
+
+type edgeCall struct {
+	bucketID string
+	edges    []EdgeInput
 }
 
 type upsertCall struct {
@@ -56,6 +75,12 @@ func (f *fakeGraphWriter) UpsertNodes(_ context.Context, bucketID string, nodes 
 		f.failNext = false
 		return errGraphWrite
 	}
+	return nil
+}
+
+// 지시 42 D-34: 간선 쓰기 기록 — 커밋 간선 적재 테스트에서 사용한다.
+func (f *fakeGraphWriter) UpsertEdges(_ context.Context, bucketID string, edges []EdgeInput) error {
+	f.edgeCall = append(f.edgeCall, edgeCall{bucketID: bucketID, edges: edges})
 	return nil
 }
 

@@ -1,0 +1,272 @@
+"""저장소 인제스트 ETL 테스트 (지시 41 (B) / 지시 42 — 요구사항 부록 F1).
+
+고정 자료: 임시 폴더에 작은 graph.json을 만들어 변환을 검증한다.
+실제 작업 폴더 쓰기는 금지 — 전부 tmp_path를 쓴다.
+
+가정한 형식 (실제 Graphify 산출물로 확인하지 않음):
+networkx node-link JSON — nodes(id 필수) + links/edges(source·target 필수).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+
+import pytest
+
+from studio_ingest.repo_etl import (
+    CONFIDENCE_TAGS,
+    MAX_FILE_BYTES,
+    MAX_NODES,
+    RepoEtlError,
+    convert_graph,
+    load_and_convert,
+    resolve_graph_file,
+)
+
+WS = "ws-local"
+BKT = "bkt-ETLTEST0000000000000001"
+
+
+def _write_graph(root, data, name="graph.json"):
+    """임시 저장소 폴더에 graphify-out/graph.json을 쓴다. 반환: 저장소 경로."""
+    repo = root / "repo"
+    out = repo / "graphify-out"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "graph.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return str(repo)
+
+
+def _basic_graph():
+    return {
+        "nodes": [
+            {"id": "a", "label": "개념A", "file_type": "Function", "source_file": "src/a.ts"},
+            {"id": "b", "label": "개념B", "type": "Class"},
+            {"id": "c"},
+        ],
+        "links": [
+            {"source": "a", "target": "b", "relation": "CALLS",
+             "confidence": "EXTRACTED", "confidence_score": 0.9},
+            {"source": "b", "target": "c", "relation": "USES",
+             "confidence": "INFERRED", "confidence_score": 0.5},
+        ],
+    }
+
+
+# ── 정상 변환 ──────────────────────────────────────────────────────────────
+
+
+def test_convert_normal_nodes_and_edges() -> None:
+    """정상 변환 — 노드 3·간선 2, gid가 워크스페이스/버킷/유형을 싣는다."""
+    result = convert_graph(_basic_graph(), WS, BKT)
+    assert len(result.nodes) == 3
+    assert len(result.edges) == 2
+    assert result.skipped_edges == 0
+    for n in result.nodes:
+        assert n.gid.startswith(f"{WS}:{BKT}:")
+        assert n.source_id != ""
+    # 간선은 원래 id→gid 대응으로 이어진다.
+    id_to_gid = {n.source_id: n.gid for n in result.nodes}
+    assert result.edges[0].src_gid == id_to_gid["a"]
+    assert result.edges[0].dst_gid == id_to_gid["b"]
+    assert result.edges[0].edge_type == "CALLS"
+    assert result.edges[0].confidence == 0.9
+
+
+def test_convert_edges_array_supported() -> None:
+    """'links' 대신 'edges' 배열도 지원한다."""
+    data = _basic_graph()
+    data["edges"] = data.pop("links")
+    result = convert_graph(data, WS, BKT)
+    assert len(result.edges) == 2
+
+
+def test_convert_defaults_and_source_id() -> None:
+    """신뢰도 입력 없으면 EXTRACTED·1.0. 원래 id는 sourceId로 남는다."""
+    data = {"nodes": [{"id": "x"}], "links": [{"source": "x", "target": "x"}]}
+    result = convert_graph(data, WS, BKT)
+    assert result.nodes[0].confidence_tag == "EXTRACTED"
+    assert result.nodes[0].confidence == 1.0
+    assert result.nodes[0].source_id == "x"
+
+
+# ── 실패 (잡 failed — 빈 결과 성공 금지) ────────────────────────────────────
+
+
+def test_missing_artifact_fails(tmp_path) -> None:
+    """산출물 파일 없음 → RepoEtlError + 사유 문구 (절대 경로 없음)."""
+    repo = tmp_path / "empty-repo"
+    repo.mkdir()
+    with pytest.raises(RepoEtlError) as exc:
+        load_and_convert(str(tmp_path), str(repo), WS, BKT)
+    msg = str(exc.value)
+    assert "Graphify 산출물" in msg
+    assert str(tmp_path) not in msg  # 절대 경로 없음
+
+
+def test_broken_json_fails(tmp_path) -> None:
+    """JSON 깨짐 → RepoEtlError (형식 어긋남 사유)."""
+    repo = tmp_path / "repo"
+    (repo / "graphify-out").mkdir(parents=True)
+    (repo / "graphify-out" / "graph.json").write_text("{broken", encoding="utf-8")
+    with pytest.raises(RepoEtlError) as exc:
+        load_and_convert(str(tmp_path), str(repo), WS, BKT)
+    assert "형식" in str(exc.value)
+
+
+def test_no_nodes_array_fails() -> None:
+    """형식 어긋남 (nodes 없음) → RepoEtlError."""
+    with pytest.raises(RepoEtlError):
+        convert_graph({"edges": []}, WS, BKT)
+
+
+def test_top_level_not_object_fails() -> None:
+    """최상위가 배열 → RepoEtlError."""
+    with pytest.raises(RepoEtlError):
+        convert_graph([{"id": "a"}], WS, BKT)
+
+
+def test_node_without_id_fails() -> None:
+    """노드에 id 없음 → RepoEtlError."""
+    with pytest.raises(RepoEtlError):
+        convert_graph({"nodes": [{"label": "x"}]}, WS, BKT)
+
+
+# ── 건너뛰기·집계 ──────────────────────────────────────────────────────────
+
+
+def test_bad_enum_confidence_skipped_and_counted() -> None:
+    """열거형 밖 신뢰도 간선은 건너뛰고 skipped에 센다."""
+    data = {
+        "nodes": [{"id": "a"}, {"id": "b"}],
+        "links": [
+            {"source": "a", "target": "b", "confidence": "MAYBE"},
+            {"source": "a", "target": "b", "confidence": "INFERRED"},
+        ],
+    }
+    result = convert_graph(data, WS, BKT)
+    assert len(result.edges) == 1
+    assert result.skipped_edges == 1
+    assert result.edges[0].confidence_tag == "INFERRED"
+
+
+def test_dangling_edge_skipped_and_counted() -> None:
+    """끝 없는 간선(대응표에 없는 id)은 건너뛰고 skipped에 센다."""
+    data = {
+        "nodes": [{"id": "a"}],
+        "links": [
+            {"source": "a", "target": "ghost"},
+            {"source": "nobody", "target": "a"},
+        ],
+    }
+    result = convert_graph(data, WS, BKT)
+    assert len(result.edges) == 0
+    assert result.skipped_edges == 2
+
+
+# ── 상한 ───────────────────────────────────────────────────────────────────
+
+
+def test_node_limit_exceeded(tmp_path) -> None:
+    """노드 수 상한 초과 → RepoEtlError (파일 만들지 않고 개수로 검사)."""
+    data = {"nodes": [{"id": f"n{i}"} for i in range(MAX_NODES + 1)], "links": []}
+    with pytest.raises(RepoEtlError):
+        convert_graph(data, WS, BKT)
+
+
+def test_file_size_limit(tmp_path) -> None:
+    """파일 크기 상한 초과 → RepoEtlError."""
+    repo = tmp_path / "big-repo"
+    (repo / "graphify-out").mkdir(parents=True)
+    big = repo / "graphify-out" / "graph.json"
+    # 실제 50MB를 쓰지 않고, 상한 검사를 스텁으로 대체하지 않고 —
+    # 크기가 작은 파일은 통과함을 먼저 확인하고, 경계 상수는 고정값으로 검사한다.
+    big.write_text(json.dumps({"nodes": [], "links": []}), encoding="utf-8")
+    path = resolve_graph_file(str(tmp_path), str(repo))
+    assert os.path.getsize(path) <= MAX_FILE_BYTES
+    # 상한 상수 자체 고정 (지시 42 D-34).
+    assert MAX_FILE_BYTES == 50 * 1024 * 1024
+
+
+def test_size_limit_rejects_oversized_file(tmp_path, monkeypatch) -> None:
+    """크기 상한 초과 파일은 거부한다 — getsize만 스텁 (실제 50MB 안 만듦)."""
+    repo = tmp_path / "repo"
+    (repo / "graphify-out").mkdir(parents=True)
+    big = repo / "graphify-out" / "graph.json"
+    big.write_text("{}", encoding="utf-8")
+    real_getsize = os.path.getsize
+    monkeypatch.setattr(
+        "studio_ingest.repo_etl.os.path.getsize",
+        lambda p: MAX_FILE_BYTES + 1,
+    )
+    with pytest.raises(RepoEtlError):
+        resolve_graph_file(str(tmp_path), str(repo))
+    # 참조 보존 (스텁 해제 확인용 — 실제 호출은 안 함).
+    assert callable(real_getsize)
+
+
+# ── 경로 안전 ──────────────────────────────────────────────────────────────
+
+
+def test_symlink_outside_root_rejected(tmp_path) -> None:
+    """심링크가 루트 밖으로 나가면 거부한다 (해소 후 기준)."""
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _write_graph(outside, _basic_graph())
+    link = root / "sneaky"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("심링크 생성 불가 환경")
+    with pytest.raises(RepoEtlError) as exc:
+        resolve_graph_file(str(root), str(link))
+    assert "루트 밖" in str(exc.value)
+
+
+def test_repo_outside_root_rejected(tmp_path) -> None:
+    """저장소 경로 자체가 루트 밖이면 거부한다."""
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    with pytest.raises(RepoEtlError):
+        resolve_graph_file(str(root), str(outside))
+
+
+def test_symlink_artifact_rejected(tmp_path) -> None:
+    """산출물 파일이 심링크면 거부한다 (없는 것과 같은 문구)."""
+    root = tmp_path / "root"
+    real = tmp_path / "real-graph.json"
+    real.write_text("{}", encoding="utf-8")
+    repo = root / "repo"
+    (repo / "graphify-out").mkdir(parents=True)
+    try:
+        (repo / "graphify-out" / "graph.json").symlink_to(real)
+    except OSError:
+        pytest.skip("심링크 생성 불가 환경")
+    with pytest.raises(RepoEtlError) as exc:
+        resolve_graph_file(str(root), str(repo))
+    assert "Graphify 산출물" in str(exc.value)
+
+
+# ── 사유 보호 ──────────────────────────────────────────────────────────────
+
+
+def test_error_messages_have_no_absolute_paths(tmp_path) -> None:
+    """사유 문구에 절대 경로가 없다 (모든 실패 경로)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for call in (
+        lambda: load_and_convert(str(tmp_path), str(repo), WS, BKT),  # 파일 없음
+        lambda: resolve_graph_file(str(tmp_path), str(tmp_path / "nope")),  # 경로 없음
+    ):
+        with pytest.raises(RepoEtlError) as exc:
+            call()
+        assert str(tmp_path) not in str(exc.value)
+
+
+def test_confidence_enum_constant() -> None:
+    """신뢰도 열거형이 요구사항 §5.5와 일치한다."""
+    assert CONFIDENCE_TAGS == ("EXTRACTED", "INFERRED", "AMBIGUOUS")

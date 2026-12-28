@@ -72,6 +72,17 @@ func (f *fakeGraphRebuilder) UpsertManualEdges(ctx context.Context, bucketID str
 	return nil
 }
 
+// UpsertEdges는 인제스트 미리보기 간선 쓰기를 기록한다 (지시 42 D-34).
+func (f *fakeGraphRebuilder) UpsertEdges(ctx context.Context, bucketID string, edges []RebuildEdgeInput) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failOnEdges {
+		return f.edgeErr
+	}
+	f.upsertedEdges = append(f.upsertedEdges, edges...)
+	return nil
+}
+
 func (f *fakeGraphRebuilder) nodeCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

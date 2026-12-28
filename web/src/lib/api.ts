@@ -727,8 +727,8 @@ export const ingest = {
 
   /**
    * 저장소 연결 + 자동 인제스트 (화면 20, API 명세 §4.5).
-   * 주의: 워커는 저장소 파일 파싱을 아직 지원하지 않는다 (worker.py "후속" 표기) —
-   * 잡은 적재되지만 추출은 하지 않는다. 화면은 이 사실을 알리고 제출을 비활성으로 유지한다.
+   * 지시 42 D-34: 워커가 {저장소}/graphify-out/graph.json(가정한 형식)을 읽어 변환한다.
+   * 원격 주소는 서버가 422로 거부 — 화면은 이 사실을 안내 문구로 고지한다.
    */
   connectRepo: (bucketId: string, path: string) =>
     request<RepoConnectResponse>(`/buckets/${bucketId}/ingest/repos`, {

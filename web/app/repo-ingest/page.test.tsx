@@ -1,14 +1,13 @@
 /**
- * 저장소 연결 + 인제스트 화면 테스트 (지시 36 B, 화면 20).
- * 요건: 추출 미지원 안내 표시, 제출 비활성, 연결된 저장소 목록(저장소 인제스트 잡),
- * 진행률·상세·해제 버튼 비활성.
- * 주의: 저장소 인제스트 입력 검증(SSRF·경로 탈출)은 서버에 없으므로 화면이
- * 검증 없는 실행 경로를 만들지 않는지(제출 비활성)가 핵심 검증 항목이다.
+ * 저장소 연결 + 인제스트 화면 테스트 (지시 36 B → 지시 42 D-34, 화면 20).
+ * 요건: 저장소 인제스트 안내 표시, 제출 활성(경로 입력 시), 연결 요청 202 처리,
+ * 연결된 저장소 목록(저장소 인제스트 잡), 진행률·상세·해제 버튼 비활성.
+ * 주의: 원격 주소 거부는 서버(422)가 담당 — 화면은 안내 문구로 고지한다.
  * fetch 는 전부 가짜 — 실제 서버·네트워크 호출 금지.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import RepoIngestPage from './page';
 
@@ -81,27 +80,39 @@ afterEach(() => {
 });
 
 describe('저장소 연결 + 인제스트 화면', () => {
-  it('추출 미지원 안내를 표시하고 저장소 연결 제출이 비활성이다', async () => {
+  it('경로가 없으면 제출 비활성, 입력하면 활성이 되고 연결 요청이 나간다', async () => {
     const { calls } = stubFetch([
       {
         match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
         response: json(200, ingestStatus),
       },
+      { match: (u) => u.includes('/ingest/repos'), response: json(202, { jobId: 'job-30', status: 'queued', kind: 'repository' }) },
       { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
     ]);
 
     render(<RepoIngestPage />);
 
-    // 추출 미지원 안내 문구 (목업 미지원 사실 고지).
+    // 저장소 인제스트 안내 문구 (지시 42 — 산출물 읽기, 미지원 사실 고지).
     await waitFor(() => {
       expect(
-        screen.getByText('저장소 인제스트는 아직 추출을 지원하지 않습니다.'),
+        screen.getByText(/graphify-out\/graph.json.*읽어/i),
       ).toBeInTheDocument();
     });
-    // 제출 버튼 비활성 — 검증 없는 실행 경로를 만들지 않는다.
-    expect(screen.getByRole('button', { name: '저장소 연결' })).toHaveAttribute('aria-disabled', 'true');
+    // 경로 미입력 — 제출 비활성.
+    const button = screen.getByRole('button', { name: '저장소 연결' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     // 어떤 경로로도 저장소 연결 요청이 나가지 않는다.
     expect(calls.filter((u) => u.includes('/ingest/repos'))).toHaveLength(0);
+
+    // 경로 입력 후 제출 — 연결 요청이 나간다 (지시 42 D-34).
+    const input = screen.getByLabelText('저장소 경로');
+    fireEvent.change(input, { target: { value: 'repos/demo' } });
+    expect(screen.getByRole('button', { name: '저장소 연결' })).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '저장소 연결' }));
+
+    await waitFor(() => {
+      expect(calls.filter((u) => u.includes('/ingest/repos'))).toHaveLength(1);
+    });
   });
 
   it('연결된 저장소 목록은 저장소 인제스트 잡만 표시하고 상세·해제가 비활성이다', async () => {
@@ -124,6 +135,63 @@ describe('저장소 연결 + 인제스트 화면', () => {
     // 진행률·상세 세부는 API 없음 — 버튼 비활성.
     expect(screen.getByRole('button', { name: '상세' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: '해제' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('연결 성공 뒤 인제스트 소스 목록을 다시 불러온다 (202 처리)', async () => {
+    const { calls } = stubFetch([
+      {
+        match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
+        response: json(200, ingestStatus),
+      },
+      { match: (u) => u.includes('/ingest/repos'), response: json(202, { jobId: 'job-31', status: 'queued', kind: 'repository' }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('저장소 경로'), { target: { value: 'repos/demo' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장소 연결' }));
+
+    // 연결 요청 + 목록 재조회가 모두 나간다.
+    await waitFor(() => {
+      const statusCalls = calls.filter((u) => u.includes('/ingest/status'));
+      expect(statusCalls.length).toBeGreaterThanOrEqual(2);
+    });
+    // 경로 입력창은 비워진다 (재제출 준비).
+    await waitFor(() => {
+      expect((screen.getByLabelText('저장소 경로') as HTMLInputElement).value).toBe('');
+    });
+  });
+
+  it('연결이 실패하면(server 422 원격 주소) 사유를 표시한다', async () => {
+    stubFetch([
+      {
+        match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
+        response: json(200, ingestStatus),
+      },
+      {
+        match: (u) => u.includes('/ingest/repos'),
+        response: json(422, {
+          type: 'https://problems.example.com/validation-failed',
+          title: '검증 실패',
+          status: 422,
+          detail: '원격 저장소 주소는 아직 지원하지 않습니다',
+        }),
+      },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('저장소 경로'), { target: { value: 'https://example.com/repo.git' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장소 연결' }));
+
+    // 서버 거부 사유가 화면에 표시된다 (거짓 성공 금지).
+    await waitFor(() => {
+      expect(screen.getByText('원격 저장소 주소는 아직 지원하지 않습니다')).toBeInTheDocument();
+    });
   });
 
   it('버킷이 없으면 안내 문구를 표시하고 폼을-show하지 않는다', async () => {
