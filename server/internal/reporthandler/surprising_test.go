@@ -22,6 +22,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 // fakeReportStore는 리포트 파생용 그래프 스텁이다 — 인메모리 노드·간선.
@@ -56,28 +57,39 @@ func reportResponseTest(t *testing.T, rec *httptest.ResponseRecorder) (surprisin
 	return resp.SurprisingLinks, resp.Questions, resp.Meta
 }
 
-// activeBucketIDs는 DB의 활성 버킷 ID를 돌려준다 — 핸들러가 조회하는 키다.
-// 스텁은 이 키로 답해야 하므로 하드코딩하지 않는다.
-func activeBucketIDs(t *testing.T, pool *pgxpool.Pool) []string {
+// ownBucketID는 이 테스트 전용 버킷을 만들어 그 ID를 돌려준다 (지시 77 D-63 (다)).
+//
+// 예전에는 이 자리에 활성 버킷을 DB에서 읽는 헬퍼가 있었고 하나도 없으면 t.Skip했다 —
+// 활성 버킷 수는 다른 통합 테스트가 만들고·아카이브하는 전역 값이라 이 테스트가 무엇을
+// 할지 남의 상태가 정했다. 지시 68 D-54(대상 없으면 건너뛰는 테스트 금지)에 어긋난다.
+// 이제 자기가 버킷을 하나 만들어 쓰고 t.Cleanup으로 그 행만 지운다 — 남의 행을 지우지
+// 않는다. 핸들러는 DB의 활성 버킷 목록을 읽으므로 그 목록에 자기 버킷이 들어 있어야 한다.
+//
+// 버킷 ID는 'bkt-' + 크록포드 26자(스키마 CHECK 제약). 실행마다 새로 만들므로 이름이
+// 겹치지 않고, 매 실행의 식별자 전체가 이름에 들어간다(지시 55 D-41 세칙 ①).
+// 준비 실패는 건너뛰지 않고 실패시킨다.
+func ownBucketID(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
-	rows, err := pool.Query(context.Background(),
-		"SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order")
-	if err != nil {
-		t.Fatalf("활성 버킷 조회 실패: %v", err)
+
+	bucketID := "bkt-" + ulid.New()
+	var workspaceID string
+	if err := pool.QueryRow(context.Background(),
+		"SELECT id FROM workspace LIMIT 1").Scan(&workspaceID); err != nil {
+		t.Fatalf("워크스페이스 조회 실패 — 버킷을 만들 수 없다: %v", err)
 	}
-	defer rows.Close()
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			t.Fatalf("행 스캔 실패: %v", err)
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO bucket (id, workspace_id, name, state, sort_order)
+		 VALUES ($1, $2, $3, 'active', 999)`,
+		bucketID, workspaceID, "리포트 테스트 버킷-"+bucketID[4:12]); err != nil {
+		t.Fatalf("테스트 버킷 생성 실패 (%s): %v", bucketID, err)
+	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.Background(),
+			"DELETE FROM bucket WHERE id = $1", bucketID); err != nil {
+			t.Errorf("테스트 버킷 정리 실패 (%s): %v", bucketID, err)
 		}
-		ids = append(ids, id)
-	}
-	if len(ids) == 0 {
-		t.Skip("활성 버킷 없음 (스킵)")
-	}
-	return ids
+	})
+	return bucketID
 }
 
 // 한 버킷에 노드 4개·간선을 심고 핸들러를 돌려준다.
@@ -91,7 +103,7 @@ func activeBucketIDs(t *testing.T, pool *pgxpool.Pool) []string {
 func reportFixture(t *testing.T) *Handler {
 	t.Helper()
 	pool := testPool(t)
-	bkt := activeBucketIDs(t, pool)[0]
+	bkt := ownBucketID(t, pool)
 
 	nodes := map[string][]graphstore.NodeResult{
 		bkt: {
@@ -153,7 +165,7 @@ func TestSurprisingLinksCrossCommunity(t *testing.T) {
 // TestSurprisingLinksPrefersInferred는 INFERRED 표기 간선이 먼저 나오는지 확인한다.
 func TestSurprisingLinksPrefersInferred(t *testing.T) {
 	pool := testPool(t)
-	bkt := activeBucketIDs(t, pool)[0]
+	bkt := ownBucketID(t, pool)
 	g := func(n string) string { return "ws1:" + bkt + ":" + n }
 
 	store := &fakeReportStore{
@@ -192,7 +204,7 @@ func TestSurprisingLinksPrefersInferred(t *testing.T) {
 // TestSurprisingLinksEmptyGraph는 간선이 없는 그래프에서 빈 배열인지 확인한다.
 func TestSurprisingLinksEmptyGraph(t *testing.T) {
 	pool := testPool(t)
-	bkt := activeBucketIDs(t, pool)[0]
+	bkt := ownBucketID(t, pool)
 
 	store := &fakeReportStore{
 		nodes: map[string][]graphstore.NodeResult{
@@ -220,7 +232,7 @@ func TestSurprisingLinksEmptyGraph(t *testing.T) {
 // TestSurprisingLinksExcludesAmbiguous는 AMBIGUOUS 노드가 제외되는지 확인한다.
 func TestSurprisingLinksExcludesAmbiguous(t *testing.T) {
 	pool := testPool(t)
-	bkt := activeBucketIDs(t, pool)[0]
+	bkt := ownBucketID(t, pool)
 	g := func(n string) string { return "ws1:" + bkt + ":" + n }
 
 	store := &fakeReportStore{
@@ -251,7 +263,7 @@ func TestSurprisingLinksExcludesAmbiguous(t *testing.T) {
 // TestSurprisingLinksExcludesExternalRef는 외부 참조(라벨 없는 끝점)가 제외되는지 확인한다.
 func TestSurprisingLinksExcludesExternalRef(t *testing.T) {
 	pool := testPool(t)
-	bkt := activeBucketIDs(t, pool)[0]
+	bkt := ownBucketID(t, pool)
 	g := func(n string) string { return "ws1:" + bkt + ":" + n }
 
 	store := &fakeReportStore{
@@ -337,7 +349,7 @@ func TestSurprisingLinksCapViaHandler(t *testing.T) {
 // 스텁 키는 그 값과 일치해야 답이 있다.
 func bktFor(t *testing.T) string {
 	t.Helper()
-	return activeBucketIDs(t, testPool(t))[0]
+	return ownBucketID(t, testPool(t))
 }
 
 // gid는 테스트 버킷에 속하는 노드 gid를 만든다.
