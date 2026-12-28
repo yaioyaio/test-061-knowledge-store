@@ -159,3 +159,107 @@ describe('자동 부여 규칙 구역', () => {
     expect(ruleDeletes).toHaveLength(0);
   });
 });
+
+// 지시 39 H3: 규칙 재계산과 일괄 부여·해제.
+describe('재계산 · 일괄 구역 (지시 39)', () => {
+  it('규칙 재계산 — POST /tags/recalculate 후 서버가 준 수를 표시한다', async () => {
+    const { calls } = stubFetch([
+      {
+        match: (u) => u.includes('/tags/rules'),
+        response: json(200, ruleList),
+      },
+      {
+        match: (u) => u.includes('/tags/recalculate'),
+        response: json(200, {
+          ruleCount: 2,
+          recalculated: true,
+          results: [
+            { ruleId: 'trr-1', matched: 3, added: 2, removed: 1, skippedManual: 0 },
+            { ruleId: 'trr-2', matched: 1, added: 1, removed: 0, skippedManual: 0 },
+          ],
+        }),
+      },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('규칙 재계산')).toBeInTheDocument());
+
+    await userEvent.setup().click(screen.getByText('규칙 재계산'));
+
+    await waitFor(() => {
+      const recalc = calls.find((c) => c.url.includes('/tags/recalculate'));
+      expect(recalc?.init?.method).toBe('POST');
+    });
+    // 서버가 준 수 그대로: 추가 2+1, 제거 1+0.
+    await waitFor(() =>
+      expect(screen.getByText(/규칙 2개 재계산 — 추가 3건 · 제거 1건/)).toBeInTheDocument(),
+    );
+  });
+
+  it('일괄 부여 — 확인 후 POST /tags/bulk 가 나가고 반영 수를 표시한다', async () => {
+    const { calls } = stubFetch([
+      {
+        match: (u) => u.includes('/tags/rules'),
+        response: json(200, ruleList),
+      },
+      {
+        // dryRun 응답 — 대상 수 2.
+        match: (u) => u.includes('/tags/bulk') && u.includes('dryRun'),
+        response: json(200, { dryRun: true, action: 'assign', targetCount: 2 }),
+      },
+      {
+        match: (u) => u.includes('/tags/bulk'),
+        response: json(200, { batchId: 'b1', action: 'assign', affected: 2 }),
+      },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('일괄 부여')).toBeInTheDocument());
+
+    // 태그 ID 와 대상 gid 입력 — 일괄 구역은 라벨이 '일괄 태그 ID' 로 구분된다.
+    await userEvent.setup().type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
+    await userEvent.setup().type(screen.getByLabelText('대상 gid'), 'g1, g2');
+
+    await userEvent.setup().click(screen.getByText('일괄 부여'));
+
+    await waitFor(() => {
+      const bulk = calls.find(
+        (c) => c.init?.method === 'POST' && c.url.includes('/tags/bulk') && !c.url.includes('dryRun'),
+      );
+      expect(bulk).toBeTruthy();
+      expect(JSON.parse(String(bulk?.init?.body))).toEqual({
+        action: 'assign',
+        tagId: 'tag-1',
+        targetGids: ['g1', 'g2'],
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/부여 완료 — 반영 2건/)).toBeInTheDocument(),
+    );
+  });
+
+  it('일괄 해제 — 확인을 취소하면 실제 bulk 호출이 없다', async () => {
+    const { calls } = stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('일괄 해제')).toBeInTheDocument());
+
+    await userEvent.setup().type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
+    await userEvent.setup().type(screen.getByLabelText('대상 gid'), 'g1');
+
+    await userEvent.setup().click(screen.getByText('일괄 해제'));
+
+    // dryRun 확인 대화는 뜨지만 실제 실행 확인에서 취소됐으므로 본 호출은 없다.
+    const realBulk = calls.filter(
+      (c) => c.init?.method === 'POST' && c.url.includes('/tags/bulk') && !c.url.includes('dryRun'),
+    );
+    expect(realBulk).toHaveLength(0);
+  });
+});

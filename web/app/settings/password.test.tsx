@@ -141,3 +141,84 @@ describe('설정 화면 — 비밀번호 변경', () => {
     expect(pwInput('새 비밀번호 (8자 이상)').value).toBe('');
   });
 });
+
+// 지시 39 H6: LLM 백엔드 연결 확인 — 상태 조회와 연결 시험.
+describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
+  it('연결 확인 클릭 시 POST /settings/llm-backend/test 가 나가고 결과를 표시한다', async () => {
+    const fn = stubFetch({
+      '/settings/llm-backend/test': {
+        status: 200,
+        body: { provider: 'ollama', endpoint: 'http://127.0.0.1:11434', reachable: true },
+      },
+      '/settings/llm-backend': {
+        status: 200,
+        body: {
+          provider: 'ollama',
+          endpoint: 'http://127.0.0.1:11434',
+          model: '',
+          configured: true,
+          reachable: false,
+        },
+      },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('연결 확인'));
+
+    await waitFor(() => {
+      const post = fn.mock.calls
+        .map((c) => String(c[0]))
+        .some((u) => u.includes('/settings/llm-backend/test'));
+      expect(post).toBe(true);
+    });
+    await waitFor(() => expect(screen.getByText('연결됩니다.')).toBeInTheDocument());
+  });
+
+  it('연결 시험 실패 — 서버 오류 사유를 표시하고 주소를 콘솔에 남기지 않는다', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    stubFetch({
+      '/settings/llm-backend/test': {
+        status: 502,
+        body: {
+          type: 'about:blank',
+          title: 'bad-gateway',
+          status: 502,
+          detail: '백엔드에 도달하지 못했습니다.',
+        },
+      },
+      '/settings/llm-backend': { status: 200, body: { provider: 'ollama', endpoint: 'x', model: '', configured: true, reachable: false } },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('연결 확인'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('백엔드에 도달하지 못했습니다.'),
+    );
+    // 시크릿·주소 금지: 엔드포인트 문자열이 콘솔에 찍히지 않는다.
+    const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(logged).not.toContain('127.0.0.1:11434');
+    logSpy.mockRestore();
+  });
+
+  it('백엔드 상태 미설정 — 배너에 미설정으로 표시된다', async () => {
+    stubFetch({
+      '/settings/llm-backend': {
+        status: 200,
+        body: { provider: 'ollama', endpoint: '', model: '', configured: false, reachable: false },
+      },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByText(/상태: 미설정/)).toBeInTheDocument(),
+    );
+  });
+});

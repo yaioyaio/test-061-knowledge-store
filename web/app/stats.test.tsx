@@ -22,8 +22,10 @@ vi.mock('next/link', () => ({
 
 /** fetch 스텁 — 경로별 응답을 정한다. 세션을 먼저 처리해야 하므로 구체적 경로 우선. */
 function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
-  const fn = vi.fn(async (input: RequestInfo | URL) => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    calls.push({ url, init });
     // 버킷 목록은 기본 응답이 있다 — 각 테스트가 필요하면 routes 로 덮어쓴다.
     if (url.includes('/buckets')) {
       const bRes = routes['/buckets'] ?? { status: 200, body: bucketsOk };
@@ -47,7 +49,7 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
     });
   });
   vi.stubGlobal('fetch', fn);
-  return fn;
+  return { fn, calls };
 }
 
 const session = { authenticated: true, sessionId: 's1', expiresAt: '2027-01-01T00:00:00Z' };
@@ -218,5 +220,91 @@ describe('홈 화면 통계', () => {
       expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
     });
     expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
+  });
+});
+
+// 지시 39 H8: 워크스페이스 조회·이름 편집 (GET/PATCH /workspace).
+describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
+  it('워크스페이스 정보와 이름 편집 칸을 표시한다', async () => {
+    stubFetch({
+      '/auth/session': { status: 200, body: session },
+      '/workspace/stats': {
+        status: 200,
+        body: {
+          buckets: { total: 3, active: 2 },
+          stores: { total: 2, running: 1, available: 2 },
+          graph: { nodeCount: 10, edgeCount: 20 },
+        },
+      },
+      '/workspace/integration-mode': { status: 200, body: { mode: 'logical' } },
+      '/workspace': {
+        status: 200,
+        body: { id: 'ws-1', name: '내 워크스페이스', integrationMode: 'logical' },
+      },
+    });
+    render(<OverviewPage />);
+
+    await waitFor(() => expect(screen.getByText('워크스페이스')).toBeInTheDocument());
+    expect(screen.getByLabelText('이름')).toHaveValue('내 워크스페이스');
+    expect(screen.getByText('통합 모드: 논리적')).toBeInTheDocument();
+  });
+
+  it('이름 저장 시 PATCH /workspace 가 이름 본문으로 나간다', async () => {
+    const { calls } = stubFetch({
+      '/auth/session': { status: 200, body: session },
+      '/workspace/stats': {
+        status: 200,
+        body: {
+          buckets: { total: 3, active: 2 },
+          stores: { total: 2, running: 1, available: 2 },
+          graph: { nodeCount: 10, edgeCount: 20 },
+        },
+      },
+      '/workspace/integration-mode': { status: 200, body: { mode: 'logical' } },
+      '/workspace': {
+        status: 200,
+        body: { id: 'ws-1', name: '내 워크스페이스', integrationMode: 'logical' },
+      },
+    });
+    render(<OverviewPage />);
+
+    await waitFor(() => expect(screen.getByLabelText('이름')).toBeInTheDocument());
+
+    const { fireEvent } = await import('@testing-library/react');
+    const nameInput = screen.getByLabelText('이름') as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: '새 이름' } });
+    fireEvent.click(screen.getByText('저장'));
+
+    await waitFor(() => {
+      const patch = calls.some((c) => c.init?.method === 'PATCH');
+      expect(patch).toBe(true);
+    });
+    // PATCH 본문은 이름만 담는다 (서버가 받는 필드).
+    const patchCall = calls.find((c) => c.init?.method === 'PATCH');
+    expect(JSON.parse(String(patchCall?.init?.body))).toEqual({ name: '새 이름' });
+  });
+
+  it('워크스페이스 조회 실패해도 화면은 동작한다', async () => {
+    stubFetch({
+      '/auth/session': { status: 200, body: session },
+      '/workspace/stats': {
+        status: 200,
+        body: {
+          buckets: { total: 3, active: 2 },
+          stores: { total: 2, running: 1, available: 2 },
+          graph: { nodeCount: 10, edgeCount: 20 },
+        },
+      },
+      '/workspace/integration-mode': { status: 200, body: { mode: 'logical' } },
+      '/workspace': {
+        status: 500,
+        body: { type: 'about:blank', title: 'Internal', status: 500 },
+      },
+    });
+    render(<OverviewPage />);
+
+    await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
+    // 워크스페이스 칸은 나타나지 않는다 — 조회 실패를 조용히 둔다.
+    expect(screen.queryByText('통합 모드: 논리적')).not.toBeInTheDocument();
   });
 });
