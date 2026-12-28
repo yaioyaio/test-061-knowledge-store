@@ -87,6 +87,88 @@ func (m *StoreManager) Promote(ctx context.Context, bucketID, gid, tag string, c
 	return nil
 }
 
+// ── 커밋 시점 적재 (지시 23 B1) ───────────────────────────────────────────
+
+// NodeInput은 커밋 시점에 적재할 노드 입력이다.
+// 요구사항 239행: gid·confidence·source·created_at 필수.
+type NodeInput struct {
+	GID           string  `json:"gid"`
+	Label         string  `json:"label"`
+	Kind          string  `json:"kind"`          // 유형 — 비어 있으면 생략
+	ConfidenceTag string  `json:"confidenceTag"` // EXTRACTED | INFERRED | AMBIGUOUS
+	Confidence    float64 `json:"confidence"`    // 0.0~1.0
+	Source        string  `json:"source"`        // 원본 참조
+	CreatedAt     string  `json:"createdAt"`     // ISO-8601 — 워커가 넣은 값
+}
+
+// upsertNodeQuery는 고정 쿼리다 — MERGE로 멱등 보장 (지시 23 B1).
+// 값은 반드시 --param으로 넘긴다 (쿼리 문자열에 값 이어 붙이기 금지).
+// 화이트리스트 뷰가 n.name으로 검색하므로 name 속성에도 라벨을 넣는다 (스키마 일관성).
+const upsertNodeQuery = `MERGE (n {gid: $gid})
+SET n.label = $label, n.name = $label, n.confidenceTag = $confidenceTag, n.confidence = $confidence,
+    n.source = $source, n.createdAt = $createdAt
+RETURN n.gid AS gid`
+
+// UpsertNodes는 미리보기 노드를 그래프에 적재한다 (지시 23 B1, D-3).
+// 같은 gid로 두 번 불러도 노드가 하나여야 한다 (멱등 — MERGE).
+// 값은 --param으로 넘긴다. 미리보기에 간선이 있으면 간선도 넣지만,
+// 간선 추출은 만들지 않는다 (노드만).
+func (m *StoreManager) UpsertNodes(ctx context.Context, bucketID string, nodes []NodeInput) error {
+	for _, n := range nodes {
+		if err := m.upsertNode(ctx, bucketID, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// upsertNode는 노드 하나를 MERGE한다.
+// 지시 23 B1: 값은 반드시 --param으로 넘긴다. --param 값은 JSON 스칼라로 파싱되므로
+// 문자열은 따옴표로 감싼다 (formatParam이 처리 — 여기서는 문자열을 jsonEncode로 감쌈).
+func (m *StoreManager) upsertNode(ctx context.Context, bucketID string, n NodeInput) error {
+	storePath := m.StorePath(bucketID)
+	args := []string{
+		"query",
+		"--database", storePath,
+		"--mode", "json",
+		"--max-rows", "0",
+		"--timeout", m.timeout.String(),
+		"--param", "gid=" + jsonQuote(n.GID),
+		"--param", "label=" + jsonQuote(n.Label),
+		"--param", "confidenceTag=" + jsonQuote(n.ConfidenceTag),
+		"--param", fmt.Sprintf("confidence=%g", n.Confidence),
+		"--param", "source=" + jsonQuote(n.Source),
+		"--param", "createdAt=" + jsonQuote(n.CreatedAt),
+	}
+	if n.Kind != "" {
+		args = append(args, "--param", "kind="+jsonQuote(n.Kind))
+	}
+	args = append(args, upsertNodeQuery)
+
+	cmd := exec.CommandContext(ctx, "relate", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		errStr := stderr.String()
+		if strings.Contains(errStr, "locked") || strings.Contains(errStr, "conflict") || strings.Contains(errStr, "Exit code 5") {
+			return ErrStoreBusy
+		}
+		return fmt.Errorf("graphstore: 노드 적재 실패: %w: %s", err, truncate(errStr, 200))
+	}
+	return nil
+}
+
+// jsonQuote는 문자열을 JSON 문자열 리터럴로 감싼다 — --param 값용.
+func jsonQuote(s string) string {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return `""`
+	}
+	return string(b)
+}
+
 // ── 화이트리스트 뷰 (확정 T-1) ────────────────────────────────────────────
 // 이 목록에 없는 뷰 이름은 거부한다. 원시 Cypher 중계 금지.
 

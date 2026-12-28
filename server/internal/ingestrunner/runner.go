@@ -33,6 +33,7 @@ type ExecRunner struct {
 	workerDir string // INGEST_DIR
 	pool      JobStatePool
 	log       *logging.Logger
+	baseCtx   context.Context // 서버 수명 컨텍스트 (지시 23 A2) — 취소되면 자식 종료
 
 	sem       chan struct{} // 동시 실행 1개 세마포어
 	wg        sync.WaitGroup
@@ -55,7 +56,8 @@ type Config struct {
 	WorkerDir string
 	Pool      JobStatePool
 	Log       *logging.Logger
-	Timeout   time.Duration // 기본 30분
+	Timeout   time.Duration   // 기본 30분
+	BaseCtx   context.Context // 서버 수명 컨텍스트 (지시 23 A2) — nil이면 Background
 }
 
 // NewExecRunner는 ExecRunner를 생성한다.
@@ -65,11 +67,16 @@ func NewExecRunner(cfg Config) *ExecRunner {
 	if timeout == 0 {
 		timeout = 30 * time.Minute
 	}
+	baseCtx := cfg.BaseCtx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
 	return &ExecRunner{
 		pythonBin: cfg.PythonBin,
 		workerDir: cfg.WorkerDir,
 		pool:      cfg.Pool,
 		log:       cfg.Log,
+		baseCtx:   baseCtx,
 		sem:       make(chan struct{}, 1),
 		timeout:   timeout,
 		shutdownC: make(chan struct{}),
@@ -86,12 +93,24 @@ func NewFromEnv(pool JobStatePool, log *logging.Logger) *ExecRunner {
 	})
 }
 
+// NewFromEnvCtx는 환경변수 + 서버 수명 컨텍스트로 ExecRunner를 생성한다 (지시 23 A2).
+func NewFromEnvCtx(pool JobStatePool, log *logging.Logger, baseCtx context.Context) *ExecRunner {
+	return NewExecRunner(Config{
+		PythonBin: os.Getenv("INGEST_PYTHON"),
+		WorkerDir: os.Getenv("INGEST_DIR"),
+		Pool:      pool,
+		Log:       log,
+		BaseCtx:   baseCtx,
+	})
+}
+
 // Enabled는 실행기가 활성 상태인지 반환한다.
 func (r *ExecRunner) Enabled() bool {
 	return r.pythonBin != "" && r.workerDir != ""
 }
 
-// Start는 잡을 시작한다.
+// Start는 잡을 시작한다. 즉시 반환한다 (지시 23 A1).
+// 세마포어 획득은 고루틴 안에서 한다 — 잡이 도는 동안 HTTP 요청이 막히지 않는다.
 func (r *ExecRunner) Start(jobID string) {
 	// jobID 형식 검사 (인자 주입 방지)
 	if !ulidPattern.MatchString(jobID) {
@@ -108,19 +127,27 @@ func (r *ExecRunner) Start(jobID string) {
 		return
 	}
 
-	// 세마포어로 동시 실행 1개 제한
-	r.sem <- struct{}{}
+	// 지시 23 A1: 세마포어 획득을 고루틴 안으로 — Start는 블로킹하지 않음
 	r.wg.Add(1)
 	go func() {
 		defer r.wg.Done()
-		defer func() { <-r.sem }()
+		select {
+		case r.sem <- struct{}{}:
+			defer func() { <-r.sem }()
+		case <-r.baseCtx.Done():
+			// 서버 종료 — 대기 중이던 잡도 포기
+			return
+		case <-r.shutdownC:
+			return
+		}
 		r.runJob(jobID)
 	}()
 }
 
 // runJob은 워커 프로세스를 실행한다.
+// 지시 23 A2: 서버 수명 컨텍스트(baseCtx)에서 파생 — 서버 종료 시 자식 프로세스도 끝난다.
 func (r *ExecRunner) runJob(jobID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), r.timeout)
+	ctx, cancel := context.WithTimeout(r.baseCtx, r.timeout)
 	defer cancel()
 
 	// 워커 실행: python -m studio_ingest run <jobID>
@@ -143,7 +170,10 @@ func (r *ExecRunner) runJob(jobID string) {
 	case <-ctx.Done():
 		_ = cmd.Process.Kill()
 		<-doneC
-		r.handleTimeout(jobID)
+		if ctx.Err() == context.DeadlineExceeded {
+			r.handleTimeout(jobID)
+		}
+		// baseCtx 취소(서버 종료)면 상태 변경 없이 종료
 	}
 }
 
