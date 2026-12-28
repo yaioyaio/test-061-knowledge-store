@@ -204,3 +204,131 @@ func TestSaveNotFound(t *testing.T) {
 	}
 	problemType(t, rec)
 }
+
+// ── 지시 59 D-45: 재색인이 워커 실행기를 부른다 ─────────────────────────────
+
+// fakeRunner는 Start 호출을 기록하는 가짜 실행기다.
+type fakeRunner struct {
+	started []string
+}
+
+func (f *fakeRunner) Start(jobID string) {
+	f.started = append(f.started, jobID)
+}
+
+// TestReindexCallsRunner는 실행기가 있을 때 재색인이 202와 함께
+// Start 를 응답의 jobId 로 정확히 1회 부르는지 확인한다 (지시 59 D-45).
+func TestReindexCallsRunner(t *testing.T) {
+	h, pool, _ := setup(t)
+
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, '재색인실행기테스트', 995)",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	// 노트를 만든다.
+	createBody := `{"bucketId":"` + bktID + `","title":"재색인 노트","body":"# 재색인 노트\n본문"}`
+	rec := do(t, h, "POST", "/notes", "", "", createBody)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("노트 생성 상태 = %d, 기대 201 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("노트 생성 본문 파싱 실패: %v", err)
+	}
+
+	// 가짜 실행기를 주고 재색인한다.
+	fr := &fakeRunner{}
+	h.SetRunner(fr)
+
+	rec = do(t, h, "POST", "/notes/"+created.ID+"/reindex", "noteId", created.ID, "")
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("재색인 상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		JobID string `json:"jobId"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("재색인 본문 파싱 실패: %v", err)
+	}
+	if resp.JobID == "" {
+		t.Fatal("재색인 응답에 jobId 가 없음")
+	}
+	if len(fr.started) != 1 || fr.started[0] != resp.JobID {
+		t.Errorf("Start 호출 = %v, 기대 [%s] 정확히 1회", fr.started, resp.JobID)
+	}
+}
+
+// TestReindexWithoutRunner는 실행기가 없을 때 재색인이 202 로 성공하고
+// 잡이 queued 로 남는지 확인한다 (기존 동작 유지 — 지시 59 D-45).
+func TestReindexWithoutRunner(t *testing.T) {
+	h, pool, _ := setup(t)
+
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, '재색인무실행기테스트', 996)",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	createBody := `{"bucketId":"` + bktID + `","title":"무실행기 노트","body":"# 무실행기 노트\n본문"}`
+	rec := do(t, h, "POST", "/notes", "", "", createBody)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("노트 생성 상태 = %d, 기대 201 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("노트 생성 본문 파싱 실패: %v", err)
+	}
+
+	// 실행기를 주지 않는다 — 기본Nil.
+	rec = do(t, h, "POST", "/notes/"+created.ID+"/reindex", "noteId", created.ID, "")
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("재색인 상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		JobID string `json:"jobId"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("재색인 본문 파싱 실패: %v", err)
+	}
+	if resp.JobID == "" {
+		t.Fatal("재색인 응답에 jobId 가 없음")
+	}
+
+	// 잡이 queued 로 남는지 확인.
+	var state string
+	err = pool.QueryRow(context.Background(), "SELECT state FROM ingest_job WHERE id = $1", resp.JobID).Scan(&state)
+	if err != nil {
+		t.Fatalf("잡 조회 실패: %v", err)
+	}
+	if state != "queued" {
+		t.Errorf("잡 상태 = %s, 기대 queued (실행기 없으므로 시작 안 됨)", state)
+	}
+}

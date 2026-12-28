@@ -144,6 +144,9 @@ func e2eAssembleWithWorker(t *testing.T, pythonBin, workerDir string) *e2eEnv {
 		BaseCtx:   context.Background(),
 		Notifier:  ntfstore.New(pool),
 		Retention: 30,
+		// 지시 58 D-44: 조립이 하듯 노트 루트를 절대 경로로 주입한다 —
+		// 실행기가 워커 환경에 NOTES_ROOT로 항상 넘긴다.
+		NotesRoot: filepath.Join(root, "ws-local", "notes"),
 	})
 	t.Cleanup(runner.Shutdown)
 
@@ -506,6 +509,9 @@ func waitFor(t *testing.T, limit time.Duration, cond func() bool) bool {
 type mdPreviewRunner struct {
 	pool       *pgxpool.Pool
 	uploadsDir string
+	// notesDir — 조립의 노트 루트. 노트 잡(kind=note)의 원본을 여기서 읽는다
+	// (지시 59 Z3: 흐름 C). 비어 있으면 노트 잡도 업로드 폴더에서 찾는다 (기존 동작).
+	notesDir string
 }
 
 // Start는 잡 1건의 미리보기를 만든다 (실제 실행기와 같이 즉시 반환하지 않고
@@ -513,13 +519,14 @@ type mdPreviewRunner struct {
 func (r mdPreviewRunner) Start(jobID string) {
 	ctx := context.Background()
 
-	var sourceRef string
-	if err := r.pool.QueryRow(ctx, "SELECT source_ref FROM ingest_job WHERE id = $1", jobID).
-		Scan(&sourceRef); err != nil {
+	var sourceRef, kind string
+	if err := r.pool.QueryRow(ctx,
+		"SELECT source_ref, kind FROM ingest_job WHERE id = $1", jobID).
+		Scan(&sourceRef, &kind); err != nil {
 		return
 	}
 
-	text := r.readSource(sourceRef)
+	text := r.readSource(sourceRef, kind)
 	nodes := buildPreviewNodes(r.pool, ctx, jobID, sourceRef, text)
 
 	preview, err := json.Marshal(map[string]any{"nodes": nodes})
@@ -533,11 +540,17 @@ func (r mdPreviewRunner) Start(jobID string) {
 
 // readSource는 업로드 루트 기준 상대 경로에서 원본을 읽는다.
 // 워커의 읽기 규칙과 같은 방향(절대 경로 거부)을 따른다 — 테스트는 임시 폴더만 쓴다.
-func (r mdPreviewRunner) readSource(sourceRef string) string {
+// 노트 잡(kind=note)은 조립의 노트 루트에서 읽는다 (지시 59 Z3 — 실제 워커도
+// NOTES_ROOT와 조립 노트 루트를 같은 폴더로 본다). 문서 잡 동작은 그대로다.
+func (r mdPreviewRunner) readSource(sourceRef, kind string) string {
 	if sourceRef == "" || filepath.IsAbs(sourceRef) {
 		return ""
 	}
-	data, err := os.ReadFile(filepath.Join(r.uploadsDir, sourceRef))
+	root := r.uploadsDir
+	if kind == "note" && r.notesDir != "" {
+		root = r.notesDir
+	}
+	data, err := os.ReadFile(filepath.Join(root, sourceRef))
 	if err != nil {
 		return ""
 	}
