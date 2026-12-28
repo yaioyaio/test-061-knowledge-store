@@ -1140,3 +1140,69 @@ func TestMergeInProgress(t *testing.T) {
 		t.Errorf("migration 행 수 변화: %d → %d — 무변화여야 함", before, after)
 	}
 }
+
+// ── 지시 33 핸들러 테스트 2건 — 토큰 다른 조합·만료 거부 ──────────────────────
+
+// TestPhysicalTokenWrongCombo는 A 버킷 조합에서 발급한 토큰을 B 조합에 쓰면
+// 422이고 migration 행이 0인지 확인한다 (지시 33 지시 목록 2).
+func TestPhysicalTokenWrongCombo(t *testing.T) {
+	h, pool := setup(t)
+	buckets := seedBuckets(t, pool)
+	a, b, target := buckets[0], buckets[1], buckets[2]
+
+	// 조합 A (a+b → target) 에서 토큰 발급.
+	body1 := physicalBody([]string{a, b}, target, "")
+	rec1 := do(t, h, "POST", "/migration/physical", "", "", body1)
+	if rec1.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("1차 상태 = %d, 기대 422", rec1.Code)
+	}
+	tok := extractConfirmToken(t, rec1)
+
+	// 조합 B — 다른 조합이므로 거부여야 한다.
+	var before int
+	_ = pool.QueryRow(context.Background(), "SELECT count(*) FROM migration").Scan(&before)
+	bodyWrong := physicalBody([]string{b, target}, a, tok)
+	rec := do(t, h, "POST", "/migration/physical", "", "", bodyWrong)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("다른 조합 상태 = %d, 기대 422 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var after int
+	_ = pool.QueryRow(context.Background(), "SELECT count(*) FROM migration").Scan(&after)
+	if after != before || after != 0 {
+		t.Errorf("다른 조합 사용 후 migration 행 수 = %d (이전 %d) — 0이어야 함", after, before)
+	}
+}
+
+// TestPhysicalTokenExpiredHandler는 만료된 토큰(시간 주입 5분 초과)으로
+// 재요청하면 422인지 확인한다 (지시 33 지시 목록 2).
+func TestPhysicalTokenExpiredHandler(t *testing.T) {
+	h, pool := setup(t)
+	buckets := seedBuckets(t, pool)
+	a, b, target := buckets[0], buckets[1], buckets[2]
+
+	// 토큰 발급.
+	body1 := physicalBody([]string{a, b}, target, "")
+	rec1 := do(t, h, "POST", "/migration/physical", "", "", body1)
+	if rec1.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("1차 상태 = %d, 기대 422", rec1.Code)
+	}
+	tok := extractConfirmToken(t, rec1)
+
+	// 토큰 저장소 시간 주입 — 5분 1초 뒤로.
+	h.PhysicalTokens().SetNow(func() time.Time {
+		return time.Now().Add(5*time.Minute + 1*time.Second)
+	})
+
+	var before int
+	_ = pool.QueryRow(context.Background(), "SELECT count(*) FROM migration").Scan(&before)
+	body2 := physicalBody([]string{a, b}, target, tok)
+	rec := do(t, h, "POST", "/migration/physical", "", "", body2)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("만료 토큰 상태 = %d, 기대 422 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var after int
+	_ = pool.QueryRow(context.Background(), "SELECT count(*) FROM migration").Scan(&after)
+	if after != before || after != 0 {
+		t.Errorf("만료 토큰 사용 후 migration 행 수 = %d (이전 %d) — 0이어야 함", after, before)
+	}
+}
