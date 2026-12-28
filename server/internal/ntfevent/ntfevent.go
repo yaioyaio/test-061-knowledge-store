@@ -67,6 +67,43 @@ func BackupFailed(backupID string) Payload {
 	}
 }
 
+// MigrationSucceeded는 물리적 통합 완료 알림 페이로드를 만든다 (지시 32 D-23 ⑥).
+func MigrationSucceeded(migrationID string) Payload {
+	body := "버킷 병합이 완료되었습니다. 원본 스토어는 아카이브로 보존되어 있습니다."
+	return Payload{
+		EventKey:     "migration.succeeded:" + migrationID,
+		Level:        "info",
+		Title:        "물리적 통합 완료",
+		Body:         &body,
+		TargetScreen: "/settings",
+	}
+}
+
+// MigrationFailed는 마이그레이션 실패 알림 페이로드를 만든다 (지시 32 D-23 ⑥).
+// 본문에 접속 문자열·경로를 싣지 않는다 — 실패 사유의 짧은 요약만.
+func MigrationFailed(migrationID, errorDetail string) Payload {
+	body := errorDetail
+	return Payload{
+		EventKey:     "migration.failed:" + migrationID,
+		Level:        "action-required",
+		Title:        "통합 모드 전환 실패",
+		Body:         &body,
+		TargetScreen: "/settings",
+	}
+}
+
+// RestoreCompleted는 논리 복원 완료 알림 페이로드를 만든다 (지시 32 D-24).
+func RestoreCompleted(migrationID string) Payload {
+	body := "스냅샷 복원이 완료되어 논리 통합 모드로 되돌렸습니다."
+	return Payload{
+		EventKey:     "migration.restored:" + migrationID,
+		Level:        "info",
+		Title:        "논리 통합 복원 완료",
+		Body:         &body,
+		TargetScreen: "/settings",
+	}
+}
+
 // formatBody는 인제스트 커밋 알림 본문을 만든다 (지시 26 — 기존 포맷 유지).
 func formatBody(nodeCount, pendingCount int) string {
 	if pendingCount > 0 {

@@ -281,21 +281,67 @@ func TestStatsGraphAggregation(t *testing.T) {
 	}
 }
 
-// 지시 24 B4 테스트 — 물리적 통합으로 바꾸는 요청은 501 (거짓 성공 제거).
-func TestUpdateIntegrationModePhysicalNotImplemented(t *testing.T) {
+// 지시 32 D-22 테스트 — 물리적 통합도 확인 토큰 2단계다.
+// 토큰 없으면 422 + 확장 필드(일회용 토큰·미리보기), 유효 토큰이면 실행기 위임(202).
+// 기존 TestUpdateIntegrationModePhysicalNotImplemented(501 기대)는 새 동작으로 교체한다 —
+// 501은 물리적 통합이 구현되면서 더 이상 내보내지 않는다.
+func TestUpdateIntegrationModePhysicalTwoStep(t *testing.T) {
 	h := setup(t)
 
-	// 확인 토큰은 있지만 물리적 통합은 아직 구현되지 않음
-	body := `{"mode":"physical","confirmToken":"test-token","targetBuckets":["bkt-2D19H0WA1WHWXEC7KRP6XVEZJ7"]}`
+	// 실행기 미설정: 토큰 없으면 422 + 확장 필드.
+	body := `{"mode":"physical","targetBuckets":["bkt-2D19H0WA1WHWXEC7KRP6XVEZJ7"]}`
 	req := httptest.NewRequest(http.MethodPut, "/workspace/integration-mode", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	h.UpdateIntegrationMode(rec, req)
-
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("상태 = %d, 기대 501", rec.Code)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("1차 상태 = %d, 기대 422", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-		t.Errorf("Content-Type = %s, 기대 application/problem+json", ct)
+	if got := problemType(t, rec); !strings.HasSuffix(got, "/physical-integration-forbidden") {
+		t.Errorf("problem type = %s, physical-integration-forbidden 기대", got)
+	}
+	var p struct {
+		ConfirmToken string `json:"confirmToken"`
+		ExpiresIn    int    `json:"expiresIn"`
+		Preview      any    `json:"preview"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if p.ConfirmToken == "" {
+		t.Error("확장 필드 confirmToken 없음")
+	}
+	if p.ExpiresIn != 300 {
+		t.Errorf("expiresIn = %d, 기대 300", p.ExpiresIn)
+	}
+	if p.Preview == nil {
+		t.Error("확장 필드 preview 없음")
+	}
+
+	// 실행기 미설정(실패 위임)이면 2차도 실패한다 — 거짓 성공 금지.
+	body2 := `{"mode":"physical","confirmToken":"` + p.ConfirmToken + `","targetBuckets":["bkt-2D19H0WA1WHWXEC7KRP6XVEZJ7"]}`
+	req2 := httptest.NewRequest(http.MethodPut, "/workspace/integration-mode", strings.NewReader(body2))
+	req2.Header.Set("Content-Type", "application/json")
+	rec2 := httptest.NewRecorder()
+	h.UpdateIntegrationMode(rec2, req2)
+	if rec2.Code == http.StatusNotImplemented {
+		t.Errorf("상태 = %d, 501은 더 이상 내보내지 않음", rec2.Code)
+	}
+}
+
+// 지시 32 D-22 테스트 — 잘못된 토큰이면 422 (재사용·불일치·만료).
+func TestUpdateIntegrationModePhysicalBadToken(t *testing.T) {
+	h := setup(t)
+
+	body := `{"mode":"physical","confirmToken":"invalid-token","targetBuckets":["bkt-2D19H0WA1WHWXEC7KRP6XVEZJ7"]}`
+	req := httptest.NewRequest(http.MethodPut, "/workspace/integration-mode", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.UpdateIntegrationMode(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("상태 = %d, 기대 422", rec.Code)
+	}
+	if got := problemType(t, rec); !strings.HasSuffix(got, "/physical-integration-forbidden") {
+		t.Errorf("problem type = %s, physical-integration-forbidden 기대", got)
 	}
 }

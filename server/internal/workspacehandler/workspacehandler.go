@@ -1,6 +1,8 @@
 // Package workspacehandler는 워크스페이스 엔드포인트를 구현한다.
 // 규격: API 명세 §4.1 — 워크스페이스 조회·통합 모드·통계.
 // 통합 모드는 논리적 기본 (R-INT-2), 물리적은 확인 토큰 필요.
+// 지시 32 D-22: 물리적 통합은 더 이상 501이 아니다 — 마이그레이션 실행기
+// (migrationhandler.Executor)에 같은 실행기를 위임하고 확인 토큰 2단계를 쓴다.
 package workspacehandler
 
 import (
@@ -14,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -24,9 +27,24 @@ type Handler struct {
 	pool        *pgxpool.Pool
 	log         *logging.Logger
 	graphStores GraphStore
-	// ConfirmTokens는 물리적 통합 확인 토큰 발급소 — 서버 메모리 유지.
-	mu     sync.Mutex
-	tokens map[string]string
+	// legacyMu/legacyTokens는 과거 화면 연동용 토큰 발급소 (호출처 없음 — 호환 유지).
+	legacyMu     sync.Mutex
+	legacyTokens map[string]string
+	// tokenMu/fallbackTokens는 마이그레이션 핸들러가 주입하지 않았을 때의 자체 토큰 저장소.
+	tokenMu        sync.Mutex
+	fallbackTokens *conftoken.Store
+	// migrator는 물리적 통합 실행 위임 인터페이스 (지시 32 D-22 — 같은 실행기).
+	migrator Migrator
+}
+
+// Migrator는 물리적 통합 실행 위임 인터페이스다 (지시 32 D-22).
+// 구현체: migrationhandler.Handler — 같은 실행기·같은 토큰 저장소를 쓴다.
+type Migrator interface {
+	// StartPhysicalMigration은 물리적 통합 잡을 만들어 실행을 시작한다.
+	// 반환: 마이그레이션 ID.
+	StartPhysicalMigration(ctx context.Context, sourceBuckets []string, targetBucket string) (string, error)
+	// PhysicalTokens는 확인 토큰 저장소 접근기다 (발급·소진 공용).
+	PhysicalTokens() *conftoken.Store
 }
 
 // GraphStore는 그래프 통계 조회 인터페이스다.
@@ -37,12 +55,15 @@ type GraphStore interface {
 // New는 워크스페이스 핸들러를 생성한다.
 func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
 	return &Handler{
-		pool:        pool,
-		log:         log,
-		graphStores: graphStores,
-		tokens:      map[string]string{},
+		pool:         pool,
+		log:          log,
+		graphStores:  graphStores,
+		legacyTokens: map[string]string{},
 	}
 }
+
+// SetMigrator는 물리적 통합 실행 위임기를 주입한다 (지시 32 D-22 — 생성 후 주입).
+func (h *Handler) SetMigrator(m Migrator) { h.migrator = m }
 
 type workspaceResponse struct {
 	ID              string `json:"id"`
@@ -105,20 +126,10 @@ func (h *Handler) UpdateIntegrationMode(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// 물리적 통합은 확인 토큰 필수 (R-INT-2)
-	if req.Mode == "physical" && req.ConfirmToken == "" {
-		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
-		p.Detail = "물리적 통합은 확인 토큰이 필요합니다."
-		problem.Write(w, p)
-		return
-	}
-
-	// 지시 24 B4·D-6: 물리적 통합(병합)은 실제 실행기가 없으므로 501
-	// 논리적 복원은 후속 구현 — 여기서는 물리적 통합만 차단
+	// 지시 32 D-22: 물리적 통합도 확인 토큰 2단계다.
+	// 토큰이 없으면 422 + 확장 필드(일회용 토큰·미리보기), 있으면 실행기 위임(202).
 	if req.Mode == "physical" {
-		p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
-		p.Detail = "아직 구현되지 않은 기능입니다."
-		problem.Write(w, p)
+		h.physical(w, r, req)
 		return
 	}
 
@@ -152,6 +163,97 @@ func (h *Handler) UpdateIntegrationMode(w http.ResponseWriter, r *http.Request) 
 		"status": "queued",
 		"mode":   req.Mode,
 	})
+}
+
+// physical은 물리적 통합 분기다 (지시 32 D-22 — 같은 실행기 위임).
+// 토큰 없음: 422 + 확장 필드(일회용 토큰·미리보기, migration 행 0).
+// 토큰 있음: 검증·소진 후 잡 생성 + 백그라운드 실행 시작 (202 + 마이그레이션 ID).
+func (h *Handler) physical(w http.ResponseWriter, r *http.Request, req updateModeRequest) {
+	tokens := h.physicalTokens()
+	if req.ConfirmToken == "" {
+		// 1차: 토큰 발급 + 미리보기. 아무것도 실행하지 않는다 (migration 행 0).
+		preview := h.migrationPreview(r, req.TargetBuckets)
+		tok := tokens.Issue(req.TargetBuckets, "", preview)
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		p.Detail = "물리적 통합은 확인 토큰이 필요합니다. 미리보드를 확인한 뒤 confirmToken을 넣어 다시 요청하세요."
+		p.Extensions = map[string]any{
+			"confirmToken": tok,
+			"expiresIn":    300,
+			"preview":      preview,
+		}
+		problem.Write(w, p)
+		return
+	}
+
+	// 2차: 토큰 검증 — 조합이 다르거나 만료·재사용이면 422.
+	ok, reason := tokens.Consume(req.ConfirmToken, req.TargetBuckets, "")
+	if !ok {
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		switch reason {
+		case "expired":
+			p.Detail = "확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요."
+		case "mismatch":
+			p.Detail = "확인 토큰이 다른 버킷 조합에 발급되었습니다."
+		default:
+			p.Detail = "확인 토큰이 유효하지 않습니다."
+		}
+		problem.Write(w, p)
+		return
+	}
+
+	// 실행 위임 — 같은 실행기(202 + 마이그레이션 ID).
+	if h.migrator == nil {
+		// 실행기 미설정 — 거짓 성공을 내보내지 않는다 (지시 24 D-6 원칙 유지).
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		p.Detail = "물리적 통합 실행기를 사용할 수 없습니다."
+		problem.Write(w, p)
+		return
+	}
+	target := ""
+	if len(req.TargetBuckets) > 0 {
+		target = req.TargetBuckets[0]
+	}
+	migID, err := h.migrator.StartPhysicalMigration(r.Context(), req.TargetBuckets, target)
+	if err != nil {
+		h.log.Error("물리적 통합 시작 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"jobId":       migID,
+		"migrationId": migID,
+		"status":      "pending",
+		"mode":        req.Mode,
+	})
+}
+
+// migrationPreview는 미리보기를 만든다 — 원본 버킷별 노드 수·간선 수, 대상 버킷 이름.
+// 조회 실패는 best-effort(0)로 둔다 — 미리보기는 확인용 부가 정보다.
+func (h *Handler) migrationPreview(r *http.Request, buckets []string) map[string]any {
+	sources := make([]map[string]any, 0, len(buckets))
+	for _, bkt := range buckets {
+		var name string
+		_ = h.pool.QueryRow(r.Context(), "SELECT name FROM bucket WHERE id = $1", bkt).Scan(&name)
+		sources = append(sources, map[string]any{
+			"bucketId":  bkt,
+			"nodeName":  name,
+			"nodeCount": h.bucketNodeCount(r, bkt),
+		})
+	}
+	return map[string]any{"sources": sources}
+}
+
+// bucketNodeCount는 버킷 스토어의 노드 수다 — 조회 실패면 0 (best-effort).
+func (h *Handler) bucketNodeCount(r *http.Request, bucketID string) int64 {
+	if h.graphStores == nil {
+		return 0
+	}
+	st, err := h.graphStores.GetStats(r.Context(), bucketID)
+	if err != nil {
+		return 0
+	}
+	return st.NodeCount
 }
 
 // Stats는 워크스페이스 통계를 반환한다 (GET /workspace/stats).
@@ -233,14 +335,32 @@ func newMigrationID() (string, error) {
 	return "mig-" + string(out), nil
 }
 
-// IssueConfirmToken은 물리적 통합 확인 토큰을 발급한다 (화면 연동용).
+// physicalTokens는 확인 토큰 저장소를 반환한다.
+// 마이그레이션 핸들러가 주입한 공용 저장소가 있으면 그것, 없으면 자체 저장소.
+// 지시 32 D-22: PUT /workspace/integration-mode 의 physical은
+// POST /migration/physical과 같은 토큰 저장소를 쓴다.
+func (h *Handler) physicalTokens() *conftoken.Store {
+	if h.migrator != nil {
+		if s := h.migrator.PhysicalTokens(); s != nil {
+			return s
+		}
+	}
+	h.tokenMu.Lock()
+	defer h.tokenMu.Unlock()
+	if h.fallbackTokens == nil {
+		h.fallbackTokens = conftoken.New()
+	}
+	return h.fallbackTokens
+}
+
+// IssueConfirmToken은 물리적 통합 확인 토큰을 발급한다 (화면 연동용 — 호환 유지).
 func (h *Handler) IssueConfirmToken() string {
 	buf := make([]byte, 16)
 	_, _ = rand.Read(buf)
 	token := hex.EncodeToString(buf)
-	h.mu.Lock()
-	h.tokens[token] = "physical"
-	h.mu.Unlock()
+	h.legacyMu.Lock()
+	h.legacyTokens[token] = "physical"
+	h.legacyMu.Unlock()
 	return token
 }
 

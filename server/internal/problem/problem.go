@@ -6,20 +6,66 @@ package problem
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 )
 
 // Problem은 RFC 9457 형식의 에러 본문이다.
 // 필드 순서가 API 명세 §2.4 예시와 일치해야 한다 (직렬화 안정성).
+// Extensions는 RFC 9457 확장 멤버다 — 지시 32 D-22 확인 토큰·미리보기 등
+// 도메인별 부가 정보를 싣는다. 비어 있으면 직렬화되지 않는다.
 type Problem struct {
-	Type        string `json:"type"`
-	Title       string `json:"title"`
-	Status      int    `json:"status"`
-	Detail      string `json:"detail,omitempty"`
-	Instance    string `json:"instance,omitempty"`
-	Requirement string `json:"requirement,omitempty"`
-	TraceID     string `json:"traceId,omitempty"`
+	Type        string         `json:"type"`
+	Title       string         `json:"title"`
+	Status      int            `json:"status"`
+	Detail      string         `json:"detail,omitempty"`
+	Instance    string         `json:"instance,omitempty"`
+	Requirement string         `json:"requirement,omitempty"`
+	TraceID     string         `json:"traceId,omitempty"`
+	Extensions  map[string]any `json:"-"`
+}
+
+// MarshalJSON은 표준 필드 뒤에 확장 멤버를 붙인다 (필드 순서 안정성 유지).
+func (p Problem) MarshalJSON() ([]byte, error) {
+	type plain Problem // 재귀 방지 — 별칭 타입은 태그·메서드 없이 직렬화
+	base := struct {
+		plain
+		Extensions map[string]any `json:"-"`
+	}{plain: plain(p), Extensions: p.Extensions}
+
+	data, err := json.Marshal(struct {
+		plain
+	}{plain: base.plain})
+	if err != nil {
+		return nil, err
+	}
+	if len(p.Extensions) == 0 {
+		return data, nil
+	}
+	// } 직전에 확장 멤버를 붙인다 — 표준 필드 순서를 유지한다.
+	if data[len(data)-1] != '}' {
+		return nil, errors.New("problem: 예상치 못한 직렬화 결과")
+	}
+	trimmed := data[:len(data)-1]
+	if len(trimmed) > 1 { // 비어 있지 않은 객체
+		trimmed = append(trimmed, ',')
+	}
+	extStart := len(trimmed)
+	for k, v := range p.Extensions {
+		kv, err := json.Marshal(map[string]any{k: v})
+		if err != nil {
+			return nil, err
+		}
+		// {"k":v} 에서 중괄호를 벗긴다.
+		kv = kv[1 : len(kv)-1]
+		trimmed = append(trimmed, kv...)
+		trimmed = append(trimmed, ',')
+	}
+	trimmed = trimmed[:len(trimmed)-1] // 마지막 쉼표 제거
+	trimmed = append(trimmed, '}')
+	_ = extStart
+	return trimmed, nil
 }
 
 // ErrorCode는 문서화된 에러 코드 상수다 (API 명세 §2.4 표).

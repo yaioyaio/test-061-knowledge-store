@@ -1,6 +1,8 @@
 // Package migrationhandler는 통합 모드 마이그레이션 엔드포인트를 구현한다.
 // 규격: API 명세 §4.7 — 논리→물리 병합, 스냅샷 복원, 진행 상태, 스냅샷 목록.
-// R-MIG-1: gid 보존·관계 재바인딩은 스토어 연동 후속 — 여기서는 잡 기록과 스냅샷만.
+// 지시 32 D-22: 확인 토큰 2단계 — 토큰 없으면 422 + 확장 필드(일회용 토큰·미리보기),
+// 같은 본문에 토큰을 넣어 다시 보내면 실행(202 + 마이그레이션 ID).
+// 지시 32 D-23: 실행은 백그라운드 실행기(executor.go)가 단계 ①~⑥으로 수행한다.
 // R-INT-3: 원본 스토어는 archived로 보존, 삭제하지 않는다.
 package migrationhandler
 
@@ -17,8 +19,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 // Handler는 마이그레이션 요청을 처리한다.
@@ -27,17 +31,54 @@ type Handler struct {
 	log  *logging.Logger
 	// backups는 스냅샷 백업 실행기 — 스토어 파일 실제 복사 (R-MIG-1).
 	backups BackupExecutor
+	// tokens는 확인 토큰 저장소 (지시 32 D-22) — 서버 메모리, 일회용.
+	tokens *conftoken.Store
+	// exec는 마이그레이션 실행기 (지시 32 D-25) — nil이면 잡만 만들고 실행하지 않는다.
+	exec *Executor
+	// nowFn은 토큰 만료 검사의 시간 소스 (테스트 주입용).
+	nowFn func() time.Time
 }
 
 // BackupExecutor는 스냅샷 백업 실행 인터페이스다. 구현체: backupstore.Store.
 // 지시 27: ExecuteScoped로 전환 — 기본 범위(스토어·노트·업로드)로 복사한다.
 type BackupExecutor interface {
-	ExecuteScoped(ctx context.Context, id string, includesGraph bool, scope backupstore.Scope) (int64, error)
+	ExecuteScoped(ctx context.Context, id string, includesGraph includesGraphAlias, scope backupstore.Scope) (int64, error)
 }
+
+// includesGraphAlias는 bool 별칭 — 인터페이스 시그니처 가독성용.
+type includesGraphAlias = bool
 
 // New는 마이그레이션 핸들러를 생성한다. backups는 선택 (nil이면 스냅샷 기록만).
 func New(pool *pgxpool.Pool, log *logging.Logger, backups BackupExecutor) *Handler {
-	return &Handler{pool: pool, log: log, backups: backups}
+	return &Handler{
+		pool:    pool,
+		log:     log,
+		backups: backups,
+		tokens:  conftoken.New(),
+		nowFn:   time.Now,
+	}
+}
+
+// SetExecutor는 마이그레이션 실행기를 주입한다 (지시 32 D-25).
+func (h *Handler) SetExecutor(ex *Executor) { h.exec = ex }
+
+// SetTokens는 확인 토큰 저장소를 주입한다 (테스트·조립부 공용 저장소용).
+func (h *Handler) SetTokens(s *conftoken.Store) { h.tokens = s }
+
+// PhysicalTokens는 확인 토큰 저장소를 반환한다 (워크스페이스 위임용 — 지시 32 D-22).
+// PUT /workspace/integration-mode 의 physical이 같은 토큰 저장소를 쓰도록 한다.
+func (h *Handler) PhysicalTokens() *conftoken.Store { return h.tokens }
+
+// SetNowFn은 시간 소스를 주입한다 (테스트 전용 — 토큰 만료 시뮬레이션).
+func (h *Handler) SetNowFn(fn func() time.Time) { h.nowFn = fn }
+
+// HasInProgress는 진행 중(pending/running) 마이그레이션이 있는지 반환한다
+// (지시 32 D-26 — 검색 응답 meta.transitioning 판정).
+func (h *Handler) HasInProgress(ctx context.Context) bool {
+	var busy bool
+	_ = h.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM migration WHERE state IN ('pending','running'))`).Scan(&busy)
+	return busy
 }
 
 type physicalRequest struct {
@@ -46,9 +87,25 @@ type physicalRequest struct {
 	ConfirmToken  string   `json:"confirmToken"`
 }
 
+// 미리보기 — 원본 버킷별 노드 수·간선 수, 대상 버킷 이름 (지시 32 D-22).
+type bucketPreview struct {
+	BucketID  string `json:"bucketId"`
+	NodeCount int64  `json:"nodeCount"`
+	EdgeCount int64  `json:"edgeCount"`
+}
+
+type physicalPreview struct {
+	Sources      []bucketPreview `json:"sources"`
+	TargetName   string          `json:"targetName"`
+	TargetExists bool            `json:"targetExists"`
+}
+
 // Physical은 논리→물리 마이그레이션(버킷 병합)을 시작한다
-// (POST /migration/physical — R-MIG-1).
-// 병합 시점 스냅샷(pre_migration 백업)을 생성하고 202를 반환한다.
+// (POST /migration/physical — R-MIG-1). 지시 32 D-22 확인 토큰 2단계:
+//
+//	1차(토큰 없음): 검증 후 아무것도 실행하지 않고 422 문제 응답 —
+//	  확장 필드에 일회용 confirmToken(유효 5분, 조합 묶임)과 미리보드를 싣는다.
+//	2차(같은 본문+토큰): 실행 — 202 + 마이그레이션 ID, 백그라운드 실행기 시작.
 func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 	var req physicalRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -62,47 +119,55 @@ func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, p)
 		return
 	}
-	if req.TargetBucket == "" {
-		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
-		p.Detail = "targetBucket이 필요합니다."
-		problem.Write(w, p)
+	// 대상 버킷은 요청에 있으면 그것, 없으면 첫 원본 버킷 이름 + '-merged'로
+	// 새 버킷을 만든다 (지시 32 D-22). 미리보기 계산에만 쓰고 저장은 실행 단계에서.
+	target := req.TargetBucket
+
+	// 원본 버킷 확인 (검증 ①과 동일 규칙 — 미리보기에도 같은 검증을 쓴다).
+	if err := h.checkSources(r, req.SourceBuckets); err != nil {
+		h.writeProblem(w, err)
 		return
 	}
-	// 물리적 전환은 확인 토큰 필수 (R-INT-2 — 워크스페이스와 동일 정책:
-	// 토큰 발급 엔드포인트는 미정(§8 미결), 존재 여부만 검사)
+
 	if req.ConfirmToken == "" {
+		// 1차: 토큰 발급 + 미리보기. 아무것도 실행하지 않는다 (migration 행 0).
+		preview := h.buildPreview(r, req.SourceBuckets, target)
+		tok := h.tokens.Issue(req.SourceBuckets, target, preview)
 		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
-		p.Detail = "물리적 통합은 확인 토큰이 필요합니다."
+		p.Detail = "물리적 통합은 확인 토큰이 필요합니다. 미리보드를 확인한 뒤 confirmToken을 넣어 다시 요청하세요."
+		p.Extensions = map[string]any{
+			"confirmToken": tok,
+			"expiresIn":    300,
+			"preview":      preview,
+		}
 		problem.Write(w, p)
 		return
 	}
 
-	// 소스·타겟 버킷 존재 확인 (active만)
-	for _, bkt := range append(append([]string{}, req.SourceBuckets...), req.TargetBucket) {
-		var exists bool
-		if err := h.pool.QueryRow(r.Context(),
-			"SELECT EXISTS(SELECT 1 FROM bucket WHERE id = $1 AND state = 'active')", bkt).
-			Scan(&exists); err != nil {
-			h.log.Error("버킷 확인 실패", err)
-			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-			return
+	// 2차: 토큰 검증 — 조합이 다르거 만료·재사용이면 422.
+	ok, reason := h.consumeToken(req.ConfirmToken, req.SourceBuckets, target)
+	if !ok {
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		switch reason {
+		case "expired":
+			p.Detail = "확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요."
+		case "mismatch":
+			p.Detail = "확인 토큰이 다른 버킷 조합에 발급되었습니다."
+		default:
+			p.Detail = "확인 토큰이 유효하지 않습니다."
 		}
-		if !exists {
-			p := problem.New(problem.CodeBucketNotFound, http.StatusNotFound)
-			p.Detail = "활성 버킷이 아닙니다: " + bkt
-			problem.Write(w, p)
-			return
-		}
+		problem.Write(w, p)
+		return
 	}
 
-	// 진행 중 마이그레이션 차단 — 같은 버킷이 걸린 잡이 있으면 409
+	// 진행 중 마이그레이션 차단 — 있으면 409.
 	var busy bool
 	_ = h.pool.QueryRow(r.Context(),
 		`SELECT EXISTS(
 			SELECT 1 FROM migration
 			WHERE state IN ('pending','running')
 			  AND (source_bucket_ids && $1 OR target_bucket_id = ANY($1)))`,
-		append(req.SourceBuckets, req.TargetBucket)).Scan(&busy)
+		append(req.SourceBuckets, target)).Scan(&busy)
 	if busy {
 		p := problem.New(problem.CodeMigrationInProgress, http.StatusConflict)
 		p.Detail = "동일 버킷에 대한 마이그레이션이 이미 진행 중입니다."
@@ -110,15 +175,24 @@ func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 스냅샷 백업 기록 (R-MIG-1: 병합 시점 스냅샷)
-	snapshotID, err := h.createSnapshot(r)
-	if err != nil {
-		h.log.Error("마이그레이션 스냅샷 생성 실패", err)
-		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-		return
+	// 원본 스토어 실행 중이면 409.
+	for _, bkt := range req.SourceBuckets {
+		var storeState string
+		err := h.pool.QueryRow(r.Context(),
+			"SELECT state::text FROM bucket_store WHERE bucket_id = $1", bkt).Scan(&storeState)
+		if err == nil && storeState == "running" {
+			p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+			p.Detail = "원본 스토어가 실행 중입니다: " + bkt
+			problem.Write(w, p)
+			return
+		}
 	}
 
-	// 마이그레이션 잡 생성
+	// 잡 생성 — 스냅샷·복사는 실행기(백그라운드)가 단계별로 수행한다.
+	// 단, 스키마 CHECK(migration_logical_to_physical_needs_snapshot)가 있어
+	// logical_to_physical 잡은 snapshot_backup_id가 비어 있을 수 없다.
+	// 지시 32 D-23은 스냅샷을 단계 ②(실행기)에서 만들라고 했지만, 잡 생성 시점에
+	// 백업 레코드를 먼저 만들어 CHECK를 통과시킨 뒤 실행기가 상태를 채운다.
 	migID, err := newMigrationID()
 	if err != nil {
 		h.log.Error("마이그레이션 ID 생성 실패", err)
@@ -126,29 +200,247 @@ func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	steps := defaultSteps("logical_to_physical")
+	bkpID, err := h.reserveSnapshot()
+	if err != nil {
+		h.log.Error("스냅샷 레코드 예약 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	var targetPtr *string
+	if target != "" {
+		targetPtr = &target
+	}
+	steps := physicalSteps()
 	stepsJSON, _ := json.Marshal(steps)
+
+	// 대상 버킷이 요청에 없으면 실행 단계에서 '-merged' 버킷을 만든다 —
+	// 스키마 제약(logical_to_physical은 target 필수) 때문에 여기서는
+	// 미리 계산한 대상을 넣는다: 요청에 있으면 그것, 없으면 새 버킷을 먼저 만든다.
+	if targetPtr == nil {
+		newID, err := h.createMergedTarget(r, req.SourceBuckets[0])
+		if err != nil {
+			h.log.Error("대상 버킷 생성 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		targetPtr = newID
+	}
 
 	_, err = h.pool.Exec(r.Context(),
 		`INSERT INTO migration (id, direction, state, source_bucket_ids, target_bucket_id,
 		                       snapshot_backup_id, steps, requested_at)
 		 VALUES ($1, 'logical_to_physical'::migration_direction, 'pending', $2, $3, $4, $5, now())`,
-		migID, req.SourceBuckets, req.TargetBucket, snapshotID, stepsJSON)
+		migID, req.SourceBuckets, *targetPtr, bkpID, stepsJSON)
 	if err != nil {
 		h.log.Error("마이그레이션 잡 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
 
+	// 백그라운드 실행 (지시 32 D-25 — 서버 수명 컨텍스트, 동시 1건).
+	if h.exec != nil {
+		h.exec.Start(migID)
+	}
+
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"migrationId":  migID,
 		"status":       "pending",
-		"snapshotId":   snapshotID,
+		"snapshotId":   bkpID,
 		"sourceBucket": req.SourceBuckets,
-		"targetBucket": req.TargetBucket,
+		"targetBucket": *targetPtr,
 		"steps":        steps,
 	})
+}
+
+// StartPhysicalMigration은 물리적 통합 잡을 만들어 실행을 시작한다
+// (지시 32 D-22 — 워크스페이스 핸들러의 위임 대상).
+// 토큰 검증은 호출자(워크스페이스 핸들러)가 이미 마쳤다 — 여기서는 잡 생성과
+// 백그라운드 실행만 수행한다. 반환: 마이그레이션 ID.
+func (h *Handler) StartPhysicalMigration(ctx context.Context, sourceBuckets []string, targetBucket string) (string, error) {
+	migID, err := newMigrationID()
+	if err != nil {
+		return "", err
+	}
+
+	steps := physicalSteps()
+	stepsJSON, _ := json.Marshal(steps)
+
+	// 스냅샷 레코드를 미리 만든다 — 스키마 CHECK(needs_snapshot) 통과용.
+	bkpID, err := h.reserveSnapshot()
+	if err != nil {
+		return "", err
+	}
+
+	// 대상 버킷이 비어 있으면 첫 원본 버킷 이름 + '-merged'로 새 버킷을 만든다
+	// (지시 32 D-22 — 스키마 제약: logical_to_physical은 target 필수).
+	var targetPtr *string
+	if targetBucket != "" {
+		targetPtr = &targetBucket
+	} else {
+		var firstName string
+		if err := h.pool.QueryRow(ctx,
+			"SELECT name FROM bucket WHERE id = $1", sourceBuckets[0]).Scan(&firstName); err != nil {
+			return "", err
+		}
+		if h.exec == nil || h.exec.creator == nil {
+			return "", errors.New("물리적 통합: 대상 버킷을 만들 수 없습니다 (버킷 생성기 미설정)")
+		}
+		newID, err := h.exec.creator.CreateMergedBucket(ctx, firstName+"-merged")
+		if err != nil {
+			return "", err
+		}
+		targetPtr = &newID
+	}
+
+	_, err = h.pool.Exec(ctx,
+		`INSERT INTO migration (id, direction, state, source_bucket_ids, target_bucket_id,
+		                       snapshot_backup_id, steps, requested_at)
+		 VALUES ($1, 'logical_to_physical'::migration_direction, 'pending', $2, $3, $4, $5, now())`,
+		migID, sourceBuckets, *targetPtr, bkpID, stepsJSON)
+	if err != nil {
+		return "", err
+	}
+
+	if h.exec != nil {
+		h.exec.Start(migID)
+	}
+	return migID, nil
+}
+func (h *Handler) checkSources(r *http.Request, sourceBuckets []string) error {
+	for _, bkt := range sourceBuckets {
+		var exists, exception bool
+		err := h.pool.QueryRow(r.Context(),
+			`SELECT EXISTS(SELECT 1 FROM bucket WHERE id = $1 AND state = 'active'),
+			        COALESCE((SELECT integration_exception FROM bucket WHERE id = $1), false)`,
+			bkt).Scan(&exists, &exception)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrSourceNotFound
+		}
+		if exception {
+			return ErrExceptionBucket
+		}
+	}
+	return nil
+}
+
+// writeProblem은 실행기 검증 오류를 HTTP 코드로 변환해 쓴다.
+func (h *Handler) writeProblem(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrTooFewSources):
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = err.Error()
+		problem.Write(w, p)
+	case errors.Is(err, ErrSourceNotFound):
+		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+	case errors.Is(err, ErrExceptionBucket):
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		p.Detail = "통합 예외 버킷(integration_exception)은 병합할 수 없습니다."
+		problem.Write(w, p)
+	case errors.Is(err, ErrSourceStoreBusy):
+		p := problem.New(problem.CodeStoreBusy, http.StatusConflict)
+		p.Detail = err.Error()
+		problem.Write(w, p)
+	case errors.Is(err, ErrMigrationInProgress):
+		p := problem.New(problem.CodeMigrationInProgress, http.StatusConflict)
+		p.Detail = err.Error()
+		problem.Write(w, p)
+	default:
+		h.log.Error("요청 검증 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+	}
+}
+
+// buildPreview는 미리보기를 만든다 — 원본 버킷별 노드 수·간선 수, 대상 버킷 이름.
+func (h *Handler) buildPreview(r *http.Request, sourceBuckets []string, target string) physicalPreview {
+	pv := physicalPreview{Sources: []bucketPreview{}}
+	for _, bkt := range sourceBuckets {
+		bp := bucketPreview{BucketID: bkt}
+		var name string
+		_ = h.pool.QueryRow(r.Context(), "SELECT name FROM bucket WHERE id = $1", bkt).Scan(&name)
+		bp.NodeCount = h.countNodes(bkt)
+		bp.EdgeCount = h.countEdges(bkt)
+		_ = name
+		pv.Sources = append(pv.Sources, bp)
+	}
+	if target != "" {
+		var name string
+		err := h.pool.QueryRow(r.Context(),
+			"SELECT name FROM bucket WHERE id = $1 AND state = 'active'", target).Scan(&name)
+		if err == nil {
+			pv.TargetName = name
+			pv.TargetExists = true
+		}
+	}
+	return pv
+}
+
+// countNodes는 버킷 스토어의 노드 수다 — 조회 실패면 0 (미리보기는best-effort).
+func (h *Handler) countNodes(bucketID string) int64 {
+	if h.exec == nil || h.exec.graph == nil {
+		return 0
+	}
+	cnt, err := h.exec.graph.CountNodes(context.Background(), bucketID)
+	if err != nil {
+		return 0
+	}
+	return cnt
+}
+
+// countEdges는 버킷 스토어의 간선 수다 — 조회 실패면 0 (미리보기는best-effort).
+func (h *Handler) countEdges(bucketID string) int64 {
+	if h.exec == nil || h.exec.graph == nil {
+		return 0
+	}
+	cnt, err := h.exec.graph.CountEdges(context.Background(), bucketID)
+	if err != nil {
+		return 0
+	}
+	return cnt
+}
+
+// consumeToken은 토큰을 검증·소진한다. 실행기의 시간 소스를 쓰지 않고
+// 핸들러 own의 만료 규칙(5분)을 conftoken이 평가한다.
+func (h *Handler) consumeToken(tok string, sources []string, target string) (bool, string) {
+	return h.tokens.Consume(tok, sources, target)
+}
+
+// reserveSnapshot은 스냅샷 백업 레코드를 미리 만들어 ID를 반환한다.
+// 스키마 CHECK(migration_logical_to_physical_needs_snapshot)가 있어
+// logical_to_physical 잡은 snapshot_backup_id가 비어 있을 수 없기 때문이다.
+// 실제 복사·상태 갱신(succeeded)은 실행기 단계 ②가 수행한다 (지시 32 D-23).
+func (h *Handler) reserveSnapshot() (string, error) {
+	bkpID := "bkp-" + ulid.New()
+	_, err := h.pool.Exec(context.Background(),
+		`INSERT INTO backup (id, kind, includes_graph, path, state, created_at)
+		 VALUES ($1, 'pre_migration', true, $2, 'queued', now())`,
+		bkpID, "backups/"+bkpID+"/")
+	if err != nil {
+		return "", err
+	}
+	return bkpID, nil
+}
+
+// createMergedTarget은 대상 버킷이 없을 때 새 버킷(+스토어)을 만든다.
+// 이름 규칙: 첫 원본 버킷 이름 + '-merged' (지시 32 D-22).
+func (h *Handler) createMergedTarget(r *http.Request, firstSource string) (*string, error) {
+	if h.exec == nil || h.exec.creator == nil {
+		return nil, errors.New("대상 버킷을 만들 수 없습니다 (버킷 생성기 미설정)")
+	}
+	var firstName string
+	if err := h.pool.QueryRow(r.Context(),
+		"SELECT name FROM bucket WHERE id = $1", firstSource).Scan(&firstName); err != nil {
+		return nil, err
+	}
+	newID, err := h.exec.creator.CreateMergedBucket(r.Context(), firstName+"-merged")
+	if err != nil {
+		return nil, err
+	}
+	return &newID, nil
 }
 
 type restoreRequest struct {
@@ -158,7 +450,7 @@ type restoreRequest struct {
 
 // RestoreLogical은 물리→논리 복원(스냅샷 복원)을 시작한다
 // (POST /migration/restore-logical — R-MIG-1, 스냅샷 복원).
-// 복원 대상 마이그레이션의 스냅샷을 사용해 반대 방향 잡을 생성한다.
+// 지시 32 D-22: 물리 통합과 같은 확인 토큰 2단계 규칙을 쓴다.
 func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 	var req restoreRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -168,12 +460,6 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 	if req.MigrationID == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "migrationId가 필요합니다."
-		problem.Write(w, p)
-		return
-	}
-	if req.ConfirmToken == "" {
-		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
-		p.Detail = "물리적 복원은 확인 토큰이 필요합니다."
 		problem.Write(w, p)
 		return
 	}
@@ -203,18 +489,61 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 스냅샷이 없으면 새로 생성
-	if snapshotID == nil || *snapshotID == "" {
-		id, err := h.createSnapshot(r)
-		if err != nil {
-			h.log.Error("복원 스냅샷 생성 실패", err)
-			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
-			return
-		}
-		snapshotID = &id
+	// 진행 중 마이그레이션이 있으면 409.
+	var busy bool
+	_ = h.pool.QueryRow(r.Context(),
+		`SELECT EXISTS(SELECT 1 FROM migration WHERE state IN ('pending','running'))`).Scan(&busy)
+	if busy {
+		p := problem.New(problem.CodeMigrationInProgress, http.StatusConflict)
+		p.Detail = "진행 중인 마이그레이션이 있습니다."
+		problem.Write(w, p)
+		return
 	}
 
-	// 반대 방향 잡 생성
+	// 지시 32 D-22: 같은 2단계 토큰 — 조합은 (원본 버킷, 병합 대상 버킷).
+	if req.ConfirmToken == "" {
+		preview := map[string]any{
+			"migrationId": req.MigrationID,
+			"snapshotId":  derefStr(snapshotID),
+			// 지시 32 D-24: 병합 뒤 대상 버킷에만 추가된 노드는 원본으로 돌아가지 않는다.
+			"notice": "병합 이후 추가된 노드는 대상 버킷 아카이브에만 남습니다.",
+		}
+		tok := h.tokens.Issue(sourceBuckets, targetBucket, preview)
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		p.Detail = "물리적 복원은 확인 토큰이 필요합니다."
+		p.Extensions = map[string]any{
+			"confirmToken": tok,
+			"expiresIn":    300,
+			"preview":      preview,
+		}
+		problem.Write(w, p)
+		return
+	}
+
+	ok, reason := h.consumeToken(req.ConfirmToken, sourceBuckets, targetBucket)
+	if !ok {
+		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
+		switch reason {
+		case "expired":
+			p.Detail = "확인 토큰이 만료되었습니다."
+		case "mismatch":
+			p.Detail = "확인 토큰이 다른 마이그레이션에 발급되었습니다."
+		default:
+			p.Detail = "확인 토큰이 유효하지 않습니다."
+		}
+		problem.Write(w, p)
+		return
+	}
+
+	// 스냅샷이 없으면 복원할 수 없다.
+	if snapshotID == nil || *snapshotID == "" {
+		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p.Detail = "복원할 스냅샷이 없습니다."
+		problem.Write(w, p)
+		return
+	}
+
+	// 반대 방향 잡 생성 — 실행은 백그라운드 (지시 32 D-25).
 	migID, err := newMigrationID()
 	if err != nil {
 		h.log.Error("마이그레이션 ID 생성 실패", err)
@@ -222,23 +551,27 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	steps := defaultSteps("physical_to_logical")
+	steps := restoreSteps()
 	stepsJSON, _ := json.Marshal(steps)
 
-	targets := sourceBuckets
+	var targetPtr *string
 	if targetBucket != "" {
-		targets = append(targets, targetBucket)
+		targetPtr = &targetBucket
 	}
 
 	_, err = h.pool.Exec(r.Context(),
 		`INSERT INTO migration (id, direction, state, source_bucket_ids, target_bucket_id,
 		                       snapshot_backup_id, steps, requested_at)
-		 VALUES ($1, 'physical_to_logical'::migration_direction, 'pending', $2, NULL, $3, $4, now())`,
-		migID, targets, *snapshotID, stepsJSON)
+		 VALUES ($1, 'physical_to_logical'::migration_direction, 'pending', $2, $3, $4, $5, now())`,
+		migID, sourceBuckets, targetPtr, *snapshotID, stepsJSON)
 	if err != nil {
 		h.log.Error("복원 잡 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
+	}
+
+	if h.exec != nil {
+		h.exec.Start(migID)
 	}
 
 	w.WriteHeader(http.StatusAccepted)
@@ -248,6 +581,14 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		"restores":    req.MigrationID,
 		"snapshotId":  *snapshotID,
 	})
+}
+
+// derefStr은 포인터 문자열을 값으로 꺼낸다 (없으면 빈 문자열).
+func derefStr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // Get은 마이그레이션 진행 상태를 반환한다 (GET /migration/{migrationId} — R-INT-4).
@@ -344,46 +685,6 @@ func (h *Handler) Snapshots(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// createSnapshot은 병합 시점 스냅샷 백업 기록을 생성한다 (R-MIG-1).
-// 경로·열거형은 backupstore.Create와 동일 규칙. 스냅샷 파일은 백업 실행기가 복사.
-func (h *Handler) createSnapshot(r *http.Request) (string, error) {
-	bkpID, err := newBackupID()
-	if err != nil {
-		return "", err
-	}
-	path := "backups/" + bkpID + "/"
-	_, err = h.pool.Exec(r.Context(),
-		`INSERT INTO backup (id, kind, includes_graph, path, state, created_at)
-		 VALUES ($1, 'pre_migration', true, $2, 'queued', now())`, bkpID, path)
-	if err != nil {
-		return "", err
-	}
-
-	// 스냅샷 파일 실제 복사 — 실패 시 마이그레이션 자체를 중단해야 하므로 오류 전파
-	// 지시 27: ExecuteScoped로 전환 (기본 범위 — 스토어·노트·업로드).
-	if h.backups != nil {
-		if _, execErr := h.backups.ExecuteScoped(r.Context(), bkpID, true, backupstore.Scope{}); execErr != nil {
-			return "", execErr
-		}
-	}
-	return bkpID, nil
-}
-
-// defaultSteps는 방향별 기본 단계 목록이다 — 실행 파이프라인은 후속.
-func defaultSteps(direction string) []map[string]any {
-	var names []string
-	if direction == "logical_to_physical" {
-		names = []string{"snapshot", "merge-graph", "rebind-relations", "archive-source-stores"}
-	} else {
-		names = []string{"restore-snapshot", "split-stores", "rebind-relations", "verify-gids"}
-	}
-	steps := make([]map[string]any, 0, len(names))
-	for _, name := range names {
-		steps = append(steps, map[string]any{"name": name, "state": "pending"})
-	}
-	return steps
-}
-
 // newMigrationID는 마이그레이션 ID를 생성한다 — 스키마 제약: mig- + 크록포드 26자.
 func newMigrationID() (string, error) {
 	const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -396,18 +697,4 @@ func newMigrationID() (string, error) {
 		out[i] = crockford[int(b)%32]
 	}
 	return "mig-" + string(out), nil
-}
-
-// newBackupID는 백업 ID를 생성한다 — 스키마 제약: bkp- + 크록포드 26자.
-func newBackupID() (string, error) {
-	const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-	buf := make([]byte, 26)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	out := make([]byte, 26)
-	for i, b := range buf {
-		out[i] = crockford[int(b)%32]
-	}
-	return "bkp-" + string(out), nil
 }
