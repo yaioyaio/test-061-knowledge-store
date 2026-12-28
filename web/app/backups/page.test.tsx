@@ -1,0 +1,114 @@
+/**
+ * 백업 화면 컴포넌트 테스트 (지시 29).
+ * 복원 확인 대화 취소·501 처리를 검증한다. fetch 는 전부 가짜.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import BackupsPage from '../../app/backups/page';
+
+const replaceMock = vi.fn();
+const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerStub,
+}));
+
+/** fetch 스텁 — 경로별 응답을 정하고 호출을 기록한다. 키는 삽입 순서대로 매칭된다. */
+function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    for (const [path, res] of Object.entries(routes)) {
+      if (url.includes(path)) {
+        return new Response(JSON.stringify(res.body), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+    return new Response(JSON.stringify({ type: 'about:blank', title: 'NotFound', status: 404 }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+const backupItem = {
+  id: 'bkp-1',
+  kind: 'manual',
+  includesGraph: false,
+  path: 'backups/bkp-1',
+  state: 'succeeded',
+  createdAt: '2026-12-28T00:00:00Z',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('백업 화면', () => {
+  it('복원 확인 대화를 취소하면 복원 호출이 없다', async () => {
+    const fn = stubFetch({
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    // 확인 대화에서 취소.
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('복원'));
+    await new Promise((r) => setTimeout(r, 100));
+
+    expect(confirmSpy).toHaveBeenCalled();
+    const restoreCalls = fn.mock.calls.filter((c) => String(c[0]).includes('/restore'));
+    expect(restoreCalls).toHaveLength(0);
+  });
+
+  it('복원이 501 이면 "아직 지원하지 않는 기능입니다" 를 표시한다', async () => {
+    // '/restore' 는 '/backups' 부분 문자열이므로 구체적 경로를 먼저 둔다.
+    stubFetch({
+      '/restore': {
+        status: 501,
+        body: { type: 'about:blank', title: '미구현', status: 501, detail: '아직 지원하는 기능이 아닙니다' },
+      },
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('복원'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('아직 지원하지 않는 기능입니다.'),
+    );
+  });
+
+  it('복원이 성공하면 완료 메시지와 복원된 파일 수를 표시한다', async () => {
+    // '/restore' 는 '/backups' 부분 문자열이므로 구체적 경로를 먼저 둔다.
+    stubFetch({
+      '/restore': { status: 200, body: { id: 'bkp-1', restoredFiles: 3 } },
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('복원'));
+
+    await waitFor(() =>
+      expect(screen.getByText('복원이 완료되었습니다. (3개 파일)')).toBeInTheDocument(),
+    );
+  });
+});
