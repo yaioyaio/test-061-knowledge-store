@@ -16,6 +16,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -278,26 +279,22 @@ func (h *Handler) publishRestoredNotification(ctx context.Context, backupID stri
 }
 
 // publishBackupNotification은 백업 성공/실패 알림을 발행한다 (지시 26 D-7 N3).
+// 페이로드 생성은 ntfevent가 담당한다 (지시 31 D-20 — 재구축과 한 곳 공유).
 // 발행 실패는 로그만 남기고 계속한다 (D-8 — 알림은 파생물).
 func (h *Handler) publishBackupNotification(ctx context.Context, backupID string, success bool) {
 	if h.notifier == nil {
 		return
 	}
 
-	var level, title string
-	var eventKey string
+	var p ntfevent.Payload
 	if success {
-		level = "info"
-		title = "백업 완료"
-		eventKey = "backup.succeeded:" + backupID
+		p = ntfevent.BackupSucceeded(backupID)
 	} else {
-		level = "action-required"
-		title = "백업 실패"
-		eventKey = "backup.failed:" + backupID
+		p = ntfevent.BackupFailed(backupID)
 	}
-	targetScreen := "/backups"
+	targetScreen := &p.TargetScreen
 
-	if err := h.notifier.Publish(ctx, eventKey, level, title, nil, &targetScreen, nil, h.retention); err != nil {
+	if err := h.notifier.Publish(ctx, p.EventKey, p.Level, p.Title, p.Body, targetScreen, p.TargetParams, h.retention); err != nil {
 		h.log.Error("알림 발행 실패 (백업)", err)
 	}
 }

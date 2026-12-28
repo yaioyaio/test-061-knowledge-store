@@ -120,23 +120,22 @@ func (h *Handler) MarkAllRead(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"markedRead": count})
 }
 
-// Rebuild는 알림 재구축을 수행한다 (POST /notifications/rebuild).
-// 파생물 특성 (R-NTF-3) — 전체 삭제 후 재생성.
-// 지시 24 B3·D-6: 재수집 소스가 없으므로 501 문제 응답을 반환한다.
+// Rebuild는 알림 재구축을 수행한다 (POST /notifications/rebuild — 지시 31 D-20).
+// 원천 테이블(인제스트 잡·백업)을 훑어 지시 26의 이벤트 키로 다시 발행한다 (멱등).
+// 검수 큐 임계·복원 완료 알림은 원천 기록이 없으므로 재구축 대상이 아니다.
+// 단일 사용자·소량 데이터라 동기 처리다 — 명세는 200 {scanned, created, skipped}.
 func (h *Handler) Rebuild(w http.ResponseWriter, r *http.Request) {
-	err := h.store.Rebuild(r.Context())
+	res, err := h.store.Rebuild(r.Context())
 	if err != nil {
-		if err == ntfstore.ErrNotImplemented {
-			p := problem.New(problem.CodeNotImplemented, http.StatusNotImplemented)
-			p.Detail = "아직 구현되지 않은 기능입니다."
-			problem.Write(w, p)
-			return
-		}
 		h.log.Error("알림 재구축 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
-	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"scanned": res.Scanned,
+		"created": res.Created,
+		"skipped": res.Skipped,
+	})
 }
 
 // Purge는 보관 기간 경과분을 정리한다 (DELETE /notifications/purge).

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
@@ -163,34 +164,201 @@ func (s *Store) PurgeExpired(ctx context.Context) (int, error) {
 	return int(tag.RowsAffected()), nil
 }
 
-// Rebuild는 파생물 재생성이다 (POST /notifications/rebuild, R-NTF-3).
-// 현재 구현: 이력 없음 — 재구축 대상 이벤트는 인제스트·백업 완료 알림.
-// 파생물 특성이므로 기존 행을 지우고 다시 만드는 것이 안전하다.
-// 지시 24 B3·D-6: 재수집 소스가 없으므로 삭제만 수행하고 ErrNotImplemented를 반환한다.
-// 핸들러가 501 문제 응답으로 변환한다.
-func (s *Store) Rebuild(ctx context.Context) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("ntfstore: 트랜잭션 시작 실패: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	// 파생물 재생성: 전체 삭제 후 이벤트 소스에서 재수집.
-	// 현재 이벤트 소스(인제스트·백업 완료 로그)가 없어 삭제만 수행.
-	// 후속: 이벤트 소스 연동 시 여기에서 재수집.
-	if _, err := tx.Exec(ctx, "DELETE FROM notification"); err != nil {
-		return fmt.Errorf("ntfstore: 재구축 실패: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("ntfstore: 재구축 실패: %w", err)
-	}
-	// 지시 24 B3: 재수집이 없으므로 구현되지 않은 기능으로 표시
-	return ErrNotImplemented
+// RebuildResult는 알림 재구축 결과 요약이다 (지시 31 D-20).
+type RebuildResult struct {
+	Scanned int // 스캔한 원천 레코드 수
+	Created int // 새로 생성한 알림 수
+	Skipped int // 건너뛴 수 (이미 있음 또는 보관 기간 경과)
 }
 
-// ErrNotImplemented는 아직 구현되지 않은 기능일 때 반환한다 (지시 24 D-6).
-var ErrNotImplemented = errors.New("ntfstore: 구현되지 않은 기능")
+// Rebuild는 알림을 재구축한다 (POST /notifications/rebuild — 지시 31 D-20, R-NTF-3).
+// 원천 테이블(ingest_job·backup)을 훑어 지시 26의 이벤트 키와 똑같은 키로
+// Publish를 다시 호출한다. Publish는 event_key 중복이면 건너뛰므로 멱등하다.
+// 기존 알림 행은 지우지 않는다 — 이미 읽은 알림의 읽음 상태가 보존된다.
+// 검수 큐 임계·복원 완료 알림은 원천 기록이 없으므로 재구축 대상이 아니다.
+// 보관 기간(retentionDays, 설정 테이블)보다 오래된 원천은 건너뛴다.
+// 페이로드 생성(제목·본문·등급·targetScreen)은 ntfevent가 담당한다 — 발행 코드와 한 곳 공유.
+func (s *Store) Rebuild(ctx context.Context) (RebuildResult, error) {
+	var res RebuildResult
+
+	// 보관 기간은 설정에서 읽는다 (없으면 기본 30일).
+	retentionDays := 30
+	var raw interface{}
+	if err := s.pool.QueryRow(ctx,
+		"SELECT value FROM setting WHERE key = 'notificationsRetentionDays'").Scan(&raw); err == nil {
+		if n, ok := raw.(int64); ok {
+			retentionDays = int(n)
+		}
+	}
+	cutoff := time.Now().AddDate(0, 0, -retentionDays)
+
+	// 검수 대기 수 캐시 (버킷별 1회 쿼리).
+	pendingCache := map[string]int{}
+	pendingFor := func(bucketID string) int {
+		if v, ok := pendingCache[bucketID]; ok {
+			return v
+		}
+		var n int
+		_ = s.pool.QueryRow(ctx,
+			"SELECT count(*) FROM review_item WHERE bucket_id = $1 AND state = 'pending'",
+			bucketID).Scan(&n)
+		pendingCache[bucketID] = n
+		return n
+	}
+
+	// ① 인제스트 커밋 성공 알림 — 미리보기 노드 수 + 검수 대기 수로 페이로드.
+	rows, err := s.pool.Query(ctx, `
+		SELECT j.id, j.bucket_id,
+		       COALESCE(jsonb_array_length(j.preview->'nodes'), 0)::int AS node_count
+		FROM ingest_job j
+		WHERE j.state = 'committed' AND j.queued_at >= $1
+		ORDER BY j.queued_at`, cutoff)
+	if err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 인제스트 커밋 스캔 실패: %w", err)
+	}
+	for rows.Next() {
+		var jobID, bucketID string
+		var nodeCount int
+		if err := rows.Scan(&jobID, &bucketID, &nodeCount); err != nil {
+			rows.Close()
+			return res, fmt.Errorf("ntfstore: 재구축 행 스캔 실패: %w", err)
+		}
+		res.Scanned++
+		p := ntfevent.IngestCommitted(jobID, nodeCount, pendingFor(bucketID))
+		created, err := s.publishIfAbsent(ctx, p, retentionDays)
+		if err != nil {
+			rows.Close()
+			return res, err
+		}
+		if created {
+			res.Created++
+		} else {
+			res.Skipped++
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 행 순회 실패: %w", err)
+	}
+
+	// ② 인제스트 실패 알림 — error_detail을 본문으로.
+	rows2, err := s.pool.Query(ctx, `
+		SELECT j.id, COALESCE(j.error_detail, '')
+		FROM ingest_job j
+		WHERE j.state = 'failed' AND j.queued_at >= $1
+		ORDER BY j.queued_at`, cutoff)
+	if err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 인제스트 실패 스캔 실패: %w", err)
+	}
+	for rows2.Next() {
+		var jobID, detail string
+		if err := rows2.Scan(&jobID, &detail); err != nil {
+			rows2.Close()
+			return res, fmt.Errorf("ntfstore: 재구축 행 스캔 실패: %w", err)
+		}
+		res.Scanned++
+		p := ntfevent.IngestFailed(jobID, detail)
+		created, err := s.publishIfAbsent(ctx, p, retentionDays)
+		if err != nil {
+			rows2.Close()
+			return res, err
+		}
+		if created {
+			res.Created++
+		} else {
+			res.Skipped++
+		}
+	}
+	rows2.Close()
+	if err := rows2.Err(); err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 행 순회 실패: %w", err)
+	}
+
+	// ③ 백업 성공 알림.
+	rows3, err := s.pool.Query(ctx, `
+		SELECT id FROM backup
+		WHERE state = 'succeeded' AND created_at >= $1
+		ORDER BY created_at`, cutoff)
+	if err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 백업 성공 스캔 실패: %w", err)
+	}
+	for rows3.Next() {
+		var backupID string
+		if err := rows3.Scan(&backupID); err != nil {
+			rows3.Close()
+			return res, fmt.Errorf("ntfstore: 재구축 행 스캔 실패: %w", err)
+		}
+		res.Scanned++
+		p := ntfevent.BackupSucceeded(backupID)
+		created, err := s.publishIfAbsent(ctx, p, retentionDays)
+		if err != nil {
+			rows3.Close()
+			return res, err
+		}
+		if created {
+			res.Created++
+		} else {
+			res.Skipped++
+		}
+	}
+	rows3.Close()
+	if err := rows3.Err(); err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 행 순회 실패: %w", err)
+	}
+
+	// ④ 백업 실패 알림.
+	rows4, err := s.pool.Query(ctx, `
+		SELECT id FROM backup
+		WHERE state = 'failed' AND created_at >= $1
+		ORDER BY created_at`, cutoff)
+	if err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 백업 실패 스캔 실패: %w", err)
+	}
+	for rows4.Next() {
+		var backupID string
+		if err := rows4.Scan(&backupID); err != nil {
+			rows4.Close()
+			return res, fmt.Errorf("ntfstore: 재구축 행 스캔 실패: %w", err)
+		}
+		res.Scanned++
+		p := ntfevent.BackupFailed(backupID)
+		created, err := s.publishIfAbsent(ctx, p, retentionDays)
+		if err != nil {
+			rows4.Close()
+			return res, err
+		}
+		if created {
+			res.Created++
+		} else {
+			res.Skipped++
+		}
+	}
+	rows4.Close()
+	if err := rows4.Err(); err != nil {
+		return res, fmt.Errorf("ntfstore: 재구축 행 순회 실패: %w", err)
+	}
+
+	return res, nil
+}
+
+// publishIfAbsent는 event_key가 없으면 발행하고 true를, 이미 있으면 false를 반환한다.
+// Publish 자체도 ON CONFLICT DO NOTHING이라 멱등이지만, created/skipped 집계를 위해
+// 사전에 존재 여부를 확인한다 (단일 사용자 — 경합 없음).
+func (s *Store) publishIfAbsent(ctx context.Context, p ntfevent.Payload, retentionDays int) (bool, error) {
+	var exists bool
+	if err := s.pool.QueryRow(ctx,
+		"SELECT EXISTS(SELECT 1 FROM notification WHERE event_key = $1)", p.EventKey).Scan(&exists); err != nil {
+		return false, fmt.Errorf("ntfstore: 재구축 중복 확인 실패: %w", err)
+	}
+	if exists {
+		return false, nil
+	}
+	targetScreen := &p.TargetScreen
+	if err := s.Publish(ctx, p.EventKey, p.Level, p.Title, p.Body, targetScreen, p.TargetParams, retentionDays); err != nil {
+		return false, err
+	}
+	return true, nil
+}
 
 // EnsureStoreAlive는 pgx 오류가 커넥션 문제인지 판별한다 (테스트 헬퍼).
 func isConnError(err error) bool {
