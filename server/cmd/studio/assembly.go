@@ -18,6 +18,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -363,6 +364,13 @@ func buildApp(cfg AppConfig) (*App, error) {
 				workerDir = os.Getenv("INGEST_DIR")
 			}
 			runnerPool := ingestrunner.NewPGPool(pool)
+			// 지시 58 D-44: 서버가 실제로 쓰는 노트 루트를 절대 경로로 실행기에 주입한다.
+			// 서버 기본값은 실행 폴더 기준이라 워커 기본값(저장소 루트 기준)과 달랐다 —
+			// 노트 재색인이 다른 폴더를 보는 결함이 있었다. 업로드 루트 주입과 같은 자리.
+			absNotesRoot := notesRoot
+			if abs, err := filepath.Abs(notesRoot); err == nil {
+				absNotesRoot = abs
+			}
 			runner = ingestrunner.NewExecRunner(ingestrunner.Config{
 				PythonBin: pythonBin,
 				WorkerDir: workerDir,
@@ -371,6 +379,7 @@ func buildApp(cfg AppConfig) (*App, error) {
 				BaseCtx:   ctx,
 				Notifier:  ntfStore,
 				Retention: retentionDays,
+				NotesRoot: absNotesRoot,
 			})
 		}
 		ingestHandler.SetRunner(runner)
@@ -461,6 +470,10 @@ func buildApp(cfg AppConfig) (*App, error) {
 		// 노트 라우트 (API 명세 §4.11) — 마크다운 원본 (P1)
 		noteHandler := notehandler.New(pool, log, notesRoot)
 		_ = noteHandler.EnsureDir()
+		// 지시 59 D-45: 재색인 잡을 만든 뒤 워커를 바로 띄운다 — 문서 업로드
+		// (위 385행)와 같은 실행기를 노트 핸들러에도 준다. 이 연결이 없어서
+		// 재색인 잡은 실제로는 queued 로 영원히 남는 결함이 있었다.
+		noteHandler.SetRunner(runner)
 
 		api.Route("/notes", func(nt chi.Router) {
 			nt.Get("/", noteHandler.List)

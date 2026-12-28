@@ -73,7 +73,7 @@ type deferredPreviewRunner struct {
 
 // Start는 원본을 읽고 미리보기를 써 넣는다.
 func (r *deferredPreviewRunner) Start(jobID string) {
-	inner := mdPreviewRunner{pool: r.env.pool, uploadsDir: r.env.paths.UploadsDir}
+	inner := mdPreviewRunner{pool: r.env.pool, uploadsDir: r.env.paths.UploadsDir, notesDir: r.env.paths.NotesDir}
 	inner.Start(jobID)
 }
 

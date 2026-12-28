@@ -265,6 +265,34 @@ def test_upload_root_default_matches_server_repo_layout() -> None:
             os.environ["UPLOAD_ROOT"] = saved
 
 
+def test_notes_root_default_matches_server() -> None:
+    """워커 기본 노트 루트가 서버 기본값과 같은지 (지시 58 D-44).
+
+    서버 기본값: 실행 폴더 기준 'ws-local/notes' — 서버는 저장소의 server 폴더에서
+    실행되므로 실제 폴더는 저장소 루트/server/ws-local/notes 다.
+    워커 기본값(단독 실행용): 이 모듈 위치에서 계산 — 같은 폴더를 가리켜야 한다.
+    평상시에는 서버가 NOTES_ROOT를 항상 넘기므로 이 기본값은 단독 실행에만 쓰인다.
+    """
+    import os
+
+    saved = os.environ.pop("NOTES_ROOT", None)
+    try:
+        worker = IngestWorker(dsn="postgresql://localhost/test")
+        worker_root = os.path.realpath(worker._notes_root())
+
+        # 저장소 루트 = 이 테스트 파일 기준 2단계 위 (ingest/tests/test_worker.py → 루트)
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.abspath(os.path.join(here, "..", ".."))
+        server_root = os.path.realpath(os.path.join(repo_root, "server", "ws-local", "notes"))
+
+        assert worker_root == server_root, (
+            f"워커 기본 노트 루트({worker_root}) ≠ 서버 기본 노트 루트({server_root})"
+        )
+    finally:
+        if saved is not None:
+            os.environ["NOTES_ROOT"] = saved
+
+
 def test_job_fails_on_source_read_error(monkeypatch, tmp_path) -> None:
     """소스 읽기 거부 시 잡이 failed로 끝나고 사유가 기록되는지 (지시 11-C).
 
