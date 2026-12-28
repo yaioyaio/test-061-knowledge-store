@@ -180,6 +180,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 // Delete는 태그를 삭제한다 (DELETE /tags/{tagId}) — 노드 부여는 CASCADE로 해제 (R-TAG-3).
+// 지시 90 D-76: 멱등 — 없는 태그도 204를 낸다 (명세 §2.5).
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	tagID := chi.URLParam(r, "tagId")
 
@@ -190,10 +191,8 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
-		return
-	}
+	// 지시 90 D-76: RowsAffected가 0이어도(없거나 이미 삭제됨) 204를 낸다.
+	_ = tag
 
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -385,16 +385,16 @@ func TestCancelQueuedJob(t *testing.T) {
 	}
 }
 
-// TestCancelJobNotFound는 없는 잡 취소가 404인지 확인한다.
+// TestCancelJobNotFound는 없는 잡 취소가 204인지 확인한다.
+// 지시 90 D-76: 멱등 — 없는 잡도 204를 낸다 (명세 §2.5).
 func TestCancelJobNotFound(t *testing.T) {
 	h, _ := setup(t)
 
 	rec := do(t, h, "DELETE", "/ingest/jobs/job-DN65R6PPG2X7R5JQC42EJ5E6RH",
 		"jobId", "job-DN65R6PPG2X7R5JQC42EJ5E6RH", "")
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("상태 = %d, 기대 404", rec.Code)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("상태 = %d, 기대 204", rec.Code)
 	}
-	problemType(t, rec)
 }
 
 // TestCancelRunningJobConflict는 실행 중 잡 취소가 409인지 확인한다.

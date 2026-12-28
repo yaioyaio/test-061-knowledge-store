@@ -11,13 +11,10 @@ package main
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/yaioyaio/knowledge-studio/server/internal/session"
 )
 
 // TestE2EFlowIBackupRestore는 백업 복원·삭제를 격리 스키마에서 부른다.
@@ -281,17 +278,10 @@ func TestE2EFlowIBackupRestore(t *testing.T) {
 			t.Errorf("삭제 후 백업 폴더가 남아 있음 (또는 다른 오류): %v", err)
 		}
 
-		// 같은 id 다시 삭제 — 서버는 404를 내지만 명세 §2.5는 멱등(204)을 말한다.
-		// 이 차이는 보고에 적는다 (지시 89 (다) — 명세 본문과 서버가 다르면 고치지 말고 보고).
-		// 계약 검사 오염을 피하려고 직접 요청으로 부른다 (호출 기록에 남기지 않음).
-		req := httptest.NewRequest(http.MethodDelete, "/api/v1/backups/"+st.backupID, nil)
-		req.Host = "127.0.0.1"
-		req.AddCookie(&http.Cookie{Name: session.CookieName, Value: env.token})
-		rec := httptest.NewRecorder()
-		env.handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("두 번째 삭제 상태 = %d, 기대 404 (명세 §2.5와 충돌 — 보고)", rec.Code)
-		}
+		// 같은 id 다시 삭제 — 지시 90 D-76으로 서버가 멱등(204)을 낸다.
+		// 이제 계약 검사 대상이므로 클라이언트로 부른다.
+		res2 := env.client.del("/api/v1/backups/" + st.backupID)
+		res2.wantStatus(t, http.StatusNoContent, "두 번째 삭제 (멱등)")
 	})
 
 	// 호출 기록을 전역 모음에 합쳐 계약 검사를 태운다.

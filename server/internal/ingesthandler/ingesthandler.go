@@ -295,6 +295,7 @@ func (h *Handler) GetJob(w http.ResponseWriter, r *http.Request) {
 // CancelJob은 잡을 취소한다 (DELETE /ingest/jobs/{jobId}).
 // 취소 가능한 상태: queued만 (실행 중 잡은 워커가 중단 지점까지 마친 후 취소됨 —
 // 현재 워커는 잡 단위 실행이므로 queued만 허용).
+// 지시 90 D-76: 멱등 — 없는 잡도 204를 낸다 (명세 §2.5). 취소 불가 상태 409는 유지.
 func (h *Handler) CancelJob(w http.ResponseWriter, r *http.Request) {
 	jobID := chi.URLParam(r, "jobId")
 
@@ -307,14 +308,16 @@ func (h *Handler) CancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		// 잡 없음 또는 취소 불가 상태
+		// 잡 없음 또는 취소 불가 상태.
 		var state string
 		err := h.pool.QueryRow(r.Context(),
 			"SELECT state::text FROM ingest_job WHERE id = $1", jobID).Scan(&state)
 		if err != nil {
-			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+			// 지시 90 D-76: 잡 없음은 204로 (멱등 — 명세 §2.5).
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		// 잡은 있지만 취소 불가 상태 — 409 유지.
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusConflict))
 		return
 	}

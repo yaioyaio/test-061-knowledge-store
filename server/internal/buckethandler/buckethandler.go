@@ -325,6 +325,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 
 // Archive는 버킷을 아카이브로 이동한다 (DELETE /buckets/{bucketId} — R-BKT-2).
 // 즉시 삭제 아님 — 마크다운 원본(P1)은 어떤 경우에도 자동 삭제되지 않는다.
+// 지시 90 D-76: 멱등 예외 (명세 §2.5) — 본문을 돌려주는 삭제라 글자 그대로의
+// '204'를 쓸 수 없다. 이미 아카이브된 버킷에는 200과 현재 상태 본문을 낸다.
+// 아예 없는 버킷 id는 돌려줄 본문이 없으므로 404를 유지한다.
 func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 
@@ -337,7 +340,28 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+		// 지시 90 D-76: 없거나 이미 아카이브됨 — 없으면 404, 이미 아카이브면 200 + 현재 상태.
+		var state string
+		var archivedAt *time.Time
+		err := h.pool.QueryRow(r.Context(),
+			"SELECT state::text, archived_at FROM bucket WHERE id = $1", bucketID).
+			Scan(&state, &archivedAt)
+		if err != nil {
+			// 버킷 자체가 없음 — 404 유지.
+			problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+			return
+		}
+		// 이미 아카이브됨 — 200 + 같은 모양의 본문 (멱등).
+		archivedAtStr := ""
+		if archivedAt != nil {
+			archivedAtStr = archivedAt.UTC().Format(time.RFC3339)
+		}
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id":         bucketID,
+			"status":     state,
+			"archivedAt": archivedAtStr,
+		})
 		return
 	}
 

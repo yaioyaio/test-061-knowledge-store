@@ -147,12 +147,14 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // Delete는 백업을 삭제한다 (DELETE /backups/{backupId}).
+// 지시 90 D-76: 멱등 — 없는 백업도 204를 낸다 (명세 §2.5). 진행 중 409는 유지.
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "backupId")
 
 	if err := h.store.Delete(r.Context(), id); err != nil {
+		// 지시 90 D-76: ErrNotFound는 204로 (멱등 — 명세 §2.5).
 		if err == backupstore.ErrNotFound {
-			problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		if err == backupstore.ErrStillRunning {

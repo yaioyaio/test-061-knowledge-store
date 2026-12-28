@@ -314,13 +314,14 @@ func TestUpdateRuleNotFound(t *testing.T) {
 	problemType(t, rec)
 }
 
-// TestDeleteRuleNotFound는 없는 ruleId 삭제가 404인지 확인한다.
+// TestDeleteRuleNotFound는 없는 ruleId 삭제가 204인지 확인한다.
+// 지시 90 D-76: 멱등 — 없는 규칙도 204를 낸다 (명세 §2.5).
 func TestDeleteRuleNotFound(t *testing.T) {
 	h, _ := setup(t)
 
 	rec := doRule(t, h, "DELETE", "/tags/rules/trr-없음0000000000000000000000", "trr-없음0000000000000000000000", "")
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("상태 = %d, 기대 404", rec.Code)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("상태 = %d, 기대 204", rec.Code)
 	}
 }
 
