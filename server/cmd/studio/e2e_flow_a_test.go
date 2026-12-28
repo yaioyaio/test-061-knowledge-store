@@ -320,6 +320,16 @@ func TestE2EFlowADocument(t *testing.T) {
 		res.wantStatus(t, http.StatusOK, "검수 승인")
 		e2eWantStr(t, res.JSON(t), "confidenceTag", "EXTRACTED", "승인 후 신뢰도 태그")
 
+		// 승격은 응답값만이 아니라 스토어에도 반영돼야 한다 (지시 70 D-56 (나),
+		// 명세 §4.6: 승인 시 신뢰도 1.0). 노드 상세로 직접 확인한다.
+		node := env.client.get("/api/v1/nodes/" + st.reviewGID)
+		node.wantStatus(t, http.StatusOK, "승인 뒤 노드 상세")
+		e2eWantStr(t, node.JSON(t), "confidenceTag", "EXTRACTED", "승인 뒤 노드 신뢰도 태그")
+		if got := num(t, node.JSON(t), "confidence"); got != 1.0 {
+			t.Errorf("승인 뒤 노드 신뢰도 = %v, 기대 1.0 (명세 §4.6) — 본문: %s",
+				got, truncate(string(node.Body), 300))
+		}
+
 		// 다음 단계가 읽는다 — 적재 2개(결정 EXTRACTED + 승격된 예전 AMBIGUOUS)가
 		// 기본 조건(AMBIGUOUS 제외) 검색에 다 나와야 한다.
 		search := env.client.get("/api/v1/search?q=게이트설계&limit=200")

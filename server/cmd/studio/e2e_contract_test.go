@@ -155,10 +155,131 @@ func e2eFindSchema(doc e2eOpenAPIDoc, method, pattern string) (json.RawMessage, 
 	return nil, false
 }
 
+// ── 문서에 없는 응답 코드 (지시 70 D-56 (다)·(라)) ──────────────────────────
+
+// e2eStrictPatterns는 문서에 없는 응답 코드를 받으면 실패시키는 연산이다.
+// 그 외 연산은 목록으로만 남긴다(t.Logf) — 이번 목적은 목록 파악이다.
+// 검수 연산은 reviewhandler 실측 코드를 openapi에 넣었으므로 여기서 막는다.
+var e2eStrictPatterns = map[string]bool{
+	"/review/items/{gid}/approve": true,
+	"/review/items/{gid}/edit":    true,
+	"/review/items/{gid}/reject":  true,
+}
+
+// e2eUndocumentedCodes는 받은 (메서드, 경로 패턴, 상태 코드) 중 openapi 응답 표에
+// 없는 코드를 모아 정렬해 돌려준다. 항목 형식: "메서드 경로 코드 (받은 횟수회)".
+func e2eUndocumentedCodes(doc e2eOpenAPIDoc, recorded []e2eCall) []string {
+	seen := map[string]int{}
+	for _, c := range recorded {
+		pattern := e2eMatchPattern(c.Path, e2ePatterns(doc))
+		if pattern == "" {
+			continue // openapi에 없는 경로는 어차피 계약 대상이 아니다.
+		}
+		method := strings.ToUpper(c.Method)
+		key := method + " " + pattern + " " + fmt.Sprint(c.Status)
+		seen[key]++
+	}
+
+	out := make([]string, 0, len(seen))
+	for key, n := range seen {
+		fields := strings.Split(key, " ")
+		method, pattern, code := fields[0], fields[1], fields[2]
+
+		methods, ok := doc.Paths[pattern]
+		if !ok {
+			continue
+		}
+		spec, ok := methods[strings.ToLower(method)]
+		if !ok {
+			continue
+		}
+		if _, ok := spec.Responses[code]; ok {
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s %s %s (받은 횟수 %d회)", method, pattern, code, n))
+	}
+	sort.Strings(out)
+	return out
+}
+
+// e2eCheckProblemBodies는 문서에 적힌 4xx·5xx 응답을 받은 본문을 problem 스키마로
+// 검사한다. problem 스키마가 없으면 검사하지 않는다.
+//
+// 대상은 문서가 그 코드에 application/problem+json 본문을 적어 둔 응답뿐이다 —
+// 일부 422는 문제 응답이 아니라 정해진 본문(예: 정리 미리보기)을 내보내므로
+// 그 코드는 problem으로 검사하면 오히려 거짓 불일치가 난다.
+// 실패 사유는 검수 연산이면 failures에, 그 외에는 목록으로 넘긴다.
+func e2eCheckProblemBodies(
+	doc e2eOpenAPIDoc,
+	validator *schemaValidator,
+	recorded []e2eCall,
+) (failures []string, others []string) {
+	problemSchema, ok := doc.Components.Schemas["Problem"]
+	if !ok {
+		return nil, nil
+	}
+	patterns := e2ePatterns(doc)
+
+	for _, c := range recorded {
+		if c.Status < 400 {
+			continue
+		}
+		if len(strings.TrimSpace(string(c.Body))) == 0 {
+			continue
+		}
+		if !json.Valid(c.Body) {
+			continue
+		}
+		pattern := e2eMatchPattern(c.Path, patterns)
+		if pattern == "" {
+			continue
+		}
+		method := strings.ToUpper(c.Method)
+		label := fmt.Sprintf("%s %s %d", method, pattern, c.Status)
+
+		// 문서가 이 코드에 problem+json 본문을 적었는지 먼저 본다.
+		methods := doc.Paths[pattern]
+		spec, ok := methods[strings.ToLower(method)]
+		if !ok {
+			continue
+		}
+		resp, ok := spec.Responses[fmt.Sprint(c.Status)]
+		if !ok {
+			continue // 문서에 없는 코드는 (다)가 집계한다.
+		}
+		if len(resp.Content["application/problem+json"].Schema) == 0 {
+			continue // 문서가 problem 본문을 적지 않은 코드 — 검사하지 않는다.
+		}
+
+		var value any
+		if err := json.Unmarshal(c.Body, &value); err != nil {
+			others = append(others, label+": 본문 JSON 파싱 실패 — "+e2eClip(err.Error()))
+			continue
+		}
+		for _, e := range validator.validate(problemSchema, value, "root") {
+			line := label + ": " + e2eClip(e)
+			if e2eStrictPatterns[pattern] {
+				failures = append(failures, line)
+			} else {
+				others = append(others, line)
+			}
+		}
+	}
+	sort.Strings(failures)
+	sort.Strings(others)
+	return failures, others
+}
+
 // ── 계약 검사 ──────────────────────────────────────────────────────────────
 
 // e2eCheckContract는 모인 호출의 2xx JSON 응답 전부를 openapi 스키마로 검사한다.
 // 이 함수를 각 흐름 테스트의 정리 단계에서 부른다.
+//
+// 지시 70 D-56으로 두 가지를 더한다:
+//   - (다) 문서 응답 표에 없는 (메서드, 경로, 상태 코드)를 집계해 정렬해 출력한다.
+//     검수 연산 3개만 실패시키고 나머지는 목록으로 남긴다.
+//   - (라) 문서에 적힌 4xx·5xx 응답 본문을 problem 스키마로 검사한다.
+//     검수 연산 3개만 실패시키고 나머지는 목록으로 남긴다.
 func e2eCheckContract(t *testing.T) {
 	t.Helper()
 
@@ -192,6 +313,10 @@ func e2eCheckContract(t *testing.T) {
 	var failures []string
 	checked := 0
 	seenOps := 0
+
+	// 지시 70 D-56 (다)·(라)의 집계 대상 — 아래에서 한 번만 부른다.
+	undocumented := e2eUndocumentedCodes(doc, recorded)
+	problemFailures, problemOthers := e2eCheckProblemBodies(doc, validator, recorded)
 
 	for _, key := range keys {
 		parts := strings.SplitN(key, " ", 2)
@@ -237,12 +362,52 @@ func e2eCheckContract(t *testing.T) {
 		}
 	}
 
-	if len(failures) > 0 {
-		sort.Strings(failures)
-		t.Errorf("계약 검사 실패 %d건 (검사한 응답 %d개):\n%s", len(failures), checked, strings.Join(failures, "\n"))
+	// 문서에 없는 응답 코드가 검수 연산에서 나오면 실패시킨다.
+	var strictMissing []string
+	for _, line := range undocumented {
+		for pattern := range e2eStrictPatterns {
+			if strings.Contains(line, " "+pattern+" ") {
+				strictMissing = append(strictMissing, line)
+				break
+			}
+		}
+	}
+	if len(strictMissing) > 0 {
+		t.Errorf("검수 연산이 문서에 없는 응답 코드를 받음 %d건:\n%s",
+			len(strictMissing), strings.Join(strictMissing, "\n"))
+	}
+
+	if len(failures) > 0 || len(strictMissing) > 0 || len(problemFailures) > 0 {
+		if len(failures) > 0 {
+			sort.Strings(failures)
+			t.Errorf("계약 검사 실패 %d건 (검사한 응답 %d개):\n%s",
+				len(failures), checked, strings.Join(failures, "\n"))
+		}
+		if len(problemFailures) > 0 {
+			t.Errorf("검수 연산 problem 본문 불일치 %d건:\n%s",
+				len(problemFailures), strings.Join(problemFailures, "\n"))
+		}
 		return
 	}
 	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사", seenOps, checked)
+
+	// 지시 70 D-56 (다): 문서에 없는 응답 코드 집계 — 검수 외 연산은 목록으로만 남긴다.
+	if len(undocumented) == 0 {
+		t.Log("문서에 없는 응답 코드: 없음")
+	} else {
+		t.Logf("문서에 없는 응답 코드 %d종 (검수 연산은 위에서 실패 처리했다):", len(undocumented))
+		for _, line := range undocumented {
+			t.Logf("  %s", line)
+		}
+	}
+
+	// 지시 70 D-56 (라): 검수 외 연산의 problem 본문 불일치는 목록으로만 남긴다.
+	if len(problemOthers) > 0 {
+		t.Logf("problem 본문 불일치(검수 외, 실패시키지 않음) %d건:", len(problemOthers))
+		for _, line := range problemOthers {
+			t.Logf("  %s", line)
+		}
+	}
 }
 
 // e2eClip은 값 원문을 80자로 자른다 (지시 H4).
