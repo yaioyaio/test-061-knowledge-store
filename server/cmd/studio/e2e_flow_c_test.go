@@ -231,6 +231,9 @@ func TestE2EFlowCNoteReindexFake(t *testing.T) {
 			t.Errorf("본문 추가 후 통계 노드 수 = %v, 기대 정확히 4 (신규 1개 + 기존 3개)", got)
 		}
 	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
 }
 
 // ── C-2 실제 워커 ──────────────────────────────────────────────────────────
@@ -314,4 +317,7 @@ func TestE2EFlowCNoteReindexWorker(t *testing.T) {
 			t.Errorf("실패 아닌데 error_detail이 참: %s", truncate(detail, 200))
 		}
 	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
 }

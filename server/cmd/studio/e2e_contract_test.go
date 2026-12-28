@@ -1,0 +1,255 @@
+// 계약 테스트 (지시 66 H4) — 통합 테스트가 부른 2xx JSON 응답을 openapi 스키마로 검사한다.
+//
+// 원리: 하네스 클라이언트가 호출마다 (메서드, 경로, 상태, 본문)을 기록하고,
+// 각 흐름 테스트의 정리 단계가 그 기록을 넘겨 스키마와 대조한다.
+// 검사는 표준 라이브러리만 쓴다 (지시 H3).
+//
+// 규칙 (지시 H4):
+//   - 2xx이고 본문이 있고 JSON인 응답만 검사한다 (204·텍스트 본문은 제외).
+//   - 연산(메서드+경로 패턴)에 2xx JSON 스키마가 없으면 실패한다.
+//   - 실패 형식 "메서드 경로: 필드 경로 — 사유", 값 원문은 80자로 자른다.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// ── 호출 기록 모음 ──────────────────────────────────────────────────────────
+
+// e2eGlobalCalls는 전역 기록 모음 — 각 흐름 테스트의 정리가 여기에 모은다.
+// 통합 테스트는 병렬로 돌리지 않으므로(t.Parallel 미사용) 락은 안전장치다.
+var e2eGlobalCalls struct {
+	mu    sync.Mutex
+	calls []e2eCall
+}
+
+// mergeE2ECalls는 env의 기록을 전역 모음에 합친다.
+func mergeE2ECalls(env *e2eEnv) {
+	if env == nil || env.calls == nil {
+		return
+	}
+	e2eGlobalCalls.mu.Lock()
+	defer e2eGlobalCalls.mu.Unlock()
+	e2eGlobalCalls.calls = append(e2eGlobalCalls.calls, env.calls.calls...)
+}
+
+// ── openapi 문서 로딩 ──────────────────────────────────────────────────────
+
+// e2eOpenAPIDoc은 계약 검사가 쓰는 openapi 문서의 일부다.
+type e2eOpenAPIDoc struct {
+	Paths map[string]map[string]struct {
+		Responses map[string]struct {
+			Content map[string]struct {
+				Schema json.RawMessage `json:"schema"`
+			} `json:"content"`
+		} `json:"responses"`
+	} `json:"paths"`
+	Components struct {
+		Schemas map[string]json.RawMessage `json:"schemas"`
+	} `json:"components"`
+}
+
+// e2eOpenAPILoad는 openapi.json을 읽어 문서를 돌려준다.
+func e2eOpenAPILoad(t *testing.T) e2eOpenAPIDoc {
+	t.Helper()
+	data, err := os.ReadFile("../../internal/openapi/openapi.json")
+	if err != nil {
+		t.Fatalf("openapi.json 읽기 실패: %v", err)
+	}
+	var doc e2eOpenAPIDoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("openapi.json 파싱 실패: %v", err)
+	}
+	return doc
+}
+
+// ── 경로 패턴 매칭 ──────────────────────────────────────────────────────────
+
+// e2eMatchPattern은 요청 경로를 openapi 경로 패턴으로 매칭한다.
+// 규칙: 쿼리스트링 제거 → /api/v1 접두사 제거 → 후행 슬래시 정규화 →
+// 세그먼트 수 동일 + 리터럴 세그먼트 일치 + 리터럴이 많은 패턴 우선
+// (/tags/recalculate가 /tags/{tagId}에 매칭되는 것을 막는다).
+func e2eMatchPattern(path string, patterns []string) string {
+	path = strings.SplitN(path, "?", 2)[0]
+	path = strings.TrimPrefix(path, "/api/v1")
+	if path == "" || path == "/" {
+		return "/"
+	}
+	segs := strings.Split(strings.Trim(path, "/"), "/")
+
+	best := ""
+	bestLiterals := -1
+	for _, pattern := range patterns {
+		p := strings.Trim(pattern, "/")
+		if p == "" {
+			if len(segs) == 0 {
+				return "/"
+			}
+			continue
+		}
+		psegs := strings.Split(p, "/")
+		if len(psegs) != len(segs) {
+			continue
+		}
+		literals := 0
+		ok := true
+		for i := range psegs {
+			if strings.HasPrefix(psegs[i], "{") && strings.HasSuffix(psegs[i], "}") {
+				continue
+			}
+			if psegs[i] != segs[i] {
+				ok = false
+				break
+			}
+			literals++
+		}
+		if ok && literals > bestLiterals {
+			best = pattern
+			bestLiterals = literals
+		}
+	}
+	return best
+}
+
+// e2ePatterns는 문서의 경로 목록을 뽑는다.
+func e2ePatterns(doc e2eOpenAPIDoc) []string {
+	out := make([]string, 0, len(doc.Paths))
+	for p := range doc.Paths {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// e2eFindSchema는 연산(메서드+경로 패턴)의 첫 2xx JSON 스키마를 찾는다.
+func e2eFindSchema(doc e2eOpenAPIDoc, method, pattern string) (json.RawMessage, bool) {
+	methods, ok := doc.Paths[pattern]
+	if !ok {
+		return nil, false
+	}
+	spec, ok := methods[strings.ToLower(method)]
+	if !ok {
+		return nil, false
+	}
+	// 상태 코드는 오름차순으로 세어 결정적으로 고른다.
+	codes := make([]string, 0, len(spec.Responses))
+	for code := range spec.Responses {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		if !strings.HasPrefix(code, "2") {
+			continue
+		}
+		content, ok := spec.Responses[code].Content["application/json"]
+		if ok && len(content.Schema) > 0 {
+			return content.Schema, true
+		}
+	}
+	return nil, false
+}
+
+// ── 계약 검사 ──────────────────────────────────────────────────────────────
+
+// e2eCheckContract는 모인 호출의 2xx JSON 응답 전부를 openapi 스키마로 검사한다.
+// 이 함수를 각 흐름 테스트의 정리 단계에서 부른다.
+func e2eCheckContract(t *testing.T) {
+	t.Helper()
+
+	doc := e2eOpenAPILoad(t)
+	validator := newSchemaValidator(doc.Components.Schemas)
+	patterns := e2ePatterns(doc)
+
+	e2eGlobalCalls.mu.Lock()
+	recorded := append([]e2eCall(nil), e2eGlobalCalls.calls...)
+	e2eGlobalCalls.mu.Unlock()
+
+	// 연산(메서드+패턴)별로 모은다.
+	type opKey struct{ method, pattern string }
+	ops := map[opKey][]e2eCall{}
+	for _, c := range recorded {
+		pattern := e2eMatchPattern(c.Path, patterns)
+		if pattern == "" {
+			continue // openapi에 없는 경로는 계약 대상이 아니다.
+		}
+		k := opKey{strings.ToUpper(c.Method), pattern}
+		ops[k] = append(ops[k], c)
+	}
+
+	// 연산 키를 정렬해 보고 순서를 안정적으로 만든다.
+	keys := make([]string, 0, len(ops))
+	for k := range ops {
+		keys = append(keys, k.method+" "+k.pattern)
+	}
+	sort.Strings(keys)
+
+	var failures []string
+	checked := 0
+	seenOps := 0
+
+	for _, key := range keys {
+		parts := strings.SplitN(key, " ", 2)
+		k := opKey{parts[0], parts[1]}
+		calls := ops[k]
+
+		// 2xx + 본문 있음 + JSON인 응답만 검사 대상.
+		var targets []e2eCall
+		for _, c := range calls {
+			if c.Status < 200 || c.Status >= 300 {
+				continue
+			}
+			if len(strings.TrimSpace(string(c.Body))) == 0 {
+				continue
+			}
+			if !json.Valid(c.Body) {
+				continue
+			}
+			targets = append(targets, c)
+		}
+		if len(targets) == 0 {
+			continue
+		}
+		seenOps++
+
+		schema, ok := e2eFindSchema(doc, k.method, k.pattern)
+		if !ok {
+			failures = append(failures, fmt.Sprintf("%s %s: 2xx JSON 응답 스키마 없음", k.method, k.pattern))
+			continue
+		}
+
+		for _, c := range targets {
+			var value any
+			if err := json.Unmarshal(c.Body, &value); err != nil {
+				failures = append(failures, fmt.Sprintf("%s %s: 본문 JSON 파싱 실패 — %s", k.method, k.pattern, e2eClip(err.Error())))
+				continue
+			}
+			// 사유 문구는 이미 "필드 경로 — 사유" 형식이다 (지시 H4).
+			for _, e := range validator.validate(schema, value, "root") {
+				failures = append(failures, fmt.Sprintf("%s %s: %s", k.method, k.pattern, e2eClip(e)))
+			}
+			checked++
+		}
+	}
+
+	if len(failures) > 0 {
+		sort.Strings(failures)
+		t.Errorf("계약 검사 실패 %d건 (검사한 응답 %d개):\n%s", len(failures), checked, strings.Join(failures, "\n"))
+		return
+	}
+	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사", seenOps, checked)
+}
+
+// e2eClip은 값 원문을 80자로 자른다 (지시 H4).
+func e2eClip(s string) string {
+	r := []rune(s)
+	if len(r) <= 80 {
+		return s
+	}
+	return string(r[:80]) + "…"
+}

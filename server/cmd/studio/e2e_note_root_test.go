@@ -118,4 +118,7 @@ func TestE2ENoteRootIsAssemblyPath(t *testing.T) {
 			t.Errorf("조회 응답에 노트 폴더 경로가 있음: %s", truncate(string(res.Body), 200))
 		}
 	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
 }
