@@ -150,62 +150,103 @@ func TestE2EFlowDSettings(t *testing.T) {
 	e2eCheckContract(t)
 }
 
-// TestE2EFlowDReview는 검수 큐 통계·편집을 부른다 (자기 버킷 항목만).
+// 검수 원본 두 개 — 문서마다 가짜 실행기가 AMBIGUOUS 노드 1개를 뽑는다
+// (buildPreviewNodes: 노드 3개 중 셋째가 AMBIGUOUS 0.3, 커밋 때 검수 큐에 오른다).
+// 파일명이 다르면 결정적 gid의 근거(파일명+발췌)가 달라져 서로 다른 노드가 된다.
+const (
+	e2eReviewDocA = "검수 기준은 문장 단위 발췌로 잡는다.\n" +
+		"애매한 노드는 검수 큐에 올려 사람이 판정한다.\n" +
+		"판정 전에는 기본 검색에 나오지 않게 둔다.\n"
+	e2eReviewDocB = "거부된 검수 항목은 큐에서 내려간다.\n" +
+		"거부해도 원본 문서와 노드는 남는다.\n" +
+		"나중 다시 올리면 같은 gid로 합쳐진다.\n"
+)
+
+// TestE2EFlowDReview는 검수 큐 통계·편집·거부를 부른다 (자기 버킷 항목만).
+//
+// 검수 항목은 준비 단계에서 만든다 — 문서 2개를 커밋하면 문서마다 AMBIGUOUS 노드
+// 1개씩 검수 큐에 오르고, 개수를 정확히 단언한 뒤 첫째는 편집·둘째는 거부에 쓴다.
+// 대상이 없으면 건너뛰지 않고 실패시킨다 (지시 68 D-54: 조건부 건너뛰기 금지).
 func TestE2EFlowDReview(t *testing.T) {
 	env, st := newFlowAEnv(t)
+
+	// 검수 항목의 targetGid — 02단계가 채우고 03·04단계가 쓴다.
+	var reviewGIDs []string
 
 	t.Run("01 검수 큐 통계를 조회한다", func(t *testing.T) {
 		res := env.client.get("/api/v1/review/queue/stats")
 		res.wantStatus(t, http.StatusOK, "검수 큐 통계")
 	})
 
-	t.Run("02 자기 버킷에 검수 항목을 만들어 편집한다", func(t *testing.T) {
+	t.Run("02 자기 버킷에 검수 항목 두 개를 만든다", func(t *testing.T) {
 		st.bucketID = env.e2eCreateBucket(t, "지시67 검수 D-"+e2eUniqueSuffix(t), 971)
 
-		// 애매한 노드를 커밋해 검수 큐에 올린다.
-		jobID := env.uploadDoc(t, st.bucketID, "검수편집.md",
-			"# 검수 편집 원본\n\n신뢰도가 애매한 문서다.\n")
-		env.commitAll(t, jobID)
+		for _, doc := range []struct{ name, body string }{
+			{"검수편집원본.md", e2eReviewDocA},
+			{"검수거부원본.md", e2eReviewDocB},
+		} {
+			jobID := env.uploadDoc(t, st.bucketID, doc.name, doc.body)
+			env.commitAll(t, jobID)
+		}
 
-		// 자기 버킷의 검수 항목 중 하나를 찾는다.
+		// 자기 버킷 항목만 세고 개수를 정확히 단언한다 (D-41 ② 자기 행 기준).
 		queue := env.client.get("/api/v1/review/queue?bucketId=" + st.bucketID)
 		queue.wantStatus(t, http.StatusOK, "검수 큐 조회")
 		items := queue.Arr(t, "items")
-		if len(items) == 0 {
-			t.Skip("검수 항목이 생기지 않음 — 이 단계는 대상이 없다")
+		if len(items) != 2 {
+			t.Fatalf("검수 항목 = %d개, 기대 2개 (문서 2개 × AMBIGUOUS 1개): %s",
+				len(items), truncate(string(queue.Body), 400))
 		}
-		gid := str(t, items[0], "targetGid")
-		if gid == "" {
-			t.Fatalf("검수 항목에 targetGid가 없음: %s", truncate(string(queue.Body), 300))
+
+		reviewGIDs = nil
+		for i, item := range items {
+			if got := str(t, item, "bucketId"); got != st.bucketID {
+				t.Errorf("검수 항목 %d 버킷 = %q, 기대 %q", i, got, st.bucketID)
+			}
+			gid := str(t, item, "targetGid")
+			if gid == "" {
+				t.Fatalf("검수 항목 %d에 targetGid가 없음: %s",
+					i, truncate(string(queue.Body), 300))
+			}
+			reviewGIDs = append(reviewGIDs, gid)
+		}
+		if reviewGIDs[0] == reviewGIDs[1] {
+			t.Errorf("검수 항목 두 개의 targetGid가 같음: %s", reviewGIDs[0])
+		}
+	})
+
+	t.Run("03 첫째 검수 항목을 편집한다", func(t *testing.T) {
+		if len(reviewGIDs) != 2 {
+			t.Fatalf("검수 항목 gid 2개를 모아야 하는데 %d개다", len(reviewGIDs))
 		}
 
 		// 편집 승인 — 자기 버킷 항목만.
-		res := env.client.post("/api/v1/review/items/"+gid+"/edit", map[string]any{
+		res := env.client.post("/api/v1/review/items/"+reviewGIDs[0]+"/edit", map[string]any{
 			"confidenceTag": "EXTRACTED",
 			"confidence":    0.9,
-			"note":          "지시67 편집",
+			"note":          "지시68 편집",
 		})
 		res.wantStatus(t, http.StatusOK, "검수 편집")
 	})
 
-	t.Run("03 자기 버킷 검수 항목을 거부한다", func(t *testing.T) {
-		// 거부도 자기 버킷 항목에만 — 남의 판정을 바꾸지 않는다.
-		queue := env.client.get("/api/v1/review/queue?bucketId=" + st.bucketID)
-		queue.wantStatus(t, http.StatusOK, "검수 큐 재조회")
-		items := queue.Arr(t, "items")
-		if len(items) == 0 {
-			t.Skip("남은 검수 항목이 없음 — 이 단계는 대상이 없다")
-		}
-		gid := str(t, items[0], "targetGid")
-		if gid == "" {
-			t.Fatalf("검수 항목에 targetGid가 없음: %s", truncate(string(queue.Body), 300))
+	t.Run("04 둘째 검수 항목을 거부한다", func(t *testing.T) {
+		if len(reviewGIDs) != 2 {
+			t.Fatalf("검수 항목 gid 2개를 모아야 하는데 %d개다", len(reviewGIDs))
 		}
 
-		res := env.client.post("/api/v1/review/items/"+gid+"/reject", nil)
+		res := env.client.post("/api/v1/review/items/"+reviewGIDs[1]+"/reject", nil)
 		// 핸들러는 204(본문 없음)만 내보낸다.
 		if res.Status != http.StatusNoContent {
 			t.Fatalf("검수 거부: 상태 = %d, 기대 204 (본문: %s)",
 				res.Status, truncate(string(res.Body), 300))
+		}
+
+		// 거부한 항목은 큐에서 내려가야 한다 — 첫째(편집됨)도 판정이라 남아선 안 된다.
+		queue := env.client.get("/api/v1/review/queue?bucketId=" + st.bucketID)
+		queue.wantStatus(t, http.StatusOK, "검수 큐 재조회")
+		if got := num(t, queue.JSON(t), "count"); got != 0 {
+			t.Errorf("판정 후 검수 항목 = %v개, 기대 0개: %s",
+				got, truncate(string(queue.Body), 300))
 		}
 	})
 
@@ -371,25 +412,47 @@ func TestE2EFlowDSession(t *testing.T) {
 	})
 }
 
+// 심볼 원본 — 문장 3개라 가짜 실행기가 노드 3개를 뽑고, 둘째(INFERRED)를 커밋한다.
+const e2eSymbolDoc = "호출 관계는 간선 메타로 본다.\n" +
+	"호출자와 피호출을 CALLS 엣지로 나눈다.\n" +
+	"영향 범위는 호출자 체인을 따라 간다.\n"
+
 // TestE2EFlowDSymbols는 코드 심볼 호출·영향 범위를 부른다 (자기 버킷 노드).
+//
+// 노드 gid는 검색에 기대지 않고 미리보기·커밋 단계에서 직접 받는다 (지시 68 D-54:
+// 조건부 건너뛰기 금지 — 대상이 없으면 실패시킨다).
 func TestE2EFlowDSymbols(t *testing.T) {
 	env, st := newFlowAEnv(t)
 
 	t.Run("01 자기 버킷 노드의 호출과 영향 범위를 조회한다", func(t *testing.T) {
 		st.bucketID = env.e2eCreateBucket(t, "지시67 심볼 D-"+e2eUniqueSuffix(t), 976)
 
-		jobID := env.uploadDoc(t, st.bucketID, "심볼원본.md",
-			"# 심볼 원본\n\n호출 관계를 본다.\n")
-		env.commitAll(t, jobID)
+		jobID := env.uploadDoc(t, st.bucketID, "심볼원본.md", e2eSymbolDoc)
 
-		// 이 버킷의 노드 하나를 찾아 쓴다.
-		found := env.client.get("/api/v1/search?q=심볼&buckets=" + st.bucketID)
-		found.wantStatus(t, http.StatusOK, "검색")
-		items := found.Arr(t, "items")
-		if len(items) == 0 {
-			t.Skip("노드가 검색되지 않음 — 이 단계는 대상이 없다")
+		// 미리보기에서 gid를 받아온다 — 검색 결과에 좌우되지 않는다.
+		preview := env.client.post("/api/v1/ingest/jobs/"+jobID+"/preview", nil)
+		preview.wantStatus(t, http.StatusOK, "미리보기 조회")
+		body := preview.JSON(t)
+		previewBody, _ := body["preview"].(map[string]any)
+		if previewBody == nil {
+			t.Fatalf("미리보기에 preview 칸이 없음: %s", truncate(string(preview.Body), 400))
 		}
-		gid := str(t, items[0], "gid")
+		nodes, _ := previewBody["nodes"].([]any)
+		if len(nodes) != 3 {
+			t.Fatalf("미리보기 노드 수 = %d, 기대 3 (본문: %s)",
+				len(nodes), truncate(string(preview.Body), 400))
+		}
+		first, ok := nodes[0].(map[string]any)
+		if !ok {
+			t.Fatalf("미리보기 노드 0이 객체가 아님: %v", nodes[0])
+		}
+		gid := str(t, first, "gid")
+		if gid == "" {
+			t.Fatalf("미리보기 노드에 gid가 없음: %s", truncate(string(preview.Body), 300))
+		}
+
+		// 그 gid를 커밋해 스토어에 실제로 넣는다.
+		env.commitAll(t, jobID)
 
 		calls := env.client.get("/api/v1/code/symbols/" + gid + "/calls")
 		calls.wantStatus(t, http.StatusOK, "심볼 호출")

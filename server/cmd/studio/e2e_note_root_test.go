@@ -66,10 +66,12 @@ func TestE2ENoteRootIsAssemblyPath(t *testing.T) {
 
 	t.Run("03 기본 폴더에는 생기지 않는다", func(t *testing.T) {
 		// 지시: 테스트가 실제 작업 폴더를 쓰지 않는다 — 기본 폴더 확인도 읽기만 한다.
-		// 기본 폴더가 조립 경로와 같은 폴더면 이 확인은 의미가 없다.
+		// 기본 폴더가 조립 경로와 같은 폴더면 이 확인은 의미가 없다. 조립은 항상
+		// 임시 폴더를 주므로 둘은 달라야 한다 — 같으면 조립이 어긋난 것이라 실패다
+		// (지시 68 D-54: 조건부 건너뛰기 금지).
 		defaultNotes := defaultPaths().NotesDir
 		if filepath.Clean(defaultNotes) == filepath.Clean(env.paths.NotesDir) {
-			t.Skip("기본 폴더와 조립 폴더가 같음 — 이 테스트는 둘이 다를 때만 유효")
+			t.Fatalf("기본 노트 폴더와 조립 노트 폴더가 같음: 조립이 임시 폴더를 주어야 한다")
 		}
 
 		bucketDir := filepath.Join(defaultNotes, st.bucketID)
