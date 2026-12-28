@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => paramsStub,
 }));
 
-/** 맥락 응답 스텁 — 빈 발췌는 excerpt ''. */
+/** 맥락 응답 스텁 — 지시 44 D-37 원문 확장 컨텍스트 필드 포함. */
 function stubFetch(contextBody: unknown) {
   const fn = vi.fn(async () =>
     new Response(JSON.stringify(contextBody), {
@@ -39,8 +39,13 @@ function stubFetch(contextBody: unknown) {
 const CONTEXT = {
   gid: GID,
   source: '아키텍처-결정서.pdf · p.3 · 시맨틱 추출 입력 원문',
-  excerpt: '…통합 모드는 사용자가 선택하며, 기본값은 논리적 통합이다.',
-  meta: { note: '원문 확장 컨텍스트는 마크다운 원본 파싱 연동 후속' },
+  excerpt: '통합 모드는 사용자가 선택하며, 기본값은 논리적 통합이다.',
+  before: '이전 문맥: 논리적 통합은 그대로 둔다. ',
+  after: ' 이후 문맥: 물리적 통합은 별도 결정이 필요하다.',
+  contextAvailable: true,
+  reason: '',
+  truncatedBefore: false,
+  truncatedAfter: false,
 };
 
 describe('노드 맥락 뷰 화면 (22)', () => {
@@ -71,14 +76,67 @@ describe('노드 맥락 뷰 화면 (22)', () => {
     expect(screen.getByText('승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)')).toBeInTheDocument();
   });
 
-  it('빈 맥락이면 발췌 없음 안내를 표시한다', async () => {
-    stubFetch({ ...CONTEXT, excerpt: '' });
+  it('원문 앞 문맥·뒤 문맥을 발췌 양쪽에 표시한다 (지시 44 원문 확장 컨텍스트)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(CONTEXT.excerpt)).toBeInTheDocument();
+    });
+    // 앞 문맥·뒤 문맥 모두 텍스트로 표시 (렌더 시 공백이 정리되므로 잘라 비교)
+    expect(screen.getByText(CONTEXT.before.trim())).toBeInTheDocument();
+    expect(screen.getByText(CONTEXT.after.trim())).toBeInTheDocument();
+    // 잘리지 않았으면 '…' 없음
+    expect(document.body.textContent).not.toContain('…');
+  });
+
+  it('앞뒤가 잘렸으면 잘린 쪽에 … 를 표시한다', async () => {
+    stubFetch({ ...CONTEXT, truncatedBefore: true, truncatedAfter: true });
+    render(<NodeContextPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(CONTEXT.excerpt)).toBeInTheDocument();
+    });
+    expect(screen.getByText(`…${CONTEXT.before.trim()}`)).toBeInTheDocument();
+    expect(screen.getByText(`${CONTEXT.after.trim()}…`)).toBeInTheDocument();
+  });
+
+  it('맥락을 사용할 수 없으면 reason 안내를 표시한다', async () => {
+    stubFetch({
+      ...CONTEXT,
+      contextAvailable: false,
+      reason: '원본에서 발췌 위치를 찾지 못함',
+      before: '',
+      after: '',
+    });
     render(<NodeContextPage />);
 
     await waitFor(() => {
       expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument();
     });
-    expect(screen.getByText('원문 발췌가 없습니다.')).toBeInTheDocument();
+    expect(screen.getByText('원본에서 발췌 위치를 찾지 못함')).toBeInTheDocument();
+    // 발췌·문맥은 표시하지 않음
+    expect(screen.queryByText(CONTEXT.excerpt)).not.toBeInTheDocument();
+    expect(screen.queryByText(CONTEXT.before)).not.toBeInTheDocument();
+  });
+
+  it('원문에 <script>가 있어도 태그로 렌더링하지 않는다 (텍스트로만)', async () => {
+    stubFetch({
+      ...CONTEXT,
+      before: '앞 문맥 <script>alert(1)</script> ',
+      excerpt: '발췌 <b>강조</b> 내용',
+      after: ' 뒤 문맥 &lt;img onerror&gt;',
+    });
+    const { container } = render(<NodeContextPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/발췌 <b>강조<\/b> 내용/)).toBeInTheDocument();
+    });
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('b')).toBeNull();
+    // 텍스트로는 보인다 (정규화된 문자열로 비교)
+    expect(screen.getByText(/앞 문맥 <script>alert\(1\)<\/script>/)).toBeInTheDocument();
+    expect(screen.getByText(/발췌 <b>강조<\/b> 내용/)).toBeInTheDocument();
   });
 
   it('검수 큐 행 클릭으로 맥락 화면에 진입한다', async () => {

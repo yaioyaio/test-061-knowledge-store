@@ -141,21 +141,75 @@ func (r *Reader) FindExcerptContext(data []byte, excerpt string) (before, after 
 
 	// 정규화 비교 — 연속 공백·줄바꿈을 한 칸으로 보는 비교를 쓰되 원문 위치로 되돌린다.
 	// 지시 44 D-37: 공백·줄바꿈만 다른 발췌도 찾는다.
-	// 간단히: 원본과 발췌를 정규화한 뒤 첫 일치를 찾고, 원문 위치로 역환원.
+	// 정규화된 원본에서 각 문자의 원문 위치를 추적한다.
 
-	// 정규화된 원본과 발췌의 매핑을 만든다.
-	normalized, origIdx := normalizeWithMapping(text)
-	normalizedExcerpt := normalizeText(excerpt)
+	type charPos struct {
+		r    rune
+		orig int // 원문에서의 바이트 위치
+	}
+
+	var normalized []charPos
+	lastWasSpace := false
+	for i, r2 := range text {
+		if r2 == ' ' || r2 == '\t' || r2 == '\n' || r2 == '\r' {
+			if !lastWasSpace {
+				normalized = append(normalized, charPos{r: ' ', orig: i})
+				lastWasSpace = true
+			}
+		} else {
+			normalized = append(normalized, charPos{r: r2, orig: i})
+			lastWasSpace = false
+		}
+	}
+
+	// 정규화된 발췌 만들기
+	var normalizedExcerpt []rune
+	lastWasSpace = false
+	for _, r2 := range excerpt {
+		if r2 == ' ' || r2 == '\t' || r2 == '\n' || r2 == '\r' {
+			if !lastWasSpace {
+				normalizedExcerpt = append(normalizedExcerpt, ' ')
+				lastWasSpace = true
+			}
+		} else {
+			normalizedExcerpt = append(normalizedExcerpt, r2)
+			lastWasSpace = false
+		}
+	}
 
 	// 첫 일치 찾기
-	matchIdx := strings.Index(normalized, normalizedExcerpt)
-	if matchIdx < 0 {
+	if len(normalizedExcerpt) == 0 || len(normalized) < len(normalizedExcerpt) {
+		return "", "", false, false, ErrExcerptNotFound
+	}
+
+	matchStart := -1
+	for i := 0; i <= len(normalized)-len(normalizedExcerpt); i++ {
+		match := true
+		for j, er := range normalizedExcerpt {
+			if normalized[i+j].r != er {
+				match = false
+				break
+			}
+		}
+		if match {
+			matchStart = i
+			break
+		}
+	}
+
+	if matchStart < 0 {
 		return "", "", false, false, ErrExcerptNotFound
 	}
 
 	// 원문 위치로 역환원
-	origStart := origIdx[matchIdx]
-	origEnd := origStart + len(excerpt) // 대략적 — 실제로는 매핑을 통해 정확히
+	origStart := normalized[matchStart].orig
+	matchEndIdx := matchStart + len(normalizedExcerpt)
+	var origEnd int
+	if matchEndIdx < len(normalized) {
+		origEnd = normalized[matchEndIdx].orig
+	} else {
+		origEnd = len(text)
+	}
 
 	// 앞뒤 600자 룬 단위 자르기
 	runes := []rune(text)
@@ -260,10 +314,11 @@ func (r *Reader) resolveAndValidate(path string) (string, error) {
 	}
 
 	// 허용 루트 아래인지 검사
+	// 지시 47 ③: 루트가 비어 있으면 아무 경로도 허용하지 않는다 (빈 루트를 '전체 허용'으로 취급하지 않음).
 	noteRootAbs, _ := filepath.Abs(r.noteRoot)
 	uploadRootAbs, _ := filepath.Abs(r.uploadRoot)
 
-	if isUnderRoot(resolvedPath, noteRootAbs) || isUnderRoot(resolvedPath, uploadRootAbs) {
+	if isUnderRoot(resolvedPath, r.noteRoot, noteRootAbs) || isUnderRoot(resolvedPath, r.uploadRoot, uploadRootAbs) {
 		return resolvedPath, nil
 	}
 
@@ -282,13 +337,17 @@ func isAllowedExtension(ext string) bool {
 }
 
 // isUnderRoot는 경로가 루트 아래인지 검사한다.
-func isUnderRoot(path, root string) bool {
-	rel, err := filepath.Rel(root, path)
+// 지시 47 ③: 루트가 빈 문자열이면 어떤 경로도 허용하지 않는다.
+func isUnderRoot(path, root string, rootAbs string) bool {
+	if root == "" || rootAbs == "" {
+		return false
+	}
+	rel, err := filepath.Rel(rootAbs, path)
 	if err != nil {
 		return false
 	}
 	// rel이 ".."으로 시작하면 루트 밖
-	return !strings.HasPrefix(rel, "..") && rel != ".."
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // FormatError는 에러를 고정 문구 reason으로 변환한다.

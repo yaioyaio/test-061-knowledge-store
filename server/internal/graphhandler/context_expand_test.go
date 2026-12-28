@@ -7,6 +7,7 @@
 package graphhandler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -58,15 +60,35 @@ func (f *fakeSourceReader) FindExcerptContext(data []byte, excerpt string) (befo
 	return "", "", false, false, nil
 }
 
-// 테스트 픽스처
+// 테스트 픽스처 — 실제 스토어에 노드를 심는다.
 func setupContextTest(t *testing.T) (*Handler, string) {
 	storeDir := t.TempDir()
-	stores := graphstore.NewStoreManager(storeDir, 0)
+	stores := graphstore.NewStoreManager(storeDir, 5*time.Second)
+	bktID := "bkt-context-test"
 	svc := &dummyBucketService{buckets: []BucketInfo{
-		{ID: "bkt-context-test", Name: "컨텍스트 테스트"},
+		{ID: bktID, Name: "컨텍스트 테스트"},
 	}}
 	h := New(stores, logging.WithWriter(nil), svc, nil)
-	return h, "bkt-context-test"
+
+	// 노드 심기 — 지시 47 ①: stores.UpsertNodes 사용
+	gid := "ws01:" + bktID + ":node1"
+	nodes := []graphstore.NodeInput{
+		{
+			GID:           gid,
+			Label:         "테스트 노드",
+			Kind:          "Concept",
+			ConfidenceTag: "EXTRACTED",
+			Confidence:    0.9,
+			Source:        "test.md",
+			Excerpt:       "테스트 발췌",
+			CreatedAt:     "2024-01-01T00:00:00Z",
+		},
+	}
+	if err := stores.UpsertNodes(context.Background(), bktID, nodes); err != nil {
+		t.Fatalf("노드 심기 실패: %v", err)
+	}
+
+	return h, gid
 }
 
 // callContext는 chi 라우터를 만들어서 GetContext를 호출한다.
@@ -82,7 +104,7 @@ func callContext(h *Handler, gid string) *httptest.ResponseRecorder {
 
 // TestContextNoteSourceWithBeforeAfter는 노트 원본 앞뒤 문맥 확인 테스트다.
 func TestContextNoteSourceWithBeforeAfter(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	// 임시 노트 폴더 생성
 	noteDir := t.TempDir()
@@ -101,13 +123,12 @@ func TestContextNoteSourceWithBeforeAfter(t *testing.T) {
 			return []byte(noteContent), nil
 		},
 		findExcerptContextFn: func(data []byte, excerpt string) (string, string, bool, bool, error) {
-			return "앞 문맥 내용\n\n", "발췌할 내용입니다\n\n뒤 문맥 내용", true, true, nil
+			return "앞 문맥 내용\n\n", "뒤 문맥 내용", true, true, nil
 		},
 	}
 	h.SetSourceReader(reader)
 
-	// 요청 — gid 형식: ws01:{bucketID}:node1
-	gid := "ws01:" + bktID + ":node1"
+	// 요청
 	w := callContext(h, gid)
 
 	if w.Code != http.StatusOK {
@@ -133,7 +154,7 @@ func TestContextNoteSourceWithBeforeAfter(t *testing.T) {
 
 // TestContextUploadSourceWithBeforeAfter는 업로드 문서 원본 앞뒤 문맥 확인 테스트다.
 func TestContextUploadSourceWithBeforeAfter(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	// 임시 업로드 폴더 생성
 	uploadDir := t.TempDir()
@@ -154,12 +175,11 @@ func TestContextUploadSourceWithBeforeAfter(t *testing.T) {
 			return []byte(uploadContent), nil
 		},
 		findExcerptContextFn: func(data []byte, excerpt string) (string, string, bool, bool, error) {
-			return "업로드 문서 앞부분\n\n", "발췌 대상\n\n업로드 문서 뒷부분", true, true, nil
+			return "업로드 문서 앞부분\n\n", "업로드 문서 뒷부분", true, true, nil
 		},
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	if w.Code != http.StatusOK {
@@ -178,7 +198,7 @@ func TestContextUploadSourceWithBeforeAfter(t *testing.T) {
 
 // TestContextKorean600RuneBoundary는 한글 600자 경계에서 utf8.ValidString 확인 테스트다.
 func TestContextKorean600RuneBoundary(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	// 600자 한글 생성
 	korean600 := strings.Repeat("한", 600)
@@ -196,7 +216,6 @@ func TestContextKorean600RuneBoundary(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	if w.Code != http.StatusOK {
@@ -216,7 +235,7 @@ func TestContextKorean600RuneBoundary(t *testing.T) {
 
 // TestContextFileStartEndTruncatedFalse는 파일 처음·끝에 닿으면 truncated=false 확인 테스트다.
 func TestContextFileStartEndTruncatedFalse(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	reader := &fakeSourceReader{
 		findSourceFileFunc: func(source string) (string, error) {
@@ -231,7 +250,6 @@ func TestContextFileStartEndTruncatedFalse(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
@@ -240,16 +258,16 @@ func TestContextFileStartEndTruncatedFalse(t *testing.T) {
 	}
 
 	if resp["truncatedBefore"] != false {
-		t.Error("파일 처음에 닿았는데 truncatedBefore = true")
+		t.Errorf("파일 처음에 닿았는데 truncatedBefore = %v, 기대 false", resp["truncatedBefore"])
 	}
 	if resp["truncatedAfter"] != false {
-		t.Error("파일 끝에 닿았는데 truncatedAfter = true")
+		t.Errorf("파일 끝에 닿았는데 truncatedAfter = %v, 기대 false", resp["truncatedAfter"])
 	}
 }
 
 // TestContextExcerptNotFound는 발췌를 찾지 못한 경우 테스트다.
 func TestContextExcerptNotFound(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	reader := &fakeSourceReader{
 		findSourceFileFunc: func(source string) (string, error) {
@@ -264,7 +282,6 @@ func TestContextExcerptNotFound(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
@@ -282,7 +299,7 @@ func TestContextExcerptNotFound(t *testing.T) {
 
 // TestContextSymlinkOutsideRootNotFound는 루트 밖 심볼릭 링크 읽지 않음 테스트다.
 func TestContextSymlinkOutsideRootNotFound(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	reader := &fakeSourceReader{
 		findSourceFileFunc: func(source string) (string, error) {
@@ -297,7 +314,6 @@ func TestContextSymlinkOutsideRootNotFound(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
@@ -312,7 +328,7 @@ func TestContextSymlinkOutsideRootNotFound(t *testing.T) {
 
 // TestContext5MBExceededNotRead는 5MB 초과 읽지 않음 테스트다.
 func TestContext5MBExceededNotRead(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	reader := &fakeSourceReader{
 		findSourceFileFunc: func(source string) (string, error) {
@@ -327,7 +343,6 @@ func TestContext5MBExceededNotRead(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
@@ -342,7 +357,7 @@ func TestContext5MBExceededNotRead(t *testing.T) {
 
 // TestContextNonTextExtensionNotRead는 텍스트 아닌 확장자 읽지 않음 테스트다.
 func TestContextNonTextExtensionNotRead(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	reader := &fakeSourceReader{
 		findSourceFileFunc: func(source string) (string, error) {
@@ -357,7 +372,6 @@ func TestContextNonTextExtensionNotRead(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
@@ -372,7 +386,7 @@ func TestContextNonTextExtensionNotRead(t *testing.T) {
 
 // TestContextWhitespaceNormalizedExcerptMatch는 공백·줄바꿈만 다른 발췌도 찾음 테스트다.
 func TestContextWhitespaceNormalizedExcerptMatch(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	// 원본에는 여러 공백이 있지만 발췌는 한 칸 공백
 	reader := &fakeSourceReader{
@@ -384,12 +398,11 @@ func TestContextWhitespaceNormalizedExcerptMatch(t *testing.T) {
 		},
 		findExcerptContextFn: func(data []byte, excerpt string) (string, string, bool, bool, error) {
 			// 정규화 비교로 찾음
-			return "앞   문맥\n\n", "발췌   대상\n\n뒤   문맥", true, true, nil
+			return "앞   문맥\n\n", "뒤   문맥", true, true, nil
 		},
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
@@ -404,7 +417,7 @@ func TestContextWhitespaceNormalizedExcerptMatch(t *testing.T) {
 
 // TestContextResponseNoAbsolutePath는 응답에 임시 루트 절대 경로 없음 테스트다.
 func TestContextResponseNoAbsolutePath(t *testing.T) {
-	h, bktID := setupContextTest(t)
+	h, gid := setupContextTest(t)
 
 	tmpDir := t.TempDir()
 
@@ -421,7 +434,6 @@ func TestContextResponseNoAbsolutePath(t *testing.T) {
 	}
 	h.SetSourceReader(reader)
 
-	gid := "ws01:" + bktID + ":node1"
 	w := callContext(h, gid)
 
 	var resp map[string]any
