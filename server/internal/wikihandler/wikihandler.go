@@ -20,6 +20,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/community"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
@@ -53,10 +54,34 @@ type pageListItem struct {
 }
 
 // ListPages는 위키 페이지 목록을 반환한다 (GET /wiki/pages — R-VIS-3).
+// 위키 목록의 정렬 열은 title이고, 결정 키로 식별자를 덧붙인다.
+// 예전에는 ORDER BY title ASC LIMIT 200 이 하드코딩돼 있었다 — 쪽 크기는
+// 명세(기본 50, 최대 200)를 따르고, 그보다 크게 청하면 상한 200에서 멈춘다.
+var wikiKeys = []pagination.Key{
+	{Column: "title"},
+	{Column: "id"},
+}
+
 func (h *Handler) ListPages(w http.ResponseWriter, r *http.Request) {
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, wikiKeys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT id, slug, title, bucket_id, generated_at
-		 FROM wiki_page ORDER BY title ASC LIMIT 200`)
+		 FROM wiki_page WHERE true`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
 		h.log.Error("위키 목록 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -76,11 +101,49 @@ func (h *Handler) ListPages(w http.ResponseWriter, r *http.Request) {
 		p.UpdatedAt = apitime.Format(generatedAt)
 		items = append(items, p)
 	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("위키 행 반복 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	hasMore := page.HasMore(len(items))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	// 초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		last := items[len(items)-1]
+		next = pagination.CursorOf(wikiKeys,
+			[]string{last.Title, last.ID},
+			[]bool{false, false})
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 type pageDetail struct {

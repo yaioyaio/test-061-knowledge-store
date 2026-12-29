@@ -6,10 +6,12 @@ package notehandler
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -79,11 +82,37 @@ type noteMeta struct {
 	updated  time.Time
 }
 
+// 노트 목록의 정렬 열은 (버킷ID, 노트ID)이고 두 값 모두 NULL이 아니다.
+//
+// 노트는 테이블이 없다(결정 D-43 — 원본 마크다운이 기준) 따라서 커서에 담는
+// 키도 파일의 이름이다. 버킷 폴더 이름과 파일 이름은 os.ReadDir이 이름순으로
+// 주므로 예전의 순서(버킷 폴더순 → 폴더 내 파일순)와 같다. 순서를 바꾼 적이
+// 없고, 파일 이름은 버킷 안에서 고유하다.
+var noteKeys = []pagination.Key{
+	{Column: "bucket_id"},
+	{Column: "id"},
+}
+
 // List는 노트 목록을 반환한다 (GET /notes — 화면 04).
 // q는 파일명·본문 첫 줄 검색 (마크다운 원본 스캔).
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 96 (가)). 기존 키(items, count)는
+// 그대로 두고 nextCursor·hasMore을 덧붙인다. 목록을 파일에서 읽으므로 SQL이
+// 아니라 메모리에서 자른다 — 도우미의 After로 커서 이후만 남긴다.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	bucket := r.URL.Query().Get("bucketId")
+
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, noteKeys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
 
 	notes, err := h.scanNotes()
 	if err != nil {
@@ -101,6 +130,10 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 			!strings.Contains(strings.ToLower(filepath.Base(n.path)), q) {
 			continue
 		}
+		// 커서 이후의 행만 남긴다 (키셋). 정렬 순서와 같은 방향이어야 한다.
+		if !page.After([]string{n.bucketID, n.id}) {
+			continue
+		}
 		items = append(items, noteListItem{
 			ID:        n.id,
 			BucketID:  n.bucketID,
@@ -111,10 +144,50 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+	// 버킷 폴더 이름순 → 각 버킷 내 파일 이름순. 정렬 코드가 없어 순서에
+	// 의존했던 예전 동작을 명시한다 — 커서 비교가 이 순서와 같아야 한다.
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].BucketID != items[j].BucketID {
+			return items[i].BucketID < items[j].BucketID
+		}
+		return items[i].ID < items[j].ID
 	})
+
+	hasMore := len(items) > limit
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행으로 만든다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		last := items[len(items)-1]
+		next = pagination.CursorOf(noteKeys,
+			[]string{last.BucketID, last.ID}, []bool{false, false})
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
+	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 // Get은 노트 본문을 반환한다 (GET /notes/{noteId} — 화면 04).

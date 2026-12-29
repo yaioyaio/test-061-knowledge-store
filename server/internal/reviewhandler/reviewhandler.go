@@ -5,13 +5,14 @@ package reviewhandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 )
@@ -63,16 +64,23 @@ type itemResponse struct {
 }
 
 // List는 검수 대상 목록을 반환한다 (GET /review/queue).
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 96 D-82 (가)). 기존 키(items,
+// count)는 그대로 두고 nextCursor·hasMore을 덧붙인다. count는 예전과 같게
+// 이 쪽의 건수다. 기존 기본값 50은 명세와 같았다.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
 	}
 
-	items, err := h.store.List(r.Context(), r.URL.Query().Get("bucketId"), limit)
+	items, next, hasMore, err := h.store.ListPaged(r.Context(), r.URL.Query().Get("bucketId"), limit, r.URL.Query().Get("cursor"))
 	if err != nil {
+		if errors.Is(err, pagination.ErrBadCursor) {
+			h.writeBadRequest(w, r, err)
+			return
+		}
 		h.log.Error("검수 큐 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -92,9 +100,25 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": resps,
-		"count": len(resps),
+		"items":      resps,
+		"count":      len(resps),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 // Stats는 큐 통계를 반환한다 (GET /review/queue/stats).
