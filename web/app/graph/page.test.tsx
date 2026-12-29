@@ -203,9 +203,9 @@ describe('지시 187 AF — 그래프 틀', () => {
     stubEmpty();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('데이터 브라우저'));
+    fireEvent.click(screen.getByRole('button', { name: '데이터 브라우저' }));
     expect(routerStub.push).toHaveBeenCalledWith('/browser');
-    fireEvent.click(screen.getByText('코드 그래프'));
+    fireEvent.click(screen.getByRole('button', { name: '코드 그래프' }));
     expect(routerStub.push).toHaveBeenCalledWith('/code-graph');
   });
 });
