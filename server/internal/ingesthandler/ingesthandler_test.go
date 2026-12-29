@@ -332,6 +332,66 @@ func TestUploadDocumentOK(t *testing.T) {
 	}
 }
 
+// TestUploadSecretRejectedAfterFix는 지시 113 D-99의 고치기 전 실패 확인 ②다.
+// 기대: 내장 시크릿 패턴(*secret*)에 걸려 skipped 에 '제외 패턴' 사유로 들어간다.
+// 정상 파일과 함께 업로드한다 — 전체가 배제되면 400 (기존 동작)이므로.
+// 현재 동작: 확장자 검사(.md)만 통과해 잡이 생성된다 → 이 테스트는 실패한다.
+// 고친 뒤(지시 113 5번)에는 통과해야 한다.
+func TestUploadSecretRejectedAfterFix(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	tmp := t.TempDir()
+	h.uploadRoot = tmp
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	// 정상 파일 1개 + 시크릿 파일 1개.
+	part, err := mw.CreateFormFile("files", "guide.md")
+	if err != nil {
+		t.Fatalf("폼 파일 생성 실패: %v", err)
+	}
+	_, _ = part.Write([]byte("# 가이드\n\n테스트 문서입니다.\n"))
+	part2, err := mw.CreateFormFile("files", "secret-notes.md")
+	if err != nil {
+		t.Fatalf("폼 파일 생성 실패: %v", err)
+	}
+	_, _ = part2.Write([]byte("# 비밀 메모\n\n무해한 글자\n"))
+	if err := mw.Close(); err != nil {
+		t.Fatalf("멀티파트 종료 실패: %v", err)
+	}
+
+	req := httptest.NewRequest("POST", "/buckets/"+bktID+"/ingest/documents", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("bucketId", bktID)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	h.UploadDocument(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Count   int `json:"count"`
+		Skipped []struct {
+			Name   string `json:"name"`
+			Reason string `json:"reason"`
+		} `json:"skipped"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Count != 1 {
+		t.Errorf("실패 확인 (현재 동작): count = %d, 기대 1 — 정상 파일만 받아야 함", resp.Count)
+	}
+	if len(resp.Skipped) != 1 || resp.Skipped[0].Name != "secret-notes.md" || resp.Skipped[0].Reason != "제외 패턴" {
+		t.Errorf("실패 확인 (현재 동작): skipped = %v, 기대 [{secret-notes.md 제외 패턴}]", resp.Skipped)
+	}
+}
+
 // TestGetJobOK는 잡 조회가 필드를 포함하는지 확인한다.
 func TestGetJobOK(t *testing.T) {
 	h, pool := setup(t)

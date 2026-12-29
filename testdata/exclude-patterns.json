@@ -1,0 +1,32 @@
+{
+  "_설명": "지시 113 D-99 7번 — 인제스트 제외 패턴 맞춤 사례 표. Go 테스트(server/internal/excludepattern)와 pytest(ingest/tests)가 이 파일을 함께 읽어 같은 규칙을 검사한다. 필드: path(경로), pattern(패턴 — 내장 패턴 문자열 또는 사용자 패턴), expect(true=제외, false=유지), note(설명). 역슬래시는 / 로 바꿔서 본다.",
+  "cases": [
+    { "path": ".env", "pattern": ".env", "expect": true, "note": "내장 — 루트 .env" },
+    { "path": ".env.local", "pattern": ".env.*", "expect": true, "note": "내장 — .env 접두 변형" },
+    { "path": "config/.env.production", "pattern": ".env.*", "expect": true, "note": "내장 — 마디 매칭" },
+    { "path": "app.env", "pattern": "*.env", "expect": true, "note": "내장 — .env 접미" },
+    { "path": "certs/server.pem", "pattern": "*.pem", "expect": true, "note": "내장 — pem" },
+    { "path": "keys/private.key", "pattern": "*.key", "expect": true, "note": "내장 — key" },
+    { "path": "certs/identity.p12", "pattern": "*.p12", "expect": true, "note": "내장 — p12" },
+    { "path": "certs/identity.pfx", "pattern": "*.pfx", "expect": true, "note": "내장 — pfx" },
+    { "path": "keystore/app.jks", "pattern": "*.jks", "expect": true, "note": "내장 — jks" },
+    { "path": "keystore/app.keystore", "pattern": "*.keystore", "expect": true, "note": "내장 — keystore" },
+    { "path": "ssh/id_rsa", "pattern": "id_rsa*", "expect": true, "note": "내장 — ssh 개인키" },
+    { "path": "ssh/id_rsa.pub", "pattern": "id_rsa*", "expect": true, "note": "내장 — 공개키도 같은 접두" },
+    { "path": "ssh/id_ed25519", "pattern": "id_ed25519*", "expect": true, "note": "내장 — ed25519 개인키" },
+    { "path": "docs/credentials.json", "pattern": "*credential*", "expect": true, "note": "내장 — credential 포함" },
+    { "path": "docs/Secrets.md", "pattern": "*secret*", "expect": true, "note": "내장 — 대소문자 무시 (Secrets)" },
+    { "path": ".ENV", "pattern": ".env", "expect": true, "note": "대소문자 — 대문자 확장자" },
+    { "path": "Config/.Env.Local", "pattern": ".env.*", "expect": true, "note": "대소문자 — 디렉터리·파일 혼합" },
+    { "path": "a/b/c/d/e/.env", "pattern": ".env", "expect": true, "note": "깊은 경로 — 어느 마디든 매칭" },
+    { "path": "src/config/.env", "pattern": "src/config/.env", "expect": true, "note": "/ 든 패턴 — 전체 경로 일치" },
+    { "path": "src/other/.env", "pattern": "src/config/.env", "expect": false, "note": "/ 든 패턴 — 전체 불일치, 마디도 불일치" },
+    { "path": "certs\\server.pem", "pattern": "*.pem", "expect": true, "note": "역슬래시 — / 로 바꿔서 매칭" },
+    { "path": "environment.md", "pattern": "*secret*", "expect": false, "note": "맞지 않음 — 환경 문서 (secret 불포함)" },
+    { "path": "keynote.md", "pattern": "*secret*", "expect": false, "note": "맞지 않음 — 키페이퍼 문서 (secret 불포함)" },
+    { "path": "secretary.md", "pattern": "*secret*", "expect": true, "note": "경계 — secretary는 *secret* 에 맞음 (의도된 동작)" },
+    { "path": "build/output", "pattern": "build", "expect": true, "note": "사용자 패턴 — 마디 매칭" },
+    { "path": "src/build/x.ts", "pattern": "build", "expect": true, "note": "사용자 패턴 — 깊은 마디 매칭" },
+    { "path": "docs/readme.md", "pattern": "*.log", "expect": false, "note": "사용자 패턴 — 로그 패턴과 무관한 문서" }
+  ]
+}

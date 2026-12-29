@@ -35,6 +35,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from studio_ingest.exclude_pattern import BUILTIN_PATTERNS, match
+
 # 상한 (지시 42 D-34).
 MAX_FILE_BYTES = 50 * 1024 * 1024  # 50MB
 MAX_NODES = 200_000
@@ -89,11 +91,12 @@ class RepoEtlEdge:
 
 @dataclass
 class RepoEtlResult:
-    """변환 결과 — 노드·간선·건너뛴 간선 수."""
+    """변환 결과 — 노드·간선·건너뛴 간선 수·건너뛴 노드 수."""
 
     nodes: list[RepoEtlNode] = field(default_factory=list)
     edges: list[RepoEtlEdge] = field(default_factory=list)
     skipped_edges: int = 0  # 열거형 밖 신뢰도·끝 없는 간선
+    skipped_nodes: int = 0  # 제외 패턴에 걸린 노드 (지시 113 D-99 4번)
 
 
 def make_etl_gid(workspace_id: str, bucket_id: str, node_type: str, source_id: str) -> str:
@@ -191,10 +194,11 @@ def convert_graph(
     workspace_id: str,
     bucket_id: str,
     repo_rel: str = "",
+    user_patterns: list[str] | None = None,
 ) -> RepoEtlResult:
     """networkx node-link JSON을 노드·간선으로 변환한다.
 
-    반환: RepoEtlResult (노드·간선·건너뛴 간선 수).
+    반환: RepoEtlResult (노드·간선·건너뛴 간선 수·건너뛴 노드 수).
     형식이 어긋나면 RepoEtlError — 빈 결과로 성공시키지 않는다.
 
     변환 규칙:
@@ -202,6 +206,9 @@ def convert_graph(
     - 간선은 원래 id→gid 대응표로 잇는다. 없는 끝은 건너뛰고 skipped에 센다.
     - 신뢰도: 입력 없으면 EXTRACTED·1.0. 열거형 밖 값·끝 없는 간선은
       건너뛰고 skipped_edges에 센다.
+    - 제외 패턴 (지시 113 D-99): 내장 패턴 + 사용자 패턴(user_patterns)에
+      source_file이 맞으면 그 노드는 만들지 않고, 그 노드에 닿는 간선도
+      만들지 않으며, 건너뛴 노드 수를 skipped_nodes에 센다.
     """
     if not isinstance(data, dict):
         raise RepoEtlError(MSG_BAD_FORMAT + "최상위가 객체가 아닙니다")
@@ -225,10 +232,16 @@ def convert_graph(
     if len(raw_edges) > MAX_EDGES:
         raise RepoEtlError(MSG_EDGE_LIMIT)
 
+    # 제외 패턴 — 내장 + 사용자 합침 (지시 113 D-99 4번).
+    all_patterns = list(BUILTIN_PATTERNS)
+    if user_patterns:
+        all_patterns.extend(user_patterns)
+
     # ① 노드 변환 — 원래 id → gid 대응표를 만든다.
     id_to_gid: dict[str, str] = {}
     nodes: list[RepoEtlNode] = []
     seen_ids: set[str] = set()
+    skipped_nodes = 0
     for raw in raw_nodes:
         if not isinstance(raw, dict):
             raise RepoEtlError(MSG_BAD_FORMAT + "노드 항목이 객체가 아닙니다")
@@ -245,6 +258,12 @@ def convert_graph(
         source_file = _as_str(raw.get("source_file"))
         # source는 저장소 상대 경로(표시용) — 파일 안 경로 값은 문자열로만 남긴다.
         source = source_file or repo_rel
+
+        # 제외 패턴 검사 (지시 113 D-99 4번 (a)) — source_file이 맞으면
+        # 노드를 만들지 않고 건너뛴다. 간선은 대응표에 없으므로 자동으로 제외된다.
+        if source_file and match(source_file, all_patterns):
+            skipped_nodes += 1
+            continue
 
         gid = make_etl_gid(workspace_id, bucket_id, node_type, node_id)
         id_to_gid[node_id] = gid
@@ -302,7 +321,9 @@ def convert_graph(
             )
         )
 
-    return RepoEtlResult(nodes=nodes, edges=edges, skipped_edges=skipped)
+    return RepoEtlResult(
+        nodes=nodes, edges=edges, skipped_edges=skipped, skipped_nodes=skipped_nodes
+    )
 
 
 def load_and_convert(
@@ -310,11 +331,13 @@ def load_and_convert(
     repo_path: str,
     workspace_id: str,
     bucket_id: str,
+    user_patterns: list[str] | None = None,
 ) -> tuple[RepoEtlResult, str]:
     """산출물 파일을 읽고 변환한다. 반환: (결과, 저장소 상대 경로).
 
     파일 없음·형식 어긋남·상한 초과는 RepoEtlError (잡을 failed로 끝낸다).
     저장소 경로의 일부(상대 경로)만 결과에 남기고 절대 경로는 싣지 않는다.
+    user_patterns는 제외 패턴 검사에 쓰인다 (지시 113 D-99 4번).
     """
     graph_path = resolve_graph_file(repo_root, repo_path)
 
@@ -330,5 +353,7 @@ def load_and_convert(
     except ValueError:
         repo_rel = ""
 
-    result = convert_graph(data, workspace_id, bucket_id, repo_rel=repo_rel)
+    result = convert_graph(
+        data, workspace_id, bucket_id, repo_rel=repo_rel, user_patterns=user_patterns
+    )
     return result, repo_rel

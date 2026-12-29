@@ -6827,6 +6827,10 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "skippedNodes": {
+                "type": "integer",
+                "description": "건너뛴 노드 수 — 제외 패턴 (지시 113 D-99)"
               }
             },
             "required": [
