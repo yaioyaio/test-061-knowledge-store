@@ -278,6 +278,71 @@ describe('온보딩 마법사 (지시 40)', () => {
     );
   });
 
+  it('⑤ 버킷 만들기 502 store-busy (서버 detail 없음) — 한국어 안내가 보인다 (지시 186)', async () => {
+    stubFetch(
+      baseRoutes([
+        {
+          match: (u, init) => u.endsWith('/buckets') && init?.method === 'POST',
+          body: {
+            type: 'https://knowledge-studio.dev/errors/store-busy',
+            title: 'Store Busy',
+            status: 502,
+          },
+          status: 502,
+        },
+      ]),
+    );
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기')); // 2→3
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드')); // 3→4
+    await waitFor(() => expect(screen.getByText('다음 — 첫 버킷')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — 첫 버킷')); // 4→5
+
+    await waitFor(() => expect(screen.getByLabelText('버킷 이름')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('버킷 이름'), { target: { value: '첫 버킷' } });
+    fireEvent.click(screen.getByText('버킷 만들기'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.',
+      ),
+    );
+  });
+
+  it('⑤ 버킷 만들기 오류에 서버 detail 이 있으면 그 detail 이 그대로 보인다 (지시 186)', async () => {
+    stubFetch(
+      baseRoutes([
+        {
+          match: (u, init) => u.endsWith('/buckets') && init?.method === 'POST',
+          body: {
+            type: 'https://knowledge-studio.dev/errors/conflict',
+            title: 'Conflict',
+            status: 409,
+            detail: '이미 같은 이름의 버킷이 있습니다. (상세 사유)',
+          },
+          status: 409,
+        },
+      ]),
+    );
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기')); // 2→3
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드')); // 3→4
+    await waitFor(() => expect(screen.getByText('다음 — 첫 버킷')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — 첫 버킷')); // 4→5
+
+    await waitFor(() => expect(screen.getByLabelText('버킷 이름')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('버킷 이름'), { target: { value: '중복' } });
+    fireEvent.click(screen.getByText('버킷 만들기'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('이미 같은 이름의 버킷이 있습니다. (상세 사유)'),
+    );
+  });
+
   it('미로그인 상태 — ②~⑤ 진입 시 로그인으로 보낸다', async () => {
     stubFetch([
       { match: (u) => u.includes('/auth/session'), body: { authenticated: false } },
