@@ -145,14 +145,33 @@ describe('설정 화면 — 세션 만료 범위 (지시 112 D-98)', () => {
   });
 
   it('범위 밖(0·1441)이면 오류 표시가 뜬다', async () => {
-    // 범위 밖 — 입력에 오류 표시가 뜨고 안내 문구가 보인다.
+    const 만료오류안내 = /미활동 만료 한도는 1~1440분/;
+    // 입력에 이어진 설명 요소를 찾는다. 라이브 리전은 조금 늦게 채워지므로
+    // 글자 전체에서 찾으면 타이밍에 따라 같은 문구가 둘로 잡힌다 — 위 시험의
+    // 주석과 같은 이유다(지시 137). 라이브 리전은 화면 표시 검증에 쓰지 않는다.
+    // 보이는 문구가 정확히 하나라는 단언은 설명 요소를통해 남긴다.
+    const 만료오류설명 = async () => {
+      const 입력 = screen.getByLabelText('만료 시간');
+      expect(입력).toHaveAttribute('aria-invalid', 'true');
+      const 참조 = (입력.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+      // 설명 칸 중 이 문구를 담고 있는 것을 고른다 — 라이브 리전은 그 목록에 없다.
+      const 후보 = 참조
+        .map((아이디) => document.getElementById(아이디))
+        .filter((요소) => 요소 !== null);
+      const 안내 = 후보.filter((요소) => 만료오류안내.test(요소!.textContent ?? ''));
+      expect(안내).toHaveLength(1);
+      expect(안내[0]!.textContent ?? '').toMatch(만료오류안내);
+      // 라이브 리전은 목록 밖이다 — 설명 칸에 잡히지 않음을 같이 본다.
+      expect(
+        document.querySelector('[data-astryx-live-region]'),
+      ).not.toBeNull();
+    };
+
     await renderWithTimeout(0);
-    expect(screen.getByLabelText('만료 시간')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText(/미활동 만료 한도는 1~1440분/)).toBeInTheDocument();
+    await 만료오류설명();
 
     cleanup();
     await renderWithTimeout(1441);
-    expect(screen.getByLabelText('만료 시간')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText(/미활동 만료 한도는 1~1440분/)).toBeInTheDocument();
+    await 만료오류설명();
   });
 });
