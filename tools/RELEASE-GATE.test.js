@@ -50,9 +50,9 @@ test("표식 쓰기는 판정만 따른다 — 실패하면 쓰지 않는다는 
 
 // ── 검사 목록 구성 ──
 
-test("검사 목록은 26개이고 순서와 이름이 규칙대로다", () => {
+test("검사 목록은 27개이고 순서와 이름이 규칙대로다", () => {
 	const names = checkList().map((c) => c.name);
-	assert.equal(names.length, 26);
+	assert.equal(names.length, 27);
 	assert.equal(names[0], "go-build");
 	assert.equal(names[1], "go-vet");
 	assert.equal(names[2], "gofmt");
@@ -60,12 +60,25 @@ test("검사 목록은 26개이고 순서와 이름이 규칙대로다", () => {
 	assert.equal(names[12], "go-test-10");
 	assert.equal(names[13], "check-doc-chars");
 	assert.equal(names[19], "check-doc-versions");
-	assert.equal(names[20], "web-test");
-	assert.equal(names[21], "web-typecheck");
-	assert.equal(names[22], "web-lint");
-	assert.equal(names[23], "pytest");
-	assert.equal(names[24], "mypy");
-	assert.equal(names[25], "tools-test");
+	// 지시 131 D-117 — 목업 대조 검사를 문서 도구 묶음 끝에 넣었다.
+	assert.equal(names[20], "check-mockup-ui");
+	assert.equal(names[21], "web-test");
+	assert.equal(names[22], "web-typecheck");
+	assert.equal(names[23], "web-lint");
+	assert.equal(names[24], "pytest");
+	assert.equal(names[25], "mypy");
+	assert.equal(names[26], "tools-test");
+});
+
+// 지시 131 D-117 — 새 검사의 명령과 인수, 자리(문서 도구 묶음 끝).
+test("목업 대조 검사는 strict 셸 검사로 등록돼 있다", () => {
+	const list = checkList();
+	const at = list.findIndex((c) => c.name === "check-mockup-ui");
+	assert.equal(at, 20);
+	assert.deepEqual(list[at].args, ["tools/CHECK-MOCKUP-UI.js", "--strict-shell"]);
+	// 문서 도구 묶음의 바로 다음 자리다.
+	assert.equal(list[at - 1].name, "check-doc-versions");
+	assert.equal(list[at + 1].name, "web-test");
 });
 
 // ── 린트 경고 수 파싱과 한도 ──

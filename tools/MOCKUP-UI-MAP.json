@@ -28,6 +28,6 @@
   "화면 26": { "목업": "SCREEN-26-ONBOARDING.svg", "소스": ["web/app/onboarding/page.tsx", "web/app/setup/page.tsx"], "제외": [] },
   "화면 27": { "목업": "SCREEN-27-BACKLINKS.svg", "소스": ["web/app/nodes/[gid]/backlinks/page.tsx"], "제외": [] },
   "화면 28": { "목업": "SCREEN-28-CODE-GRAPH.svg", "소스": ["web/app/code-graph/page.tsx"], "제외": [] },
-  "화면 29": { "목업": "SCREEN-29-MOBILE-APP.svg", "소스": [], "제외": [], "_주": "대응 화면 없음 — 모바일 목업이고 이 제품은 데스크톱 웹 단일 화면이다." },
+  "화면 29": { "목업": "SCREEN-29-MOBILE-APP.svg", "소스": [], "제외": [], "_주": "대응 화면 없음 — 모바일 앱은 별도 단계로 확정했고 아직 착수하지 않았다(요구사항 5.10절 — 웹 검색 파사드 완료 이후 착수)." },
   "화면 30": { "목업": "SCREEN-30-LOGIN.svg", "소스": ["web/app/login/page.tsx"], "제외": [] }
 }
