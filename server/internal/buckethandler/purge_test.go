@@ -19,6 +19,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -231,6 +232,13 @@ func TestPurgeFirstStepReturns422WithPreview(t *testing.T) {
 	}
 	if p.Preview.Warning == "" {
 		t.Error("미리보기 경고 문구가 비어 있다")
+	}
+
+	// 지시 123 D-109 결정 3: 이 422 는 코드가 unprocessable 로 바뀌었지만
+	// 오류 본문의 추가 칸(confirmToken·expiresAt·preview)은 그대로여야 한다.
+	// 상태 코드는 422 그대로다.
+	if !strings.HasSuffix(p.Type, "/unprocessable") {
+		t.Errorf("problem type = %s, unprocessable 기대 (결정 3)", p.Type)
 	}
 
 	// 지시 51 본문 규격: expiresAt 은 5분 뒤.

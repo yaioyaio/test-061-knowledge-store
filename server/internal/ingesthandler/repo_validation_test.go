@@ -189,8 +189,9 @@ func TestDisconnectRepoRejectsURL(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
-	if !strings.HasSuffix(problem.Type, "/validation-failed") {
-		t.Errorf("problem type = %s, validation-failed 기대", problem.Type)
+	// 지시 123 D-109: 422 자리이므로 코드가 unprocessable 로 바뀌었다 (상태는 그대로 422).
+	if !strings.HasSuffix(problem.Type, "/unprocessable") {
+		t.Errorf("problem type = %s, unprocessable 기대", problem.Type)
 	}
 	if !strings.Contains(problem.Detail, "원격 저장소 주소는 아직 지원하지 않습니다") {
 		t.Errorf("detail = %q, 원격 저장소 거부 메시지 기대", problem.Detail)

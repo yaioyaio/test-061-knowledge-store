@@ -233,7 +233,7 @@ func (h *Handler) Save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(req.Body) > maxBodyBytes {
-		p := problem.New(problem.CodeValidationFailed, http.StatusRequestEntityTooLarge)
+		p := problem.New(problem.CodePayloadTooLarge, http.StatusRequestEntityTooLarge)
 		p.Detail = "노트 본문은 1MiB를 초과할 수 없습니다 (D6)."
 		problem.Write(w, p)
 		return
@@ -288,7 +288,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.Body) > maxBodyBytes {
-		p := problem.New(problem.CodeValidationFailed, http.StatusRequestEntityTooLarge)
+		p := problem.New(problem.CodePayloadTooLarge, http.StatusRequestEntityTooLarge)
 		p.Detail = "노트 본문은 1MiB를 초과할 수 없습니다 (D6)."
 		problem.Write(w, p)
 		return

@@ -689,7 +689,7 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 
 	// 스냅샷이 없으면 복원할 수 없다.
 	if snapshotID == nil || *snapshotID == "" {
-		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 		p.Detail = "복원할 스냅샷이 없습니다."
 		problem.Write(w, p)
 		return
