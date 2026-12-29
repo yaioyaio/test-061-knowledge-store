@@ -515,3 +515,87 @@ describe('설정 — 온보딩 다시 보기 (지시 50 D-39)', () => {
     expect(pushMock).not.toHaveBeenCalledWith('/onboarding');
   });
 });
+
+// 지시 173 — 화면 26 온보딩 목업 배치: 단계 표시·LLM 선택지·버튼 줄.
+describe('온보딩 마법사 목업 배치 (지시 173)', () => {
+  /** ④ LLM 단계까지 이동한다 (② 워크스페이스 → ③ 스토어 → ④ LLM). */
+  async function toLlmStep() {
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기')); // ②→③
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드')); // ③→④
+    await waitFor(() => expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument());
+  }
+
+  it('지금 단계 원에 aria-current="step"이 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() =>
+      expect(screen.getByLabelText('워크스페이스 이름')).toBeInTheDocument(),
+    );
+    // 처음 열린 단계는 워크스페이스(둘째 원) — aria-current="step" 원은 하나뿐이고 번호는 '2'.
+    const currents = document.querySelectorAll('[aria-current="step"]');
+    expect(currents).toHaveLength(1);
+    expect(currents[0].textContent).toBe('2');
+  });
+
+  it('끝난 단계에 ✓가 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() =>
+      expect(screen.getByLabelText('워크스페이스 이름')).toBeInTheDocument(),
+    );
+    // 계정(첫째)은 끝난 단계 — ✓ 표시.
+    expect(screen.getAllByText('✓').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('LLM 선택지는 radiogroup이고 고르면 고른 것이 바뀐다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await toLlmStep();
+
+    const group = screen.getByRole('radiogroup', { name: 'LLM 공급자' });
+    expect(group).toBeInTheDocument();
+
+    // 기본 선택은 ollama — '로컬 Ollama' 라디오가 체크, '사용 안 함'은 아니면.
+    const ollama = screen.getByRole('radio', { name: '로컬 Ollama' });
+    const none = screen.getByRole('radio', { name: '사용 안 함 (코드만)' });
+    expect(ollama).toBeChecked();
+    expect(none).not.toBeChecked();
+
+    // '사용 안 함'을 고르면 선택이 바뀐다.
+    fireEvent.click(none);
+    await waitFor(() => expect(none).toBeChecked());
+    expect(ollama).not.toBeChecked();
+  });
+
+  it('「연결 확인」 버튼이 한 번만 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await toLlmStep();
+    expect(screen.getAllByRole('button', { name: '연결 확인' })).toHaveLength(1);
+  });
+
+  it('선택지를 눌러도 엔드포인트·모델 칸의 조건은 그대로다 (none이면 숨김)', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await toLlmStep();
+
+    // ollama 기본 — 엔드포인트·모델이 보인다.
+    expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument();
+    expect(screen.getByLabelText('모델')).toBeInTheDocument();
+
+    // '사용 안 함' 고르면 숨긴다.
+    fireEvent.click(screen.getByRole('radio', { name: '사용 안 함 (코드만)' }));
+    await waitFor(() =>
+      expect(screen.queryByLabelText('엔드포인트')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText('모델')).not.toBeInTheDocument();
+
+    // 다시 '로컬 Ollama' 고르면 보인다.
+    fireEvent.click(screen.getByRole('radio', { name: '로컬 Ollama' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument(),
+    );
+  });
+});
