@@ -52,7 +52,7 @@ describe('알림 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       stubNotifications({});
       render(<NotificationPage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('알림')).toBeInTheDocument());
       // 칸이 없어 죽지 않는다 — 본문에 'undefined' 가 새지 않는다.
       expect(document.body.textContent).not.toContain('undefined');
 
@@ -69,7 +69,7 @@ describe('알림 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       stubNotifications({ items: [{}], count: 1 });
       render(<NotificationPage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('알림')).toBeInTheDocument());
       expect(document.body.textContent).not.toContain('undefined');
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
@@ -84,7 +84,7 @@ describe('알림 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       stubNotifications({ items: 5, count: 0 });
       render(<NotificationPage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('알림')).toBeInTheDocument());
       expect(document.body.textContent).not.toContain('undefined');
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));

@@ -10,7 +10,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 import {
   notifications,
   NotificationItem,
@@ -49,6 +51,7 @@ export default function NotificationsPage() {
   const [rebuildResult, setRebuildResult] = useState<NotificationRebuildResult | null>(null);
   const [purgedCount, setPurgedCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'action' | 'unread'>('all');
   const router = useRouter();
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export default function NotificationsPage() {
     Promise.all([notifications.list(), notifications.unreadCount()])
       .then(([listRes, countRes]) => {
         setItems(listRes.items);
-        setUnreadCount(countRes.count);
+        setUnreadCount(countRes.count ?? 0);
       })
       .catch((err) => {
         if (err instanceof ApiError && err.problem.status === 401) {
@@ -109,7 +112,7 @@ export default function NotificationsPage() {
         notifications.unreadCount(),
       ]);
       setItems(listRes.items);
-      setUnreadCount(countRes.count);
+      setUnreadCount(countRes.count ?? 0);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '재구축에 실패했습니다.');
@@ -146,7 +149,7 @@ export default function NotificationsPage() {
         notifications.unreadCount(),
       ]);
       setItems(listRes.items);
-      setUnreadCount(countRes.count);
+      setUnreadCount(countRes.count ?? 0);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.problem.detail ?? err.problem.title ?? '정리에 실패했습니다.');
@@ -176,100 +179,59 @@ export default function NotificationsPage() {
     );
   }
 
+  const filtered = filter === 'action' ? items.filter((i) => i.severity === 'action-required') : filter === 'unread' ? items.filter((i) => !i.read) : items;
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Stack direction="horizontal" gap={3} hAlign="end">
-        <Heading level={1}>알림</Heading>
-        {unreadCount > 0 && <Badge label={`미읽음 ${unreadCount}`} />}
-      </Stack>
-
-      {unreadCount > 0 && (
-        <Button
-          label="전체 읽음"
-          clickAction={handleMarkAllRead}
-        />
-      )}
-
-      {/* 재구축·정리 (지시 39 H5) — 알림은 파생물이라 재구축할 수 있다 (R-NTF-3). */}
-      <Stack direction="horizontal" gap={2}>
-        <Button
-          label={busy ? '처리 중…' : '재구축'}
-          isDisabled={busy}
-          clickAction={handleRebuild}
-        />
-        <Button
-          label={busy ? '처리 중…' : '경과분 정리'}
-          isDisabled={busy}
-          clickAction={handlePurge}
-        />
-      </Stack>
-
-      {rebuildResult && (
-        <Text color="secondary" size="xsm">
-          재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성{' '}
-          {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건
-        </Text>
-      )}
-      {purgedCount != null && (
-        <Text color="secondary" size="xsm">
-          경과분 {purgedCount}건 정리
-        </Text>
-      )}
-
-      {items.length === 0 ? (
-        <Text color="secondary">알림이 없습니다.</Text>
-      ) : (
-        <Stack gap={3}>
-          {items.map((item) => (
-            <Stack
-              key={item.id}
-              gap={2}
-              style={{
-                padding: 'var(--spacing-3)',
-                borderLeft: item.read
-                  ? 'var(--border-width) solid var(--color-border)'
-                  : 'var(--border-width) solid var(--color-accent)',
-                opacity: item.read ? 0.6 : 1,
-              }}
-            >
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Text weight="semibold">{item.title}</Text>
-                {item.severity === 'action-required' && (
-                  <Badge label="조치 필요" />
-                )}
-                {!item.read && (
-                  <Button
-                    label="읽음"
-                    clickAction={() => handleMarkRead(item.id)}
-                  />
-                )}
-              </Stack>
-              {item.body && <Text color="secondary">{item.body}</Text>}
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Text color="secondary" size="xsm">
-                  {formatDateTime(item.createdAt)}
-                </Text>
-                {/* 지시 154 다: 만료 시각 — 값이 있을 때만 작은 글자로. */}
-                {item.expiresAt && (
-                  <Text color="secondary" size="xsm">
-                    만료: {formatDateTime(item.expiresAt)}
-                  </Text>
-                )}
-                {/* 지시 154 다: 표에 있는 값만 링크를 그린다 — targetParams 는
-                    경로에 싣는 규칙이 명세에 없어 싣지 않는다. */}
-                {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (
-                  <Link href={item.targetScreen}>
-                    {TARGET_SCREENS[item.targetScreen]}로 이동
-                  </Link>
-                )}
-                {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (
-                  <Text color="secondary" size="xsm">{item.targetScreen}</Text>
-                )}
-              </Stack>
+      <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" gap={2}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handleMarkAllRead} />)}<Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handleRebuild} /><Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handlePurge} /><Button label="설정" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={() => router.push('/settings')} /></Stack>} />
+      {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
+      {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
+      <Stack direction="horizontal" gap={5}>
+        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Stack gap={2}>
+            <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>필터</Text>
+            <Stack gap={2}>
+              <Button label={`전체 (${items.length})`} aria-pressed={filter === 'all'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'all' ? '#111827' : '#ffffff', color: filter === 'all' ? '#ffffff' : '#374151', fontSize: '12px', border: filter === 'all' ? 'none' : '1px solid #d1d5db' }} clickAction={() => setFilter('all')} />
+              <Button label="필요 조치" aria-pressed={filter === 'action'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'action' ? '#111827' : '#fef2f2', color: filter === 'action' ? '#ffffff' : '#b91c1c', fontSize: '12px', border: filter === 'action' ? 'none' : '1px solid #fecaca' }} clickAction={() => setFilter('action')} />
+              <Button label={`읽지 않음 (${unreadCount})`} aria-pressed={filter === 'unread'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'unread' ? '#111827' : '#ffffff', color: filter === 'unread' ? '#ffffff' : '#374151', fontSize: '12px', border: filter === 'unread' ? 'none' : '1px solid #d1d5db' }} clickAction={() => setFilter('unread')} />
             </Stack>
-          ))}
+            <Text style={{ width: '252px', height: '20px', borderRadius: '10px', background: '#f9fafb', color: '#9ca3af', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>로컬 이벤트만 — 원격 알림 없음 (§6 보류)</Text>
+          </Stack>
+        </Card>
+        <Card width={668} padding={4} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px' }}>
+          {filtered.length === 0 ? (<Text color="secondary">알림이 없습니다.</Text>) : (
+            <Stack gap={2}>
+              {filtered.map((item) => (
+                <Card key={item.id} width={636} padding={4} style={{ background: item.severity === 'action-required' ? '#fef2f2' : item.read ? '#f9fafb' : '#ffffff', border: `1px solid ${item.severity === 'action-required' ? '#fecaca' : '#e5e7eb'}`, borderRadius: '8px', padding: '16px' }}>
+                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
+                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.severity === 'action-required' ? '#ef4444' : item.read ? '#9ca3af' : '#2563eb', flex: '0 0 10px' }} />
+                    <Stack gap={1}>
+                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700 }}>{item.title}</Text>{item.severity === 'action-required' && (<Text style={{ color: '#b91c1c', fontSize: '11px' }}>조치 필요</Text>)}
+                      {item.body && (<Text style={{ color: item.severity === 'action-required' ? '#92400e' : '#6b7280', fontSize: '12px' }}>{item.body}</Text>)}
+                      <Stack direction="horizontal" gap={2}>
+                        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{formatDateTime(item.createdAt)}</Text>
+                        {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (<Link href={item.targetScreen}><Text style={{ color: '#9ca3af', fontSize: '11px' }}>{TARGET_SCREENS[item.targetScreen]} 열기 →</Text></Link>)}
+                        {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.targetScreen}</Text>)}
+                        {item.expiresAt && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>만료: {formatDateTime(item.expiresAt)}</Text>)}
+                      </Stack>
+                    </Stack>
+                    {!item.read && (<Button label="읽음" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
+                  </Stack>
+                </Card>
+              ))}
+            </Stack>
+          )}
+        </Card>
+      </Stack>
+      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={2}>
+          <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>알림 정책 (N11 반영)</Text>
+          <Text style={{ color: '#1e40af', fontSize: '11px' }}>· &quot;필요 조치&quot;는 사용자 개시가 없으면 기능이 저하되는 항목만 배정합니다 — 검수 큐 임계 초과, 스토어 프로세스 이상.</Text>
+          <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 완료형(인제스트·백업·위키 갱신)은 정보성으로만 표시하며 배지를 붙이지 않습니다 — 알림 피로를 줄이기 위해서입니다.</Text>
+          <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림은 로컬 이벤트 기반입니다. 원격 발송(이메일·푸시)은 원격 통합·싱크(§6 보류) 범위와 함께 재평가합니다.</Text>
+          <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림 클릭 시 해당 화면으로 이동하며, 이력 보관 기간은 설정에서 조정합니다 (기본 30일).</Text>
+          <Text style={{ color: '#1e40af', fontSize: '11px' }}>알림 자체는 파생물입니다 — 누락되어도 원본 데이터와 그래프는 정상이며, 재구축 시 자동 복원됩니다 (P1).</Text>
         </Stack>
-      )}
+      </Card>
     </Stack>
   );
 }
