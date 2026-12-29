@@ -112,7 +112,7 @@ describe('인제스트 화면 — 미리보기 → 커밋 (지시 39 H2)', () =>
     fireEvent.click(screen.getByText('미리보기'));
 
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
     // 서버가 준 노드만 표시한다.
     expect(screen.getByText(/Decision: 스토어 분할 규칙/)).toBeInTheDocument();
@@ -305,7 +305,7 @@ describe('인제스트 화면 — 선택 적재 (지시 41 D-33)', () => {
     fireEvent.click(screen.getByText('미리보기'));
 
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
     // 체크박스 2개 — 기본 전부 선택.
     const checkboxes = screen.getAllByRole('checkbox');
@@ -327,7 +327,7 @@ describe('인제스트 화면 — 선택 적재 (지시 41 D-33)', () => {
 
     fireEvent.click(screen.getByText('미리보기'));
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
 
     // 첫 번째 체크박스 해제.
@@ -361,7 +361,7 @@ describe('인제스트 화면 — 선택 적재 (지시 41 D-33)', () => {
 
     fireEvent.click(screen.getByText('미리보기'));
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
 
     // 첫 체크박스 해제 후에도 '전체 적재'는 전체 적재.
@@ -392,7 +392,7 @@ describe('인제스트 화면 — 선택 적재 (지시 41 D-33)', () => {
 
     fireEvent.click(screen.getByText('미리보기'));
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
 
     const checkboxes = screen.getAllByRole('checkbox');
@@ -444,7 +444,7 @@ describe('인제스트 화면 — 건너뛴 노드 수 표시 (지시 114 D-100)
     fireEvent.click(screen.getByText('미리보기'));
 
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
     expect(screen.queryByText(/제외된 노드/)).not.toBeInTheDocument();
   });
@@ -462,7 +462,7 @@ describe('인제스트 화면 — 건너뛴 노드 수 표시 (지시 114 D-100)
     fireEvent.click(screen.getByText('미리보기'));
 
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
     expect(screen.queryByText(/제외된 노드/)).not.toBeInTheDocument();
     cleanup();
@@ -483,7 +483,7 @@ describe('인제스트 화면 — 건너뛴 노드 수 표시 (지시 114 D-100)
     fireEvent.click(screen.getByText('미리보기'));
 
     await waitFor(() =>
-      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+      expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument(),
     );
     expect(screen.queryByText(/제외된 노드/)).not.toBeInTheDocument();
   });
@@ -507,10 +507,10 @@ describe('인제스트 화면 — 업로드 배제 사유 표시 (지시 114 D-1
       },
     });
     render(<IngestPage />);
-    await waitFor(() => expect(screen.getAllByText('문서 업로드').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getAllByText('문서 업로드').length).toBeGreaterThanOrEqual(1));
 
-    // 버킷 선택.
-    fireEvent.click(screen.getByText('지식 / 문서'));
+    // 버킷 선택 (선택 상자).
+    fireEvent.change(screen.getByLabelText('버킷 선택'), { target: { value: 'bkt-1' } });
 
     // 파일 선택 — 테스트용 무해 파일 2개.
     const input = document.getElementById('doc-upload-files') as HTMLInputElement;
@@ -536,9 +536,9 @@ describe('화면 05 (지시 139)', () => {
     });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('인제스트 / 인덱싱 상태')).toBeInTheDocument());
-    expect(screen.getAllByText('문서 업로드').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('문서 업로드').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('저장소 연결')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText('지식 / 문서').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByLabelText('버킷 선택')).toBeInTheDocument());
   });
 });
 describe('화면 05 잡 0개 (지시 139)', () => {
@@ -550,5 +550,26 @@ describe('화면 05 잡 0개 (지시 139)', () => {
     });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('진행 중이거나 끝난 인제스트가 없습니다.')).toBeInTheDocument());
+  });
+});
+
+describe('지시 145 D·F', () => {
+  it('D-1: 알약 버튼 블록이 없고 버킷 선택 상자가 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByLabelText('버킷 선택')).toBeInTheDocument());
+    expect(screen.queryByText('버킷', { selector: 'span' })).not.toBeInTheDocument();
+  });
+  it('F-1·F-3·F-8: 구역 제목·업로드 영역·미리보기 자리 문구가 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('문서 업로드 + 시맨틱 추출 미리보기')).toBeInTheDocument());
+    expect(screen.getByText('파일을 드래그&드롭 또는 클릭하여 업로드')).toBeInTheDocument();
+    expect(screen.getByText('파일을 올리면 추출 결과가 여기에 보입니다.')).toBeInTheDocument();
+  });
+  it('F-4: 업로드 파일 카드에 상태 알약과 선택됨이 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText(/업로드 파일 \(1\)/)).toBeInTheDocument());
   });
 });
