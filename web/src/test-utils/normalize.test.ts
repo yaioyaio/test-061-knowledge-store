@@ -233,7 +233,7 @@ describe('목록 정규화', () => {
     expect(normalizeIngestPreview(null)).toEqual({
       jobId: '',
       state: '',
-      preview: { nodes: [] },
+      preview: { nodes: [], skippedNodes: 0 },
       note: '',
     });
     expect(
@@ -241,7 +241,7 @@ describe('목록 정규화', () => {
     ).toEqual({
       jobId: '',
       state: '',
-      preview: { nodes: [{ g: 1 }] },
+      preview: { nodes: [{ g: 1 }], skippedNodes: 0 },
       note: 'n',
     });
   });
