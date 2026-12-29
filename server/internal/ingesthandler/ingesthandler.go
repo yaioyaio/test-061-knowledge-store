@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
+	"github.com/yaioyaio/knowledge-studio/server/internal/excludepattern"
 	"github.com/yaioyaio/knowledge-studio/server/internal/idempotency"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
@@ -729,8 +730,12 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	// 지시 113 D-99 4번 (b): 제외 패턴을 요청당 한 번 읽어 넘긴다.
+	// 실패하면 빈 목록 — 내장 패턴만 적용된다 (loadExcludedPatterns 참고).
+	userPatterns := h.loadExcludedPatterns(r.Context())
+
 	for _, fh := range files {
-		name, safeName, reason := h.validateUploadFile(fh)
+		name, safeName, reason := h.validateUploadFile(fh, userPatterns)
 		if reason != "" {
 			// 형식(확장자) 불가 → skipped. 크기 초과는 413 (지시 11-F).
 			if errors.Is(errUploadTooLarge, reasonError(reason)) {
@@ -942,10 +947,17 @@ func reasonError(reason string) error {
 // validateUploadFile은 업로드 파트의 파일명을 검증하고 안전한 이름을 돌려준다.
 // 반환: (원본 파일명, 안전한 파일명, 배제 사유 ""). 사유가 비어 있지 않으면 배제.
 // 보안: 경로 구분자·'..'·제어 문자 거부 또는 안전한 이름으로 치환 (보안 가이드 §4.2 경로 순회).
-func (h *Handler) validateUploadFile(fh *multipart.FileHeader) (string, string, string) {
+// 지시 113 D-99 4번 (b): 내장+사용자 제외 패턴을 확장자 검사보다 먼저 본다.
+func (h *Handler) validateUploadFile(fh *multipart.FileHeader, userPatterns []string) (string, string, string) {
 	orig := filepath.Base(fh.Filename) // 경로 주입 시도해도 마지막 성분만
 	if orig == "" || orig == "." || orig == ".." {
 		return fh.Filename, "", "잘못된 파일명"
+	}
+
+	// 제외 패턴 (지시 113 D-99 4번 (b)) — 확장자 검사보다 먼저.
+	// 내장 시크릿 패턴은 항상, 사용자 패턴은 설정에서 받은 대로 적용한다.
+	if excludepattern.MatchBuiltinAndUser(orig, userPatterns) {
+		return orig, "", "제외 패턴"
 	}
 
 	// 확장자 화이트리스트 (대소문자 무시)
@@ -965,6 +977,30 @@ func (h *Handler) validateUploadFile(fh *multipart.FileHeader) (string, string, 
 		return orig, "", "파일명을 사용할 수 없습니다"
 	}
 	return orig, safe, ""
+}
+
+// loadExcludedPatterns는 설정 테이블에서 인제스트 제외 패턴을 읽는다
+// (지시 113 D-99 4번). 실패하면 빈 목록 — 내장 패턴만 적용된다.
+// 설정 키는 저장 키 'ingestExcludedPatterns' (settinghandler 매핑).
+// 로그에는 실패 사실만 남긴다 — 패턴 값 등 다른 것은 싣지 않는다.
+func (h *Handler) loadExcludedPatterns(ctx context.Context) []string {
+	var value []byte
+	err := h.pool.QueryRow(ctx,
+		"SELECT value FROM setting WHERE key = 'ingestExcludedPatterns'").
+		Scan(&value)
+	if err != nil {
+		h.log.Warn("제외 패턴 설정 조회 실패 — 내장 패턴만 적용")
+		return nil
+	}
+	if len(value) == 0 {
+		return nil
+	}
+	var patterns []string
+	if err := json.Unmarshal(value, &patterns); err != nil {
+		h.log.Warn("제외 패턴 설정 파싱 실패 — 내장 패턴만 적용")
+		return nil
+	}
+	return patterns
 }
 
 // sanitizeFilename은 파일명에서 위험 문자를 제거한다.
@@ -1077,9 +1113,11 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 	// 워커는 {"nodes": [...]} 객체로 저장 (지시 18-1).
 	// 지시 42 D-34: 저장소 ETL은 간선도 미리보기에 싣는다 — 조회도 함께 내보내야 한다.
 	// 예전에는 노드만 읽어서 저장소 잡의 간선이 미리보기에서 사라져 보였다.
+	// 지시 113 D-99 4번: 건너뛴 노드 수(skippedNodes)도 싣는다 — 미리보기에 그 수가 보인다.
 	var previewObj struct {
-		Nodes []map[string]any `json:"nodes"`
-		Edges []map[string]any `json:"edges"`
+		Nodes        []map[string]any `json:"nodes"`
+		Edges        []map[string]any `json:"edges"`
+		SkippedNodes int              `json:"skippedNodes"`
 	}
 	if len(preview) > 0 {
 		if err := json.Unmarshal(preview, &previewObj); err != nil {
@@ -1101,8 +1139,9 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 		"jobId": jobID,
 		"state": state,
 		"preview": map[string]any{
-			"nodes": nodes,
-			"edges": edges,
+			"nodes":        nodes,
+			"edges":        edges,
+			"skippedNodes": previewObj.SkippedNodes,
 		},
 		"meta": map[string]any{
 			"note": "추출 결과는 워커가 생성 — 미리보기 검수 후 commit으로 적재 (R-ING-1)",

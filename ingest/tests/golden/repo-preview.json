@@ -70,5 +70,6 @@
       "confidence": 0.3,
       "source": "repos/myrepo"
     }
-  ]
+  ],
+  "skippedNodes": 0
 }
