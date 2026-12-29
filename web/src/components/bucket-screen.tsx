@@ -46,7 +46,7 @@ export function NoticeBox({ title, body }: { title: string; body: string }) {
 export function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link href={href}>
-      <Card width={240} height={44} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', paddingLeft: '24px' }}>
+      <Card width={240} height={44} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', paddingLeft: '24px', display: 'flex', alignItems: 'center' }}>
         <Text style={{ color: '#374151', fontSize: '13px' }}>{label}</Text>
       </Card>
     </Link>
@@ -59,5 +59,27 @@ export function BucketSelector({ items, selected, onChange }: { items: Array<{ i
     <select aria-label="버킷 선택" value={selected} onChange={(e) => onChange(e.target.value)} style={{ width: '240px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px', color: '#374151' }}>
       {items.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select>
+  );
+}
+
+/** 화면 머리 (지시 139): 제목·부제 왼쪽, 오른쪽 요소 한 줄. */
+export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle: string; right?: React.ReactNode }) {
+  return (
+    <Stack direction="horizontal" hAlign="between" gap={3}>
+      <Stack gap={1}>
+        <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{title}</Text>
+        <Text style={{ color: '#6b7280', fontSize: '13px' }}>{subtitle}</Text>
+      </Stack>
+      {right}
+    </Stack>
+  );
+}
+
+/** 진행 막대 (화면 05·20 공용): 폭 700 높이 8. */
+export function ProgressBar({ pct, color }: { pct: number; color: string }) {
+  return (
+    <Stack style={{ width: '700px', height: '8px', background: '#e5e7eb', borderRadius: '4px' }}>
+      <Stack style={{ width: `${pct}%`, height: '8px', background: color, borderRadius: '4px' }} />
+    </Stack>
   );
 }

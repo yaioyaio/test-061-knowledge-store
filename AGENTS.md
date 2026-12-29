@@ -26,7 +26,7 @@
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.12 | 화면 시나리오 |
 | `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.19 | 보안 규격 |
 | `docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md` | v0.5 | 확정 결정 SSOT |
-| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.51 | 구현 규칙 SSOT |
+| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.52 | 구현 규칙 SSOT |
 
 ## 3. 깃 규칙 (요약 — 상세는 코딩 규칙 §7)
 

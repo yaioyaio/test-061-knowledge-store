@@ -32,4 +32,4 @@
 /* 지시 138 D-123 — 상태 바 실제 요소에 높이 32와 세로 가운데를 닿게 한다 */
 [data-testid="status-bar"] { height: 32px; min-height: 32px; display: flex; align-items: center; }
 /* 내비 글자 x=26 시도: 항목 패딩 14px, 간격 30(높이 28 + 여백 2) */
-[data-testid="nav-item"] { padding-left: 14px; margin-bottom: 2px; }
+[data-testid="nav-item"] { padding-left: 14px; margin-bottom: 0; }

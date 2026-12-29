@@ -15,10 +15,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Badge,
   Button,
   Card,
-  Heading,
   Stack,
   Text,
   TextInput,
@@ -31,13 +29,13 @@ import {
   ApiError,
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
+import { ScreenHeader, BucketSelector, NoticeBox, ProgressBar } from '@/src/components/bucket-screen';
 import { userMessage } from '@/src/lib/user-message';
 
 export default function RepoIngestPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
   const [selectedBucket, setSelectedBucket] = useState<string>('');
   const [repoPath, setRepoPath] = useState('');
-  const [backend, setBackend] = useState('gortex');
   const [jobs, setJobs] = useState<IngestJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,10 +114,7 @@ export default function RepoIngestPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>저장소 연결 + 인제스트</Heading>
-      <Text color="secondary" size="xsm">
-        코드 버킷 자동 인제스트 (R-ING-1) · 코드 전체 구조 그래프화 — 무료, 로컬 처리
-      </Text>
+      <ScreenHeader title="저장소 연결 + 인제스트" subtitle="코드 버킷 자동 인제스트 (R-ING-1) · 코드 전체 구조 그래프화 — 무료, 로컬 처리" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
         <Text color="accent" role="alert">
@@ -133,54 +128,21 @@ export default function RepoIngestPage() {
         </Text>
       ) : (
         <>
-          {/* 버킷 선택 — 저장소 연결은 버킷 단위라 목록에서 고른다. */}
-          <Stack gap={2} style={{ maxWidth: '32rem' }}>
-            <Text weight="semibold">버킷</Text>
-            <Stack direction="horizontal" gap={2}>
-              {bucketList.map((bucket) => (
-                <Button
-                  key={bucket.id}
-                  label={bucket.name}
-                  isDisabled={selectedBucket === bucket.id}
-                  clickAction={() => setSelectedBucket(bucket.id)}
-                />
-              ))}
-            </Stack>
-          </Stack>
 
           {/* 저장소 연결 폼 (목업 그대로) — 지시 42 D-34: 제출 활성화. */}
-          <Card>
+          <Card width={988} height={150} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
             <Stack gap={2}>
-              <Text weight="semibold">저장소 연결</Text>
+              <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>저장소 연결</Text>
               <TextInput
                 label="저장소 경로"
                 value={repoPath}
                 onChange={setRepoPath}
-                placeholder="저장소 경로 입력…"
+                placeholder="저장로 경로 또는 Git URL 입력…"
               />
-              <Stack gap={1}>
-                <Text size="xsm" color="secondary">
-                  백엔드 선택
-                </Text>
-                {/* 선택형은 관행대로 네이티브 선택형 (목업 라디오와 기능 동일). */}
-                <select
-                  aria-label="백엔드 선택"
-                  value={backend}
-                  onChange={(e) => setBackend(e.target.value)}
-                >
-                  <option value="gortex">Gortex 실시간</option>
-                  <option value="graphify">Graphify 스냅샷</option>
-                </select>
-              </Stack>
+              <Text style={{ color: '#6b7280', fontSize: '12px' }}>백엔드 선택</Text>
               <Stack direction="horizontal" gap={2}>
-                <Button
-                  label="저장소 연결"
-                  isDisabled={submitting || repoPath.trim() === ''}
-                  clickAction={() => handleConnect()}
-                />
-                <Text color="secondary" size="xsm">
-                  연결하면 인제스트 잡이 만들어집니다 (자동 실행)
-                </Text>
+                <Button label="저장소 연결" isDisabled={submitting || repoPath.trim() === ''} style={{ width: '100px', height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleConnect()} />
+                <Text style={{ color: '#9ca3af', fontSize: '11px' }}>연결 시 자동 인제스트 + 변경 감시 시작</Text>
               </Stack>
               <Text color="secondary" size="xsm" role="status">
                 로컬 저장소 폴더 안의 graphify-out/graph.json (Graphify 산출물)을 읽어
@@ -198,29 +160,31 @@ export default function RepoIngestPage() {
           {/* 연결된 저장소 목록 (목업) — 저장소 목록 전용 API가 없어 저장소 인제스트 잡으로 표시.
               진행률 바·상세 세부는 API가 없어 비활성+보고. */}
           <Stack gap={2}>
-            <Heading level={2}>연결된 저장소 ({repoJobs.length})</Heading>
+            <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>연결된 저장소 ({repoJobs.length})</Text>
             {repoJobs.length === 0 ? (
               <Text color="secondary">연결된 저장소가 없습니다.</Text>
             ) : (
               <Stack gap={2}>
-                {repoJobs.map((job) => (
-                  <Stack key={job.id} gap={1}>
-                    <Stack direction="horizontal" gap={2} hAlign="end">
-                      <Text weight="medium">{job.sourceRef ?? job.id}</Text>
-                      <Badge label={job.state} />
-                      {/* 진행률·상세 세부는 API 없음 — 비활성. */}
-                      <Button label="상세" isDisabled />
-                      <Button label="해제" isDisabled />
-                    </Stack>
-                    <Text color="secondary" size="xsm">
-                      저장소 인제스트 · {formatDateTime(job.createdAt)}
-                    </Text>
-                  </Stack>
-                ))}
+                {repoJobs.map((job) => {
+                  const pill = job.state === 'running' ? { label: '인제스트 중', bg: '#eff6ff', color: '#1d4ed8', pct: 50, bar: '#2563eb' } : job.state === 'committed' ? { label: '완료', bg: '#ecfdf5', color: '#047857', pct: 100, bar: '#10b981' } : job.state === 'failed' ? { label: '실패', bg: '#fef2f2', color: '#b91c1c', pct: 100, bar: '#f59e0b' } : { label: '대기', bg: '#f3f4f6', color: '#4b5563', pct: 0, bar: '#2563eb' };
+                  return (
+                    <Card key={job.id} width={988} height={104} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+                      <Stack gap={1}>
+                        <Stack direction="horizontal" gap={2}>
+                          <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{job.sourceRef ?? job.id}</Text>
+                          <Text style={{ background: pill.bg, color: pill.color, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px' }}>{pill.label}</Text>
+                        </Stack>
+                        <Text style={{ color: '#6b7280', fontSize: '12px' }}>저장소 인제스트 · {formatDateTime(job.createdAt)}</Text>
+                        <ProgressBar pct={pill.pct} color={pill.bar} />
+                      </Stack>
+                    </Card>
+                  );
+                })}
               </Stack>
             )}
           </Stack>
 
+          <NoticeBox title="인제스트 품질 게이트 (R-ING-1)" body="빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일(.env, .pem 등)은 자동 스킵 · 미지원 언어는 .graphifyrc 매핑 또는 수동 노트화" />
           {/* 품질 게이트 안내 (목업 문구 그대로) */}
           <Card variant="blue">
             <Stack gap={1}>

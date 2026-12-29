@@ -30,6 +30,7 @@ import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 import { formatDateTime } from '@/src/lib/datetime';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 
 /** 인제스트 모드 표기 (버킷 카드 알약). */
 const INGEST_LABEL: Record<string, string> = { manual: '수동', semi_auto: '반자동', auto: '자동 인제스트' };
@@ -166,10 +167,7 @@ export default function OverviewPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Stack gap={1}>
-        <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 개요</Heading>
-        <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷 = 스토어 = 프로세스 (1:1:1) · 프로젝트당 Relate 스토어 1개</Text>
-      </Stack>
+      <ScreenHeader title="버킷 개요" subtitle="버킷 = 스토어 = 프로세스 (1:1:1) · 프로젝트당 Relate 스토어 1개" />
 
       {bucketError && (
         <Text color="accent" role="alert">{bucketError}</Text>
