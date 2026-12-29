@@ -9,16 +9,16 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Badge,
   Button,
-  Heading,
   Link,
   Stack,
-  Table,
   Text,
   TextInput,
 } from '@astryxdesign/core';
 import { search, ApiError } from '@/src/lib/api';
+import { ScreenHeader } from '@/src/components/bucket-screen';
+import { Card } from '@astryxdesign/core/Card';
+import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
@@ -43,7 +43,7 @@ type SearchRow = {
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<SearchRow[]>([]);
-  const [meta, setMeta] = useState<{ storesQueried: number; tookMs: number; transitioning: boolean } | null>(null);
+  const [meta, setMeta] = useState<{ storesQueried: number; tookMs: number; transitioning: boolean; excludedAmbiguous: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -78,6 +78,7 @@ export default function SearchPage() {
         storesQueried: res.meta.storesQueried,
         tookMs: res.meta.tookMs,
         transitioning: res.meta.transitioning,
+        excludedAmbiguous: res.meta.excludedAmbiguous,
       });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -94,74 +95,41 @@ export default function SearchPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>통합 검색</Heading>
-
-      {/* 전환 중 배너 (화면 25) — meta.transitioning이 true일 때만 표시 */}
+      <ScreenHeader title="통합 검색" subtitle="워크스페이스 파사드 — 버킷 스토어 fan-out → 결과 병합 + 재정렬 (R-SEA-1/2)" />
       {meta?.transitioning && <TransitionBanner />}
-
-      <Stack
-        as="form"
-        onSubmit={handleSearch}
-        gap={3}
-        style={{ maxWidth: '36rem' }}
-      >
-        <TextInput
-          type="search"
-          label="검색어"
-          value={query}
-          onChange={(value) => setQuery(value)}
-          placeholder="노드 이름으로 검색"
-          hasAutoFocus
-        />
-        <Button
-          type="submit"
-          label={searching ? '검색 중…' : '검색'}
-          isDisabled={searching || query.trim().length === 0}
-        />
+      <Stack as="form" onSubmit={handleSearch} direction="horizontal" gap={3}>
+        <TextInput label="검색어" isLabelHidden value={query} onChange={(value) => setQuery(value)} placeholder="노드 이름으로 검색" containerStyle={{ width: '860px' }} controlStyle={{ height: '48px', borderRadius: '10px', border: '1px solid #2563eb', fontSize: '15px', color: '#111827', paddingLeft: '24px' }} />
+        <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching || query.trim().length === 0} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
       </Stack>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
+      {hasSearched && meta && (
+        <Stack direction="horizontal" hAlign="end">
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>스토어 {meta.storesQueried}개 쿼리 · {meta.tookMs}ms</Text>
+        </Stack>
       )}
-
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
       {hasSearched && !error && (
         <Stack gap={3}>
-          <Text color="secondary">
-            결과 {items.length}건
-            {meta && ` · 스토어 ${meta.storesQueried}개 조회 · ${meta.tookMs}ms`}
-          </Text>
-
-          {items.length > 0 && (
-            <Table<SearchRow>
-              data={items}
-              idKey="gid"
-              hasHover
-              columns={[
-                {
-                  key: 'label',
-                  header: '이름',
-                  renderCell: (row) => (
-                    <Link onClick={() => router.push(nodePath(row.gid))}>{formatNodeLabel(row.label)}</Link>
-                  ),
-                },
-                { key: 'type', header: '유형' },
-                { key: 'bucketName', header: '버킷' },
-                {
-                  key: 'confidenceTag',
-                  header: '신뢰도',
-                  renderCell: (row) => <Badge label={row.confidenceTag} />,
-                },
-                { key: 'scoreText', header: '점수' },
-                { key: 'source', header: '출처' },
-              ]}
-            />
+          {items.length === 0 && !searching ? (<Text color="secondary">결과가 없습니다.</Text>) : (
+            <Stack gap={3}>
+              {items.map((row) => (
+                <Card key={row.gid} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '96px' }}>
+                  <Stack gap={2}>
+                    <Stack direction="horizontal" hAlign="between">
+                      <Link onClick={() => router.push(nodePath(row.gid))}><Text aria-label={row.label} style={{ color: '#111827', fontSize: '15px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatNodeLabel(row.label)}</Text></Link>
+                      <Text style={{ color: '#2563eb', fontSize: '14px', fontWeight: 700 }}>{row.scoreText}</Text>
+                    </Stack>
+                    <Stack direction="horizontal" gap={2}>
+                      <Text style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{row.type}</Text>
+                      <Text style={confidencePillStyle(row.confidenceTag)}>{row.confidenceTag}</Text>
+                      <Text style={{ color: '#6b7280', fontSize: '11px' }}>{row.bucketName} · confidence {row.confidence.toFixed(2)}</Text>
+                    </Stack>
+                    {row.excerpt && (<Text style={{ color: '#6b7280', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String.fromCharCode(34)}{row.excerpt}{String.fromCharCode(34)}</Text>)}
+                  </Stack>
+                </Card>
+              ))}
+            </Stack>
           )}
-
-          {items.length === 0 && !searching && (
-            <Text color="secondary">결과가 없습니다.</Text>
-          )}
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>결과 {items.length}건 · AMBIGUOUS {meta?.excludedAmbiguous ?? 0}건 제외</Text>
         </Stack>
       )}
     </Stack>
