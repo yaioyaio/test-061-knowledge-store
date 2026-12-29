@@ -190,6 +190,23 @@ def extract_to_nodes(
     return nodes
 
 
+SCHEMA_NAME_PATTERN = re.compile(r"^[a-z0-9_]+$")
+
+
+def validate_schema_name(name: str) -> str:
+    """STUDIO_DB_SCHEMA 값을 좁힌다 — 영문 소문자·숫자·밑줄만 (지시 99 D-85).
+
+    이 값은 search_path에 식별자로 들어간다. 값이 어기면 워커는 시작을 거부하고
+    종료 코드 2를 낸다 — 조용히 기본 스키마로 돌아가면 격리 없이 돌게 되므로
+    실패를 숨기지 않는다.
+    """
+    if not SCHEMA_NAME_PATTERN.match(name):
+        raise ValueError(
+            "STUDIO_DB_SCHEMA 값이 잘못됨 — 영문 소문자·숫자·밑줄만 허용"
+        )
+    return name
+
+
 class JobState(str, Enum):
     """인제스트 잡 상태 — DB 스키마 job_state 열거형과 동일."""
 
@@ -256,9 +273,30 @@ class IngestWorker:
     커밋(검수 큐 적재·그래프 반영)은 Go 서버가 담당한다.
     """
 
-    def __init__(self, dsn: str) -> None:
+    def __init__(self, dsn: str, db_schema: str | None = None) -> None:
         self.dsn = dsn
+        # 지시 99 D-85: 선택 환경변수 STUDIO_DB_SCHEMA. 값이 있으면 접속 직후
+        # search_path를 이 스키마로 고정한다. 없으면 지금과 완전히 같은 동작.
+        self.db_schema = validate_schema_name(db_schema) if db_schema else None
         self.log = Logger()
+
+    def connect(self):
+        """DB 접속을 연다. 스키마 지정이 있으면 접속 직후 search_path를 고정한다.
+
+        스키마 이름은 식별자 인용(psycopg.Identifier)으로 넣는다 — SQL 문에
+        문자열로 끼워 넣지 않는다. 값 자체는 이미 validate_schema_name으로
+        좁혔지만 인용은 두 번째 방어다.
+        """
+        import psycopg
+        from psycopg import sql
+
+        conn = psycopg.connect(self.dsn)
+        if self.db_schema:
+            with conn.cursor() as cur:
+                cur.execute(sql.SQL("SET search_path TO {}").format(
+                    sql.Identifier(self.db_schema)))
+            conn.commit()
+        return conn
 
     def run_job(self, job_id: str) -> int:
         """잡 1건을 실행한다. 반환: 종료 코드 (0 성공)."""
@@ -326,10 +364,8 @@ class IngestWorker:
 
     def _load_job(self, job_id: str) -> IngestJob | None:
         """PG에서 잡을 조회한다."""
-        import psycopg
-
         try:
-            with psycopg.connect(self.dsn) as conn:
+            with self.connect() as conn:
                 row = conn.execute(
                     "SELECT id, bucket_id, kind, state, source_ref, preview, error_detail "
                     "FROM ingest_job WHERE id = %s",
@@ -354,10 +390,8 @@ class IngestWorker:
 
     def _transition(self, job_id: str, state: JobState, error: str = "") -> None:
         """잡 상태를 전이한다."""
-        import psycopg
-
         try:
-            with psycopg.connect(self.dsn) as conn:
+            with self.connect() as conn:
                 if state == JobState.RUNNING:
                     conn.execute(
                         "UPDATE ingest_job SET state = %s, started_at = now() WHERE id = %s",
@@ -379,10 +413,8 @@ class IngestWorker:
 
     def _save_preview(self, job_id: str, preview: dict[str, Any]) -> None:
         """미리보기 결과를 저장한다."""
-        import psycopg
-
         try:
-            with psycopg.connect(self.dsn) as conn:
+            with self.connect() as conn:
                 conn.execute(
                     "UPDATE ingest_job SET preview = %s WHERE id = %s",
                     (json.dumps(preview, ensure_ascii=False), job_id),
@@ -485,10 +517,8 @@ class IngestWorker:
 
     def _get_workspace_id(self, bucket_id: str) -> str:
         """버킷에서 워크스페이스 ID를 조회한다 (지시 22 D-1)."""
-        import psycopg
-
         try:
-            with psycopg.connect(self.dsn) as conn:
+            with self.connect() as conn:
                 row = conn.execute(
                     "SELECT workspace_id FROM bucket WHERE id = %s",
                     (bucket_id,),
@@ -506,10 +536,8 @@ class IngestWorker:
         반환: (provider, endpoint, model). 모델은 지시 38 D-31 — 빈 값이면
         기본 모델을 쓴다. 설정 테이블은 키-값이라 DDL 변경 없이 키를 추가한다.
         """
-        import psycopg
-
         try:
-            with psycopg.connect(self.dsn) as conn:
+            with self.connect() as conn:
                 rows: dict[str, Any] = dict(
                     conn.execute(
                         "SELECT key, value FROM setting "
@@ -708,7 +736,18 @@ def main() -> int:
         print("오류: DATABASE_URL 환경변수가 설정되지 않음", file=sys.stderr)
         return 2
 
-    worker = IngestWorker(dsn)
+    # 지시 99 D-85: 선택 환경변수. 값이 어기면 시작을 거부한다 (기본 스키마로
+    # 조용히 돌아가면 격리 없이 돌게 되므로 숨기지 않는다).
+    schema = os.environ.get("STUDIO_DB_SCHEMA")
+    if schema:
+        try:
+            validate_schema_name(schema)
+        except ValueError:
+            print("오류: STUDIO_DB_SCHEMA 값이 잘못됨 — 시작을 거부한다",
+                  file=sys.stderr)
+            return 2
+
+    worker = IngestWorker(dsn, schema)
 
     args = sys.argv[1:]
     if len(args) < 2:

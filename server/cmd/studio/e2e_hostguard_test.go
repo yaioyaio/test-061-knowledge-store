@@ -64,7 +64,9 @@ func TestE2EHostGuard(t *testing.T) {
 // 허용 목록을 준 조립에서 그 이름의 Host가 통과하고 주지 않으면 거부되는지 검증한다.
 // 환경변수에 의존하지 않는다 (조립이 직접 읽지 않는다).
 func TestE2EHostGuardAllowedHostsConfig(t *testing.T) {
-	pool := e2ePool(t)
+	// 지시 99 D-85: 격리 스키마 풀이다. 이 테스트는 행을 쓰지 않지만 조립이
+	// 같은 풀을 받으므로 개발 스키마를 넘기지 않는다.
+	pool, _ := e2eIsolatedPool(t)
 
 	// 폴더 경로는 임시 폴더를 전부 채워 넘긴다 (지시 78 D-64). 비워 두면 조립이
 	// 기본값(상대 경로)을 쓰고 그건 테스트의 현재 폴더 기준이 된다 — 이 테스트가
