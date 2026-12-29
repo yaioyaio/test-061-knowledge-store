@@ -249,54 +249,12 @@ export default function OverviewPage() {
       <Stack gap={2}>
         <Heading level={2}>바로가기</Heading>
         <Stack direction="horizontal" gap={2}>
-          <Link href="/search">
-            <Button label="통합 검색" />
-          </Link>
-          {/* 내비 항목 — 내비 모델 표 등재 (지시 36 화면 02·03 버킷 항목). */}
-          <Link href="/code-bucket">
-            <Button label="코드 / 프로젝트" />
-          </Link>
-          <Link href="/knowledge-bucket">
-            <Button label="지식 / 문서" />
-          </Link>
-          <Link href="/review">
-            <Button label="검수 큐" />
-          </Link>
-          <Link href="/buckets">
-            <Button label="버킷 관리" />
-          </Link>
-          <Link href="/stores">
-            <Button label="스토어" />
-          </Link>
-          <Link href="/ingest">
-            <Button label="인제스트" />
-          </Link>
-          <Link href="/tags">
-            <Button label="태그" />
-          </Link>
-          <Link href="/graph">
-            <Button label="그래프" />
-          </Link>
-          <Link href="/wiki">
-            <Button label="위키" />
-          </Link>
-          <Link href="/report">
-            <Button label="리포트" />
-          </Link>
+          {/* 전역 내비가 대신하는 항목은 지운다 (지시 126) — 내비에 없는 진입만 남긴다. */}
           <Link href="/dashboard">
             <Button label="버킷 대시보드" />
           </Link>
           <Link href="/browser">
             <Button label="데이터 브라우저" />
-          </Link>
-          <Link href="/notifications">
-            <Button label="알림" />
-          </Link>
-          <Link href="/backups">
-            <Button label="백업" />
-          </Link>
-          <Link href="/settings">
-            <Button label="설정" />
           </Link>
         </Stack>
       </Stack>

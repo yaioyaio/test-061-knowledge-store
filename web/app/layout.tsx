@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Theme } from '@astryxdesign/core/theme';
 import { themes, defaultThemeSlug } from '../src/astryx-themes';
+import { GlobalShell } from '../src/components/GlobalShell';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
-        <Theme theme={themes[defaultThemeSlug]}>{children}</Theme>
+        <Theme theme={themes[defaultThemeSlug]}><GlobalShell>{children}</GlobalShell></Theme>
       </body>
     </html>
   );
