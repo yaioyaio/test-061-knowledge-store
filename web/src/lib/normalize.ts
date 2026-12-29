@@ -139,7 +139,7 @@ export function normalizeReport(raw: unknown): {
   subsystems: string[];
   surprisingLinks: string[];
   questions: string[];
-  meta: { bucketCount: number; wikiCount: number; note: string };
+  meta: { bucketCount: number; wikiCount: number; nodeTotal: number | null; note: string };
 } | null {
   if (!isObject(raw)) return null;
   const meta = asObject(raw.meta);
@@ -151,6 +151,7 @@ export function normalizeReport(raw: unknown): {
     meta: {
       bucketCount: asNumber(meta.bucketCount),
       wikiCount: asNumber(meta.wikiCount),
+      nodeTotal: typeof meta.nodeTotal === 'number' && Number.isFinite(meta.nodeTotal) ? meta.nodeTotal : null,
       note: asText(meta.note),
     },
   };
