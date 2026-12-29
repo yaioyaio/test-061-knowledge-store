@@ -149,6 +149,7 @@ function LoginForm() {
       hAlign="center"
       style={{
         minHeight: '100vh',
+        background: '#eef1f5',
         padding: 'var(--spacing-4)',
       }}
     >
@@ -156,30 +157,30 @@ function LoginForm() {
         as="form"
         onSubmit={handleSubmit}
         gap={4}
-        style={{ width: '20rem' }}
+        style={{ width: '400px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '14px', padding: '40px' }}
       >
-        <Heading level={1}>지식 스튜디오</Heading>
-        <Text color="secondary">비밀번호를 입력하세요.</Text>
-
+        <Heading level={1} style={{ color: '#111827', fontSize: '22px', fontWeight: 700, textAlign: 'center' }}>지식 스튜디오</Heading>
+        <Text style={{ color: '#6b7280', fontSize: '13px', textAlign: 'center' }}>로컬 서버에 로그인합니다</Text>
+        <Stack style={{ borderTop: '1px solid #e5e7eb', marginTop: '8px', marginBottom: '8px' }} />
         <TextInput
           type="password"
           label="비밀번호"
           value={password}
           onChange={(value) => setPassword(value)}
           hasAutoFocus
+          controlStyle={{ height: '40px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px' }}
         />
-
-        {error && (
-          <Text color="accent" role="alert">
-            {error}
-          </Text>
-        )}
-
         <Button
           type="submit"
           label={submitting ? '확인 중…' : '로그인'}
           isDisabled={submitting || password.length === 0}
+          style={{ width: '100%', height: '40px', background: '#2563eb', color: '#ffffff', fontSize: '14px', fontWeight: 600, borderRadius: '6px', border: 'none', opacity: submitting || password.length === 0 ? 0.5 : 1 }}
         />
+        {error && (
+          <Text role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '8px 12px', color: '#b91c1c', fontSize: '11px', textAlign: 'center' }}>
+            {error}
+          </Text>
+        )}
       </Stack>
     </Stack>
   );

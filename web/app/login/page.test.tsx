@@ -433,3 +433,36 @@ describe('로그인 잠금 안내 (지시 100 D-86)', () => {
     watch.restore();
   });
 });
+
+describe('지시 179 AC — 로그인 카드 모양', () => {
+  it('제목이 한 번만 있다', () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    expect(screen.getAllByText('지식 스튜디오').length).toBe(1);
+  });
+
+  it('form 안에 입력과 submit 버튼이 있다', () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    const form = document.querySelector('form');
+    expect(form).toBeTruthy();
+    expect(form?.contains(screen.getByLabelText('비밀번호'))).toBe(true);
+    const btn = screen.getByRole('button', { name: '로그인' });
+    expect(form?.contains(btn)).toBe(true);
+    expect(btn.getAttribute('type')).toBe('submit');
+  });
+
+  it('오류가 버튼 뒤에 온다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/auth/login')) {
+        return new Response(JSON.stringify({ type: 'about:blank', title: '로그인 실패', status: 401 }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } });
+      }
+      return new Response(JSON.stringify({ authenticated: false, setupRequired: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    render(<LoginPage />);
+    await submitLogin();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    const btn = screen.getByRole('button', { name: /로그인|확인 중/ });
+    expect(btn.compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
