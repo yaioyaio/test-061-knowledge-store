@@ -70,7 +70,7 @@ describe('알림 화면', () => {
       },
     });
     render(<NotificationsPage />);
-    await waitFor(() => expect(screen.getByText('미읽음 3')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('읽지 않음 (3)')).toBeInTheDocument());
   });
 
   it('severity 가 action-required 인 항목만 "조치 필요" 배지로 강조한다', async () => {
@@ -200,7 +200,7 @@ describe('알림 항목의 이동 링크와 만료 시각', () => {
     render(<NotificationsPage />);
     await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
 
-    const link = screen.getByRole('link', { name: '검수 큐로 이동' });
+    const link = screen.getByRole('link', { name: '검수 큐 열기 →' });
     expect(link).toHaveAttribute('href', '/review');
   });
 
@@ -249,5 +249,26 @@ describe('알림 항목의 이동 링크와 만료 시각', () => {
     expect(
       screen.getByText('만료: ' + formatDateTime('2027-01-25T09:14:03Z')),
     ).toBeInTheDocument();
+  });
+});
+
+describe('지시 164 Q', () => {
+  it('필터와 버튼 한 번씩, 정책 제목이 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'action-required', false), notif('n2', 'info', true)], count: 2 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    expect(screen.getByText('알림 정책 (N11 반영)')).toBeInTheDocument();
+    expect(screen.getAllByText('모두 읽음').length).toBe(1);
+    expect(screen.getAllByText('재구축').length).toBe(1);
+    expect(screen.getAllByText('경과분 정리').length).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: '필요 조치' }));
+    expect(screen.getByText('알림 n1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('알림 n2')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /읽지 않음/ }));
+    await waitFor(() => expect(screen.queryByText('알림 n2')).not.toBeInTheDocument());
+    expect(screen.getByText('알림 n1')).toBeInTheDocument();
   });
 });

@@ -131,7 +131,7 @@ export default function StoreManagePage() {
                 </Stack>
                 <Stack data-testid="store-col-process" gap={1} style={colStyle(200)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.pid != null ? `PID ${item.pid}` : '상주 프로세스 없음'}</Text>
-                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
+                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block', alignSelf: 'flex-start' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
                 </Stack>
                 <Stack data-testid="store-col-seen" gap={1} style={colStyle(150)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.lastSeenAt ? formatDateTime(item.lastSeenAt) : '—'}</Text>

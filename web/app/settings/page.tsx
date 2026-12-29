@@ -11,7 +11,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Button,
-  Heading,
   Stack,
   Switch,
   Text,
@@ -274,6 +273,96 @@ export default function SettingsPage() {
   return (
     <Stack gap={5} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2}><Button label="마이그레이션" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={3}>
+        <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>LLM 백엔드</Text>
+        <Text style={{ color: '#6b7280', fontSize: '12px' }}>문서·이미지 시맨틱 추출에만 사용 — 코드 파싱은 로컬 AST로 처리 (R-ING-2)</Text>
+        {/* 공급자 선택 (지시 117 D-103 결정 1) — 목업 SCREEN-15 의 LLM 백엔드
+            묶음에서 공급자 표시 자리(섹션 첫 줄의 '로컬 Ollama' 표시)에 둔다.
+            선택 컴포넌트는 통합 화면(integration/page.tsx)이 쓰는 것과 같다. */}
+        <SelectableCardGroup
+          label="LLM 공급자"
+          value={cfg.llmBackend.provider}
+          onChange={(v) =>
+            setCfg({
+              ...cfg,
+              llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
+            })
+          }
+          orientation="horizontal"
+        >
+          {LLM_PROVIDERS.map((p) => (
+            <SelectableCard
+              key={p.value}
+              value={p.value}
+              label={p.label}
+              renderIndicator={(props) => <RadioIndicator {...props} />}>
+              <Text weight="semibold">{p.label}</Text>
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+        <TextInput
+          label="엔드포인트"
+          value={cfg.llmBackend.endpoint}
+          onChange={(value) =>
+            setCfg({
+              ...cfg,
+              llmBackend: { ...cfg.llmBackend, endpoint: value },
+            })
+          }
+        />
+        {/* 모델명 — 지시 38 D-31. 안내 문구는 공급자별로 다르다 (지시 117 결정 4):
+            Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116). */}
+        <TextInput
+          label="모델명"
+          value={cfg.llmBackend.model}
+          onChange={(value) =>
+            setCfg({
+              ...cfg,
+              llmBackend: { ...cfg.llmBackend, model: value },
+            })
+          }
+        />
+        <Text color="secondary" size="xsm">
+          {LLM_MODEL_HINTS[cfg.llmBackend.provider] ?? LLM_MODEL_HINTS.none}
+        </Text>
+        {llmProviderError && (
+          <Text color="accent" role="alert">
+            {llmProviderError}
+          </Text>
+        )}
+
+        {/* LLM 백엔드 연결 확인 (지시 39 H6) — 목업 15의 '연결 테스트' 자리.
+            주소를 콘솔·저장소에 남기지 않는다 — 상태만 표시한다.
+            지시 117 결정 5: 공급자가 사용 안 함이면 확인할 대상이 없어
+            버튼을 누를 수 없게 한다. */}
+        <Stack direction="horizontal" gap={2}>
+          <Button
+            label={llmTesting ? '확인 중…' : '연결 확인'}
+            isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
+            clickAction={handleLlmTest}
+          />
+          {llmStatus && (
+            <Text color="secondary" size="xsm">
+              상태: {llmStatus.configured ? '설정됨' : '미설정'} ·{' '}
+              {llmStatus.reachable ? '연결됨' : '도달 불가'}
+            </Text>
+          )}
+        </Stack>
+        {llmTestResult && (
+          <Text color="secondary" size="xsm">
+            {llmTestResult.reachable
+              ? '연결됩니다.'
+              : '연결되지 않습니다. 엔드포인트와 프로바이더 설정을 확인하세요.'}
+          </Text>
+        )}
+        {llmError && (
+          <Text color="accent" role="alert">
+            {llmError}
+          </Text>
+        )}
+        </Stack>
+      </Card>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {saved && <Text color="secondary">저장했습니다.</Text>}
       <Stack direction="horizontal" gap={5}>
@@ -373,7 +462,7 @@ export default function SettingsPage() {
       </Card>
       <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
-        <Heading level={2}>계정</Heading>
+        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>계정</Text>
         {pwError && <Text color="accent" role="alert">{pwError}</Text>}
         {pwSuccess && <Text>비밀번호가 변경되었습니다. 잠시 후 로그인 화면으로 이동합니다.</Text>}
         <TextInput
@@ -397,98 +486,8 @@ export default function SettingsPage() {
       </Card>
       </Stack>
       <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-        <Stack gap={3}>
-        <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>LLM 백엔드</Text>
-        <Text style={{ color: '#6b7280', fontSize: '12px' }}>문서·이미지 시맨틱 추출에만 사용 — 코드 파싱은 로컬 AST로 처리 (R-ING-2)</Text>
-        {/* 공급자 선택 (지시 117 D-103 결정 1) — 목업 SCREEN-15 의 LLM 백엔드
-            묶음에서 공급자 표시 자리(섹션 첫 줄의 '로컬 Ollama' 표시)에 둔다.
-            선택 컴포넌트는 통합 화면(integration/page.tsx)이 쓰는 것과 같다. */}
-        <SelectableCardGroup
-          label="LLM 공급자"
-          value={cfg.llmBackend.provider}
-          onChange={(v) =>
-            setCfg({
-              ...cfg,
-              llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
-            })
-          }
-          orientation="horizontal"
-        >
-          {LLM_PROVIDERS.map((p) => (
-            <SelectableCard
-              key={p.value}
-              value={p.value}
-              label={p.label}
-              renderIndicator={(props) => <RadioIndicator {...props} />}>
-              <Text weight="semibold">{p.label}</Text>
-            </SelectableCard>
-          ))}
-        </SelectableCardGroup>
-        <TextInput
-          label="엔드포인트"
-          value={cfg.llmBackend.endpoint}
-          onChange={(value) =>
-            setCfg({
-              ...cfg,
-              llmBackend: { ...cfg.llmBackend, endpoint: value },
-            })
-          }
-        />
-        {/* 모델명 — 지시 38 D-31. 안내 문구는 공급자별로 다르다 (지시 117 결정 4):
-            Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116). */}
-        <TextInput
-          label="모델명"
-          value={cfg.llmBackend.model}
-          onChange={(value) =>
-            setCfg({
-              ...cfg,
-              llmBackend: { ...cfg.llmBackend, model: value },
-            })
-          }
-        />
-        <Text color="secondary" size="xsm">
-          {LLM_MODEL_HINTS[cfg.llmBackend.provider] ?? LLM_MODEL_HINTS.none}
-        </Text>
-        {llmProviderError && (
-          <Text color="accent" role="alert">
-            {llmProviderError}
-          </Text>
-        )}
-
-        {/* LLM 백엔드 연결 확인 (지시 39 H6) — 목업 15의 '연결 테스트' 자리.
-            주소를 콘솔·저장소에 남기지 않는다 — 상태만 표시한다.
-            지시 117 결정 5: 공급자가 사용 안 함이면 확인할 대상이 없어
-            버튼을 누를 수 없게 한다. */}
-        <Stack direction="horizontal" gap={2}>
-          <Button
-            label={llmTesting ? '확인 중…' : '연결 확인'}
-            isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
-            clickAction={handleLlmTest}
-          />
-          {llmStatus && (
-            <Text color="secondary" size="xsm">
-              상태: {llmStatus.configured ? '설정됨' : '미설정'} ·{' '}
-              {llmStatus.reachable ? '연결됨' : '도달 불가'}
-            </Text>
-          )}
-        </Stack>
-        {llmTestResult && (
-          <Text color="secondary" size="xsm">
-            {llmTestResult.reachable
-              ? '연결됩니다.'
-              : '연결되지 않습니다. 엔드포인트와 프로바이더 설정을 확인하세요.'}
-          </Text>
-        )}
-        {llmError && (
-          <Text color="accent" role="alert">
-            {llmError}
-          </Text>
-        )}
-        </Stack>
-      </Card>
-      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
-        <Heading level={2}>온보딩</Heading>
+        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>온보딩</Text>
         <Text color="secondary" size="sm">
           처음 사용될 때의 안내(온보딩 마법사)를 다시 볼 수 있습니다.
         </Text>

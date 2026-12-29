@@ -115,7 +115,7 @@ export default function BackupsPage() {
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.kind} · {item.includesGraph ? '그래프 포함' : '그래프 제외'}</Text>
                 </Stack>
                 <Stack data-testid="backup-col-state" gap={1} style={colStyle(120)}>
-                  <Text style={{ background: item.state === 'succeeded' ? '#ecfdf5' : item.state === 'failed' ? '#fef2f2' : '#f3f4f6', color: item.state === 'succeeded' ? '#047857' : item.state === 'failed' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block' }}>{item.state}</Text>
+                  <Text style={{ background: item.state === 'succeeded' ? '#ecfdf5' : item.state === 'failed' ? '#fef2f2' : '#f3f4f6', color: item.state === 'succeeded' ? '#047857' : item.state === 'failed' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block', alignSelf: 'flex-start' }}>{item.state}</Text>
                 </Stack>
                 <Stack data-testid="backup-col-created" gap={1} style={colStyle(160)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{formatDateTime(item.createdAt)}</Text>
