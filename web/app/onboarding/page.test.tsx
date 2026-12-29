@@ -576,6 +576,51 @@ describe('온보딩 마법사 목업 배치 (지시 173)', () => {
     expect(screen.getAllByRole('button', { name: '연결 확인' })).toHaveLength(1);
   });
 
+  it('고른 선택지 카드의 style 에 바탕 #eff6ff 가 있다 (지시 181 AD-1)', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await toLlmStep();
+
+    // 기본 선택 ollama 카드 — 인라인 style 의 바탕이 #eff6ff 다.
+    // 컴포넌트가 평시에 카드를 덮치는 층이 없음은 소스로 확인했지만
+    // (SelectableCard 덧칠은 누르는 동안만), 실제 색 겹침은 jsdom 이
+    // 보지 못하므로 「화면 확인 필요」.
+    // 카드 루트: 라디오 입력의 조상 중 인라인 background 를 가진 첫 번째 div
+    // (SelectableCard 가 style 을 카드 루트에 인라인으로 싣는다).
+    const radio = screen.getByRole('radio', { name: '로컬 Ollama' });
+    let el: HTMLElement | null = radio;
+    let cardEl: HTMLElement | null = null;
+    while (el && el !== document.body) {
+      if (el.tagName === 'DIV' && el.style && el.style.background) {
+        cardEl = el;
+        break;
+      }
+      el = el.parentElement;
+    }
+    expect(cardEl).not.toBeNull();
+    // jsdom 은 배경을 rgb() 로 정규화한다 — #eff6ff = rgb(239, 246, 255).
+    expect((cardEl as HTMLElement).style.background).toBe('rgb(239, 246, 255)');
+  });
+
+  it('고른 라디오의 테두리 색이 #2563eb 이다 (지시 181 AD-2)', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await toLlmStep();
+
+    // 고른 라디오(로컬 Ollama)의 시각적 원: 라디오 입력의 형제인
+    // aria-hidden 래퍼 안의 RadioIndicator 루트 span — 그 인라인 style 의
+    // borderColor 와 backgroundColor. 실제 겹침(흰 바탕 위 파란 테두리·점)은
+    // jsdom 이 보지 못하므로 「화면 확인 필요」.
+    const radio = screen.getByRole('radio', { name: '로컬 Ollama' });
+    const wrapper = radio.parentElement?.querySelector('span[aria-hidden="true"]');
+    expect(wrapper).not.toBeNull();
+    const visual = wrapper?.querySelector('span');
+    expect(visual).not.toBeNull();
+    const style = (visual as HTMLElement).style;
+    expect(style.borderColor).toBe('rgb(37, 99, 235)'); // #2563eb
+    expect(style.backgroundColor).toBe('rgb(255, 255, 255)'); // 흰 바탕 (지시 181)
+  });
+
   it('선택지를 눌러도 엔드포인트·모델 칸의 조건은 그대로다 (none이면 숨김)', async () => {
     stubFetch(baseRoutes());
     render(<OnboardingWizardPage />);
