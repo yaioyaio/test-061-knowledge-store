@@ -54,7 +54,7 @@ export default function GraphExplorerPage() {
   }, [confidence, router]);
 
   return (
-    <Stack direction="horizontal" gap={5} style={{ padding: '20px', alignItems: 'stretch' }}>
+    <Stack direction="horizontal" gap={5} style={{ padding: '8px 4px', alignItems: 'stretch' }}>
       <Card padding={5} style={{ width: '200px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
         <Stack gap={3}>
           <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>필터</Text>
@@ -93,7 +93,7 @@ export default function GraphExplorerPage() {
             )}
           </Stack>
           {!loading && meta && (
-            <Text style={{ color: '#9ca3af', fontSize: '10px' }}>
+            <Text style={{ color: '#9ca3af', fontSize: '10px', marginTop: 'auto' }}>
               노드 {meta.nodeCount}개
               {meta.edgeCount !== undefined && <> · 간선 {meta.edgeCount}개</>}
               {` · 스토어 ${meta.storesQueried}개 조회`}
