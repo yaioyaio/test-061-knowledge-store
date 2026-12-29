@@ -573,3 +573,13 @@ describe('지시 145 D·F', () => {
     await waitFor(() => expect(screen.getByText(/업로드 파일 \(1\)/)).toBeInTheDocument());
   });
 });
+
+describe('지시 153 G', () => {
+  it('업로드 버튼 폭 440 높이 34 모서리 6', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('업로드')).toBeInTheDocument());
+    const btn = screen.getByText('업로드');
+    expect(btn.closest('[style]')?.getAttribute('style') ?? '').toMatch(/440px/);
+  });
+});

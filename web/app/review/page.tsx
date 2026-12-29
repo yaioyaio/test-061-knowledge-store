@@ -14,13 +14,15 @@ import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
-  Heading,
   Link,
   Stack,
   Text,
   TextInput,
 } from '@astryxdesign/core';
-import { review, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
+import { review, buckets, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
+import { ScreenHeader, NoticeBox } from '@/src/components/bucket-screen';
+import { Card } from '@astryxdesign/core/Card';
+import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
@@ -41,6 +43,7 @@ export default function ReviewQueuePage() {
   const [stats, setStats] = useState<ReviewStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [bucketMap, setBucketMap] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
@@ -48,10 +51,12 @@ export default function ReviewQueuePage() {
   useEffect(() => {
     async function load() {
       try {
-        const [listRes, statsRes] = await Promise.all([
+        const [listRes, statsRes, bucketRes] = await Promise.all([
           review.list(),
           review.stats(),
+          buckets.list().catch(() => ({ items: [] as Array<{ id: string; name: string }> })),
         ]);
+        setBucketMap(Object.fromEntries((bucketRes.items ?? []).map((b) => [b.id, b.name])));
         setItems(listRes.items);
         setStats(statsRes);
       } catch (err) {
@@ -147,103 +152,64 @@ export default function ReviewQueuePage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Stack direction="horizontal" gap={3} hAlign="end">
-        <Heading level={1}>검수 큐</Heading>
-        {stats && stats.overThreshold && (
-          <Badge label={`임계 초과 (${stats.pending}/${stats.threshold})`} />
-        )}
+      <ScreenHeader title="검수 큐" subtitle="신뢰도 게이트 (R-SEA-4) · AMBIGUOUS/INFERRED 노드는 승인 후 기본 그래프에 포함" right={stats && stats.overThreshold ? <Badge label={`임계 초과 (${stats.pending}/${stats.threshold})`} /> : undefined} />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
+      <Stack direction="horizontal" hAlign="between">
+        <Text style={{ background: '#111827', color: '#ffffff', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '28px' }}>전체 {items.length}</Text>
+        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>검수 대기 {items.length}건</Text>
       </Stack>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
-      {stats && !stats.overThreshold && (
-        <Text color="secondary">
-          대기 {stats.pending}건 (임계 {stats.threshold}건)
-        </Text>
-      )}
-
       {items.length === 0 ? (
-        <Text color="secondary">대기 중인 검수 항목이 없습니다.</Text>
+        <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Text style={{ color: '#6b7280', fontSize: '13px' }}>대기 중인 검수 항목이 없습니다.</Text>
+        </Card>
       ) : (
-        <Stack gap={3}>
+        <Stack gap={2}>
+          <Stack direction="horizontal" style={{ width: '988px', height: '36px', background: '#f3f4f6', borderRadius: '6px', padding: '0 24px' }}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '364px', lineHeight: '36px' }}>노드 / 관계</Text>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '120px', lineHeight: '36px' }}>신뢰도</Text>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '320px', lineHeight: '36px' }}>출처</Text>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, lineHeight: '36px' }}>작업</Text>
+          </Stack>
           {items.map((item) => (
-            <Stack key={item.id} gap={2}>
-              <Link onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
-                {item.targetGid}
-              </Link>
-              <Stack direction="horizontal" gap={2}>
-                <Badge label={item.targetKind} />
-                <Badge
-                  label={
-                    item.confidenceAtSubmit != null
-                      ? `신뢰도 ${item.confidenceAtSubmit.toFixed(2)}`
-                      : '신뢰도 없음'
-                  }
-                />
-                <Badge label={`승격 대상: ${item.promotedTag}`} />
+            <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '0 24px' }}>
+              <Stack direction="horizontal" gap={2} style={{ minHeight: '72px', alignItems: 'flex-start' }}>
+                <Stack gap={1} style={{ width: '340px' }}>
+                  <Link aria-label={item.targetGid} onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
+                    <Text aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.targetGid}</Text>
+                  </Link>
+                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
+                </Stack>
+                <Stack gap={1} style={{ width: '120px' }}>
+                  <Text style={confidencePillStyle(item.promotedTag)}>{item.promotedTag}</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
+                </Stack>
+                <Stack gap={1} style={{ width: '320px' }}>
+                  <Text style={{ color: '#374151', fontSize: '12px' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
+                </Stack>
+                <Stack direction="horizontal" gap={2}>
+                  <Button label="승인" style={{ width: '64px', height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleApprove(item.targetGid)} />
+                  <Button label="거부" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleReject(item.targetGid)} />
+                  <Button label="고쳐서 승인" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => openEdit(item)} />
+                </Stack>
               </Stack>
-              <Text color="secondary" size="xsm">
-                제출: {formatDateTime(item.createdAt)}
-              </Text>
-              <Stack direction="horizontal" gap={2}>
-                <Button
-                  label="승인"
-                  clickAction={() => handleApprove(item.targetGid)}
-                />
-                <Button
-                  label="거부"
-                  clickAction={() => handleReject(item.targetGid)}
-                />
-                {/* 고쳐서 승인 (지시 39 H1) — 편집 양식은 아래에 하나만 연다. */}
-                <Button
-                  label="고쳐서 승인"
-                  clickAction={() => openEdit(item)}
-                />
-              </Stack>
-
               {draft?.gid === item.targetGid && (
                 <Stack gap={2} style={{ padding: 'var(--spacing-2)' }}>
                   <Text weight="semibold">신뢰도·유형 수정 후 승인</Text>
-                  <TextInput
-                    label="신뢰도 표기"
-                    value={draft.confidenceTag}
-                    onChange={(value) =>
-                      setDraft({ ...draft, confidenceTag: value })
-                    }
-                  />
-                  <TextInput
-                    label="신뢰도 (0~1)"
-                    value={draft.confidence}
-                    onChange={(value) =>
-                      setDraft({ ...draft, confidence: value })
-                    }
-                  />
-                  <TextInput
-                    label="메모 (선택)"
-                    value={draft.note}
-                    onChange={(value) => setDraft({ ...draft, note: value })}
-                  />
-                  <Text color="secondary" size="xsm">
-                    표기 후보: {TAG_CHOICES.join(' · ')}
-                  </Text>
+                  <TextInput label="신뢰도 표기" value={draft.confidenceTag} onChange={(value) => setDraft({ ...draft, confidenceTag: value })} />
+                  <TextInput label="신뢰도 (0~1)" value={draft.confidence} onChange={(value) => setDraft({ ...draft, confidence: value })} />
+                  <TextInput label="메모 (선택)" value={draft.note} onChange={(value) => setDraft({ ...draft, note: value })} />
+                  <Text color="secondary" size="xsm">표기 후보: {TAG_CHOICES.join(' · ')}</Text>
                   <Stack direction="horizontal" gap={2}>
-                    <Button
-                      label={saving ? '저장 중…' : '수정 승인'}
-                      isDisabled={saving}
-                      clickAction={submitEdit}
-                    />
+                    <Button label={saving ? '저장 중…' : '수정 승인'} isDisabled={saving} clickAction={submitEdit} />
                     <Button label="취소" clickAction={() => setDraft(null)} />
                   </Stack>
                 </Stack>
               )}
-            </Stack>
+            </Card>
           ))}
         </Stack>
       )}
+      <NoticeBox tone="yellow" title="검수 정책" body="AMBIGUOUS는 기본 검색·기본 그래프에서 제외됩니다. 승인 시 EXTRACTED로 승격되고, 거부 시 검수 큐에서 제거됩니다(원본 데이터는 보존)." />
     </Stack>
   );
 }
