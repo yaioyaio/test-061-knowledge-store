@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GlobalShell, NAV_ITEMS, isNavHidden } from './GlobalShell';
@@ -91,7 +91,7 @@ describe('상단 바와 상태 바', () => {
     expect(navLinks()).toHaveLength(16);
   });
   it('하단 상태 바에 스토어 수가 나온다', async () => {
-    vi.mocked(stores.list).mockResolvedValue({ items: [{}, {}], count: 2 } as never);
+    vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 2 }, ingest: {} } as never);
     pathnameRef.value = '/buckets';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(await screen.findByText(/스토어 2개 · 로컬 퍼스트/)).toBeTruthy();
@@ -118,7 +118,7 @@ describe('마지막 인제스트', () => {
     vi.mocked(workspace.stats).mockResolvedValue({ ingest: {} } as never);
     pathnameRef.value = '/buckets';
     render(<GlobalShell><p>본문</p></GlobalShell>);
-    expect(screen.getByText(/스토어.*로컬 퍼스트/)).toBeTruthy();
+    expect(screen.getByText(/로컬 퍼스트/)).toBeTruthy();
     expect(screen.queryByText(/마지막 인제스트/)).toBeNull();
   });
 });
@@ -132,7 +132,7 @@ describe('예외 경로', () => {
       expect(navLinks()).toHaveLength(0);
       expect(isNavHidden(path)).toBe(true);
       expect(screen.queryByText('지식 스튜디오')).toBeNull();
-      expect(screen.queryByText(/스토어.*로컬 퍼스트/)).toBeNull();
+      expect(screen.queryByText(/로컬 퍼스트/)).toBeNull();
     });
   it.each(['/buckets', '/dashboard', '/nodes/x'])(
     '%s 에서는 내비가 있다', (path) => {
@@ -149,5 +149,15 @@ describe('스토어 전체 수 (지시 135)', () => {
     vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 131 }, ingest: {} } as never);
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(await screen.findByText(/스토어 131개 · 로컬 퍼스트/)).toBeTruthy();
+  });
+});
+
+describe('스토어 보조 길 금지 (지시 138)', () => {
+  it('통계가 실패하고 목록이 50개여도 50개가 보이지 않는다', async () => {
+    vi.mocked(stores.list).mockResolvedValue({ items: Array.from({ length: 50 }, () => ({})) } as never);
+    vi.mocked(workspace.stats).mockRejectedValue(new Error('실패'));
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    await waitFor(() => expect(screen.queryByText(/스토어 50개/)).toBeNull());
+    expect(screen.getByText(/로컬 퍼스트/)).toBeTruthy();
   });
 });

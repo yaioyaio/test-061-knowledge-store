@@ -153,8 +153,19 @@ describe('코드 / 프로젝트 버킷 화면', () => {
       expect(screen.getByText('인제스트 품질 게이트 (R-ING-1)')).toBeInTheDocument();
     });
     // 빠른 이동 버튼 3종 (목업 문구).
-    expect(screen.getByRole('button', { name: '그래프 탐색기 (코드 그래프 뷰)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '검수 큐 — 이 버킷 필터' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '인제스트 상태 (03에서 소스 관리)' })).toBeInTheDocument();
+    expect(screen.getByText('그래프 탐색기 (코드 그래프 뷰)')).toBeInTheDocument();
+    expect(screen.getByText('검수 큐 — 이 버킷 필터')).toBeInTheDocument();
+    expect(screen.getByText('인제스트 상태 (03에서 소스 관리)')).toBeInTheDocument();
+  });
+});
+describe('화면 02 선택 상자 (지시 138)', () => {
+  it('버킷 선택이 선택 상자 하나이다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
+      { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByLabelText('버킷 선택')).toBeInTheDocument());
   });
 });

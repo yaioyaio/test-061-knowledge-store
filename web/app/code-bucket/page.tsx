@@ -13,10 +13,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import {
-  Badge,
-  Button,
   Card,
   Heading,
   Stack,
@@ -32,6 +29,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import { StatCard, SourceRow, NoticeBox, QuickLink, BucketSelector } from '@/src/components/bucket-screen';
 
 /** 최종 인제스트 표시 — 커밋된 인제스트 잡의 끝난 시각 중 최신. */
 function formatIngestTime(jobs: IngestJob[]): string {
@@ -128,110 +126,39 @@ export default function CodeBucketPage() {
       ) : (
         <>
           {/* 버킷 선택 — 내비 항목은 특정 버킷을 가리킬 수 없어 목록에서 고른다. */}
-          <Stack gap={2} style={{ maxWidth: '32rem' }}>
-            <Text weight="semibold">버킷</Text>
-            <Stack direction="horizontal" gap={2}>
-              {bucketList.map((bucket) => (
-                <Button
-                  key={bucket.id}
-                  label={bucket.name}
-                  isDisabled={selectedBucket === bucket.id}
-                  clickAction={() => setSelectedBucket(bucket.id)}
-                />
-              ))}
-            </Stack>
+          <Stack direction="horizontal" hAlign="end">
+            <BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />
           </Stack>
 
           {statsLoading ? (
             <Text color="secondary">통계 불러오는 중…</Text>
           ) : stats ? (
             <>
-              {/* 통계 카드 3종 (목업 그대로) */}
-              <Stack direction="horizontal" gap={3}>
-                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                  <Stack gap={1}>
-                    <Text color="secondary" size="xsm">
-                      노드
-                    </Text>
-                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>
-                      {stats.graph?.available ? (stats.graph.nodeCount ?? 0) : '—'}
-                    </Text>
-                    <Text color="secondary" size="xsm">
-                      심볼 · 계약 · 리포지토리
-                    </Text>
-                  </Stack>
-                </Card>
-                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                  <Stack gap={1}>
-                    <Text color="secondary" size="xsm">
-                      엣지
-                    </Text>
-                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>
-                      {stats.graph?.available ? (stats.graph.relCount ?? 0) : '—'}
-                    </Text>
-                    <Text color="secondary" size="xsm">
-                      호출 · 참조 · 계약 매칭
-                    </Text>
-                  </Stack>
-                </Card>
-                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                  <Stack gap={1}>
-                    <Text color="secondary" size="xsm">
-                      최종 인제스트
-                    </Text>
-                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>{formatIngestTime(jobs)}</Text>
-                  </Stack>
-                </Card>
+              <Stack direction="horizontal" gap={3} style={{ gap: '20px' }}>
+                <StatCard label="노드" value={stats.graph?.available ? String(stats.graph.nodeCount ?? 0) : '—'} caption="심볼 · 계약 · 리포지토리" captionColor="#047857" />
+                <StatCard label="엣지" value={stats.graph?.available ? String(stats.graph.relCount ?? 0) : '—'} caption="호출 · 참조 · 계약 매칭" captionColor="#047857" />
+                <StatCard label="최종 인제스트" value={formatIngestTime(jobs)} caption="" captionColor="#6b7280" />
               </Stack>
 
-              {/* 인제스트 소스 목록 (목업 "연결 소스") — 저장소 인제스트 잡.
-                  저장소 목록 전용 API가 없어 인제스트 소스는 저장소 인제스트 잡으로 표시한다 (보고). */}
-              <Stack gap={2}>
-                <Heading level={2}>연결 소스 ({repoJobs.length})</Heading>
-                {repoJobs.length === 0 ? (
-                  <Text color="secondary">연결된 저장소 인제스트가 없습니다.</Text>
-                ) : (
-                  <Stack gap={2}>
-                    {repoJobs.map((job) => (
-                      <Stack key={job.id} gap={1}>
-                        <Stack direction="horizontal" gap={2} hAlign="end">
-                          <Text weight="medium">
-                            {job.sourceRef ?? job.id}
-                          </Text>
-                          <Badge label={job.state} />
-                        </Stack>
-                        <Text color="secondary" size="xsm">
-                          저장소 인제스트 · {formatDateTime(job.createdAt)}
-                        </Text>
-                      </Stack>
-                    ))}
-                  </Stack>
-                )}
-              </Stack>
-
-              {/* 품질 게이트 안내 (목업 문구 그대로) */}
-              <Card variant="blue">
-                <Stack gap={1}>
-                  <Text weight="semibold">인제스트 품질 게이트 (R-ING-1)</Text>
-                  <Text size="xsm">
-                    빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일은 자동 스킵 · 코드 구조 그래프화는 자동·무료
-                  </Text>
+              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+                <Stack gap={2}>
+                  <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>연결 소스 ({repoJobs.length})</Text>
+                  {repoJobs.length === 0 ? (
+                    <Text style={{ color: '#6b7280', fontSize: '13px' }}>연결된 저장소 인제스트가 없습니다.</Text>
+                  ) : repoJobs.map((job, i) => (
+                    <SourceRow key={job.id} prefix={'저장소 ' + (i + 1)} name={job.sourceRef ?? job.id} caption={'1:1:1 격리 · 스토어 재구축 없음 (R-BKT-1)'} stateLabel={job.state === 'committed' ? '동기화됨' : job.state === 'failed' ? '실패' : '대기'} stateBg={job.state === 'committed' ? '#059669' : job.state === 'failed' ? '#b91c1c' : '#6b7280'} />
+                  ))}
                 </Stack>
               </Card>
 
-              {/* 빠른 이동 (목업 문구 그대로) */}
+              <NoticeBox title="인제스트 품질 게이트 (R-ING-1)" body="빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일은 자동 스킵 · 코드 구조 그래프화는 자동·무료" />
+
               <Stack gap={2}>
-                <Heading level={2}>이 버킷에서 자주 가는 곳</Heading>
-                <Stack direction="horizontal" gap={2}>
-                  <Link href="/code-graph">
-                    <Button label="그래프 탐색기 (코드 그래프 뷰)" />
-                  </Link>
-                  <Link href="/review">
-                    <Button label="검수 큐 — 이 버킷 필터" />
-                  </Link>
-                  <Link href="/ingest">
-                    <Button label="인제스트 상태 (03에서 소스 관리)" />
-                  </Link>
+                <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>이 버킷에서 자주 가는 곳</Text>
+                <Stack direction="horizontal" gap={2} style={{ gap: '16px' }}>
+                  <QuickLink href="/code-graph" label="그래프 탐색기 (코드 그래프 뷰)" />
+                  <QuickLink href="/review" label="검수 큐 — 이 버킷 필터" />
+                  <QuickLink href="/ingest" label="인제스트 상태 (03에서 소스 관리)" />
                 </Stack>
               </Stack>
             </>
