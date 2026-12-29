@@ -47,6 +47,11 @@ type isoEnv struct {
 	client  e2eClient
 	// token은 로그인이 만든 세션 토큰이다.
 	token string
+	// app — 조립이 돌려준 값. 지시 124 D-110에서 스토어 조회 창을 주입하는
+	// 통로(SetStoreWindow)에 닿기 위해 들고 둔다. 라우터(handler)만으로는
+	// 핸들러에 닿을 수 없으므로 시험 전용으로 참조를 남긴다. 제품 동작은
+	// 바뀌지 않고 이 참조를 쓰는 통로를 부를 때만 창이 작아진다.
+	app *App
 }
 
 // isoSetupAndLogin은 격리 스키마에서 계정 생성과 로그인을 하고,
@@ -140,6 +145,7 @@ func newIsoEnv(t *testing.T) *isoEnv {
 		paths:   paths,
 		root:    root,
 		calls:   &e2eCallLog{},
+		app:     app,
 	}
 	// 클라이언트는 토큰 없이 시작한다 — G-1·G-2가 인증 없이 부르는 연산이라야 한다.
 	env.client = e2eClient{t: t, handler: app.Handler, token: "", calls: env.calls}
