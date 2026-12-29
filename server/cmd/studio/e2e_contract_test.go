@@ -284,11 +284,13 @@ func e2eCheckProblemBodies(
 }
 
 // problemCodeStatusPairs 는 명세 2.4절 표의 '코드 → 허용 상태' 사원이다.
-// 한 코드가 여러 상태에 속할 수 있다 (표처럼 — validation-failed 는
-// 400·409·413·422 에 모두 적혀 있다). internal/problem 의 짝 검사와
-// 같은 표에서 가져온 것이다 — 표를 고치면 이 사원도 함께 고친다.
+// 지시 123 D-109 으로 상태별 일반 코드를 나누면서 각 코드는 상태 하나하고만
+// 짝을 짓는다 (validation-failed 는 400, conflict 는 409,
+// payload-too-large 는 413, unprocessable 은 422).
+// internal/problem 의 짝 검사와 같은 표에서 가져온 것이다 — 표를 고치면
+// 이 사원도 함께 고친다.
 var problemCodeStatusPairs = map[string]map[int]bool{
-	"validation-failed":              {400: true, 409: true, 413: true, 422: true},
+	"validation-failed":              {400: true},
 	"invalid-gid":                    {400: true},
 	"session-expired":                {401: true},
 	"host-not-allowed":               {403: true},
@@ -301,8 +303,11 @@ var problemCodeStatusPairs = map[string]map[int]bool{
 	"bucket-archived":                {409: true},
 	"migration-in-progress":          {409: true},
 	"idempotency-key-conflict":       {409: true},
+	"conflict":                       {409: true},
 	"upload-too-large":               {413: true},
+	"payload-too-large":              {413: true},
 	"physical-integration-forbidden": {422: true},
+	"unprocessable":                  {422: true},
 	"rate-limited":                   {429: true},
 	"internal-error":                 {500: true},
 	"not-implemented":                {501: true},

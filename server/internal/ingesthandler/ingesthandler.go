@@ -414,7 +414,7 @@ func (h *Handler) CancelJob(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// 잡은 있지만 취소 불가 상태 (실행 중 등) — 409 유지.
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusConflict))
+		problem.Write(w, problem.New(problem.CodeConflict, http.StatusConflict))
 		return
 	}
 
@@ -461,7 +461,7 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var pathErr repoPathValidationError
 		if errors.As(err, &pathErr) {
-			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 			p.Detail = pathErr.message
 			problem.Write(w, p)
 			return
@@ -1233,7 +1233,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if state != "preview_ready" {
-		p := problem.New(problem.CodeValidationFailed, http.StatusConflict)
+		p := problem.New(problem.CodeConflict, http.StatusConflict)
 		p.Detail = "미리보기 준비(preview_ready) 상태에서만 커밋할 수 있습니다."
 		problem.Write(w, p)
 		return
@@ -1253,7 +1253,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	// 최대 5000개, 전부 제외하면 422.
 	if len(excluded) > 0 {
 		if len(excluded) > 5000 {
-			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 			p.Detail = "제외할 수 있는 gid는 최대 5000개입니다."
 			problem.Write(w, p)
 			return
@@ -1268,13 +1268,13 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		// 제외한 gid가 모두 미리보기에 있는지 확인.
 		for gid := range excluded {
 			if !gidShapeRe.MatchString(gid) {
-				p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+				p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 				p.Detail = "제외 gid 형식이 올바르지 않습니다 (is_gid)."
 				problem.Write(w, p)
 				return
 			}
 			if !previewGids[gid] {
-				p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+				p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 				p.Detail = "미리보기에 없는 gid를 제외할 수 없습니다."
 				problem.Write(w, p)
 				return
@@ -1289,7 +1289,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if nonExcluded == 0 {
-			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 			p.Detail = "모든 노드를 제외할 수는 없습니다."
 			problem.Write(w, p)
 			return
@@ -1455,7 +1455,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	}
 	if tag.RowsAffected() == 0 {
 		// 동시에 다른 요청이 커밋함 — 409
-		p := problem.New(problem.CodeValidationFailed, http.StatusConflict)
+		p := problem.New(problem.CodeConflict, http.StatusConflict)
 		p.Detail = "미리보기 준비(preview_ready) 상태에서만 커밋할 수 있습니다."
 		problem.Write(w, p)
 		return
@@ -1570,7 +1570,7 @@ func (h *Handler) DisconnectRepo(w http.ResponseWriter, r *http.Request) {
 	if _, err := validateRepoPath(req.Path); err != nil {
 		var pathErr repoPathValidationError
 		if errors.As(err, &pathErr) {
-			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 			p.Detail = pathErr.message
 			problem.Write(w, p)
 			return

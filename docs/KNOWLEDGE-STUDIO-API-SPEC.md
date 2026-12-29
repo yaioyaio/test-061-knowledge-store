@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.85
+- 문서 버전: 0.86
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -153,9 +153,9 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 | 401 | 인증 실패 | `session-expired` |
 | 403 | 권한 없음 | `host-not-allowed` (지시 63 D-49 — 호스트·Origin 거부, R-AUTH-4). 예약 — 현재 내는 연산 없음: `single-user-locked` |
 | 404 | 없음 | `bucket-not-found`, `node-not-found`, `not-found` (지시 112 D-98 3번 — 위키 페이지·태그 규칙·작업 공간 등 이름 붙은 코드가 없는 일반 대상) |
-| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress`, `idempotency-key-conflict`, `validation-failed` (지시 112 D-98 4번 — 인제스트 잡 충돌·태그 규칙 충돌 등에서 상태는 409, 코드는 `validation-failed`) |
-| 413 | 페이로드 초과 | `upload-too-large`, `validation-failed` (지시 112 D-98 4번 — 노트 본문 한도 초과 등에서 상태는 413, 코드는 `validation-failed`) |
-| 422 | 의미상 불가 | `physical-integration-forbidden`, `validation-failed` (지시 112 D-98 4번 — 완전 삭제 확인 절차·인제스트 상태 전이 불가 등에서 상태는 422, 코드는 `validation-failed`) |
+| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress`, `idempotency-key-conflict`, `conflict` (지시 123 D-109 — 위 이름 붙은 코드가 없는 일반 충돌: 인제스트 잡 취소 불가·커밋 상태 충돌, 태그 규칙 이름 중복) |
+| 413 | 페이로드 초과 | `upload-too-large`, `payload-too-large` (지시 123 D-109 — 업로드 파일 크기는 `upload-too-large`, 노트 본문 한도는 `payload-too-large`) |
+| 422 | 의미상 불가 | `physical-integration-forbidden`, `unprocessable` (지시 123 D-109 — 완전 삭제 확인 절차(미리보기·확인 토큰을 싣는 특수 응답 포함)·인제스트 경로 검증·백업 매니페스트 검증·자기 자신 링크·스냅샷 없음 등) |
 | 429 | 요청 한도 | `rate-limited` (지시 100 D-86 — 로그인 연속 실패 잠금. `POST /auth/login` 한 곳에서만 낸다) |
 | 500 | 서버 오류 | `internal-error` |
 | 501 | 구현되지 않음 | 예약 — 현재 내는 연산 없음: `not-implemented` (지시 24 D-6 — 거짓 성공 제거. 그 뒤 501을 내던 연산이 모두 실제 구현으로 바뀌었다) |
@@ -648,13 +648,13 @@ failed로 바꾸지만 파일·레코드는 보존한다(삭제는 사용자가)
 
 저장소 연결(`POST /buckets/{bucketId}/ingest/repos`)과 연결 해제(`POST /ingest/repositories`)는 동일한 경로 검증 규칙을 따른다:
 
-- **원격 저장소 주소 거부**: 입력에 `://` 또는 `git@`이 포함되면 `422 validation-failed` (`원격 저장소 주소는 아직 지원하지 않습니다`). 현재 원격 저장소 가져오기(HTTP 클론·SSH)는 구현되지 않았다.
+- **원격 저장소 주소 거부**: 입력에 `://` 또는 `git@`이 포함되면 `422 `unprocessable`` (`원격 저장소 주소는 아직 지원하지 않습니다`). 현재 원격 저장소 가져오기(HTTP 클론·SSH)는 구현되지 않았다.
 - **로컬 경로 제한**: 로컬 경로는 환경변수 `REPO_ROOT` 아래에만 존재해야 한다. 경로는 절대 경로화한 뒤 심링크를 해석하고(`EvalSymlinks`) 루트 아래인지 확인한다.
-  - `..`로 루트 밖으로 탈출 시도 → `422 validation-failed` (`허용되지 않는 경로입니다`)
-  - 루트 밖 절대 경로 또는 루트 밖을 가리키는 심링크 → `422 validation-failed`
-  - 존재하지 않는 경로 → `422 validation-failed` (`존재하지 않는 경로입니다`)
-  - 디렉터리가 아닌 경로 → `422 validation-failed` (`디렉터리가 아닙니다`)
-- **REPO_ROOT 미설정**: 환경변수가 비어 있으면 모든 입력을 `422 validation-failed`로 거부 (`저장소 루트 미설정`).
+  - `..`로 루트 밖으로 탈출 시도 → `422 `unprocessable`` (`허용되지 않는 경로입니다`)
+  - 루트 밖 절대 경로 또는 루트 밖을 가리키는 심링크 → `422 `unprocessable``
+  - 존재하지 않는 경로 → `422 `unprocessable`` (`존재하지 않는 경로입니다`)
+  - 디렉터리가 아닌 경로 → `422 `unprocessable`` (`디렉터리가 아닙니다`)
+- **REPO_ROOT 미설정**: 환경변수가 비어 있으면 모든 입력을 `422 `unprocessable``로 거부 (`저장소 루트 미설정`).
 - **저장소 인제스트 ETL (지시 42 — D-34)**: 검증을 통과하면 **잡을 만들고** `202 {jobId, status:"queued", kind:"repository"}`를 반환한다. 워커는 Graphify를 실행하지 않고, 연결 저장소 폴더 안의 사용자가 미리 만든 `{저장소}/graphify-out/graph.json`(가정한 형식 — 실제 Graphify 산출물로 확인하지 않음, networkx node-link JSON)을 표준 라이브러리로 읽어 노드·간선으로 변환한다. 파일 없으면 잡은 `failed` + 사유 `저장소에 Graphify 산출물(graphify-out/graph.json)이 없습니다` (빈 결과 성공 금지). 입력 상한: 파일 50MB·노드 20만 개·간선 100만 개, 심링크 해소 후 루트 밖이면 거부, 저장소의 다른 파일(.env 등)은 읽지 않는다. 원래 id는 노드 속성(`sourceId`)으로 남기지만 노드 적재가 gid 기준 MERGE라 재인제스트 시 자동 중복 제거는 하지 못한다(한계).
   지시 113 D-99 4번 (a): `source_file`이 내장+사용자 제외 패턴에 맞으면 그 노드는 만들지 않고 닿는 간선도 만들지 않으며, 미리보기 조회(`POST /ingest/jobs/{jobId}/preview`)의 `preview.skippedNodes`에 건너뛴 노드 수가 보인다. 패턴은 워커가 설정 `ingestExcludedPatterns`에서 읽어 넘긴다 — 설정을 못 읽으면 내장 패턴만 적용하고 warn 로그 한 줄.
 - **보안**: 오류 메시지와 로그에 서버 절대 경로를 노출하지 않는다.
@@ -1776,3 +1776,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.83 | 2026-12-29 | 지시 118 D-104 — 위키 생성 절에 노드 전부 읽기를 적었다: 재생성은 버킷 노드를 창(기본 5000)만큼씩 끝까지 따라 읽는다, 조회 실패 시 기존 페이지 유지. v0.131의 트랜잭션 묶기는 이 결함의 원인이 아니었다 (원인은 조회 상한 200) |
 | 0.84 | 2026-12-29 | 지시 120 D-106 — 위키 생성 절에 개념 페이지 상한 제거를 적었다: 개념 페이지는 노드마다 하나(라벨 중복은 하나), 개수 상한 없음, 쓰기가 하나라도 실패하면 전체를 되돌리고 기존 페이지를 유지 |
 | 0.85 | 2026-12-29 | 지시 122 D-108 — 복원 절에 무결성 대조 순서를 적었다: 복원은 매니페스트 바이트의 SHA-256을 backup.content_hash와 파일별 대조보다 먼저 비교하고(상수 시간) 다르면 기존 422로 거부한다. 백업 성공 시 같은 UPDATE 문에서 이 해시를 기록한다. 해시가 없는 이전 백업은 복원을 막지 않고 파일별 대조만 한다(경고 한 줄). content_hash는 응답에 싣지 않는다. 스키마·엔드포인트·응답 모양 변경 없음 |
+| 0.86 | 2026-12-29 | 지시 123 D-109 — 2.4절 표에서 409·413·422 행의 `validation-failed` 를 빼고 상태별 일반 코드를 적었다: 409 `conflict`, 413 `payload-too-large`, 422 `unprocessable`. `validation-failed` 는 400 행에만 남는다. 상태 코드와 응답 본문의 다른 칸은 바뀌지 않고 `type` 만 바뀐다. 이름 붙은 코드가 뜻에 정확히 들어맞는 자리는 그쪽을 계속 쓴다(`upload-too-large`·`store-busy` 등). 완전 삭제 1차 응답(미리보기·확인 토큰을 싣는 422)은 코드가 `unprocessable` 로 바뀌고 추가 칸은 그대로다. 짝 검사(단위·조립 양쪽)에서 409·413·422 의 `validation-failed` 허용을 뺐다. 오픈API 스키마·엔드포인트·테이블·열 추가 없음 |

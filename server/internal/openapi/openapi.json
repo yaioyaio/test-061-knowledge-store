@@ -2483,7 +2483,7 @@
             }
           },
           "422": {
-            "description": "경로 검증 실패 (validation-failed) — 원격 주소·루트 밖·없는 경로·파일·루트 미설정"
+            "description": "경로 검증 실패 (unprocessable) — 원격 주소·루트 밖·없는 경로·파일·루트 미설정"
           },
           "400": {
             "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·bucketId 또는 path 없음"
@@ -3022,7 +3022,7 @@
             }
           },
           "422": {
-            "description": "확인 토큰 (physical-integration-forbidden) — 1차 미리보기, 토큰 불일치·만료, 스냅샷 없음 (validation-failed)",
+            "description": "확인 토큰 (physical-integration-forbidden) — 1차 미리보기, 토큰 불일치·만료, 스냅샷 없음 (코드는 physical-integration-forbidden 또는 unprocessable)",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -173,7 +173,7 @@ describe('저장소 연결 + 인제스트 화면', () => {
       {
         match: (u) => u.includes('/ingest/repos'),
         response: json(422, {
-          type: 'https://problems.example.com/validation-failed',
+          type: 'https://problems.example.com/unprocessable',
           title: '검증 실패',
           status: 422,
           detail: '원격 저장소 주소는 아직 지원하지 않습니다',

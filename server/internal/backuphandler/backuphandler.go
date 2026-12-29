@@ -268,7 +268,7 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 			}
 			problem.Write(w, p)
 		case errors.Is(err, backupstore.ErrManifestMismatch), errors.Is(err, backupstore.ErrManifestMissing):
-			p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+			p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 			p.Detail = "백업 매니페스트 검증에 실패했습니다. 백업 파일이 변조되었을 수 있습니다."
 			problem.Write(w, p)
 		default:

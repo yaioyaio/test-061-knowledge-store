@@ -114,7 +114,7 @@ func (h *Handler) CreateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !tagExists {
-		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 		p.Detail = "태그를 찾을 수 없습니다: " + req.TagID
 		problem.Write(w, p)
 		return
@@ -137,7 +137,7 @@ func (h *Handler) CreateRule(w http.ResponseWriter, r *http.Request) {
 		id, req.Name, req.Expression, req.TagID, enabled)
 	if err != nil {
 		if isUniqueViolation(err) {
-			p := problem.New(problem.CodeValidationFailed, http.StatusConflict)
+			p := problem.New(problem.CodeConflict, http.StatusConflict)
 			p.Detail = "이미 같은 이름의 규칙이 있습니다: " + req.Name
 			problem.Write(w, p)
 			return
@@ -226,7 +226,7 @@ func (h *Handler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 		name, expression, enabled, ruleID)
 	if err != nil {
 		if isUniqueViolation(err) {
-			p := problem.New(problem.CodeValidationFailed, http.StatusConflict)
+			p := problem.New(problem.CodeConflict, http.StatusConflict)
 			p.Detail = "이미 같은 이름의 규칙이 있습니다: " + name
 			problem.Write(w, p)
 			return

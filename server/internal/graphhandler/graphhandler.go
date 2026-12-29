@@ -1493,7 +1493,7 @@ func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	// 지시 35: 자기 자신으로의 링크 거부 — 사이클 생성 방지.
 	// 자기 자신 링크는 그래프에 무의미하고 검증 큐·탐색을 어색하게 만들므로 거부한다.
 	if gid == req.TargetGID {
-		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 		p.Detail = "자기 자신으로의 링크는 생성할 수 없습니다."
 		problem.Write(w, p)
 		return
