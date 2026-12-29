@@ -93,6 +93,10 @@ const (
 	// CodeHostNotAllowed는 호스트 가드 거부 (지시 63 D-49, R-AUTH-4) — 403.
 	// 다른 403(single-user-locked)과 구분한다. 본문에 요청이 보낸 Host·Origin 값을 싣지 않는다.
 	CodeHostNotAllowed = "host-not-allowed"
+	// CodeIdempotencyKeyConflict는 같은 멱등 키가 다른 대상에 이미 쓰인 때 (지시 98 D-84) — 409.
+	// 명세 2.5절: 대상(버킷·종류·방향)이 다르면 새 잡을 만들지 않고 충돌로 답한다.
+	// 본문 내용까지는 비교하지 않는다 — 이 한계를 명세에 적었다.
+	CodeIdempotencyKeyConflict = "idempotency-key-conflict"
 )
 
 // baseURL은 type 필드의 접두사다 (API 명세 §2.4 예시 기준).
