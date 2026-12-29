@@ -11,7 +11,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/src/lib/api', () => ({
   review: { stats: vi.fn().mockRejectedValue(new Error('실패')) },
   notifications: { unreadCount: vi.fn().mockRejectedValue(new Error('실패')) },
-  workspace: { get: vi.fn().mockResolvedValue({ name: '', integrationMode: 'logical' }) },
+  workspace: {
+    get: vi.fn().mockResolvedValue({ name: '', integrationMode: 'logical' }),
+    stats: vi.fn().mockResolvedValue({ ingest: {} }),
+  },
   stores: { list: vi.fn().mockResolvedValue({ items: [] }) },
 }));
 
@@ -101,6 +104,22 @@ describe('상단 바와 상태 바', () => {
     expect(screen.getByText('지식 스튜디오')).toBeTruthy();
     expect(screen.getByText('본문')).toBeTruthy();
     expect(navLinks()).toHaveLength(16);
+  });
+});
+
+describe('마지막 인제스트', () => {
+  it('lastFinishedAt 이 있으면 상태 바에 마지막 인제스트가 나온다', async () => {
+    vi.mocked(workspace.stats).mockResolvedValue({ ingest: { lastFinishedAt: '2026-12-25T14:02:00Z' } } as never);
+    pathnameRef.value = '/buckets';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(await screen.findByText(/마지막 인제스트/)).toBeTruthy();
+  });
+  it('lastFinishedAt 이 없으면 마지막 인제스트가 안 나온다', async () => {
+    vi.mocked(workspace.stats).mockResolvedValue({ ingest: {} } as never);
+    pathnameRef.value = '/buckets';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(screen.getByText(/스토어.*로컬 퍼스트/)).toBeTruthy();
+    expect(screen.queryByText(/마지막 인제스트/)).toBeNull();
   });
 });
 
