@@ -11,7 +11,11 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/src/lib/api', () => ({
   review: { stats: vi.fn().mockRejectedValue(new Error('실패')) },
   notifications: { unreadCount: vi.fn().mockRejectedValue(new Error('실패')) },
+  workspace: { get: vi.fn().mockResolvedValue({ name: '', integrationMode: 'logical' }) },
+  stores: { list: vi.fn().mockResolvedValue({ items: [] }) },
 }));
+
+import { stores, workspace } from '@/src/lib/api';
 
 const EXPECTED: Array<[string, string]> = [
   ['버킷', '개요'], ['버킷', '코드 / 프로젝트'], ['버킷', '지식 / 문서'], ['버킷', '개인 노트'],
@@ -28,7 +32,7 @@ function navLinks() {
   return screen.getAllByRole('link').filter((a) => {
     if (!hrefs.has(a.getAttribute('href') ?? '')) return false;
     // SideNavHeading 의 제목 링크는 내비 항목이 아니다.
-    return a.textContent?.trim() !== '지식 스튜디오';
+    return a.textContent?.trim() !== '지식 스튜디오' && a.textContent?.trim() !== '+ 버킷 추가';
   });
 }
 
@@ -67,6 +71,39 @@ describe('전역 내비 렌더', () => {
   });
 });
 
+describe('상단 바와 상태 바', () => {
+  it('상단 바에 제목·워크스페이스 이름·통합 모드가 나온다', async () => {
+    vi.mocked(workspace.get).mockResolvedValue({ id: 'ws', name: '내 워크스페이스', integrationMode: 'logical' } as never);
+    pathnameRef.value = '/buckets';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(screen.getByText('지식 스튜디오')).toBeTruthy();
+    expect(await screen.findByText(/워크스페이스: 내 워크스페이스/)).toBeTruthy();
+    expect(screen.getByText(/통합 모드: 논리적 \(기본\)/)).toBeTruthy();
+  });
+  it('+ 버킷 추가는 /buckets 링크이고 내비 항목은 16개다', () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const add = screen.getByText('+ 버킷 추가');
+    expect(add.closest('a')?.getAttribute('href')).toBe('/buckets');
+    expect(navLinks()).toHaveLength(16);
+  });
+  it('하단 상태 바에 스토어 수가 나온다', async () => {
+    vi.mocked(stores.list).mockResolvedValue({ items: [{}, {}], count: 2 } as never);
+    pathnameRef.value = '/buckets';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(await screen.findByText(/스토어 2개 · 로컬 퍼스트/)).toBeTruthy();
+  });
+  it('워크스페이스·스토어 조회가 실패해도 내비와 본문이 보인다', async () => {
+    vi.mocked(workspace.get).mockRejectedValue(new Error('실패'));
+    vi.mocked(stores.list).mockRejectedValue(new Error('실패'));
+    pathnameRef.value = '/buckets';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(screen.getByText('지식 스튜디오')).toBeTruthy();
+    expect(screen.getByText('본문')).toBeTruthy();
+    expect(navLinks()).toHaveLength(16);
+  });
+});
+
 describe('예외 경로', () => {
   it.each(['/login', '/setup', '/onboarding', '/code-graph', '/nodes/x/backlinks'])(
     '%s 에서는 내비가 없다', (path) => {
@@ -75,6 +112,8 @@ describe('예외 경로', () => {
       expect(screen.getByText('본문')).toBeTruthy();
       expect(navLinks()).toHaveLength(0);
       expect(isNavHidden(path)).toBe(true);
+      expect(screen.queryByText('지식 스튜디오')).toBeNull();
+      expect(screen.queryByText(/스토어.*로컬 퍼스트/)).toBeNull();
     });
   it.each(['/buckets', '/dashboard', '/nodes/x'])(
     '%s 에서는 내비가 있다', (path) => {
