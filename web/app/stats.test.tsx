@@ -347,3 +347,39 @@ describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
     );
   });
 });
+
+describe('화면 01 목업 (지시 130)', () => {
+  const threeBuckets = {
+    items: [
+      { id: 'b1', name: '코드 / 프로젝트', ingestMode: 'auto', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'b2', name: '지식 / 문서', ingestMode: 'semi_auto', sortOrder: 2, integrationException: false, state: 'active', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'b3', name: '개인 노트', ingestMode: 'manual', sortOrder: 3, integrationException: false, state: 'active', createdAt: '2026-01-01T00:00:00Z' },
+    ],
+    count: 3,
+  };
+  it('제목 버킷 개요와 부제가 나온다', async () => {
+    stubFetch({ '/auth/session': { status: 200, body: session }, '/workspace/stats': { status: 200, body: statsOk }, '/workspace': { status: 200, body: { id: 'ws', name: '워크스페이스', integrationMode: 'logical' } }, '/buckets': { status: 200, body: threeBuckets } });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
+    expect(screen.getByText('버킷 = 스토어 = 프로세스 (1:1:1) · 프로젝트당 Relate 스토어 1개')).toBeInTheDocument();
+  });
+  it('버킷 3개면 카드 3장이 나오고 알약이 있다', async () => {
+    stubFetch({ '/auth/session': { status: 200, body: session }, '/workspace/stats': { status: 200, body: statsOk }, '/workspace': { status: 200, body: { id: 'ws', name: '워크스페이스', integrationMode: 'logical' } }, '/buckets': { status: 200, body: threeBuckets } });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('자동 인제스트')).toBeInTheDocument());
+    expect(screen.getByText('반자동')).toBeInTheDocument();
+    expect(screen.getByText('수동')).toBeInTheDocument();
+  });
+  it('+ 버킷 추가 카드가 /buckets 를 가리킨다', async () => {
+    stubFetch({ '/auth/session': { status: 200, body: session }, '/workspace/stats': { status: 200, body: statsOk }, '/workspace': { status: 200, body: { id: 'ws', name: '워크스페이스', integrationMode: 'logical' } }, '/buckets': { status: 200, body: threeBuckets } });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument());
+    expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능').closest('a')?.getAttribute('href')).toBe('/buckets');
+  });
+  it('버킷 0개면 + 버킷 추가 카드만 나온다', async () => {
+    stubFetch({ '/auth/session': { status: 200, body: session }, '/workspace/stats': { status: 200, body: statsOk }, '/workspace': { status: 200, body: { id: 'ws', name: '워크스페이스', integrationMode: 'logical' } }, '/buckets': { status: 200, body: { items: [], count: 0 } } });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument());
+    expect(screen.queryByText('자동 인제스트')).not.toBeInTheDocument();
+  });
+});
