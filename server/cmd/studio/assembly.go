@@ -242,6 +242,7 @@ func buildApp(cfg AppConfig) (*App, error) {
 
 		// 마이그레이션 라우트 (API 명세 §4.7)
 		migStore := backupstore.New(pool) // 스냅샷 백업 실행기 — 마이그레이션과 백업이 공유
+		migStore.SetLogger(log)           // 지시 122: 해시 없는 이전 백업 경고를 남긴다
 		mig := migrationhandler.New(pool, log, migStore)
 
 		// 지시 26 D-7: 알림 발행 연결 — ntfStore를 Notifier로 사용.
@@ -559,6 +560,7 @@ func buildApp(cfg AppConfig) (*App, error) {
 
 		// 백업 라우트 (API 명세 §4.10)
 		backupStore := backupstore.New(pool)
+		backupStore.SetLogger(log) // 지시 122: 해시 없는 이전 백업 경고를 남긴다
 		// 지시 89: 백업 스토어에도 백업 루트를 주입한다 — 삭제 시 폴더를 지울 때
 		// 이 경로를 쓰므로 Scope와 같은 값을 줘야 임시 폴더에서 삭제된다.
 		backupStore.SetBackupRoot(backupRoot)
