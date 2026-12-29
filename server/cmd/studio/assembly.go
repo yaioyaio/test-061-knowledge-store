@@ -107,6 +107,13 @@ type App struct {
 	Handler http.Handler
 	// Cleanup — 트리거·실행기를 종료한다 (고루틴·자식 프로세스 방지).
 	Cleanup func()
+	// SetStoreWindow — 조립된 그래프 핸들러의 스토어 조회 창을 주입한다 (지시 124 D-110).
+	//
+	// 왜 필요한가: 실제 relate 스토어에 창보다 많은 노드를 넣고 HTTP 엔드포인트의
+	// 커서를 끝까지 따라 읽는 조립 시험이 창을 작게 주입해야 한다. 핸들러 단위
+	// 시험은 이미 SetStoreWindow 가 있지만 그건 라우터를 만들기 전이다.
+	// 기본값(5000)을 바꾸지 않는다 — 이 함수를 부를 때만 창이 작아진다.
+	SetStoreWindow func(n int)
 }
 
 // defaultPaths는 분리 전 main.go의 하드코딩 값이다.
@@ -190,6 +197,10 @@ func buildApp(cfg AppConfig) (*App, error) {
 
 	// 라우터 구성 — 분리 전과 같은 미들웨어 순서
 	r := chi.NewRouter()
+	// 지시 124 D-110: 조립된 그래프 핸들러의 조회 창을 시험에 열어주기 위한 참조.
+	// 안쪽 블록에서 만든 핸들러를 블록 밖(반환부)까지 들고 나간다 — 제품 동작은
+	// 바뀌지 않고, 이 참조를 쓰는 통로(SetStoreWindow)를 호출할 때만 창이 작아진다.
+	var graphHandler *graphhandler.Handler
 	// 지시 62 D-48: 호스트·Origin 검사 미들웨어를 맨 앞에 건다 (R-AUTH-4).
 	// 지시 63 D-49: 기본 허용 목록 + AppConfig.AllowedHosts (환경변수 읽기는 main.go).
 	allowedHosts := []string{"localhost", "127.0.0.1", "[::1]"}
@@ -298,6 +309,7 @@ func buildApp(cfg AppConfig) (*App, error) {
 		bucketStore := bucketstore.New(pool)
 		bucketSvc := newBucketServiceAdapter(bucketStore)
 		graph := graphhandler.New(graphStores, log, bucketSvc, nil) // 위키 트리거는 아래에서 주입
+		graphHandler = graph                                        // 지시 124: 조회 창 주입 통로용
 		// 지시 44 D-37: 원문 확장 컨텍스트 — 노트 저장 폴더·업로드 루트에서 원본을 읽는다.
 		// 경로는 요청 인자가 아니라 조립 시점의 고정 루트로만 정한다.
 		graph.SetSourceReader(sourcefile.NewReader(notesRoot, uploadsDir))
@@ -617,6 +629,13 @@ func buildApp(cfg AppConfig) (*App, error) {
 		Cleanup: func() {
 			for i := len(shutdowns) - 1; i >= 0; i-- {
 				shutdowns[i]()
+			}
+		},
+		// 지시 124 D-110: 조립된 그래프 핸들러의 조회 창을 주입하는 통로.
+		// 핸들러가 nil 이 아니라는 보장이 없으므로 부를 때 확인한다.
+		SetStoreWindow: func(n int) {
+			if graphHandler != nil {
+				graphHandler.SetStoreWindow(n)
 			}
 		},
 	}, nil

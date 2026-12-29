@@ -260,6 +260,29 @@ func (r *ExecRunner) handleTimeout(jobID string) {
 	}
 }
 
+// workerEnvAllowlist 는 워커 프로세스에 통과시키는 환경변수 이름 목록이다.
+//
+// 지시 124 D-110: 여기에 없는 이름은 워커로 지나가지 않는다 — 조용히 버려진다.
+// 워커가 새 환경변수를 읽기 시작했는데 이 목록에 넣는 것을 잊으면 워커는 값을
+// 받지 못하고 기본값으로 조용히 돈다(지시 99 에서 PGOPTIONS 가 그렇게 사라져
+// 한 번 헤맸다). 그래서 워커 소스를 읽는 검사가 이 목록과 대조한다
+// (env_guard_test.go). 목록을 꺼내 둔 것은 동작을 바꾸지 않기 위해서다 —
+// 같은 자료를 시험이 따로 베껴 쓰지 않게 한다.
+//
+// 반대 방향(목록에 있는데 워커가 안 읽는 것)은 결함이 아니다 — PATH·HOME 은
+// 파이썬과 하위 도구가 쓴다.
+var workerEnvAllowlist = map[string]bool{
+	"DATABASE_URL": true,
+	"UPLOAD_ROOT":  true,
+	"REPO_ROOT":    true,
+	"PATH":         true,
+	"HOME":         true,
+	// NOTES_ROOT는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다.
+	"NOTES_ROOT": true,
+	// STUDIO_DB_SCHEMA는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다 (지시 99 D-85).
+	"STUDIO_DB_SCHEMA": true,
+}
+
 // buildEnv는 자식 프로세스에 넘길 환경변수를 구성한다.
 // 지시 53 결함 수정: REPO_ROOT를 통과시켰어야 한다.
 // 예전 목록에는 DATABASE_URL·UPLOAD_ROOT·PATH·HOME만 있어서 저장소 잡이
@@ -272,18 +295,8 @@ func (r *ExecRunner) handleTimeout(jobID string) {
 func (r *ExecRunner) buildEnv() []string {
 	env := os.Environ()
 	var filtered []string
-	// 필요한 환경변수만 통과
-	allowed := map[string]bool{
-		"DATABASE_URL": true,
-		"UPLOAD_ROOT":  true,
-		"REPO_ROOT":    true,
-		"PATH":         true,
-		"HOME":         true,
-		// NOTES_ROOT는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다.
-		"NOTES_ROOT": true,
-		// STUDIO_DB_SCHEMA는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다 (지시 99 D-85).
-		"STUDIO_DB_SCHEMA": true,
-	}
+	// 필요한 환경변수만 통과 (목록은 위 workerEnvAllowlist — 지시 124).
+	allowed := workerEnvAllowlist
 	for _, e := range env {
 		for k := range allowed {
 			if len(e) > len(k) && e[:len(k)+1] == k+"=" {
