@@ -43,6 +43,9 @@ type Handler struct {
 	// 하드코딩 상수만 봐서, 실제 작업 폴더 대신 다른 루트를 주입한 서버에서도
 	// 항상 기본 폴더에 링크를 썼다(백업 범위·완전 삭제 보관과 어긋남).
 	linksDir string
+	// storeWindow는 스토어에서 한 번에 읽는 창 크기다 (지시 102 D-88).
+	// 응답 쪽 크기(최대 200)와 별개다. 테스트가 작게 바꿀 수 있어야 한다.
+	storeWindow int
 }
 
 // EdgeWriter는 수동 링크 간선 쓰기 인터페이스다 (지시 36 A2).
@@ -88,9 +91,23 @@ type BucketInfo struct {
 	SortOrder int    `json:"sortOrder"` // R-SEA-2 버킷 우선순위
 }
 
+// 지시 102 D-88 — 스토어 조회 창 상수. 스토어에서 한 번에 읽는 최대 건수다.
+// 응답 쪽 크기(pagination.MaxLimit = 200)와 별개다. 단일 사용자 그래프에서 한
+// 노드의 이웃이나 한 검색어의 결과가 5000을 넘는 일은 드물고, 넘어도 메모리
+// 정렬 비용이 작다. 테스트가 작게 바꿀 수 있어야 한다 — 핸들러 필드로 둔다.
+const DefaultStoreWindow = 5000
+
 // New는 그래프 핸들러를 만든다.
 func New(stores *graphstore.StoreManager, log *logging.Logger, bucketSvc BucketService, wikiTrigger WikiTrigger) *Handler {
-	return &Handler{stores: stores, log: log, bucketSvc: bucketSvc, wikiTrigger: wikiTrigger}
+	return &Handler{stores: stores, log: log, bucketSvc: bucketSvc, wikiTrigger: wikiTrigger, storeWindow: DefaultStoreWindow}
+}
+
+// SetStoreWindow는 스토어 조회 창 크기를 주입한다 (지시 102 D-88 테스트용).
+// 0 이하이면 기본값을 유지한다.
+func (h *Handler) SetStoreWindow(n int) {
+	if n > 0 {
+		h.storeWindow = n
+	}
 }
 
 // SetMigrationStatus는 진행 중 마이그레이션 확인기를 주입한다 (지시 32 D-26).
@@ -214,19 +231,23 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	results := make(chan bucketResult, len(buckets))
 	for _, bucket := range buckets {
 		go func(b BucketInfo) {
-			// 지시 101 D-87: 스토어 조회에 상한이 없어(relate --max-rows 0,
-			// 쿼리의 LIMIT $limit) 한도를 넘는 요청도 전부 받는다 — 쪽 자르기는
-			// 메모리에서 한다. 쿼리 한도는 상한으로 열어 둔다.
+			// 지시 102 D-88: 스토어마다 창을 적용한다 — 한 번에 읽는 최대
+			// 건수는 storeWindow(기본 5000)다. 대상이 그보다 많으면 잘렸을
+			// 수 있고, 이때 warn 로그를 남긴다. 응답 쪽 크기와는 별개다.
 			items, err := h.queryStore(r.Context(), b.ID, "search_nodes", map[string]any{
 				"q":          q,
 				"confidence": confidence,
-				"limit":      pagination.MaxLimit,
+				"limit":      h.storeWindow,
 			})
 			if err != nil {
 				results <- bucketResult{bucketID: b.ID, err: err}
 				return
 			}
 			res := bucketResult{bucketID: b.ID, items: items}
+			// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
+			if len(items) >= h.storeWindow {
+				h.log.Warn("스토어 조회 창 초과 가능: 검색, 버킷 " + b.ID + ", 창 " + strconv.Itoa(h.storeWindow))
+			}
 			// 기본(AMBIGUOUS 제외) 조회일 때 제외 건수를 센다 (R-SEA-4)
 			if confidence != "all" {
 				cnt, err := h.stores.QueryCount(r.Context(), b.ID, "count_ambiguous", map[string]any{
@@ -842,8 +863,8 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 쪽 나누기 (지시 101 D-87). 결정적 순서는 라벨 오름차순·동점이면 gid
-	// 오름차순이다. 스토어 조회에 상한이 없어(relate --max-rows 0) 한도를
-	// 넘는 요청도 전부 받고, 메모리에서 정렬·자른다.
+	// 오름차순이다. 지시 102 D-88: 스토어마다 창(storeWindow, 기본 5000)을
+	// 적용한 뒤 메모리에서 정렬·자른다.
 	page, err := pagination.Parse(r, graphListCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -852,13 +873,17 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 
 	results, err := h.stores.Query(r.Context(), bucketID, "neighbors", map[string]any{
 		"gid":   gid,
-		"limit": pagination.MaxLimit,
+		"limit": h.storeWindow,
 	})
 	if err != nil {
 		if h.storeReadFailed(w, "인접 노드 조회 실패", err) {
 			return
 		}
 		results = nil // 지시 56 W1: 스토어 파일 없음 — 이웃 0건
+	}
+	// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
+	if len(results) >= h.storeWindow {
+		h.log.Warn("스토어 조회 창 초과 가능: 이웃, 버킷 " + bucketID + ", 창 " + strconv.Itoa(h.storeWindow))
 	}
 
 	// 지시 38 F2: 이웃도 같은 규칙으로 1단계만 크로스 버킷이다.
@@ -938,8 +963,8 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 쪽 나누기 (지시 101 D-87). 결정적 순서는 라벨 오름차순·동점이면 gid
-	// 오름차순이다. 스토어 조회에 상한이 없어(relate --max-rows 0) 한도를
-	// 넘는 요청도 전부 받고, 메모리에서 정렬·자른다.
+	// 오름차순이다. 지시 102 D-88: 스토어마다 창(storeWindow, 기본 5000)을
+	// 적용한 뒤 메모리에서 정렬·자른다.
 	page, err := pagination.Parse(r, graphListCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -948,13 +973,17 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 
 	results, err := h.stores.Query(r.Context(), bucketID, "links", map[string]any{
 		"gid":   gid,
-		"limit": pagination.MaxLimit,
+		"limit": h.storeWindow,
 	})
 	if err != nil {
 		if h.storeReadFailed(w, "나가는 링크 조회 실패", err) {
 			return
 		}
 		results = nil // 지시 56 W1: 스토어 파일 없음 — 링크 0건
+	}
+	// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
+	if len(results) >= h.storeWindow {
+		h.log.Warn("스토어 조회 창 초과 가능: 링크, 버킷 " + bucketID + ", 창 " + strconv.Itoa(h.storeWindow))
 	}
 
 	// 지시 37 D-27: 크로스 버킷 대상 보강 — 라벨이 비어 있으면 대상 버킷 스토어에서 읽어 채운다.
@@ -1010,9 +1039,9 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 쪽 나누기 (지시 101 D-87). 결정적 순서는 라벨 오름차순·동점이면 gid
-	// 오름차순이다. 여러 스토어의 결과를 합친 뒤 메모리에서 정렬·자른다 —
-	// 스토어 조회에 상한이 없어(relate --max-rows 0) 한도를 넘는 요청도
-	// 전부 받는다.
+	// 오름차순이다. 지시 102 D-88: 여러 스토어의 결과를 합친 뒤에도 같은
+	// 순서가 나와야 하므로 스토어마다 창(storeWindow, 기본 5000)을 적용한
+	// 뒤 합쳐 정렬한다.
 	page, err := pagination.Parse(r, graphListCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -1051,9 +1080,13 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 			defer func() { <-sem }()
 			items, err := h.stores.Query(r.Context(), bucket, "backlinks", map[string]any{
 				"gid":   gid,
-				"limit": pagination.MaxLimit,
+				"limit": h.storeWindow,
 			})
 			results[idx] = storeResult{items: items, err: err}
+			// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
+			if err == nil && len(items) >= h.storeWindow {
+				h.log.Warn("스토어 조회 창 초과 가능: 역링크, 버킷 " + bucket + ", 창 " + strconv.Itoa(h.storeWindow))
+			}
 		}(i, b)
 	}
 	wg.Wait()
