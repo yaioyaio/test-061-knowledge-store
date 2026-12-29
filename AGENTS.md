@@ -26,7 +26,7 @@
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.11 | 화면 시나리오 |
 | `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.16 | 보안 규격 |
 | `docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md` | v0.5 | 확정 결정 SSOT |
-| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.41 | 구현 규칙 SSOT |
+| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.42 | 구현 규칙 SSOT |
 
 ## 3. 깃 규칙 (요약 — 상세는 코딩 규칙 §7)
 
@@ -37,6 +37,7 @@
 - **위험 명령어 금지**: `branch -D`, `push --delete`, `reset --hard`, `clean -fd`, `push --force`, 재작성계 `rebase`·`filter-branch`, `checkout --`, `stash drop/clear`, `update-ref -d`, `gh pr merge --delete-branch`
 - 커밋 작성자: GitHub noreply (저장소별 설정 적용됨)
 - 푸시 전 `git hook list --show-scope pre-push`로 `github-email-guard` 확인
+- **릴리스는 도구로만** (지시 119 D-105): `node tools/RELEASE-GATE.js` 통과(종료 0) 뒤 `node tools/RELEASE.js <태그> <제목>` 로만 릴리스한다. 손으로 `gh pr merge`·`gh pr create`·`git tag`·`git push` 를 치지 않는다
 
 ## 4. 검증 커맨드
 
@@ -53,6 +54,8 @@ pnpm --filter web lint            # 웹 린트 (오류 0 기대, 경고 수 보�
 pnpm --filter web typecheck       # 웹 타입 체크 (tsc --noEmit)
 pnpm --filter web test            # 웹 테스트 (Vitest — 단위·컴포넌트, 지시 29)
 cd server && go test -count=1 ./cmd/studio/ -run 'E2E|Flow'  # 조립 경로 통합 테스트 (지시 53 — 임시 폴더·httptest, 실제 포트로 띄우지 않음). 흐름 정리 단계가 2xx 응답을 openapi 스키마로 검사한다 (지시 66 H4)
+node tools/RELEASE-GATE.js        # 릴리스 관문 — 위 검사 전체 + 도구 시험을 정해진 순서로 (커밋된 상태만, 지시 119)
+node tools/RELEASE.js v버전 제목   # 릴리스 실행 — 관문 통과 표식이 있을 때만 진행 (지시 119)
 ```
 
 검증하지 않은 것을 "통과"라고 보고하지 않는다. 구조 검증과 시각 검증 범위를 명시한다.
