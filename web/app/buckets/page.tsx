@@ -28,6 +28,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import { INGEST_LABEL, ingestPillStyle } from '@/src/lib/ingest-pill';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
 interface PurgeConfirm {
@@ -194,7 +195,10 @@ export default function BucketManagePage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>버킷 관리</Heading>
+      <Stack gap={1}>
+        <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 관리</Heading>
+        <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷은 메타데이터(레이블) — 추가·이름변경·순서는 속성 변경, 삭제는 아카이브 보존 권장 (Q1)</Text>
+      </Stack>
 
       {error && (
         <Text color="accent" role="alert">
@@ -224,21 +228,20 @@ export default function BucketManagePage() {
       {items.length === 0 ? (
         <Text color="secondary">활성 버킷이 없습니다.</Text>
       ) : (
-        <Stack gap={3}>
+        <Stack gap={2}>
+          <Stack direction="horizontal" gap={3}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷</Text>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>작업</Text>
+          </Stack>
           {items.map((item) => (
-            <Stack key={item.id} gap={2}>
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Text weight="medium">{item.name}</Text>
-                <Badge label={item.ingestMode} />
-                <Badge label={`순서 ${item.sortOrder}`} />
+            <Stack key={item.id} direction="horizontal" gap={3} hAlign="between" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px 16px' }}>
+              <Stack gap={1}>
+                <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{item.name}</Text>
+                <Text style={ingestPillStyle(item.ingestMode)}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
+                
+                <Text color="secondary" size="xsm">{item.id} · 순서 {item.sortOrder}</Text>
               </Stack>
-              <Text color="secondary" size="xsm">
-                {item.id}
-              </Text>
-              <Button
-                label="아카이브"
-                clickAction={() => handleArchive(item.id)}
-              />
+              <Button label="아카이브" clickAction={() => handleArchive(item.id)} />
             </Stack>
           ))}
         </Stack>

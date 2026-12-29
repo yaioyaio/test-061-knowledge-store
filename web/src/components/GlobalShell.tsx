@@ -74,10 +74,10 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       .then((w) => { if (!cancelled) { setWsName(w.name ?? ''); setIntegrationMode(w.integrationMode ?? 'logical'); } })
       .catch(() => { /* 조회 실패해도 바는 그대로 보인다 */ });
     stores.list()
-      .then((r) => { if (!cancelled) setStoreCount(r.items.length); })
+      .then((r) => { if (!cancelled) setStoreCount((r as { items?: unknown[] }).items?.length ?? 0); })
       .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
     workspace.stats()
-      .then((s) => { if (!cancelled && s) setLastFinishedAt(s.ingest?.lastFinishedAt ?? null); })
+      .then((s) => { if (!cancelled && s) { if (s.stores?.total != null) setStoreCount(s.stores.total); setLastFinishedAt(s.ingest?.lastFinishedAt ?? null); } })
       .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
     return () => { cancelled = true; };
   }, []);
@@ -101,7 +101,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         topNav={
           <TopNav
             style={{ background: '#111827', height: '48px', color: '#ffffff' }}
-            heading={<TopNavHeading heading="지식 스튜디오" style={{ color: '#ffffff', fontSize: '15px', fontWeight: 700 }} />}
+            heading={<TopNavHeading heading="지식 스튜디오" data-testid="top-nav-heading" />}
             startContent={
               <Stack direction="horizontal" gap={2}>
                 <Text style={{ color: '#9ca3af', fontSize: '13px' }}>
@@ -162,7 +162,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       <Stack
         direction="horizontal"
         hAlign="between"
-        style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', padding: '0 20px', zIndex: 10 }}
+        style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', minHeight: '32px', padding: '0 20px', zIndex: 10 }}
       >
         <Text style={{ color: '#6b7280', fontSize: '11px' }}>
           {storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '스토어 확인 중 · 로컬 퍼스트'}
