@@ -11,6 +11,7 @@ import {
   ingest,
   notes,
   notifications,
+  parseRetryAfter,
   review,
   search,
   settings,
@@ -86,6 +87,56 @@ describe('요청 공통', () => {
     const err = await notes.reindex('n1').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).problem.status).toBe(501);
+  });
+
+  /** 지시 100 D-86: 429 잠금 응답의 Retry-After 헤더를 problem 에 싣는다. */
+  it('429 의 Retry-After 헤더가 problem.retryAfterSeconds 로 실린다', async () => {
+    stubFetch(
+      new Response(
+        JSON.stringify({
+          type: 'https://knowledge-studio.dev/errors/rate-limited',
+          title: 'Rate Limited',
+          status: 429,
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/problem+json',
+            'Retry-After': '7',
+          },
+        },
+      ),
+    );
+    const err = await auth.login('pw').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).problem.status).toBe(429);
+    expect((err as ApiError).problem.retryAfterSeconds).toBe(7);
+  });
+
+  it('Retry-After 헤더가 없으면 retryAfterSeconds 가 없다', async () => {
+    stubFetch(
+      new Response(
+        JSON.stringify({
+          type: 'https://knowledge-studio.dev/errors/rate-limited',
+          title: 'Rate Limited',
+          status: 429,
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    );
+    const err = await auth.login('pw').catch((e: unknown) => e);
+    expect((err as ApiError).problem.retryAfterSeconds).toBeUndefined();
+  });
+
+  it('parseRetryAfter 는 숫자가 아니거나 1 미만이면 undefined', () => {
+    expect(parseRetryAfter('7')).toBe(7);
+    expect(parseRetryAfter(' 12 ')).toBe(12);
+    expect(parseRetryAfter('7.9')).toBe(7); // 초 단위 내림
+    expect(parseRetryAfter('0')).toBeUndefined();
+    expect(parseRetryAfter('-3')).toBeUndefined();
+    expect(parseRetryAfter('later')).toBeUndefined();
+    expect(parseRetryAfter('')).toBeUndefined();
+    expect(parseRetryAfter(null)).toBeUndefined();
   });
 
   it('네트워크 오류(fetch 거부)는 ApiError 가 아니라 원래 오류로 전파된다', async () => {

@@ -14,13 +14,14 @@
  * 로그인 화면에 '다음 경로' 인자(next)가 있으면 그것이 우선이다 —
  * 같은 출처의 '/'로 시작하는 경로만 허용하고 '//' 로 시작하면 거부한다
  * (열린 리다이렉트 방지). 브라우저 저장소에 남은 next 값은 쓰지 않는다.
+ * 지시 100 D-86: 잠금 중 응답(429)은 Retry-After 초를 문구에 싣는다.
  */
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { auth, ApiError, buckets, settings } from '@/src/lib/api';
-import { userMessage } from '@/src/lib/user-message';
+import { rateLimitedMessage, userMessage } from '@/src/lib/user-message';
 
 /** 지시 43 D-36: 로그인 성공 뒤 '다음 경로'를 고른다.
  *  지시 50 D-39: 판정 근거를 '버킷 수'에서 '설정 완료 값 + 버킷 수'로 바꾼다 —
@@ -100,6 +101,13 @@ function LoginForm() {
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) {
         setError('비밀번호가 올바르지 않습니다.');
+      } else if (
+        err instanceof ApiError &&
+        err.problem.status === 429
+      ) {
+        // 지시 100 D-86: 잠금 중에는 서버가 Retry-After 로 남은 초를 보낸다.
+        // 그 값을 문구에 싣는다 — 헤더가 없으면 초 없이 문구만 (userMessage).
+        setError(userMessage(err, rateLimitedMessage(err.problem.retryAfterSeconds)));
       } else if (err instanceof ApiError && err.problem.detail) {
         // 지시 65 D-51: 서버 detail 자리도 userMessage 로 합친다 —
         // 호스트 거부·스토어 잠김은 조치 문구가, 그 외는 detail 그대로.

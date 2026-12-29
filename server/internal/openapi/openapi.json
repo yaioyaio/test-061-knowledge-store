@@ -28,11 +28,30 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패"
+          },
           "401": {
             "description": "자격 증명 불일치 (session-expired)"
           },
-          "400": {
-            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패"
+          "429": {
+            "description": "로그인 연속 실패 잠금 중 (rate-limited) — 지시 100 D-86, 명세 5.11절. 잠금 중에는 비밀번호를 검사하지 않는다. 연속 실패 3회부터 2^(n-3) 초(상한 60초) 잠기고, 성공하면 카운트가 0이 된다",
+            "headers": {
+              "Retry-After": {
+                "description": "잠금이 풀릴 때까지의 남은 초(올림, 최소 1)",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "500": {
             "description": "서버 내부 오류 (internal-error)"

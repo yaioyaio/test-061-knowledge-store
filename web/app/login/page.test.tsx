@@ -301,3 +301,96 @@ describe('호스트 가드 거부 안내 (지시 63 D-49)', () => {
     }
   });
 });
+
+/** 지시 100 D-86: 로그인 잠금(429) 안내 — Retry-After 초를 문구에 싣는다. */
+describe('로그인 잠금 안내 (지시 100 D-86)', () => {
+  /** 로그인이 429 rate-limited 로 실패하도록 하는 스텁.
+   *  retryAfter 를 주면 그 값을 헤더에 싣고, 빈 문자열이면 헤더를 보내지 않는다. */
+  function stubFetchLocked(retryAfter: string | null) {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/problem+json',
+    };
+    if (retryAfter !== null) headers['Retry-After'] = retryAfter;
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            type: 'https://knowledge-studio.dev/errors/rate-limited',
+            title: 'Rate Limited',
+            status: 429,
+            detail: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          }),
+          { status: 429, headers }
+        );
+      }
+      return new Response(JSON.stringify({ items: [], count: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  it('Retry-After 가 있으면 그 초를 문구에 싣는다', async () => {
+    const watch = watchUnhandledErrors();
+    stubFetchLocked('7');
+    try {
+      render(<LoginPage />);
+      await submitLogin();
+      await waitFor(() =>
+        expect(screen.getByText(/7초 후 다시 시도해 주세요/)).toBeTruthy()
+      );
+      // 서버 detail 을 그대로 쓰지 않는다 — 초가 든 문구를 만든다.
+      expect(screen.queryByText(/로그인 시도가 너무 많습니다/)).toBeNull();
+      expect(watch.errors()).toEqual([]);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('Retry-After 가 없으면 초 없이 문구만 보여 준다', async () => {
+    const watch = watchUnhandledErrors();
+    stubFetchLocked(null);
+    try {
+      render(<LoginPage />);
+      await submitLogin();
+      await waitFor(() =>
+        expect(screen.getByText(/로그인 시도가 많습니다/)).toBeTruthy()
+      );
+      expect(screen.queryByText(/초 후 다시 시도/)).toBeNull();
+      expect(watch.errors()).toEqual([]);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('Retry-After 가 숫자가 아니어도 문구가 성립한다', async () => {
+    const watch = watchUnhandledErrors();
+    // 서버가 숫자가 아닌 값을 보낸다고 가정한다 — 초를 싣지 않아야 한다.
+    stubFetchLocked('later');
+    try {
+      render(<LoginPage />);
+      await submitLogin();
+      await waitFor(() =>
+        expect(screen.getByText(/로그인 시도가 많습니다/)).toBeTruthy()
+      );
+      expect(screen.queryByText(/초 후 다시 시도/)).toBeNull();
+      expect(watch.errors()).toEqual([]);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('잠금 응답도 계정 존재 여부를 드러내지 않는다', async () => {
+    // 401 과 429 모두 같은 형식의 문제 응답이다 — 본문에 계정이 있다는
+    // 말이 있으면 무차별 대입에 쓰인다 (보안 규격 §4.1 로그인 노출 행).
+    stubFetchLocked('1');
+    render(<LoginPage />);
+    await submitLogin();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    const text = screen.getByRole('alert').textContent ?? '';
+    expect(text).not.toMatch(/계정이 존재|등록된 계정|일치하지 않는 계정/);
+  });
+});
