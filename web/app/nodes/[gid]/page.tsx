@@ -17,6 +17,7 @@ import {
   NodeLinkItem,
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { nodePath, decodeGid, codeGraphPath } from '@/src/lib/gid';
 
@@ -184,7 +185,7 @@ export default function NodeDetailPage() {
           padding: 'var(--spacing-3)',
         }}
       >
-        <Heading level={2}>{node.label}</Heading>
+        <Heading level={2}>{formatNodeLabel(node.label)}</Heading>
         <Stack direction="horizontal" gap={2}>
           <Badge label={node.confidenceTag} variant={tagVariant(node.confidenceTag)} />
           <Text color="secondary" size="xsm">confidence {node.confidence.toFixed(1)}</Text>

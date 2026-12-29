@@ -310,6 +310,11 @@ func e2eCheckContract(t *testing.T) {
 	// 지시 93 D-79 (라): 2xx 응답의 모든 시각이 명세 2.6절(UTC ISO-8601 'Z') 형식이어야 한다.
 	timeFailures, emptyTimeCount, emptySamples := e2eCheckTimeFormats(doc, recorded)
 
+	// 지시 105 D-91: 노드 계열 스키마의 type 이 빈 문자열이면 실패다.
+	// label·excerpt·reason 의 빈 문자열은 값이 없을 수 있으므로 실패가 아니라 자리 수로만 센다.
+	emptyTextFailures, emptyLabelCount, emptyExcerptCount, emptyReasonCount :=
+		e2eCheckEmptyTextFields(doc, recorded)
+
 	for _, key := range keys {
 		parts := strings.SplitN(key, " ", 2)
 		k := opKey{parts[0], parts[1]}
@@ -360,7 +365,7 @@ func e2eCheckContract(t *testing.T) {
 			len(undocumented), strings.Join(undocumented, "\n"))
 	}
 
-	if len(failures) > 0 || len(problemFailures) > 0 || len(timeFailures) > 0 {
+	if len(failures) > 0 || len(problemFailures) > 0 || len(timeFailures) > 0 || len(emptyTextFailures) > 0 {
 		if len(failures) > 0 {
 			sort.Strings(failures)
 			t.Errorf("계약 검사 실패 %d건 (검사한 응답 %d개):\n%s",
@@ -374,6 +379,11 @@ func e2eCheckContract(t *testing.T) {
 			sort.Strings(timeFailures)
 			t.Errorf("시각 형식 위반 %d건 (명세 2.6절 — UTC ISO-8601 'Z'):\n%s",
 				len(timeFailures), strings.Join(timeFailures, "\n"))
+		}
+		if len(emptyTextFailures) > 0 {
+			sort.Strings(emptyTextFailures)
+			t.Errorf("빈 문자열 유형 필드 %d건 (명세 2.7절 위반 — 노드의 유형이 비어 있음):\n%s",
+				len(emptyTextFailures), strings.Join(emptyTextFailures, "\n"))
 		}
 		return
 	}
@@ -394,8 +404,8 @@ func e2eCheckContract(t *testing.T) {
 		t.Errorf("빈 문자열 시각 필드 %d건 (명세 2.6절 위반 — 응답 조립에 시각이 빠져 있음):\n%s",
 			emptyTimeCount, strings.Join(listed, "\n"))
 	}
-	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사, 미문서 응답 코드 0건, 오류 본문 불일치 0건, 시각 형식 위반 0건",
-		seenOps, checked)
+	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사, 미문서 응답 코드 0건, 오류 본문 불일치 0건, 시각 형식 위반 0건, 빈 유형 0건, 빈 텍스트 자리 label %d·excerpt %d·reason %d",
+		seenOps, checked, emptyLabelCount, emptyExcerptCount, emptyReasonCount)
 }
 
 // e2eClip은 값 원문을 80자로 자른다 (지시 H4).
@@ -405,6 +415,207 @@ func e2eClip(s string) string {
 		return s
 	}
 	return string(r[:80]) + "…"
+}
+
+// ── 빈 텍스트 필드 검사 (지시 105 D-91) ─────────────────────────────────────
+//
+// 명세 2.7절: label·type·excerpt·reason 은 오픈API에서 전부 type: string 이고
+// nullable 이 아니며, 값이 없으면 빈 문자열로 준다. 네 필드의 뜻이 달라 판정도
+// 다르다 —
+//
+//	type    노드에는 반드시 유형이 있어야 한다. 빈 문자열이면 조립 결함 → 실패.
+//	          문제 응답의 type(오류 문서 URI, 명세 2.4절)와 간선의 type
+//	          (간선 종류, 조립 때 기본값을 채운다)은 대상이 아니다.
+//	label   이름 없는 노드가 있다(외부 참조 노드). 빈 값은 자리 수로만 센다.
+//	excerpt 발췌가 없는 노드가 있다. 빈 값은 자리 수로만 센다.
+//	reason  원문을 읽지 못한 사유가 없는 맥락이 있다. 빈 값은 자리 수로만 센다.
+
+// e2eNodeTypeFailSchemas는 노드 계열 스키마 이름이다. 이 이름의 스키마가 응답
+// 본문 어디에 나타나든 그 안의 type 이 빈 문자열이면 실패로 본다. 문제 응답
+// 계열(Problem·ConfirmTokenProblem·PurgeConfirmProblem)과 간선 계열
+// (ExploreEdge)은 의도적으로 넣지 않는다.
+var e2eNodeTypeFailSchemas = map[string]bool{
+	"Node":       true,
+	"SearchItem": true,
+	"NodeRef":    true,
+}
+
+// e2eCheckEmptyTextFields는 2xx 응답 본문을 재귀로 훑어 빈 텍스트 필드를 본다.
+//
+// 판정은 연산의 응답 스키마에서 내린다. 응답 본문은 감싸져 있으므로(예: 검색
+// 응답은 items[] 안에 SearchItem) 스키마 트리에서 노드 계열 객체가 놓인 경로를
+// 먼저 모으고, 그 경로 안의 값만 판정에 넣는다. 판정은 각 객체의 자기 경로로
+// 한다 — 응답 맨 위(root)는 노드 계열이 아니라 세지 않는다.
+//
+// 예외 하나: dangling 행(대상 버킷을 못 찾아 유형을 읽지 못한 행)의 type 빈 값은
+// 실패가 아니다. 값이 없는 행이지 조립을 빠뜨린 것이 아니고, 명세 2.7절이 정한
+// '값이 없는 선택 텍스트는 빈 문자열'에 해당한다.
+//
+// 반환: (실패 목록, 빈 label 자리 수, 빈 excerpt 자리 수, 빈 reason 자리 수)
+func e2eCheckEmptyTextFields(
+	doc e2eOpenAPIDoc,
+	recorded []e2eCall,
+) ([]string, int, int, int) {
+	var failures []string
+	labelCount, excerptCount, reasonCount := 0, 0, 0
+
+	for _, c := range recorded {
+		if c.Status < 200 || c.Status >= 300 {
+			continue
+		}
+		if len(strings.TrimSpace(string(c.Body))) == 0 {
+			continue
+		}
+		if !json.Valid(c.Body) {
+			continue
+		}
+		pattern := e2eMatchPattern(c.Path, e2ePatterns(doc))
+		if pattern == "" {
+			continue // openapi에 없는 경로는 계약 대상이 아니다.
+		}
+		schema, ok := e2eFindSchema(doc, strings.ToUpper(c.Method), pattern)
+		if !ok {
+			continue
+		}
+		// 이 응답에서 노드 계열 객체가 나타나는 경로를 모은다.
+		roots := e2eNodeObjectPaths(doc, schema)
+		if len(roots) == 0 {
+			continue // 이 응답에 노드 계열이 없다 — 볼 것이 없다.
+		}
+		var body any
+		if err := json.Unmarshal(c.Body, &body); err != nil {
+			continue
+		}
+
+		// 값 경로를 노드 계열 객체 경로와 대조한다 (배열 항목 번호는 [*]로).
+		var walk func(v any, path string)
+		walk = func(v any, path string) {
+			switch t := v.(type) {
+			case map[string]any:
+				// 판정은 이 객체의 경로로 한다 (부모에게 물려받지 않는다) —
+				// 응답 맨 위(root)나 간선 객체는 노드 계열이 아니라 세지 않는다.
+				inNode := e2ePathInNodePaths(roots, path)
+				// dangling 행(대상을 못 찾음)은 유형을 읽을 수 없는 자리다 —
+				// 명세 2.7절의 '조립 실수로 빠진 빈 문자열'이 아니라 값이 없는
+				// 행이다. 유형 검사는 이 행을 건너뛴다 (라벨은 세 필드 중 하나라
+				// 자리 수에 그대로 센다 — 이름 없는 노드와 같은 자리다).
+				dangling, _ := t["dangling"].(bool)
+				for k, val := range t {
+					child := path + "." + k
+					s, isString := val.(string)
+					if inNode && isString && s == "" {
+						// 노드 계열 객체 안의 빈 문자열만 본다.
+						if k == "type" && !dangling {
+							failures = append(failures, fmt.Sprintf(
+								"%s %s: %s = \"\" — 노드 계열 응답의 유형이 비어 있음",
+								strings.ToUpper(c.Method), c.Path, e2eClip(child)))
+						}
+						switch k {
+						case "label":
+							labelCount++
+						case "excerpt":
+							excerptCount++
+						case "reason":
+							reasonCount++
+						}
+					}
+					walk(val, child)
+				}
+			case []any:
+				for i, item := range t {
+					walk(item, fmt.Sprintf("%s[%d]", path, i))
+				}
+			}
+		}
+		walk(body, "root")
+	}
+	return failures, labelCount, excerptCount, reasonCount
+}
+
+// e2eNodeObjectPaths는 응답 스키마 트리에서 노드 계열 스키마가 들어 있는 객체
+// 경로를 모은다. 배열 항목은 [*]로 표시한다 (본문의 항목 번호와 자리만 맞춘다 —
+// 실제 번호는 비교 때 e2eNormalizeIndexPath가 [*]로 바꾼다).
+func e2eNodeObjectPaths(doc e2eOpenAPIDoc, schema json.RawMessage) map[string]bool {
+	paths := map[string]bool{}
+	var walk func(raw json.RawMessage, path string, depth int)
+	walk = func(raw json.RawMessage, path string, depth int) {
+		if depth > 6 || len(raw) == 0 {
+			return
+		}
+		var sch map[string]any
+		if err := json.Unmarshal(raw, &sch); err != nil {
+			return
+		}
+		if ref, ok := sch["$ref"].(string); ok {
+			name := strings.TrimPrefix(ref, "#/components/schemas/")
+			if e2eNodeTypeFailSchemas[name] {
+				paths[path] = true
+				return
+			}
+			walk(doc.Components.Schemas[name], path, depth+1)
+			return
+		}
+		if props, ok := sch["properties"].(map[string]any); ok {
+			for field, sub := range props {
+				child := path + "." + field
+				if b, err := json.Marshal(sub); err == nil {
+					walk(b, child, depth+1)
+				}
+			}
+		}
+		if items, ok := sch["items"]; ok {
+			if b, err := json.Marshal(items); err == nil {
+				walk(b, path+"[*]", depth+1)
+			}
+		}
+		for _, key := range []string{"allOf", "anyOf", "oneOf"} {
+			if sub, ok := sch[key]; ok {
+				if b, err := json.Marshal(sub); err == nil {
+					walk(b, path, depth+1)
+				}
+			}
+		}
+	}
+	walk(schema, "root", 0)
+	return paths
+}
+
+// e2ePathInNodePaths는 값 경로가 노드 계열 객체 경로인지 본다.
+// 본문의 실제 항목 번호(root.items[0].type)를 와일드카드 자리로 바꿔 비교한다.
+func e2ePathInNodePaths(paths map[string]bool, path string) bool {
+	if len(paths) == 0 {
+		return false
+	}
+	normalized := e2eNormalizeIndexPath(path)
+	// 노드 객체 자신 또는 그 안의 속성 경로를 본다.
+	for target := range paths {
+		if normalized == target ||
+			strings.HasPrefix(normalized, target+".") ||
+			strings.HasPrefix(normalized, target+"[") {
+			return true
+		}
+	}
+	return false
+}
+
+// e2eNormalizeIndexPath는 경로 안의 배열 항목 번호를 [*]로 바꾼다.
+// 예: root.items[0].type → root.items[*].type
+func e2eNormalizeIndexPath(path string) string {
+	var b strings.Builder
+	for i := 0; i < len(path); i++ {
+		if path[i] == '[' {
+			j := strings.IndexByte(path[i:], ']')
+			if j < 0 {
+				b.WriteByte(path[i])
+				continue
+			}
+			b.WriteString("[*]")
+			i += j
+			continue
+		}
+		b.WriteByte(path[i])
+	}
+	return b.String()
 }
 
 // ── 시각 형식 검사 (지시 93 D-79 (라)) ──────────────────────────────────────
