@@ -326,7 +326,7 @@ export default function IngestPage() {
               </Stack>
               <input id="doc-upload-files" type="file" multiple accept=".md,.markdown,.txt" aria-label="파일 선택" onChange={handleFileSelect} style={{ position: 'absolute', width: '0', height: '0', opacity: 0 }} />
               {uploadFiles.length > 0 && (<Text color="secondary" size="sm">선택된 파일: {uploadFiles.length}개</Text>)}
-              <Button label={uploading ? '업로드 중…' : '업로드'} isDisabled={uploading || uploadFiles.length === 0} clickAction={handleUpload} />
+              <Button label={uploading ? '업로드 중…' : '업로드'} isDisabled={uploading || uploadFiles.length === 0} style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleUpload} />
               {uploadError && (<Text color="accent" role="alert">{uploadError}</Text>)}
               {uploadResult && (
                 <Stack gap={1}>

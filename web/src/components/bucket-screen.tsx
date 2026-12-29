@@ -30,13 +30,14 @@ export function SourceRow({ prefix, name, caption, stateLabel, stateBg }: { pref
   );
 }
 
-/** 안내 상자 (목업 02·03 공통): 폭 988 높이 72, #eff6ff. */
-export function NoticeBox({ title, body }: { title: string; body: string }) {
+/** 안내 상자 (목업 02·03 공통): 폭 988 높이 72, #eff6ff. tone='yellow'면 노란 계열. */
+export function NoticeBox({ title, body, tone }: { title: string; body: string; tone?: 'blue' | 'yellow' }) {
+  const yellow = tone === 'yellow';
   return (
-    <Card width={988} height={72} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px' }}>
+    <Card width={988} height={72} padding={6} style={{ background: yellow ? '#fffbeb' : '#eff6ff', border: `1px solid ${yellow ? '#fde68a' : '#bfdbfe'}`, borderRadius: '10px' }}>
       <Stack gap={1}>
-        <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{title}</Text>
-        <Text style={{ color: '#1e40af', fontSize: '11px' }}>{body}</Text>
+        <Text style={{ color: yellow ? '#b45309' : '#1d4ed8', fontSize: '12px', fontWeight: 700 }}>{title}</Text>
+        <Text style={{ color: yellow ? '#b45309' : '#1e40af', fontSize: '11px' }}>{body}</Text>
       </Stack>
     </Card>
   );
