@@ -17,8 +17,28 @@ import {
   NotificationRebuildResult,
   ApiError,
 } from '@/src/lib/api';
+import Link from 'next/link';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+
+/**
+ * 알림의 targetScreen 값 → 웹 경로 표 (지시 154 다).
+ *
+ * 근거는 서버와 명세에 적힌 값 목록이다 — 표에 없는 값은 링크를 그리지 않는다
+ * (추측한 경로로 보내지 않는다). 명세 예문의 'review-queue' 같은 표기처럼
+ * 서버가 쓰지 않는 값이 들어와도 그대로 두어 링크 없이 보여 준다.
+ *
+ * 값 근거:
+ * - 명세 §4.9 발행 이벤트 표 (API-SPEC 909~915행) — /review·/ingest·/backups
+ * - 서버 ntfevent.go — 같은 세 값에 더해 /settings(78·91·103행)·/buckets(116행)
+ */
+const TARGET_SCREENS: Record<string, string> = {
+  '/ingest': '인제스트',
+  '/review': '검수 큐',
+  '/backups': '백업',
+  '/settings': '설정',
+  '/buckets': '버킷',
+};
 
 export default function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -225,9 +245,27 @@ export default function NotificationsPage() {
                 )}
               </Stack>
               {item.body && <Text color="secondary">{item.body}</Text>}
-              <Text color="secondary" size="xsm">
-                {formatDateTime(item.createdAt)}
-              </Text>
+              <Stack direction="horizontal" gap={2} hAlign="end">
+                <Text color="secondary" size="xsm">
+                  {formatDateTime(item.createdAt)}
+                </Text>
+                {/* 지시 154 다: 만료 시각 — 값이 있을 때만 작은 글자로. */}
+                {item.expiresAt && (
+                  <Text color="secondary" size="xsm">
+                    만료: {formatDateTime(item.expiresAt)}
+                  </Text>
+                )}
+                {/* 지시 154 다: 표에 있는 값만 링크를 그린다 — targetParams 는
+                    경로에 싣는 규칙이 명세에 없어 싣지 않는다. */}
+                {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (
+                  <Link href={item.targetScreen}>
+                    {TARGET_SCREENS[item.targetScreen]}로 이동
+                  </Link>
+                )}
+                {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (
+                  <Text color="secondary" size="xsm">{item.targetScreen}</Text>
+                )}
+              </Stack>
             </Stack>
           ))}
         </Stack>

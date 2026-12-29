@@ -17,6 +17,7 @@ import {
   MigrationStatusResponse,
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { formatDateTime } from '@/src/lib/datetime';
 
 // 이 화면은 마이그레이션 ID를 라우트 파라미터로 받고 실시간 폴링한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -48,6 +49,18 @@ function statusBadge(status: string): { label: string; variant: 'neutral' | 'inf
   if (status === 'running') return { label: '진행 중', variant: 'info' };
   if (status === 'rolled_back') return { label: '되돌림', variant: 'neutral' };
   return { label: status, variant: 'neutral' };
+}
+
+/** 진행 방향 라벨 — 값은 열거형 두 개뿐이다
+ *  (`db/migrations/000001_initial_schema.up.sql:23` 의 `migration_direction`).
+ *  표에 없는 값이 오면 라벨을 지어내지 않고 원본을 그대로 보여 준다 (지시 154). */
+const DIRECTION_LABELS: Record<string, string> = {
+  logical_to_physical: '논리적 → 물리적',
+  physical_to_logical: '물리적 → 논리적',
+};
+
+function directionLabel(direction: string): string {
+  return DIRECTION_LABELS[direction] ?? direction;
 }
 
 export default function MigrationStatusPage() {
@@ -242,6 +255,20 @@ export default function MigrationStatusPage() {
             }}
           >
             <Text weight="semibold" size="xsm">병합 진행 상태</Text>
+            {/* 지시 154: 서버가 주는데 화면이 안 쓰던 세 칸 — 값이 없으면 줄을 그리지 않는다. */}
+            {status.direction && (
+              <Text color="secondary" size="xsm">
+                방향: {directionLabel(status.direction)}
+              </Text>
+            )}
+            {status.snapshotId && (
+              <Text color="secondary" size="xsm">스냅숏: {status.snapshotId}</Text>
+            )}
+            {status.requestedAt && (
+              <Text color="secondary" size="xsm">
+                요청: {formatDateTime(status.requestedAt)}
+              </Text>
+            )}
             {status.targetBucket && (
               <Text color="secondary" size="xsm">
                 대상 스토어: {status.targetBucket}
