@@ -124,7 +124,7 @@ describe('마지막 인제스트', () => {
 });
 
 describe('예외 경로', () => {
-  it.each(['/login', '/setup', '/onboarding', '/code-graph', '/nodes/x/backlinks'])(
+  it.each(['/login', '/setup', '/onboarding'])(
     '%s 에서는 내비가 없다', (path) => {
       pathnameRef.value = path;
       render(<GlobalShell><p>본문</p></GlobalShell>);
@@ -133,6 +133,16 @@ describe('예외 경로', () => {
       expect(isNavHidden(path)).toBe(true);
       expect(screen.queryByText('지식 스튜디오')).toBeNull();
       expect(screen.queryByText(/로컬 퍼스트/)).toBeNull();
+    });
+  it.each(['/code-graph', '/nodes/x/backlinks'])(
+    '%s 에서는 내비는 없지만 상단 띠와 바닥 띠가 있다', (path) => {
+      pathnameRef.value = path;
+      render(<GlobalShell><p>본문</p></GlobalShell>);
+      expect(screen.getByText('본문')).toBeTruthy();
+      expect(navLinks()).toHaveLength(0);
+      expect(isNavHidden(path)).toBe(true);
+      expect(screen.getByText('지식 스튜디오')).toBeTruthy();
+      expect(screen.getByText(/로컬 퍼스트/)).toBeTruthy();
     });
   it.each(['/buckets', '/dashboard', '/nodes/x'])(
     '%s 에서는 내비가 있다', (path) => {

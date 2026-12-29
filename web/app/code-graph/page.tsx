@@ -81,7 +81,7 @@ function CodeGraphContent() {
 
   if (!gid) {
     return (
-      <Stack gap={4} style={{ padding: '20px', background: '#eef1f5', minHeight: '100vh' }}>
+      <Stack gap={4} style={{ padding: '20px', background: '#eef1f5' }}>
         <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
           <Stack gap={2}>
             <Heading level={1}>코드 그래프 뷰</Heading>

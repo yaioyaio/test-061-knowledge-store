@@ -55,8 +55,8 @@ export default function GraphExplorerPage() {
 
   return (
     <Stack direction="horizontal" gap={5} style={{ padding: '8px 4px', alignItems: 'stretch' }}>
-      <Card padding={5} style={{ width: '200px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
-        <Stack gap={3}>
+      <Card padding={5} style={{ width: '200px', height: '100%', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+        <Stack gap={3} style={{ height: '100%' }}>
           <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>필터</Text>
           <Stack gap={2}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>신뢰도</Text>

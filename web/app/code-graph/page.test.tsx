@@ -193,6 +193,5 @@ describe('지시 188 AI — 빈 상태 바탕', () => {
     await waitFor(() => expect(screen.getByText(/심볼이 지정되지 않았습니다/)).toBeInTheDocument());
     const outer = document.querySelector('.astryx-stack');
     expect(outer?.getAttribute('style')?.includes('background: rgb(238, 241, 245)')).toBe(true);
-    expect(outer?.getAttribute('style')?.includes('min-height: 100vh')).toBe(true);
   });
 });
