@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // RELEASE-GATE.js — 릴리스 관문 (지시 119 D-105)
-// 릴리스 전에 돌려야 하는 26개 검사를 정해진 순서로 하나씩 실행한다.
+// 릴리스 전에 돌려야 하는 27개 검사를 정해진 순서로 하나씩 실행한다.
 // 관문은 '커밋된 상태'만 검사한다 — 시작할 때 작업 폴더가 더러우면 아무것도
 // 돌리지 않고 종료 코드 2, 끝날 때 다시 확인해 검사 도중 추적 파일이 바뀌었으면
 // (문서 도구가 변환 HTML을 다시 써서 차이가 나는 경우 포함) 실패로 판정한다.
@@ -105,12 +105,13 @@ export function checkList() {
 	push("verify-consumer-layout", repoRoot, "node", ["tools/VERIFY-CONSUMER-LAYOUT.js"]);
 	push("check-links", repoRoot, "node", ["tools/CHECK-LINKS.js"]);
 	push("check-doc-versions", repoRoot, "node", ["tools/CHECK-DOC-VERSIONS.js"]);
+	push("check-mockup-ui", repoRoot, "node", ["tools/CHECK-MOCKUP-UI.js", "--strict-shell"]);
 	push("web-test", repoRoot, "pnpm", ["--filter", "web", "test"]);
 	push("web-typecheck", repoRoot, "pnpm", ["--filter", "web", "typecheck"]);
 	push("web-lint", repoRoot, "pnpm", ["--filter", "web", "lint"]);
 	push("pytest", ingestDir, "python3", ["-m", "pytest", "-q"]);
 	push("mypy", ingestDir, "python3", ["-m", "mypy", "studio_ingest"]);
-	// 관문 도구 자신의 시험 — 26번째 줄 (지시 119 결정 6).
+	// 관문 도구 자신의 시험 — 27번째 줄 (지시 119 결정 6).
 	// 디렉토리를 직접 넘기면 모듈 해석 오류가 나므로 glob 패턴으로 넘긴다.
 	push("tools-test", repoRoot, "node", ["--test", "tools/*.test.js"]);
 	return list;
