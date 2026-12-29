@@ -801,6 +801,24 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 		 FROM ingest_job WHERE bucket_id = $1`, bucketID).
 		Scan(&jobCount, &queuedCount, &runningCount)
 
+	// 최근 인제스트 완료 시각 (지시 129 D-115) — 목업 화면 02·03 의 '최종 인제스트' 자리.
+	// 이 버킷의 잡 행만 보는 조회 하나다. 아직 끝나지 않은 잡(대기·실행 중)은 finished_at 이
+	// 비어 있어서 저절로 빠지고, 끝난 잡이 하나도 없으면 칸을 싣지 않는다.
+	var lastFinished *time.Time
+	if err := h.pool.QueryRow(r.Context(),
+		`SELECT max(finished_at) FROM ingest_job WHERE bucket_id = $1`, bucketID).
+		Scan(&lastFinished); err != nil {
+		h.log.Warn("최근 인제스트 시각 조회 실패 (버킷 통계) — 이 칸은 싣지 않는다")
+	}
+	ingestStats := map[string]any{
+		"jobCount":     jobCount,
+		"queuedCount":  queuedCount,
+		"runningCount": runningCount,
+	}
+	if lastFinished != nil {
+		ingestStats["lastFinishedAt"] = apitime.Format(*lastFinished)
+	}
+
 	// 검수 큐 통계
 	var reviewCount int
 	_ = h.pool.QueryRow(r.Context(),
@@ -839,11 +857,7 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 		"bucketId": bucketID,
 		"name":     name,
 		"state":    state,
-		"ingest": map[string]any{
-			"jobCount":     jobCount,
-			"queuedCount":  queuedCount,
-			"runningCount": runningCount,
-		},
+		"ingest":   ingestStats,
 		"review": map[string]any{
 			"pendingCount": reviewCount,
 		},

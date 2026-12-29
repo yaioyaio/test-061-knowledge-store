@@ -13,9 +13,11 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -304,7 +306,11 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	// 최근 인제스트 완료 시각 (지시 129 D-115) — 목업 하단 상태 바의 '마지막 인제스트' 자리.
+	// 전 버킷을 한 번에 모은 조회 하나다 (버킷마다 따로 조회하지 않는다).
+	// 아직 끝나지 않은 잡(대기·실행 중)은 finished_at 이 비어 있어서 저절로 빠지고,
+	// 끝난 잡이 하나도 없으면 칸을 싣지 않는다 — 빈 값으로 없음을 속이지 않는다.
+	resp := map[string]any{
 		"buckets": map[string]any{
 			"total":  bucketCount,
 			"active": activeBucketCount,
@@ -318,7 +324,21 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 			"nodeCount": totalNodes,
 			"edgeCount": totalEdges,
 		},
-	})
+	}
+
+	var lastFinished *time.Time
+	if err := h.pool.QueryRow(r.Context(),
+		"SELECT max(finished_at) FROM ingest_job").Scan(&lastFinished); err != nil {
+		// 조회 실패는 통계를 무너뜨리지 않는다 — 선택 칸이 없으면 싣지 않기만 한다.
+		h.log.Warn("최근 인제스트 시각 조회 실패 (통계) — 이 칸은 싣지 않는다")
+	}
+	if lastFinished != nil {
+		resp["ingest"] = map[string]any{
+			"lastFinishedAt": apitime.Format(*lastFinished),
+		}
+	}
+
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // newMigrationID는 마이그레이션 ID를 생성한다 — 스키마 제약: mig- + 크록포드 26자.
