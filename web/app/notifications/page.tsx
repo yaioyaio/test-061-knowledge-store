@@ -185,7 +185,7 @@ export default function NotificationsPage() {
       <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" gap={2}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handleMarkAllRead} />)}<Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handleRebuild} /><Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handlePurge} /><Button label="설정" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={() => router.push('/settings')} /></Stack>} />
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
-      <Stack direction="horizontal" gap={5}>
+      <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
         <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
           <Stack gap={2}>
             <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>필터</Text>
@@ -202,19 +202,19 @@ export default function NotificationsPage() {
             <Stack gap={2}>
               {filtered.map((item) => (
                 <Card key={item.id} width={636} padding={4} style={{ background: item.severity === 'action-required' ? '#fef2f2' : item.read ? '#f9fafb' : '#ffffff', border: `1px solid ${item.severity === 'action-required' ? '#fecaca' : '#e5e7eb'}`, borderRadius: '8px', padding: '16px' }}>
-                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
+                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start', width: '100%' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.severity === 'action-required' ? '#ef4444' : item.read ? '#9ca3af' : '#2563eb', flex: '0 0 10px' }} />
-                    <Stack gap={1}>
+                    <Stack gap={1} style={{ flex: '1 1 auto', minWidth: 0 }}>
                       <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700 }}>{item.title}</Text>{item.severity === 'action-required' && (<Text style={{ color: '#b91c1c', fontSize: '11px' }}>조치 필요</Text>)}
                       {item.body && (<Text style={{ color: item.severity === 'action-required' ? '#92400e' : '#6b7280', fontSize: '12px' }}>{item.body}</Text>)}
-                      <Stack direction="horizontal" gap={2}>
-                        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{formatDateTime(item.createdAt)}</Text>
-                        {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (<Link href={item.targetScreen}><Text style={{ color: '#9ca3af', fontSize: '11px' }}>{TARGET_SCREENS[item.targetScreen]} 열기 →</Text></Link>)}
+                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+                        <Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{formatDateTime(item.createdAt)}</Text>
+                        {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (<Link href={item.targetScreen}><Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{TARGET_SCREENS[item.targetScreen]} 열기 →</Text></Link>)}
                         {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.targetScreen}</Text>)}
                         {item.expiresAt && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>만료: {formatDateTime(item.expiresAt)}</Text>)}
                       </Stack>
                     </Stack>
-                    {!item.read && (<Button label="읽음" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
+                    {!item.read && (<Button label="읽음" style={{ flex: '0 0 auto', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
                   </Stack>
                 </Card>
               ))}

@@ -13,12 +13,12 @@ import Link from 'next/link';
 import {
   Badge,
   Button,
-  Heading,
   Stack,
   Text,
   TextInput,
 } from '@astryxdesign/core';
 import { TextArea } from '@astryxdesign/core/TextArea';
+import { BucketSelector } from '@/src/components/bucket-screen';
 import {
   notes,
   buckets,
@@ -54,6 +54,7 @@ export default function NotesPage() {
   const [reindexing, setReindexing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [newTitle, setNewTitle] = useState('');
+  const [showNewForm, setShowNewForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -205,154 +206,57 @@ export default function NotesPage() {
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>노트</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-      {notice && (
-        <Text color="primary" role="status">
-          {notice}
-        </Text>
-      )}
-
-      {/* 재색인 폴링 결과 안내 (지시 61 D-47 (3)) */}
-      {reindexWatch && reindexWatch.phase === 'polling' && (
-        <Text color="secondary" role="status">
-          재색인 중…
-        </Text>
-      )}
-      {reindexWatch && reindexWatch.phase === 'ready' && (
-        <Stack gap={1}>
-          <Text color="primary" role="status">
-            추출 결과가 준비됐습니다. 인제스트 화면에서 검토하고 커밋하면
-            그래프에 반영됩니다.
-          </Text>
-          <Link href="/ingest">인제스트 화면으로</Link>
-        </Stack>
-      )}
-      {reindexWatch && reindexWatch.phase === 'failed' && (
-        <Text color="accent" role="alert">
-          재색인에 실패했습니다.
-          {reindexWatch.detail ? ` (${reindexWatch.detail})` : ''}
-        </Text>
-      )}
-      {reindexWatch && reindexWatch.phase === 'timeout' && (
-        <Stack gap={1}>
-          <Text color="secondary" role="status">
-            아직 처리 중입니다. 인제스트 화면에서 확인하세요.
-          </Text>
-          <Link href="/ingest">인제스트 화면으로</Link>
-        </Stack>
-      )}
-
-      {/* 버킷 선택 */}
-      {bucketList.length > 0 && (
-        <Stack gap={2}>
-          <Text weight="semibold">버킷</Text>
-          <Stack direction="horizontal" gap={2}>
-            {bucketList.map((bucket) => (
-              <Button
-                key={bucket.id}
-                label={bucket.name}
-                isDisabled={selectedBucket === bucket.id}
-                clickAction={() => setSelectedBucket(bucket.id)}
-              />
+    <Stack direction="horizontal" gap={0} style={{ padding: '0', minHeight: 'calc(100vh - 80px)', alignItems: 'flex-start' }}>
+      <Stack gap={3} style={{ width: '280px', flex: '0 0 280px', background: '#ffffff', borderRight: '1px solid #d1d5db', padding: '16px', minHeight: 'calc(100vh - 80px)' }}>
+        {bucketList.length > 0 && (<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />)}
+        <TextInput label="노트 검색" isLabelHidden value={query} onChange={setQuery} placeholder="노트 검색…" controlStyle={{ height: '32px', background: '#f3f4f6', borderRadius: '6px', fontSize: '12px' }} />
+        {items.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>이 버킷에 노트가 없습니다.</Text>) : (
+          <Stack gap={2}>
+            {items.map((item) => (
+              <Button key={item.id} label={item.title} aria-current={selected?.id === item.id ? 'true' : 'false'} isDisabled={selected?.id === item.id} style={{ width: '100%', height: '56px', background: selected?.id === item.id ? '#eff6ff' : '#ffffff', borderRadius: '6px', padding: '12px 16px', textAlign: 'left' }} clickAction={() => openNote(item.id)}>
+                <Stack gap={1}>
+                  <Text style={{ color: selected?.id === item.id ? '#111827' : '#374151', fontSize: '13px', fontWeight: selected?.id === item.id ? 600 : 400 }}>{item.title}</Text>
+                  <Stack direction="horizontal" gap={1}>{item.updatedAt && (<Text style={{ color: selected?.id === item.id ? '#6b7280' : '#9ca3af', fontSize: '11px' }}>{formatDateTime(item.updatedAt)}</Text>)}<Text style={{ color: selected?.id === item.id ? '#6b7280' : '#9ca3af', fontSize: '11px' }}>· {item.sizeBytes}B</Text></Stack>
+                </Stack>
+              </Button>
             ))}
           </Stack>
-        </Stack>
-      )}
-
-      {/* 새 노트 */}
-      <Stack gap={2} style={{ maxWidth: '28rem' }}>
-        <Text weight="semibold">새 노트</Text>
-        <Stack direction="horizontal" gap={2}>
-          <TextInput
-            label="노트 제목"
-            value={newTitle}
-            onChange={setNewTitle}
-            placeholder="예: 아키텍처 결정록"
-          />
-          <Button
-            label="생성"
-            isDisabled={newTitle.trim().length === 0 || !selectedBucket}
-            clickAction={handleCreate}
-          />
-        </Stack>
+        )}
+        <Button label="+ 새 노트" style={{ color: '#2563eb', fontSize: '12px' }} clickAction={() => setShowNewForm(!showNewForm)} />
+        {showNewForm && (
+          <Stack gap={2}>
+            <TextInput label="노트 제목" value={newTitle} onChange={setNewTitle} placeholder="예: 아키텍처 결정록" />
+            <Button label="생성" isDisabled={newTitle.trim().length === 0 || !selectedBucket} clickAction={handleCreate} />
+          </Stack>
+        )}
       </Stack>
-
-      {/* 지시 154 나: 목록 위 검색어 — 노트 목록 조회의 q 인자로 넘긴다.
-          서버가 이미 받는 파라미터이고 화면에만 없던 칸이다. */}
-      <Stack gap={2} style={{ maxWidth: '28rem' }}>
-        <TextInput
-          label="노트 검색"
-          value={query}
-          onChange={setQuery}
-          placeholder="노트 제목·본문 검색어"
-        />
-      </Stack>
-
-      {/* 노트 목록 */}
-      {items.length === 0 ? (
-        <Text color="secondary">이 버킷에 노트가 없습니다.</Text>
-      ) : (
-        <Stack gap={2}>
-          {items.map((item) => (
-            <Stack key={item.id} gap={1}>
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Button
-                  label={item.title}
-                  isDisabled={selected?.id === item.id}
-                  clickAction={() => openNote(item.id)}
-                />
-                <Badge label={`${item.sizeBytes}B`} />
-                {/* 지시 154 나: 서버가 주는데 화면이 안 쓰던 수정 시각. 값이 없으면 그리지 않는다. */}
-                {item.updatedAt && (
-                  <Text color="secondary" size="xsm">{formatDateTime(item.updatedAt)}</Text>
-                )}
+      <Stack style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', minHeight: 'calc(100vh - 80px)' }}>
+        {selected ? (
+          <Stack gap={3}>
+            <Stack direction="horizontal" gap={2} style={{ height: '44px', background: '#f9fafb', borderBottom: '1px solid #d1d5db', padding: '0 24px', alignItems: 'center' }}>
+              <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{selected.title}</Text>
+              <Badge label={dirty ? '저장 안 됨' : '저장됨'} />
+              <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto' }}>
+                <Button label={saving ? '저장 중…' : '저장'} isDisabled={!dirty || saving} style={{ width: '72px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px' }} clickAction={handleSave} />
+                <Button label={reindexing ? '재색인 중…' : '재색인'} isDisabled={reindexing} style={{ width: '84px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '12px', borderRadius: '6px' }} clickAction={handleReindex} />
               </Stack>
             </Stack>
-          ))}
-        </Stack>
-      )}
-
-      {/* 편집기 */}
-      {selected && (
-        <Stack gap={2}>
-          <Stack direction="horizontal" gap={2} hAlign="end">
-            <Heading level={2}>{selected.title}</Heading>
-            <Badge label={dirty ? '저장 안 됨' : '저장됨'} />
+            <Stack gap={3} style={{ padding: '24px' }}>
+              {error && (<Text color="accent" role="alert">{error}</Text>)}
+              {notice && (<Text color="primary" role="status">{notice}</Text>)}
+              {reindexWatch && reindexWatch.phase === 'polling' && (<Text color="secondary" role="status">재색인 중…</Text>)}
+              {reindexWatch && reindexWatch.phase === 'ready' && (<Stack gap={1}><Text color="primary" role="status">추출 결과가 준비됐습니다. 인제스트 화면에서 검토하고 커밋하면 그래프에 반영됩니다.</Text><Link href="/ingest">인제스트 화면으로</Link></Stack>)}
+              {reindexWatch && reindexWatch.phase === 'failed' && (<Text color="accent" role="alert">재색인에 실패했습니다.{reindexWatch.detail ? ` (${reindexWatch.detail})` : ''}</Text>)}
+              {reindexWatch && reindexWatch.phase === 'timeout' && (<Stack gap={1}><Text color="secondary" role="status">아직 처리 중입니다. 인제스트 화면에서 확인하세요.</Text><Link href="/ingest">인제스트 화면으로</Link></Stack>)}
+              <TextArea label="본문 (마크다운)" isLabelHidden value={body} onChange={(v) => { setBody(v); setDirty(true); }} controlStyle={{ width: '100%', minHeight: '420px', fontSize: '13px' }} />
+              <Text style={{ width: '420px', height: '28px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '4px', fontSize: '11px', color: '#6b7280', padding: '0 12px', lineHeight: '28px' }}>마크다운이 원본 · 그래프는 파생물 (P1)</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px' }}>재색인은 인제스트 잡을 생성합니다.</Text>
+            </Stack>
           </Stack>
-          {/* 지시 61: 마크다운 본문은 줄바꿈을 유지해야 한다 — TextArea.
-              (TextInput은 단일 행 입력이라 줄바꿈이 사라졌다 — 화면 결함 수정.) */}
-          <TextArea
-            label="본문 (마크다운)"
-            value={body}
-            onChange={(v) => {
-              setBody(v);
-              setDirty(true);
-            }}
-          />
-          <Stack direction="horizontal" gap={2}>
-            <Button
-              label={saving ? '저장 중…' : '저장'}
-              isDisabled={!dirty || saving}
-              clickAction={handleSave}
-            />
-            <Button
-              label={reindexing ? '재색인 중…' : '재색인'}
-              isDisabled={reindexing}
-              clickAction={handleReindex}
-            />
-          </Stack>
-          <Text color="secondary" size="xsm">
-            마크다운이 원본 · 그래프는 파생물 (P1). 재색인은 인제스트 잡을 생성합니다.
-          </Text>
-        </Stack>
-      )}
+        ) : (
+          <Stack gap={2} style={{ padding: '24px' }}>{error && (<Text color="accent" role="alert">{error}</Text>)}<Text color="primary" role="status">{notice}</Text><Text style={{ color: '#9ca3af', fontSize: '13px', textAlign: 'center' }}>왼쪽에서 노트를 고르거나 새 노트를 만드세요.</Text></Stack>
+        )}
+      </Stack>
     </Stack>
   );
 }
