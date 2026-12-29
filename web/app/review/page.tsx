@@ -167,10 +167,10 @@ export default function ReviewQueuePage() {
           <TableHeaderBand cols={[{ label: '노드 / 관계', width: 340 }, { label: '신뢰도', width: 110 }, { label: '출처', width: 300 }, { label: '작업', width: 160 }]} />
           {items.map((item) => (
             <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '16px 24px' }}>
-              <Stack direction="horizontal" gap={2} style={{ minHeight: '72px', alignItems: 'flex-start' }}>
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
                 <Stack data-testid="review-col-target" gap={1} style={colStyle(340)}>
                   <Link aria-label={item.targetGid} onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
-                    <Text aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.targetGid}</Text>
+                    <Text data-ellipsis aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.targetGid}</Text>
                   </Link>
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
@@ -181,10 +181,10 @@ export default function ReviewQueuePage() {
                 <Stack data-testid="review-col-source" gap={1} style={colStyle(300)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
                 </Stack>
-                <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={colStyle(160)}>
-                  <Button label="승인" style={{ width: '64px', height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleApprove(item.targetGid)} />
-                  <Button label="거부" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleReject(item.targetGid)} />
-                  <Button label="고쳐서 승인" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => openEdit(item)} />
+                <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
+                  <Button label="승인" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleApprove(item.targetGid)} />
+                  <Button label="거부" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleReject(item.targetGid)} />
+                  <Button label="고쳐서 승인" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => openEdit(item)} />
                 </Stack>
               </Stack>
               {draft?.gid === item.targetGid && (

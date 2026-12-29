@@ -7,5 +7,5 @@ export function confidencePillColors(tag: string): { bg: string; color: string }
 }
 export function confidencePillStyle(tag: string): Record<string, string | number> {
   const { bg, color } = confidencePillColors(tag);
-  return { background: bg, color, fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', textAlign: 'center' };
+  return { background: bg, color, fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' };
 }
