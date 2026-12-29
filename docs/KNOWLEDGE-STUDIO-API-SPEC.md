@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.64
+- 문서 버전: 0.65
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -123,6 +123,12 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
 
 - `limit` 기본값 50, 최대 200.
 - 정렬 불가 시 `nextCursor`가 `null`이면 더 없음.
+
+지시 96 D-82로 규칙을 좁혔다. 1단계는 여섯 연산에 적용했다 — `/notifications`·`/review/queue`·`/wiki/pages`·`/backups`·`/buckets/{bucketId}/ingest/status`·`/notes`.
+- 기존 키(`items`·`count` 등)는 그대로 두고 `nextCursor`·`hasMore`을 덧붙인다. `count`의 뜻은 연산마다 그대로다(각 연산 절의 표).
+- `limit`은 정수가 아니거나 1 미만이면 400(validation-failed), 200을 넘으면 200으로 낮춘다(오류 아님). `cursor`는 서버가 준 불투명 문자열이고 해석할 수 없으면 400.
+- 정렬 순서는 예전 그대로이고, 정렬 키가 유일하지 않으면 식별자를 결정 키로 덧붙인다. 초과분 대신 쪽의 마지막 행으로 커서를 만든다.
+- 나머지 목록 연산(`/buckets`·`/stores`·`/tags`·`/search` 등)은 다음 단계에서 같은 규칙으로 옮긴다. 이번에는 손대지 않았다.
 
 ### 2.4 에러 응답 (RFC 9457 Problem Details)
 
@@ -438,7 +444,7 @@ POST /api/v1/buckets
 | GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) | R-VIS-1 |
 | GET | `/graph/report` | 그래프 리포트 데이터 | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 | R-VIS-2 |
-| GET | `/wiki/pages` | 위키 페이지 목록 | R-VIS-3 |
+| GET | `/wiki/pages` | 위키 페이지 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-3 |
 | GET | `/wiki/pages/{slug}` | 위키 페이지 본문 | R-VIS-3 |
 | POST | `/wiki/generate` | 위키 생성 파이프라인 실행 (F9) | R-VIS-3 |
 | GET | `/code/symbols/{gid}/calls` | 호출 체인 | R-VIS-4 |
@@ -580,7 +586,7 @@ POST /api/v1/wiki/generate
 | POST | `/ingest/jobs/{jobId}/preview` | 시맨틱 추출 결과 미리보기 | 화면 21 |
 | POST | `/ingest/jobs/{jobId}/commit` | 미리보기 확정 → 적재 | R-ING-1 |
 | GET | `/ingest/jobs/{jobId}` | 잡 상태 | |
-| GET | `/buckets/{bucketId}/ingest/status` | 인제스트 상태 목록 | 화면 05 |
+| GET | `/buckets/{bucketId}/ingest/status` | 인제스트 상태 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | 화면 05 |
 | DELETE | `/ingest/jobs/{jobId}` | 잡 취소 | |
 | POST | `/ingest/repositories` | 저장소 연결 해제 | |
 
@@ -643,7 +649,7 @@ Content-Type: multipart/form-data
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/review/queue` | 검수 대상 목록 | R-SEA-4 |
+| GET | `/review/queue` | 검수 대상 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-SEA-4 |
 | GET | `/review/queue/stats` | 큐 통계 (임계 초과 여부) | R-NTF-1 |
 | POST | `/review/items/{gid}/approve` | 승인 → EXTRACTED 승격 | F6 |
 | POST | `/review/items/{gid}/reject` | 거부 → 큐 제외 (원본 보존) | F6 |
@@ -813,7 +819,7 @@ POST /api/v1/migration/physical
 | POST | `/tags/rules` | 태그 규칙 생성 | R-TAG-2 |
 | PATCH | `/tags/rules/{ruleId}` | 규칙 이름·표현식·켜짐 부분 수정 | R-TAG-2 |
 | DELETE | `/tags/rules/{ruleId}` | 규칙 삭제 (auto 부여는 CASCADE 로 사라짐) | R-TAG-2 |
-| GET | `/notifications` | 알림 목록 | R-NTF-1 |
+| GET | `/notifications` | 알림 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-NTF-1 |
 | GET | `/notifications/unread-count` | 미읽음 수 (내비 배지) | R-NAV-5 |
 | POST | `/notifications/{id}/read` | 읽음 처리 | |
 | POST | `/notifications/read-all` | 전체 읽음 | |
@@ -962,7 +968,7 @@ POST /api/v1/notifications/rebuild
 | PUT | `/settings` | 설정 변경 | |
 | GET | `/settings/llm-backend` | LLM 백엔드 상태 | R-ING-2 |
 | POST | `/settings/llm-backend/test` | 연결 테스트 | R-ING-2 |
-| GET | `/backups` | 백업 목록 | 화면 14 |
+| GET | `/backups` | 백업 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | 화면 14 |
 | POST | `/backups` | 백업 생성 | |
 | POST | `/backups/{backupId}/restore` | 복원 | 지시 27 D-11 |
 | DELETE | `/backups/{backupId}` | 백업 삭제 | |
@@ -1091,7 +1097,7 @@ PUT /api/v1/settings
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/notes` | 노트 목록 (버킷 필터·검색) | 화면 04, P1 |
+| GET | `/notes` | 노트 목록 (버킷 필터·검색) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | 화면 04, P1 |
 | GET | `/notes/{noteId}` | 노트 본문 조회 | 화면 04 |
 | PUT | `/notes/{noteId}` | 노트 저장 (마크다운) | P1, 화면 04 |
 | POST | `/notes` | 새 노트 생성 | 화면 04 |
@@ -1622,3 +1628,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.62 | 2026-12-29 | 지시 91 D-77 — 버킷 완전 삭제(purge)의 멱등 동작을 정하고 흐름 J를 단언으로 바꿨다: ① purge 멱등 — 대상이 없거나 이미 완전 삭제됐으면(`state='purged'`) 확인 토큰을 묻지 않고 204를 낸다(§4.2 대상 조건 자리에 한 줄). 지울 것이 없으므로 확인할 것도 없고, 이 경로는 파일 이동·알림 발행·상태 변경을 하지 않는다(알림이 두 번 나가면 안 되므로). 그 결과 purge는 404를 내지 않게 됐고 오픈API 응답 코드 [204,401,409,422]가 실제와 같아졌다 — 오픈API 응답 코드는 고칠 것이 없었다. 확인 2단계는 그대로다(아카이브된 버킷은 여전히 토큰과 이름이 맞아야만 지워진다). ② 오픈API 정정 — `PurgeConfirmProblem`의 `required`에서 `confirmToken`·`expiresAt`·`preview`를 뺐다. 그 세 개는 1차 미리보기에서만 나오는 확장 멤버이고 확인 실패(이름 불일치·토큰 불일치·만료·재사용)의 422는 싣지 않는다. 기존 `required`가 두 형태를 한 스키마로 덮어 써서 확인 실패 422가 '필수 필드 누락'으로 오검출됐다(형제 `ConfirmTokenProblem`은 처음부터 세 필드를 필수로 두지 않았다). 컴포넌트 수 81 유지, 새 스키마 없음. ③ 버킷 아카이브 결함 수정 — 첫 호출의 `archived_at`(TIMESTAMPTZ)을 `string`으로 스캔하면 실패하고 그 오류가 무시되어 `archivedAt`이 빈 문자열로 나가면서 멱등 경로와 값이 달랐다. 같은 타입으로 읽어 두 경로가 같은 모양의 시각을 낸다. ④ 인제스트 잡 취소 — 이미 취소된 잡(`cancelled`)의 재호출이 204다. 지시 90의 '상태 조건 409 유지'와 지시 91 (나)의 '같은 id 다시 = 204'가 충돌해 지시 91을 골랐다. 실행 중(`running`) 잡의 409는 그대로다. ⑤ 흐름 J(`e2e_flow_j_test.go`)를 기록(t.Logf)에서 단언(t.Errorf)으로 다시 썼다 — 단계 이름에서 '고치기 전'을 뺐고, 계약 검사 제외 코드를 지워 모든 호출이 검사를 탄다(미문서 응답 코드 0건, 오류 본문 불일치 0건). 삭제 효과(목록·단건 조회·백업 폴더)와 없는 id 삭제가 다른 행을 건드리지 않음(목록 건수·대조군)도 단언한다. 단위 테스트에 재계산 요청 횟수를 세는 가짜 요청기로 '실제 삭제에만 재계산'을 확인하는 테스트를 하나 더했다. 기존 테스트 기대값을 바꾼 것은 없다 |
 | 0.63 | 2026-12-29 | 지시 93 D-79 — §2.6에 '초 단위, 소수 초·오프셋 없음'을 명시하고 시각을 바꾸는 자리가 서버 공용 함수 하나로 정해졌음을 적었다. 서버가 내보내던 시각 모양이 자리마다 갈려 있었다(공백 구분 `+09`, ISO `+09:00`, 소수 초 있는 형태) — 전부 UTC 초 단위 `…Z` 한 모양으로 맞췄다. 값이 없는 시각의 표현은 그대로다. 오픈API에 `format: date-time`을 채웠다(이름이 `At`으로 끝나는 문자열 속성 24개) — 새 스키마 컴포넌트는 없고 컴포넌트 수 81 유지다. 엔드포인트·테이블·열·설정 키 추가 없음, 페이지네이션 변경 없음 |
 | 0.64 | 2026-12-29 | 지시 94 (바) — 버킷 생성(`POST /buckets`) 응답의 `createdAt`이 빈 문자열로 나 갔었다. 이 필드는 필수·비널 불가인데 값을 채우지 않아 계약 검사가 잡지 못한 채로 지나갔고, 이제 생성 열의 반환값으로 채운다. 같은 응답의 통합 예외도 반환값을 쓰게 했다 |\n
+| 0.65 | 2026-12-29 | 지시 96 D-82 — 명세 §2.3(커서 기반 페이지네이션)을 1단계로 좁혔다. 공용 도우미 `internal/pagination` 한 곳이 요청 규칙을 정한다: `limit` 없으면 50, 정수가 아니거나 1 미만이면 400(validation-failed), 200을 넘으면 200으로 낮춘다(오류 아님). `cursor`는 서버가 준 불투명 문자열(정렬 키+식별자를 URL 안전 base64로 감싼 것)이고 해석할 수 없으면 400. 오프셋이 아니라 키셋이고, 정렬 순서는 예전 그대로이며 정렬 키가 유일하지 않으면 식별자를 결정 키로 덧붙인다. 초과분 대신 쪽의 마지막 행으로 커서를 만든다(초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다). 적용 여섯 — `/notifications`·`/review/queue`·`/wiki/pages`·`/backups`·`/buckets/{bucketId}/ingest/status`·`/notes`. 기존 키(`items`·`count` 등)는 그대로 두고 `nextCursor`(문자열 또는 null)·`hasMore`(불리언)을 덧붙이고 두 칸을 필수로 넣었다. `count`의 뜻은 여섯 곳 모두 그대로다 — 전부 이 쪽에 담은 건수. 기존 기본값·상한을 명세에 맞춘 곳: 위키 목록은 `LIMIT 200`이 하드코딩돼 있고 파라미터가 없었고, 백업 목록은 건수 제한이 없었으며, 검수 큐와 버킷 인제스트 상태는 상한이 없었다 — 네 곳 모두 기본 50·최대 200으로 맞췄다. 노트 목록은 테이블이 없어(결정 D-43) 파일 이름이 곧 정렬 키다 — 버킷 폴더 이름과 파일 이름으로 커서를 만든다. 오픈API에 여섯 연산의 `limit`·`cursor` 파라미터와 여섯 목록 스키마의 두 필드를 넣고 `components.schemas`는 81개 그대로다. 웹은 여섯 응답 타입에 두 칸을 추가하고 목록을 끝까지 받아오는 도우미 하나를 붙였다 — 화면 구조와 '더 보기'는 없다. 검증: 도우미 단위 테스트와 격리 스키마 통합 흐름 K(`cmd/studio/e2e_flow_k_test.go`)가 여섯 연산의 쪽 크기·식별자 집합·순서·마지막 쪽·잘못된 limit·깨진 커서·끼워 넣기를 확인한다. 적용하지 않은 목록(`/buckets`·`/stores`·`/tags`·`/migration/snapshots`·`/backups/archives`·`/graph/*`·`/nodes/*`·`/search`)은 다음 단계이다. 엔드포인트·테이블·열·설정 키 추가 없음, 마이그레이션 변경 없음, 새 외부 의존성 없음. 엔드포인트 87 유지 |

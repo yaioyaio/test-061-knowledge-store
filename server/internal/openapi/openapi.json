@@ -1178,6 +1178,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1188,7 +1198,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       }
     },
     "/wiki/pages/{slug}": {
@@ -1392,6 +1425,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1410,6 +1453,27 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
             }
           }
         ]
@@ -1849,6 +1913,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1859,7 +1933,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       }
     },
     "/review/queue/stats": {
@@ -2824,6 +2921,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -2834,7 +2941,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       }
     },
     "/notifications/purge": {
@@ -3025,6 +3155,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -3035,7 +3175,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "백업 생성",
@@ -3365,6 +3528,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -3375,7 +3548,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "노트 생성",
@@ -5066,11 +5262,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "NotificationList": {
@@ -5085,11 +5292,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "ReviewQueue": {
@@ -5104,11 +5322,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "NoteList": {
@@ -5123,11 +5352,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "RebuildResult": {
@@ -5557,11 +5797,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "SymbolCalls": {
@@ -5677,11 +5928,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "WikiPageItem": {

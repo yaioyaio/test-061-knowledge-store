@@ -4,14 +4,15 @@ package ntfhandler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -60,16 +61,27 @@ func toResponse(n *ntfstore.Notification) notificationResponse {
 }
 
 // List는 알림 목록을 반환한다 (GET /notifications).
+// List는 알림 목록을 반환한다 (GET /notifications).
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 96 D-82 (가)). 기존 키(items,
+// count)는 그대로 두고 nextCursor·hasMore을 덧붙인다. count의 뜻은 예전과
+// 같게 이 쪽의 건수다.
+//
+// limit 없으면 50, 정수가 아니거나 1 미만이면 400, 200 초과는 200으로 낮춘다.
+// cursor를 해석할 수 없으면 400이다.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
 	}
 
-	items, err := h.store.List(r.Context(), limit)
+	items, next, hasMore, err := h.store.ListPaged(r.Context(), limit, r.URL.Query().Get("cursor"))
 	if err != nil {
+		if errors.Is(err, pagination.ErrBadCursor) {
+			h.writeBadRequest(w, r, err)
+			return
+		}
 		h.log.Error("알림 목록 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -80,10 +92,27 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		resps = append(resps, toResponse(&items[i]))
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": resps,
-		"count": len(resps),
-	})
+	body := map[string]any{
+		"items":      resps,
+		"count":      len(resps),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
+	}
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 // UnreadCount는 미읽음 수를 반환한다 (GET /notifications/unread-count).

@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
@@ -74,13 +76,40 @@ func (s *Store) backupDir(id string) string {
 
 // List는 백업 목록을 반환한다 (GET /backups).
 func (s *Store) List(ctx context.Context) ([]Backup, error) {
+	items, _, _, err := s.ListPaged(ctx, 0, "")
+	return items, err
+}
+
+// ListPaged는 커서를 함께 받아 한 쪽을 돌려준다.
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 96 D-82). 정렬 순서는 예전과
+// 같게 유지하고(created_at DESC), 정렬 키가 유일하지 않으므로 식별자를 결정
+// 키로 덧붙인다.
+//
+// limit이 0이면 기본값(50)을 쓴다 — 호출자가 건수를 정하지 않는 경로다.
+func (s *Store) ListPaged(ctx context.Context, limit int, cursor string) ([]Backup, string, bool, error) {
+	if limit <= 0 {
+		limit = pagination.DefaultLimit
+	}
+	keys := []pagination.Key{
+		{Column: "created_at", Desc: true, Cast: "timestamptz"},
+		{Column: "id"},
+	}
+	page, err := pagination.ParseCursorWithLimit(cursor, limit, keys)
+	if err != nil {
+		return nil, "", false, err
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, kind::text, includes_graph, path, content_hash, byte_size,
 		        state::text, error_detail, created_at, finished_at
-		 FROM backup
-		 ORDER BY created_at DESC`)
+		 FROM backup WHERE true`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
-		return nil, fmt.Errorf("backupstore: 목록 조회 실패: %w", err)
+		return nil, "", false, fmt.Errorf("backupstore: 목록 조회 실패: %w", err)
 	}
 	defer rows.Close()
 
@@ -90,11 +119,31 @@ func (s *Store) List(ctx context.Context) ([]Backup, error) {
 		if err := rows.Scan(&b.ID, &b.Kind, &b.IncludesGraph, &b.Path,
 			&b.ContentHash, &b.ByteSize, &b.State, &b.ErrorDetail,
 			&b.CreatedAt, &b.FinishedAt); err != nil {
-			return nil, fmt.Errorf("backupstore: 행 스캔 실패: %w", err)
+			return nil, "", false, fmt.Errorf("backupstore: 행 스캔 실패: %w", err)
 		}
 		items = append(items, b)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", false, fmt.Errorf("backupstore: 행 반복 실패: %w", err)
+	}
+
+	hasMore := page.HasMore(len(items))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	// 초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		next = pagination.CursorOf(keys,
+			[]string{items[len(items)-1].CreatedAt.UTC().Format(time.RFC3339Nano),
+				items[len(items)-1].ID},
+			[]bool{false, false})
+	}
+	return items, next, hasMore, nil
 }
 
 // Get은 단일 백업을 반환한다.

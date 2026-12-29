@@ -229,8 +229,41 @@ export interface NotificationItem {
   expiresAt?: string;
 }
 
+/** 쪽 나누기 결과 두 칸 — 여섯 목록 연산이 같이 낸다 (명세 2.3절). */
+export interface PagingFields {
+  /** 다음 쪽 커서 — 더 없으면 null. 클라이언트가 해석하지 않는 불투명 문자열. */
+  nextCursor: string | null;
+  /** 다음 쪽이 남아 있는지. */
+  hasMore: boolean;
+}
+
+/**
+ * 목록을 끝까지 받아 한 배열로 합친다 (지시 96 D-82 (아)).
+ *
+ * 서버는 한 쪽 최대 200건이고 기본이 50이다. 화면은 예전처럼 전부 받는 동작을
+ * 유지해야 하므로 hasMore을 따라 다음 쪽을 부른다 — 화면 구조는 바꾸지 않는다.
+ *
+ * fetchPage는 쿼리에 limit·cursor를 붙여 한 쪽을 부르고, PagingFields를 돌려준다.
+ */
+async function fetchAllPages<T>(
+  fetchPage: (params: { limit: number; cursor?: string }) =>
+    Promise<{ items: T[]; count: number } & PagingFields>,
+): Promise<{ items: T[]; count: number } & PagingFields> {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await fetchPage({ limit: 200, ...(cursor ? { cursor } : {}) });
+    out.push(...page.items);
+    if (!page.hasMore || page.nextCursor === null || page.nextCursor === undefined) {
+      // 화면이 쓰던 형태를 그대로 돌려준다 (화면 구조 불변).
+      return { ...page, items: out, count: out.length };
+    }
+    cursor = page.nextCursor;
+  }
+}
+
 /** 알림 목록 응답. */
-export interface NotificationListResponse {
+export interface NotificationListResponse extends PagingFields {
   items: NotificationItem[];
   count: number;
 }
@@ -245,9 +278,12 @@ export interface NotificationRebuildResult {
 export const notifications = {
   /** 알림 목록 — 지시 52 정규화본. 응답이 없으면 빈 목록. */
   list: (limit = 50) =>
-    request<unknown>(`/notifications?limit=${limit}`).then((raw) =>
-      normalizeNotificationList(raw) as NotificationListResponse,
-    ),
+    fetchAllPages<NotificationItem>(async ({ limit: n, cursor }) => {
+      const qs = new URLSearchParams({ limit: String(n ?? limit) });
+      if (cursor) qs.set('cursor', cursor);
+      const raw = await request<unknown>(`/notifications?${qs}`);
+      return normalizeNotificationList(raw) as NotificationListResponse;
+    }),
 
   /** 미읽음 수 (내비 배지용). */
   unreadCount: () =>
@@ -535,6 +571,12 @@ export const report = {
 // ── 노트 (API 명세 §4.11) ───────────────────────────────────────────
 
 /** 노트 목록 항목 (GET /notes 응답의 items[]). */
+/** 노트 목록 응답 (명세 2.3절 — 쪽 나누기 두 칸 포함). */
+export interface NoteListResponse extends PagingFields {
+  items: NoteListItem[];
+  count: number;
+}
+
 export interface NoteListItem {
   id: string;
   bucketId: string;
@@ -567,9 +609,13 @@ export interface NoteCreateResponse {
 export const notes = {
   /** 노트 목록 (버킷 필터·검색). */
   list: (q?: string, bucketId?: string) =>
-    request<{ items: NoteListItem[]; count: number }>(
-      `/notes?${new URLSearchParams({ ...(q ? { q } : {}), ...(bucketId ? { bucketId } : {}) })}`,
-    ),
+    fetchAllPages<NoteListItem>(async ({ limit, cursor }) => {
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (q) qs.set('q', q);
+      if (bucketId) qs.set('bucketId', bucketId);
+      if (cursor) qs.set('cursor', cursor);
+      return request<NoteListResponse>(`/notes?${qs}`);
+    }),
 
   /** 노트 본문 조회. */
   get: (id: string) => request<NoteDetail>(`/notes/${encodeURIComponent(id)}`),
@@ -599,6 +645,12 @@ export const notes = {
 // ── 위키 (API 명세 §4.4) ────────────────────────────────────────────
 
 /** 위키 페이지 목록 항목 (GET /wiki/pages 응답의 items[]). */
+/** 위키 페이지 목록 응답 (명세 2.3절 — 쪽 나누기 두 칸 포함). */
+export interface WikiPageListResponse extends PagingFields {
+  items: WikiPageListItem[];
+  count: number;
+}
+
 export interface WikiPageListItem {
   id: string;
   slug: string;
@@ -622,7 +674,11 @@ export interface WikiPageDetail {
 export const wiki = {
   /** 위키 페이지 목록 (R-VIS-3). */
   listPages: () =>
-    request<{ items: WikiPageListItem[]; count: number }>('/wiki/pages'),
+    fetchAllPages<WikiPageListItem>(async ({ limit, cursor }) => {
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (cursor) qs.set('cursor', cursor);
+      return request<WikiPageListResponse>(`/wiki/pages?${qs}`);
+    }),
 
   /** 위키 페이지 본문 조회. */
   getPage: (slug: string) =>
@@ -760,6 +816,12 @@ export interface TagRecalculateResult {
 // ── 인제스트 (API 명세 §4.5) ────────────────────────────────────────
 
 /** 인제스트 잡 항목. */
+/** 버킷 인제스트 상태 목록 응답 (명세 2.3절 — 쪽 나누기 두 칸 포함). */
+export interface IngestJobListResponse extends PagingFields {
+  items: IngestJob[];
+  count: number;
+}
+
 export interface IngestJob {
   id: string;
   bucketId: string;
@@ -775,11 +837,14 @@ export interface IngestJob {
 export const ingest = {
   /** 버킷별 인제스트 상태 목록 (화면 05) — 지시 52 정규화본. */
   bucketStatus: (bucketId: string, limit = 50) =>
-    request<unknown>(
-      `/buckets/${bucketId}/ingest/status?limit=${limit}`,
-    ).then(
-      (raw) => normalizeIngestJobList(raw) as { items: IngestJob[]; count: number },
-    ),
+    fetchAllPages<IngestJob>(async ({ limit: n, cursor }) => {
+      const qs = new URLSearchParams({ limit: String(n ?? limit) });
+      if (cursor) qs.set('cursor', cursor);
+      const raw = await request<unknown>(
+        `/buckets/${bucketId}/ingest/status?${qs}`,
+      );
+      return normalizeIngestJobList(raw) as IngestJobListResponse;
+    }),
 
   /** 잡 상태 조회. 지시 61 D-47 — 정규화본을 돌려준다(칸 누락 시 빈 값). */
   getJob: (jobId: string) =>
@@ -1062,6 +1127,12 @@ export const buckets = {
 // ── 검수 큐 (API 명세 §4.6) ─────────────────────────────────────────
 
 /** 검수 큐 항목 (GET /review/queue 응답의 items[]). */
+/** 검수 큐 목록 응답 (명세 2.3절 — 쪽 나누기 두 칸 포함). */
+export interface ReviewQueueResponse extends PagingFields {
+  items: ReviewItem[];
+  count: number;
+}
+
 export interface ReviewItem {
   id: string;
   bucketId: string;
@@ -1083,9 +1154,12 @@ export interface ReviewStats {
 export const review = {
   /** 검수 대상 목록. */
   list: (bucketId?: string, limit = 50) =>
-    request<{ items: ReviewItem[]; count: number }>(
-      `/review/queue?limit=${limit}${bucketId ? `&bucketId=${bucketId}` : ''}`,
-    ),
+    fetchAllPages<ReviewItem>(async ({ limit: n, cursor }) => {
+      const qs = new URLSearchParams({ limit: String(n ?? limit) });
+      if (bucketId) qs.set('bucketId', bucketId);
+      if (cursor) qs.set('cursor', cursor);
+      return request<ReviewQueueResponse>(`/review/queue?${qs}`);
+    }),
 
   /** 큐 통계 (임계 초과 여부 포함). */
   /** 큐 통계 — 지시 52 정규화본. 응답 객체가 없으면 null. */
@@ -1121,6 +1195,12 @@ export const review = {
 // ── 백업 (API 명세 §4.10) ───────────────────────────────────────────
 
 /** 백업 항목 (GET /backups 응답). */
+/** 백업 목록 응답 (명세 2.3절 — 쪽 나누기 두 칸 포함). */
+export interface BackupListResponse extends PagingFields {
+  items: BackupItem[];
+  count: number;
+}
+
 export interface BackupItem {
   id: string;
   kind: string;
@@ -1140,7 +1220,11 @@ export interface ArchiveItem {
 export const backups = {
   /** 백업 목록. */
   list: () =>
-    request<{ items: BackupItem[]; count: number }>('/backups'),
+    fetchAllPages<BackupItem>(async ({ limit, cursor }) => {
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (cursor) qs.set('cursor', cursor);
+      return request<BackupListResponse>(`/backups?${qs}`);
+    }),
 
   /** 백업 생성 (202 + 항목 반환). */
   create: (includesGraph = false) =>
