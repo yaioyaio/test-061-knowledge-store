@@ -144,6 +144,7 @@ describe('노트 화면 기본 기능', () => {
     const { calls } = stubFetch({ state: 'queued' });
     render(<NotesPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '+ 새 노트' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: '+ 새 노트' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '+ 새 노트' }));
     await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText('노트 제목'), { target: { value: '새 노트' } });
@@ -471,6 +472,7 @@ describe('지시 169 S', () => {
     expect(screen.getAllByText('재색인').length).toBe(1);
     const row = screen.getAllByText('테스트 노트')[0];
     expect(row.closest('button')).toHaveAttribute('aria-current', 'true');
+    await waitFor(() => expect(screen.getByRole('button', { name: '+ 새 노트' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '+ 새 노트' }));
     await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
   });
