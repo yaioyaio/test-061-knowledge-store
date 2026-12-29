@@ -4,7 +4,11 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { userMessage, STORE_BUSY_MESSAGE } from './user-message';
+import {
+  rateLimitedMessage,
+  userMessage,
+  STORE_BUSY_MESSAGE,
+} from './user-message';
 import { ApiError, HOST_NOT_ALLOWED_MESSAGE, Problem } from './api';
 
 function problem(type: string, status = 403): Problem {
@@ -56,5 +60,42 @@ describe('userMessage', () => {
   it('코드가 마지막 마디로 추출된다 (슬래시 여러 개) — host-not-allowed', () => {
     const err = new ApiError(problem('https://a/b/errors/host-not-allowed'));
     expect(userMessage(err, '고정 문구')).toBe(HOST_NOT_ALLOWED_MESSAGE);
+  });
+});
+
+/** 지시 100 D-86: 로그인 잠금(429 rate-limited) 안내 문구. */
+describe('로그인 잠금 안내 문구 (지시 100 D-86)', () => {
+  const RATE = 'https://knowledge-studio.dev/errors/rate-limited';
+
+  it('초가 있으면 그 시간을 문구에 싣는다', () => {
+    expect(rateLimitedMessage(7)).toBe('로그인 시도가 많습니다. 7초 후 다시 시도해 주세요.');
+  });
+
+  it('초가 없으면 문구만 — "0초" 같은 말이 나오지 않는다', () => {
+    expect(rateLimitedMessage(undefined)).toBe(
+      '로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요.'
+    );
+  });
+
+  it('ApiError 의 retryAfterSeconds 를 그대로 쓴다', () => {
+    const err = new ApiError({ ...problem(RATE, 429), retryAfterSeconds: 12 });
+    expect(userMessage(err, '고정 문구')).toBe(
+      '로그인 시도가 많습니다. 12초 후 다시 시도해 주세요.'
+    );
+  });
+
+  it('헤더가 없었던 429 — 초 없이 문구로 fallback 을 덮는다', () => {
+    const err = new ApiError(problem(RATE, 429));
+    expect(userMessage(err, '고정 문구')).toBe(
+      '로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요.'
+    );
+  });
+
+  it('다른 코드는 건드리지 않는다 — rate-limited 만 반응', () => {
+    const err = new ApiError({
+      ...problem('https://knowledge-studio.dev/errors/validation-failed', 400),
+      retryAfterSeconds: 5,
+    });
+    expect(userMessage(err, '고정 문구')).toBe('고정 문구');
   });
 });

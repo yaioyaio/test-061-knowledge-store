@@ -43,6 +43,9 @@ export interface Problem {
   /** 지시 51 D-40: 완전 삭제 1차의 만료 시각 (RFC3339). */
   expiresAt?: string;
   preview?: unknown;
+  /** 지시 100 D-86: 서버가 보낸 Retry-After 초 (429 잠금 중). 헤더에서 읽는다.
+   *  없거나 숫자가 아니면 undefined — 화면은 초 없이 문구만 보여 준다. */
+  retryAfterSeconds?: number;
 }
 
 /** API 호출 실패 시 발생 — Problem 본문을 담는다. */
@@ -50,6 +53,16 @@ export class ApiError extends Error {
   constructor(public readonly problem: Problem) {
     super(problem.detail ?? problem.title);
   }
+}
+
+/** 지시 100 D-86: Retry-After 헤더를 초 정수로 읽는다.
+ *  값이 없거나 숫자가 아니거나 1 미만이면 undefined 로 둔다 — 화면이
+ *  '0초 후 다시 시도' 같은 말이 나오지 않게 하려는 목적이다. */
+export function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const n = Number(header.trim());
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return Math.floor(n);
 }
 
 /** 세션 상태 (GET /auth/session 응답). */
@@ -122,11 +135,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         status: res.status,
       };
     }
-    throw new ApiError(withHostNotAllowedDetail(problem));
+    throw new ApiError(
+      withHostNotAllowedDetail(withRetryAfter(problem, res))
+    );
   }
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+/** 지시 100 D-86: 429 응답의 Retry-After 헤더를 problem 에 싣는다.
+ *  헤더가 없거나 숫자가 아니면 건드리지 않는다 — 화면은 초 없이 문구만 본다. */
+function withRetryAfter(problem: Problem, res: Response): Problem {
+  const seconds = parseRetryAfter(res.headers.get('Retry-After'));
+  return seconds === undefined ? problem : { ...problem, retryAfterSeconds: seconds };
 }
 
 // ── 인증 (API 명세 §5) ──────────────────────────────────────────────

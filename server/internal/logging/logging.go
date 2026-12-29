@@ -29,6 +29,10 @@ type Event struct {
 	JobID     string `json:"jobId,omitempty"`
 	BucketID  string `json:"bucketId,omitempty"`
 	Error     string `json:"err,omitempty"`
+	// 지시 100 D-86 — 로그인 방어 이벤트의 세는 값 (코딩 규칙 §1.5 로그인 방어 필드).
+	// 비밀번호·입력값·Host 는 어떤 필드에도 싣지 않는다 (보안 가이드 §4.1).
+	FailCount   int `json:"failCount,omitempty"`
+	LockSeconds int `json:"lockSeconds,omitempty"`
 }
 
 // Logger는 JSON 라인 출력 로거다.
@@ -56,6 +60,20 @@ func (l *Logger) Info(msg string) {
 // Warn은 warn 레벨 이벤트를 기록한다.
 func (l *Logger) Warn(msg string) {
 	l.emit(Event{Level: "warn", Message: msg})
+}
+
+// WarnLoginFailure는 로그인 실패·잠금 이벤트를 기록한다 (지시 100 D-86).
+//
+// 싣는 것은 연속 실패 수와 잠금 초뿐이다 — 비밀번호·입력값·Host 는 어떤
+// 필드에도 싣지 않는다(보안 가이드 §4.1). 그래서 이 함수는 값 이름을 받지도
+// 않는다: 부르는 쪽이 실수로 넘길 것이 없다.
+func (l *Logger) WarnLoginFailure(msg string, failCount, lockSeconds int) {
+	l.emit(Event{
+		Level:       "warn",
+		Message:     msg,
+		FailCount:   failCount,
+		LockSeconds: lockSeconds,
+	})
 }
 
 // Error는 error 레벨 이벤트를 기록한다. err 필드에 원인을 담는다 (코딩 규칙 §1.5).
@@ -140,18 +158,23 @@ func (l *Logger) emit(e Event) {
 			JobID     string `json:"jobId,omitempty"`
 			BucketID  string `json:"bucketId,omitempty"`
 			Error     string `json:"err,omitempty"`
+			// 지시 100 D-86 — 요청 로그에도 같은 세는 값을 싣는다 (비어 있으면 생략).
+			FailCount   int `json:"failCount,omitempty"`
+			LockSeconds int `json:"lockSeconds,omitempty"`
 		}{
-			Timestamp: e.Timestamp,
-			Level:     e.Level,
-			Service:   e.Service,
-			Message:   e.Message,
-			TraceID:   e.TraceID,
-			Request:   e.Request,
-			Status:    e.Status,
-			ElapsedMS: &[]int64{e.ElapsedMS}[0],
-			JobID:     e.JobID,
-			BucketID:  e.BucketID,
-			Error:     e.Error,
+			Timestamp:   e.Timestamp,
+			Level:       e.Level,
+			Service:     e.Service,
+			Message:     e.Message,
+			TraceID:     e.TraceID,
+			Request:     e.Request,
+			Status:      e.Status,
+			ElapsedMS:   &[]int64{e.ElapsedMS}[0],
+			JobID:       e.JobID,
+			BucketID:    e.BucketID,
+			Error:       e.Error,
+			FailCount:   e.FailCount,
+			LockSeconds: e.LockSeconds,
 		})
 	} else {
 		data, err = json.Marshal(e)
