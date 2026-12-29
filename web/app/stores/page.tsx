@@ -116,12 +116,12 @@ export default function StoreManagePage() {
         <Text color="secondary">등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.</Text>
       ) : (
         <Stack gap={2}>
-          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 284 }, { label: '프로세스', width: 280 }, { label: '마지막 확인', width: 180 }, { label: '작업', width: 220 }]} />
+          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 270 }, { label: '프로세스', width: 200 }, { label: '마지막 확인', width: 150 }, { label: '작업', width: 340 }]} />
           {items.map((item) => (
             <Card key={item.bucketId} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
-                <Stack data-testid="store-col-target" gap={1} style={colStyle(284)}>
-                  <Stack direction="horizontal" gap={2}>
+                <Stack data-testid="store-col-target" gap={1} style={colStyle(270)}>
+                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.state === 'running' ? '#10b981' : item.state === 'error' ? '#ef4444' : '#9ca3af', flex: '0 0 10px' }} />
                     <Stack gap={1}>
                       <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
@@ -129,20 +129,20 @@ export default function StoreManagePage() {
                     </Stack>
                   </Stack>
                 </Stack>
-                <Stack data-testid="store-col-process" gap={1} style={colStyle(280)}>
+                <Stack data-testid="store-col-process" gap={1} style={colStyle(200)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.pid != null ? `PID ${item.pid}` : '상주 프로세스 없음'}</Text>
-                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
+                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
                 </Stack>
-                <Stack data-testid="store-col-seen" gap={1} style={colStyle(180)}>
+                <Stack data-testid="store-col-seen" gap={1} style={colStyle(150)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.lastSeenAt ? formatDateTime(item.lastSeenAt) : '—'}</Text>
                   {item.startedAt && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>기동 {formatDateTime(item.startedAt)}</Text>)}
                   {item.errorDetail && (<Text aria-label={item.errorDetail} style={{ color: '#b91c1c', fontSize: '11px' }}>{item.errorDetail}</Text>)}
                 </Stack>
-                <Stack data-testid="store-col-actions" direction="horizontal" gap={2} style={colStyle(220)}>
-                  <Button label="기동" isDisabled={busy === item.bucketId || item.state === 'running'} style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'start')} />
-                  <Button label="중지" isDisabled={busy === item.bucketId || item.state !== 'running'} style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'stop')} />
-                  <Button label="재시작" isDisabled={busy === item.bucketId} style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'restart')} />
-                  <Button label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'} isDisabled={rebuildBusy === item.bucketId} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRebuild(item.bucketId)} />
+                <Stack data-testid="store-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
+                  <Button label="기동" isDisabled={busy === item.bucketId || item.state === 'running'} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'start')} />
+                  <Button label="중지" isDisabled={busy === item.bucketId || item.state !== 'running'} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'stop')} />
+                  <Button label="재시작" isDisabled={busy === item.bucketId} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'restart')} />
+                  <Button label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'} isDisabled={rebuildBusy === item.bucketId} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRebuild(item.bucketId)} />
                 </Stack>
               </Stack>
             </Card>

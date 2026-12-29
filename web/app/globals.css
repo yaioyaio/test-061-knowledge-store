@@ -34,6 +34,6 @@
 /* 내비 글자 x=26 시도: 항목 패딩 14px, 간격 30(높이 28 + 여백 2) */
 [data-testid="nav-item"] { padding-left: 14px; margin-bottom: 0; }
 /* 지시 156 J-1 — review 칸의 글자 요소가 block·폭 고정으로 말줄임되게 한다 */
-[data-testid^="review-col-"] > * { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-[data-testid^="store-col-"] > * { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-[data-testid^="backup-col-"] > * { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 지시 159 M-1 — 말줄임은 필요한 글자 요소에만: data-ellipsis 속성으로 한정한다 */
+[data-ellipsis] { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
