@@ -162,4 +162,29 @@ describe('역링크 뷰 화면 (27)', () => {
     });
     expect(screen.getByText(/other-bucket 버킷 \(1\)/)).toBeInTheDocument();
   });
+
+  // ── 지시 157 마: 행에 상대 신뢰도 수치를 싣는다 (대조표 화면 27 의 B 줄) ─────
+  // 표기는 노드 상세 화면(화면 17)이 쓰는 것과 같다 — 신뢰도가 1 미만일 때만.
+  // 대조표가 적은 '메모' 칸은 이미 화면에 있다 (page.tsx:222 의 excerpt).
+
+  it('신뢰도가 1 미만이면 그 수치를 표시한다', async () => {
+    stubFetch({ items: ITEMS, count: 2 });
+    render(<BacklinksPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('통합 모드 비교 메모')).toBeInTheDocument();
+    });
+    expect(screen.getByText('confidence 0.85')).toBeInTheDocument();
+  });
+
+  it('신뢰도가 1 이거나 없으면 그 수치를 싣지 않는다', async () => {
+    stubFetch({ items: ITEMS, count: 2 });
+    render(<BacklinksPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument();
+    });
+    // 첫 항목은 신뢰도 1.0 — 싣지 않는다. 두 번째 항목만 싣는다.
+    expect(screen.getAllByText(/confidence /)).toHaveLength(1);
+  });
 });

@@ -145,4 +145,40 @@ describe('그래프 탐색기 화면', () => {
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
+
+  // ── 지시 157 가: 메타줄에 간선 수를 싣는다 (대조표 화면 08 의 B 줄) ──────────
+
+  it('간선 수가 있으면 메타줄에 보인다', async () => {
+    stubFetch({
+      '/graph/explore': {
+        status: 200,
+        body: {
+          nodes: [node],
+          meta: { storesQueried: 1, nodeCount: 1, edgeCount: 42 },
+        },
+      },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getByText(/간선 42개/)).toBeInTheDocument();
+  });
+
+  it('간선 수가 없으면 그 자리를 그리지 않는다', async () => {
+    stubFetch({
+      '/graph/explore': {
+        status: 200,
+        body: {
+          nodes: [node],
+          meta: { storesQueried: 1, nodeCount: 1 },
+        },
+      },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.queryByText(/간선 /)).not.toBeInTheDocument();
+    // 노드 수 자리만큼은 그대로 남는다.
+    expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
+  });
 });
