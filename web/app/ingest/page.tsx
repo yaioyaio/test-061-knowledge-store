@@ -401,11 +401,17 @@ export default function IngestPage() {
               )}
 
               {/* 미리보기 본문 (지시 39 H2) — 서버가 준 노드만 표시한다.
-                  지시 41 D-33: 체크박스(기본 전부 선택) + 선택 적재/전체 적재 버튼. */}
+                  지시 41 D-33: 체크박스(기본 전부 선택) + 선택 적재/전체 적재 버튼.
+                  지시 114 D-100 1번: 건너뛴 노드 수가 있으면 '제외된 노드 N개'를
+                  요약 줄 옆에 둔다 — 0이면 표시하지 않는다 (목업 SCREEN-20의 배제
+                  표시 자리는 정적 안내문뿐이라 수치 자리 대신 요약 줄 옆을 택함). */}
               {preview?.jobId === job.id && (
                 <Stack gap={1} style={{ padding: 'var(--spacing-2)' }}>
                   <Text weight="semibold" size="sm">
                     추출 결과 미리보기 — 노드 {preview.preview.nodes.length}건
+                    {(preview.preview.skippedNodes ?? 0) > 0
+                      ? ` · 제외된 노드 ${preview.preview.skippedNodes}개`
+                      : ''}
                     {preview.meta?.note ? ` · ${preview.meta.note}` : ''}
                   </Text>
                   {preview.preview.nodes.map((node, idx) => {

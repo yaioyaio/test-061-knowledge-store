@@ -1048,7 +1048,11 @@ export const ingest = {
 export interface IngestPreviewResponse {
   jobId: string;
   state: string;
-  preview: { nodes: Record<string, unknown>[] };
+  preview: {
+    nodes: Record<string, unknown>[];
+    /** 지시 113 D-99 4번 (a): 건너뛴 노드 수 — 제외 패턴. 없으면 0 (정규화). */
+    skippedNodes?: number;
+  };
   meta?: { note?: string };
 }
 

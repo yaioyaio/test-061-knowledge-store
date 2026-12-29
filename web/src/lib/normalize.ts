@@ -268,7 +268,7 @@ export function normalizeIngestJobList(raw: unknown): {
 export function normalizeIngestPreview(raw: unknown): {
   jobId: string;
   state: string;
-  preview: { nodes: Record<string, unknown>[] };
+  preview: { nodes: Record<string, unknown>[]; skippedNodes: number };
   note: string;
 } {
   const obj = asObject(raw);
@@ -276,7 +276,11 @@ export function normalizeIngestPreview(raw: unknown): {
   return {
     jobId: asText(obj.jobId),
     state: asText(obj.state),
-    preview: { nodes: asArray<Record<string, unknown>>(preview.nodes) },
+    preview: {
+      nodes: asArray<Record<string, unknown>>(preview.nodes),
+      // 지시 113 D-99 4번 (a): 건너뛴 노드 수 — 없거나 숫자가 아니면 0 (지시 114 D-100 1번).
+      skippedNodes: typeof preview.skippedNodes === 'number' ? preview.skippedNodes : 0,
+    },
     note: asText(asObject(obj.meta).note),
   };
 }
