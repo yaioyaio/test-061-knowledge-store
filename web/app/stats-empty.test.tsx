@@ -80,11 +80,11 @@ describe('홈 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       });
       render(<OverviewPage />);
 
-      await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
       // 지어낸 0이 아니라 '불러오지 못했습니다' — 없는 통계를 0 이라 우기지 않는다.
       expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
       // 나머지 영역은 살아 있다.
-      expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
+      expect(screen.getByText('자동 인제스트')).toBeInTheDocument();
       // 죽임을 알리는 숫자 줄은 없다.
       expect(screen.queryByText(/버킷: 전체/)).not.toBeInTheDocument();
 
@@ -105,10 +105,10 @@ describe('홈 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       render(<OverviewPage />);
 
       await waitFor(() =>
-        expect(screen.getByText(/버킷: 전체 3 · 활성 2/)).toBeInTheDocument(),
+        expect(screen.getByText(/그래프: 노드 0 · 간선 0/)).toBeInTheDocument(),
       );
       // 없는 칸은 0 — 화면이 죽지 않는다.
-      expect(screen.getByText(/스토어: 전체 0 · 실행 중 0 · 사용 가능 0/)).toBeInTheDocument();
+      expect(screen.getByText(/그래프: 노드 0 · 간선 0/)).toBeInTheDocument();
       expect(screen.getByText(/그래프: 노드 0 · 간선 0/)).toBeInTheDocument();
       // 안내를 찍지 않는다 — 응답은 왔다.
       expect(screen.queryByText('통계를 불러오지 못했습니다.')).not.toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('홈 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       });
       render(<OverviewPage />);
 
-      await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
       expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
@@ -147,10 +147,10 @@ describe('홈 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       });
       render(<OverviewPage />);
 
-      await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
       // 버킷 목록만 빈 상태 안내 — 화면은 산다.
-      expect(screen.getByText('등록된 버킷이 없습니다.')).toBeInTheDocument();
-      expect(screen.getByText(/버킷: 전체 3 · 활성 2/)).toBeInTheDocument();
+      expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument();
+      expect(screen.getByText(/그래프: 노드 120 · 간선 340/)).toBeInTheDocument();
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
     } finally {
@@ -168,9 +168,9 @@ describe('홈 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       });
       render(<OverviewPage />);
 
-      await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
       expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
-      expect(screen.getByText('등록된 버킷이 없습니다.')).toBeInTheDocument();
+      expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument();
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
     } finally {

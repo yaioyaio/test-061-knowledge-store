@@ -200,6 +200,8 @@ export interface WorkspaceStats {
   buckets: { total: number; active: number };
   stores: { total: number; running: number; available: number };
   graph: { nodeCount: number; edgeCount: number };
+  /** 마지막 인제스트 시각 — 끝난 인제스트가 없으면 칸 자체가 없다 (선택). */
+  ingest?: { lastFinishedAt?: string };
 }
 
 /** 워크스페이스 (GET /workspace 응답 — 지시 39 H8). */

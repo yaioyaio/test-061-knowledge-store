@@ -13,6 +13,7 @@ import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Stack, Text } from '@astryxdesign/core';
 import { notifications, review, stores, workspace } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 
 export interface NavItemDef {
   group: string;
@@ -59,6 +60,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   const [wsName, setWsName] = useState<string>('');
   const [integrationMode, setIntegrationMode] = useState<string>('logical');
   const [storeCount, setStoreCount] = useState<number | null>(null);
+  const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +75,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       .catch(() => { /* 조회 실패해도 바는 그대로 보인다 */ });
     stores.list()
       .then((r) => { if (!cancelled) setStoreCount(r.items.length); })
+      .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
+    workspace.stats()
+      .then((s) => { if (!cancelled && s) setLastFinishedAt(s.ingest?.lastFinishedAt ?? null); })
       .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
     return () => { cancelled = true; };
   }, []);
@@ -89,12 +94,14 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <AppShell
-        height="auto"
+        height="fill"
+        variant="wash"
+        style={{ background: '#eef1f5', paddingBottom: '32px' }}
         contentPadding={4}
         topNav={
           <TopNav
             style={{ background: '#111827', height: '48px', color: '#ffffff' }}
-            heading={<TopNavHeading heading="지식 스튜디오" />}
+            heading={<TopNavHeading heading="지식 스튜디오" style={{ color: '#ffffff', fontSize: '15px', fontWeight: 700 }} />}
             startContent={
               <Stack direction="horizontal" gap={2}>
                 <Text style={{ color: '#9ca3af', fontSize: '13px' }}>
@@ -132,8 +139,8 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                       href={item.href}
                       isSelected={isSelected(pathname, item.href)}
                       style={isSelected(pathname, item.href)
-                        ? { background: '#eff6ff', color: '#1d4ed8', borderLeft: '3px solid #2563eb', borderRadius: '6px', height: '28px', fontSize: '13px' }
-                        : { color: '#374151', height: '28px', fontSize: '13px' }}
+                        ? { background: '#eff6ff', color: '#1d4ed8', borderLeft: '3px solid #2563eb', borderRadius: '6px', height: '28px', fontSize: '13px', fontWeight: 600 }
+                        : { color: '#374151', height: '28px', fontSize: '13px', fontWeight: 400 }}
                       endContent={count !== null && count > 0 ? (
                         <Badge variant="red" label={String(count)} style={{ background: '#fef2f2', color: '#b91c1c', height: '16px', borderRadius: '8px' }} />
                       ) : undefined}
@@ -142,7 +149,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                 })}
                 {group === '버킷' && (
                   <Link href="/buckets">
-                    <Text style={{ color: '#2563eb', fontSize: '12px' }}>+ 버킷 추가</Text>
+                    <Text style={{ color: '#2563eb', fontSize: '12px', paddingLeft: '14px' }}>+ 버킷 추가</Text>
                   </Link>
                 )}
               </SideNavSection>
@@ -155,10 +162,11 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       <Stack
         direction="horizontal"
         hAlign="between"
-        style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', padding: '0 20px' }}
+        style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', padding: '0 20px', zIndex: 10 }}
       >
         <Text style={{ color: '#6b7280', fontSize: '11px' }}>
           {storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '스토어 확인 중 · 로컬 퍼스트'}
+          {lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}
         </Text>
         <Stack direction="horizontal" gap={2}>
           <Text style={{ color: '#10b981', fontSize: '11px' }}>●</Text>

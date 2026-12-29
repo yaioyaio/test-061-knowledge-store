@@ -8,3 +8,16 @@
 .dark {
   color-scheme: dark;
 }
+
+/* 지시 130 D-116 — 목업 SCREEN-01 값: 본문 배경 #eef1f5, 둥근 모서리 제거 */
+[role="main"] {
+  background: #eef1f5;
+  border-start-start-radius: 0;
+}
+
+/* 내비 그룹 라벨: #9ca3af, 11px, 굵기 700 (SideNavSection의 제목 span) */
+[role="group"] > div > span > span {
+  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 700;
+}
