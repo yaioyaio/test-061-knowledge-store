@@ -185,7 +185,8 @@ function main() {
 		if (existsSync(marker)) rmSync(marker);
 		for (const f of failed) {
 			console.error(`\n── 실패: ${f.name} — 출력 끝 40줄 (접속 문자열 가림) ──`);
-			console.error(maskSecrets(lastLines(readFileSync(f.file, "utf8"), 40)).join("\n"));
+			const text = maskSecrets(readFileSync(f.file, "utf8"));
+			console.error(lastLines(text, 40).join("\n"));
 		}
 	}
 

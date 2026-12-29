@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -409,32 +410,24 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 		pages = append(pages, slug)
 	}
 
-	// 개념 페이지 — 상위 노드별 1개 (라벨 중복 제거, 최대 20개)
-	seen := map[string]bool{}
-	conceptCount := 0
-	for _, n := range results {
-		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
-		if seen[wn.Label] || conceptCount >= 20 {
-			continue
-		}
-		seen[wn.Label] = true
-		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
-		body := buildConceptPage(bucketID, wn)
-		if err := h.upsertPage(ctx, tx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
-			h.log.Error("개념 페이지 upsert 실패", err)
-			continue
-		}
-		generated++
-		pages = append(pages, slug)
-		conceptCount++
+	// 개념 페이지 — 노드마다 하나 (지시 120 D-106 결정 1).
+	// 라벨 중복은 하나만 — 같은 라벨이 여럿이면 gid가 가장 작은 노드를 대표로 삼는다.
+	// 개수 상한은 없다 — 문서에 상한이 없고, 어떤 상한이든 경계에서 페이지가
+	// 뜻 없이 사라지는 문제가 남으며, 위키 목록은 이미 페이지네이션이 있다 (지시 97).
+	if err := h.upsertConceptPages(ctx, tx, bucketID, results); err != nil {
+		return 0, nil, err
 	}
+	// 개념 페이지 슬러그를 페이지 목록에 더한다.
+	conceptSlugs := h.conceptPageSlugs(bucketID, results)
+	pages = append(pages, conceptSlugs...)
+	generated += len(conceptSlugs)
 
 	// 지시 15-A: 생성 성공 시 같은 버킷의 고아 페이지 정리
 	// 생성된 페이지 수가 0이면 정리하지 않음 (그래프가 일시적으로 비어 보일 때 위키가 통째로 사라지는 것 방지)
 	if generated > 0 {
 		if err := h.cleanupOrphanPages(ctx, tx, bucketID, pages); err != nil {
-			h.log.Error("고아 페이지 정리 실패", err)
-			// 정리 실패가 생성 자체를 실패시키지 않음
+			// 결정 4: 고아 정리 실패도 전체를 실패로 끝낸다 — 롤백.
+			return 0, nil, err
 		}
 	}
 
@@ -600,25 +593,13 @@ func (h *Handler) generateForBucketByType(ctx context.Context, tx pgx.Tx, bucket
 		pages = append(pages, slug)
 	}
 
-	// 개념 페이지 — 상위 노드별 1개 (라벨 중복 제거, 최대 20개)
-	seen := map[string]bool{}
-	conceptCount := 0
-	for _, n := range results {
-		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
-		if seen[wn.Label] || conceptCount >= 20 {
-			continue
-		}
-		seen[wn.Label] = true
-		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
-		body := buildConceptPage(bucketID, wn)
-		if err := h.upsertPage(ctx, tx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
-			h.log.Error("개념 페이지 upsert 실패", err)
-			continue
-		}
-		generated++
-		pages = append(pages, slug)
-		conceptCount++
+	// 개념 페이지 — 노드마다 하나 (지시 120 D-106 결정 1·2 — 같은 함수 사용).
+	if err := h.upsertConceptPages(ctx, tx, bucketID, results); err != nil {
+		return 0, nil, err
 	}
+	conceptSlugs := h.conceptPageSlugs(bucketID, results)
+	pages = append(pages, conceptSlugs...)
+	generated += len(conceptSlugs)
 
 	return generated, pages, nil
 }
@@ -636,4 +617,92 @@ func buildConceptPage(bucketID string, n WikiNode) string {
 	sb.WriteString(bucketID)
 	sb.WriteString("`\n\n> 위키는 파생물입니다 — 원본 노트에서 수정하세요 (P1, R-VIS-3).\n")
 	return sb.String()
+}
+
+// conceptPageSlugs는 개념 페이지 슬러그 목록을 반환한다 (지시 120 D-106 결정 1).
+// 라벨 중복은 하나만 — 같은 라벨이 여럿이면 gid가 가장 작은 노드를 대표로 삼는다.
+// 노드마다 하나, 개수 상한은 없다.
+func (h *Handler) conceptPageSlugs(bucketID string, results []graphstore.NodeResult) []string {
+	seen := map[string]bool{}
+	slugs := []string{}
+	for _, n := range results {
+		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+		if seen[wn.Label] {
+			continue
+		}
+		seen[wn.Label] = true
+		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
+		slugs = append(slugs, slug)
+	}
+	return slugs
+}
+
+// upsertConceptPages는 개념 페이지를 묶음으로 upsert한다 (지시 120 D-106 결정 3·4).
+// 결정 3: 쓰기는 묶음으로 보낸다 — 노드 5000개에서 문장 5000번 왕복을 하지 않는다.
+// 결정 4: upsert나 고아 정리가 하나라도 실패하면 그 재생성 전체를 실패로 끝낸다 (롤백).
+func (h *Handler) upsertConceptPages(ctx context.Context, tx pgx.Tx, bucketID string, results []graphstore.NodeResult) error {
+	// 라벨 중복 제거 — gid가 가장 작은 노드를 대표로.
+	seen := map[string]bool{}
+	type conceptRow struct {
+		slug  string
+		title string
+		body  string
+		gid   string
+	}
+	rows := []conceptRow{}
+	for _, n := range results {
+		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
+		if seen[wn.Label] {
+			continue
+		}
+		seen[wn.Label] = true
+		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
+		body := buildConceptPage(bucketID, wn)
+		rows = append(rows, conceptRow{slug: slug, title: wn.Label, body: body, gid: wn.GID})
+	}
+
+	if len(rows) == 0 {
+		return nil
+	}
+
+	// 묶음 upsert — 여러 행을 한 문장으로 (지시 120 결정 3).
+	// INSERT ... ON CONFLICT (slug) DO UPDATE — 기존 upsertPage의 의미 유지:
+	// 같은 슬러그면 제목·본문·생성 시각 갱신, 없으면 삽입.
+	// 값 플레이스홀더: ($1,$2,$3,$4,$5,now()),($6,$7,$8,$9,$10,now()),...
+	values := make([]any, 0, len(rows)*5)
+	placeholders := make([]string, 0, len(rows))
+	for i, r := range rows {
+		base := i*5 + 1
+		placeholders = append(placeholders,
+			fmt.Sprintf("($%d,$%d,$%d,$%d,$%d,now())", base, base+1, base+2, base+3, base+4))
+		id := ulid.Prefix("wkp", ulid.New())
+		// id, slug, bucket_id, community_id(=gid), title, body_markdown
+		values = append(values, id, r.slug, bucketID, r.gid, r.title, r.body)
+	}
+	// placeholder에는 5개인데 values에는 6개 — 수정: placeholder를 6개로.
+	// 다시 만들기.
+	values = values[:0]
+	placeholders = placeholders[:0]
+	for i, r := range rows {
+		base := i*6 + 1
+		placeholders = append(placeholders,
+			fmt.Sprintf("($%d,$%d,$%d,$%d,$%d,$%d,now())", base, base+1, base+2, base+3, base+4, base+5))
+		id := ulid.Prefix("wkp", ulid.New())
+		values = append(values, id, r.slug, bucketID, r.gid, r.title, r.body)
+	}
+
+	query := fmt.Sprintf(`
+		INSERT INTO wiki_page (id, slug, bucket_id, community_id, title, body_markdown, generated_at)
+		VALUES %s
+		ON CONFLICT (slug) DO UPDATE SET
+			title = EXCLUDED.title,
+			body_markdown = EXCLUDED.body_markdown,
+			generated_at = now()
+	`, strings.Join(placeholders, ","))
+
+	if _, err := tx.Exec(ctx, query, values...); err != nil {
+		// 결정 4: upsert 실패는 전체를 실패로 끝낸다.
+		return err
+	}
+	return nil
 }

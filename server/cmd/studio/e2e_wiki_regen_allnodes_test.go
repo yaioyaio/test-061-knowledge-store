@@ -71,6 +71,12 @@ func TestWikiRegenAllNodesDeterministic(t *testing.T) {
 	// 두 번째 재생성 — 같은 버킷, 노드 수 그대로.
 	gen2 := env.client.post("/api/v1/wiki/generate", map[string]any{"bucketId": st.bucketID})
 	gen2.wantStatus(t, http.StatusOK, "두 번째 재생성")
+	var body2 struct {
+		Pages []string `json:"pages"`
+	}
+	if err := json.Unmarshal(gen2.Body, &body2); err == nil {
+		t.Logf("두 번째 재생성: 페이지 %d개", len(body2.Pages))
+	}
 
 	// 두 번째 재생성 후에도 첫 페이지가 전부 남아 있는지 확인.
 	// 하나가이라도 사라지면 가설 (다)가 확인된 것이다.
@@ -87,19 +93,21 @@ func TestWikiRegenAllNodesDeterministic(t *testing.T) {
 			len(missing), missing[:min(3, len(missing))], nodeCount)
 	}
 
-	// 페이지 수가 노드 수에 맞는지 확인 (개념 페이지는 최대 20개라 정확히 맞지 않을 수 있다).
-	// 지시 118: 페이지 수가 노드 수에 맞는지 본다 — 개념 페이지 상한(20)을 감안한다.
-	list := env.client.get("/api/v1/wiki/pages")
-	list.wantStatus(t, http.StatusOK, "페이지 목록")
+	// 페이지 수가 노드 수에 맞는지 확인 (지시 120 D-106 — 개념 페이지 상한 제거).
+	// 지시 118에서는 개념 페이지 상한(20)을 감안했지만, 지시 120에서 상한을 없앴다.
+	// 이제 개념 페이지는 노드마다 하나(라벨 중복은 하나)이므로, 페이지 수는 노드 수와 같거나 더 많다.
+	// 페이지 목록 API는 페이지네이션이 있으므로 getAllItems로 끝까지 읽어 센다.
+	allItems := getAllItems(t, env.client, "/api/v1/wiki/pages")
 	pageCount := 0
-	for _, item := range list.Arr(t, "items") {
+	for _, item := range allItems {
 		if str(t, item, "bucketId") == st.bucketID {
 			pageCount++
 		}
 	}
-	t.Logf("두 번째 재생성 후 페이지 수: %d (노드 수: %d, 개념 페이지 상한: 20)", pageCount, nodeCount)
+	t.Logf("두 번째 재생성 후 페이지 수: %d (노드 수: %d)", pageCount, nodeCount)
 
-	// 페이지 수가 너무 적으면 (예: 20개 이하면) 200개 제한의 영향일 수 있다.
-	// 개념 페이지가 20개로 잘렸다면 이는 정상이다 (지시 118: 상한 확인).
-	// 핵심은 첫 페이지가 사라지지한 것 — 위에서 확인했다.
+	// 페이지 수가 노드 수보다 적으면 개념 페이지가 잘렸다는 뜻이다 — 지시 120에서 고쳐야 한다.
+	if pageCount < nodeCount {
+		t.Errorf("페이지 수 %d < 노드 수 %d — 개념 페이지가 아직 잘림 (지시 120 기대: 노드마다 하나)", pageCount, nodeCount)
+	}
 }
