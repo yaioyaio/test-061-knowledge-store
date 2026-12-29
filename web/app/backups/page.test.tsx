@@ -112,3 +112,16 @@ describe('백업 화면', () => {
     );
   });
 });
+
+describe('지시 156 L', () => {
+  it('L-1 부제와 백업 생성 하나, L-3 표 머리, L-4 카드가 있다', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText(/Relate clone 기반 스냅샷 백업/)).toBeInTheDocument());
+    expect(screen.getAllByText('백업 생성')).toHaveLength(1);
+    expect(screen.getByText('백업')).toBeInTheDocument();
+    expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument();
+    expect(screen.getByText('backups/bkp-1')).toBeInTheDocument();
+    expect(screen.getByText('복원')).toBeInTheDocument();
+  });
+});

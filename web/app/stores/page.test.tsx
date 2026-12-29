@@ -140,3 +140,16 @@ describe('스토어 화면 (지시 39 H4)', () => {
     );
   });
 });
+
+describe('지시 156 K', () => {
+  it('K-1 부제와 K-2 표 머리와 K-3 카드가 있다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [{ bucketId: 'bkt-1', state: 'running', pid: 123, startedAt: '2026-12-28T00:00:00Z', lastSeenAt: '2026-12-28T01:00:00Z' }], count: 1 } }, '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '지식 / 문서' }], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText(/버킷당 Relate 프로세스 1개/)).toBeInTheDocument());
+    expect(screen.getByText('스토어 / 버킷')).toBeInTheDocument();
+    expect(screen.getByText('프로세스')).toBeInTheDocument();
+    expect(screen.getByText('PID 123')).toBeInTheDocument();
+    expect(screen.getByText('지식 / 문서')).toBeInTheDocument();
+    expect(screen.getByText('기동')).toBeInTheDocument();
+  });
+});

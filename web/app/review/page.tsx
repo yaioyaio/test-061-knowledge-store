@@ -20,7 +20,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { review, buckets, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
-import { ScreenHeader, NoticeBox } from '@/src/components/bucket-screen';
+import { ScreenHeader, NoticeBox, TableHeaderBand, colStyle } from '@/src/components/bucket-screen';
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatDateTime } from '@/src/lib/datetime';
@@ -164,29 +164,24 @@ export default function ReviewQueuePage() {
         </Card>
       ) : (
         <Stack gap={2}>
-          <Stack direction="horizontal" style={{ width: '988px', height: '36px', background: '#f3f4f6', borderRadius: '6px', padding: '0 24px' }}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '364px', lineHeight: '36px' }}>노드 / 관계</Text>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '120px', lineHeight: '36px' }}>신뢰도</Text>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '320px', lineHeight: '36px' }}>출처</Text>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, lineHeight: '36px' }}>작업</Text>
-          </Stack>
+          <TableHeaderBand cols={[{ label: '노드 / 관계', width: 340 }, { label: '신뢰도', width: 110 }, { label: '출처', width: 300 }, { label: '작업', width: 160 }]} />
           {items.map((item) => (
-            <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '0 24px' }}>
+            <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ minHeight: '72px', alignItems: 'flex-start' }}>
-                <Stack gap={1} style={{ width: '340px' }}>
+                <Stack data-testid="review-col-target" gap={1} style={colStyle(340)}>
                   <Link aria-label={item.targetGid} onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
                     <Text aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.targetGid}</Text>
                   </Link>
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
-                <Stack gap={1} style={{ width: '120px' }}>
+                <Stack data-testid="review-col-confidence" gap={1} style={colStyle(110)}>
                   <Text style={confidencePillStyle(item.promotedTag)}>{item.promotedTag}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
                 </Stack>
-                <Stack gap={1} style={{ width: '320px' }}>
+                <Stack data-testid="review-col-source" gap={1} style={colStyle(300)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
                 </Stack>
-                <Stack direction="horizontal" gap={2}>
+                <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={colStyle(160)}>
                   <Button label="승인" style={{ width: '64px', height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleApprove(item.targetGid)} />
                   <Button label="거부" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleReject(item.targetGid)} />
                   <Button label="고쳐서 승인" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => openEdit(item)} />
