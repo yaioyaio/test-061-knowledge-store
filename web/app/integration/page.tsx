@@ -51,12 +51,20 @@ function modeCardStyle(isPicked: boolean) {
 
 /** 모드 카드 라디오 (지시 171): 지름 18. 고른 상태 테두리·점 #2563eb,
  * 고르지 않은 상태 테두리 #9ca3af. 점(안쪽 원)은 컴포넌트 기본(검정 CanvasText)
- * 대신 children 로 파란 점을 준다 — 체크 상태일 때만 렌더된다. */
+ * 대신 children 로 파란 점을 준다 — 체크 상태일 때만 렌더된다.
+ * 지시 182: 컴포넌트의 고른 상태는 테두리뿐 아니라 바탕도 테마 악센트로
+ * 칠한다(RadioIndicator checked — 이 테마선 #1b1b1b 검정). 목업은 «흰 바탕 +
+ * 테두리 2px 파랑 + 안쪽 파란 점» 이므로 고른 때 backgroundColor 를 흰색으로,
+ * 테두리를 2px 로 덮는다 (인라인이 컴포넌트 스타일을 이김 — 지시 181 의
+ * 온보딩 providerRadioStyle 과 같은 방식). 고르지 않은 때는 건드리지 않는다. */
 function modeRadioStyle(state: string) {
+  const picked = state !== 'unchecked';
   return {
     width: '18px',
     height: '18px',
-    borderColor: state === 'unchecked' ? '#9ca3af' : '#2563eb',
+    borderColor: picked ? '#2563eb' : '#9ca3af',
+    borderWidth: picked ? '2px' : undefined,
+    backgroundColor: picked ? '#ffffff' : undefined,
   };
 }
 
