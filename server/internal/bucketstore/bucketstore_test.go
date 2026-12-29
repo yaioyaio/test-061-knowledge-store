@@ -6,11 +6,11 @@ package bucketstore
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
@@ -19,16 +19,12 @@ const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 func setup(t *testing.T) (*Store, *pgxpool.Pool) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	return New(pool), pool
 }

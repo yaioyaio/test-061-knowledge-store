@@ -25,6 +25,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
@@ -115,15 +116,11 @@ func (f *fakeWikiTrigger) Request(bucketID string) {
 func setupRebuild(t *testing.T) (*Handler, *pgxpool.Pool, string, *fakeGraphRebuilder) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	storeDir := t.TempDir()
 	svc := storesvc.New(pool, storeDir, "relate")

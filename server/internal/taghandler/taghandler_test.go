@@ -9,15 +9,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
@@ -26,16 +26,12 @@ const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 func setup(t *testing.T) (*Handler, *pgxpool.Pool) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	return New(pool, logging.New()), pool
 }
@@ -330,10 +326,12 @@ func TestRecalculateMatchesNodes(t *testing.T) {
 	}
 
 	// DB 확인 — auto 부여 개수.
+	// 지시 95 (나): 격리 스키마에서는 이 테스트가 만든 행만 있으므로 정확한 수로 단언한다.
+	// 예전에는 다른 테스트의 잔여물이 섞일 수 있어 '3 이상'으로 느슨하게 썼다.
 	var count int
 	pool.QueryRow(ctx, "SELECT count(*) FROM tag_assignment WHERE origin = 'auto'").Scan(&count)
-	if count < 3 {
-		t.Errorf("auto 부여 수 = %d, 기대 3 이상", count)
+	if count != 3 {
+		t.Errorf("auto 부여 수 = %d, 기대 3", count)
 	}
 }
 
