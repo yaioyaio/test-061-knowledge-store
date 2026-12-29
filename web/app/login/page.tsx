@@ -17,7 +17,7 @@
  * 지시 100 D-86: 잠금 중 응답(429)은 Retry-After 초를 문구에 싣는다.
  */
 
-import { Suspense, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { auth, ApiError, buckets, settings } from '@/src/lib/api';
@@ -60,6 +60,28 @@ function LoginForm() {
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // 지시 125 D-111 결정 2: 계정이 아직 없으면(setupRequired) 이 화면에 갈 길이
+  // 없다 — 비밀번호를 눌러도 계정 생성을 할 수 없고 로그인만 시도한다.
+  // 그래서 계정의 유무를 묻고 없으면 계정 설정 화면으로 보낸다.
+  // 고치기 전에는 사용자가 주소창에 경로를 직접 쳐야만 계정 설정에 들어갈 수
+  // 있었다. 조회 실패는 이동하지 않는다 — 로그인을 막지 않는 같은 원칙이다.
+  useEffect(() => {
+    let cancelled = false;
+    auth
+      .session()
+      .then((s) => {
+        if (!cancelled && s.setupRequired) {
+          router.replace('/setup');
+        }
+      })
+      .catch(() => {
+        // 세션 조회 실패는 조용히 둔다 — 로그인 화면은 그대로 쓸 수 있다.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

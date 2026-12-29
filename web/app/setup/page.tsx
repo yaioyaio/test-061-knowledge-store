@@ -6,10 +6,14 @@
  * 계정(비밀번호 해시)은 app_user 테이블 행 1개 — 토큰과 같은 해시-전용 원칙.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { auth, ApiError, type Problem } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+
+/** 지시 125 결정 3: 서버 검사와 같은 최소 길이 — 화면 검사는 보조다. */
+const MIN_PASSWORD = 8;
 
 export default function OnboardingPage() {
   const [password, setPassword] = useState('');
@@ -17,6 +21,26 @@ export default function OnboardingPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  // 지시 125 결정 2: 이미 계정이 있으면(setupRequired=false) 이 화면은 자리가
+  // 아니다 — 로그인으로 보낸다. 계정이 없으면(true) 여기 남는다.
+  // 조회 실패는 이동하지 않는다 — 계정 설정을 막지 않는 같은 원칙이다.
+  useEffect(() => {
+    let cancelled = false;
+    auth
+      .session()
+      .then((s) => {
+        if (!cancelled && !s.setupRequired) {
+          router.replace('/login');
+        }
+      })
+      .catch(() => {
+        // 세션 조회 실패는 조용히 둔다 — 이 화면은 그대로 쓸 수 있다.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   async function handleSetup() {
     if (!password.trim() || password !== confirm) return;
@@ -34,7 +58,11 @@ export default function OnboardingPage() {
       } else if (res.status === 409) {
         setError('계정이 이미 설정되어 있습니다. 로그인하세요.');
       } else {
-        setError('계정 설정에 실패했습니다.');
+        // 지시 125 결정 3: 서버가 보낸 사유를 보여 준다. 고치기 전에는
+        // '비밀번호는 8자 이상이어야 합니다.' 같은 detail 이 화면에 안 나오고
+        // 일반 문구만 떴다 — 사용자가 뭘 고쳐야 하는지 알 수 없었다.
+        // detail 이 없을 때만 기존 일반 문구를 쓴다.
+        setError(await setupFailureMessage(res));
       }
     } catch (err) {
       setError(userMessage(err, '계정 설정에 실패했습니다.'));
@@ -42,6 +70,8 @@ export default function OnboardingPage() {
       setLoading(false);
     }
   }
+
+  const tooShort = password.trim().length < MIN_PASSWORD;
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)', maxWidth: '28rem' }}>
@@ -65,6 +95,10 @@ export default function OnboardingPage() {
           onChange={setPassword}
           placeholder="비밀번호 입력"
         />
+        {/* 지시 125 결정 3: 최소 길이 안내 — 서버 검사와 같은 8자. */}
+        <Text color="secondary" size="xsm">
+          비밀번호는 {MIN_PASSWORD}자 이상이어야 합니다.
+        </Text>
         <TextInput
           label="비밀번호 확인"
           type="password"
@@ -77,6 +111,9 @@ export default function OnboardingPage() {
           isDisabled={
             loading ||
             password.trim().length === 0 ||
+            // 지시 125 결정 3: 8자 미만이면 누를 수 없다. 서버 검사는 그대로다 —
+            // 화면 검사는 보조이고, 서버가 다른 사유로 거부하면 그 사유가 보인다.
+            tooShort ||
             password !== confirm
           }
           clickAction={handleSetup}
@@ -88,4 +125,27 @@ export default function OnboardingPage() {
       </Text>
     </Stack>
   );
+}
+
+/** 계정 설정 실패 시 보여 줄 문구를 고른다 (지시 125 결정 3).
+ *
+ *  서버 문제 응답의 detail 을 그대로 싣는다 — '비밀번호는 8자 이상이어야
+ *  합니다.' 처럼 사용자가 뭘 고쳐야 하는지가 들어 있다. 저장소에 있는
+ *  userMessage 방식을 쓴다(호스트 거부·스토어 잠김처럼 조치 문구가 있는
+ *  코드는 그쪽이 이긴다). detail 이 없으면 기존 일반 문구를 쓴다.
+ *
+ *  본문을 읽으므로 한 번만 부른다 — 호출자가 본문을 이미 읽었으면
+ *  비어 있는 응답이 오므로 그 경우에도 일반 문구가 나온다. */
+async function setupFailureMessage(res: Response): Promise<string> {
+  const fallback = '계정 설정에 실패했습니다.';
+  try {
+    const body = (await res.json()) as Problem;
+    if (!body || typeof body !== 'object') {
+      return fallback;
+    }
+    return userMessage(new ApiError(body), body.detail ?? fallback);
+  } catch {
+    // 본문이 JSON 이 아니거나 읽을 수 없으면 일반 문구.
+    return fallback;
+  }
 }

@@ -55,6 +55,13 @@ export default function OverviewPage() {
     auth
       .session()
       .then((s) => {
+        // 지시 125 D-111 결정 2: 계정이 아직 없으면 계정 설정으로 보낸다.
+        // 로그인 화면에는 계정을 만들 길이 없으므로 여기서 한 번 더 확인한다 —
+        // 첫 화면이 사용자를 막히는 자리다.
+        if (s.setupRequired) {
+          router.replace('/setup');
+          return;
+        }
         if (!s.authenticated) {
           router.replace('/login');
           return;

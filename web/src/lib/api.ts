@@ -68,6 +68,12 @@ export function parseRetryAfter(header: string | null): number | undefined {
 /** 세션 상태 (GET /auth/session 응답). */
 export interface SessionStatus {
   authenticated: boolean;
+  /**
+   * 계정(app_user)이 하나도 없으면 true (지시 125 D-111).
+   * 로그인 여부와 무관하게 항상 온다 — 웹이 계정 설정 화면으로 보내는 근거다.
+   * 계정이 없으면 로그인 화면에는 갈 곳이 없고 이 값이 있어야 길이 열린다.
+   */
+  setupRequired: boolean;
   sessionId?: string;
   expiresAt?: string;
 }
