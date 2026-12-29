@@ -87,6 +87,10 @@ const (
 	CodeInternalError                = "internal-error"
 	CodeStoreUnavailable             = "store-unavailable"
 	CodeLLMBackendUnavailable        = "llm-backend-unavailable"
+	// CodeNotFound는 대상을 찾을 수 없는 일반 404 (지시 112 D-98 3번).
+	// 버킷·노드처럼 이름 붙은 코드가 있는 자원은 그쪽을 쓴다 — 이 코드는
+	// 위키 페이지·태그 규칙·작업 공간 등 일반 대상에 쓴다 (명세 2.4절 표).
+	CodeNotFound = "not-found"
 	// CodeNotImplemented는 아직 구현되지 않은 기능 (지시 24 D-6) — 501.
 	// 아무 일도 하지 않으면서 성공을 돌려주는 거짓 성공 응답을 막는다.
 	CodeNotImplemented = "not-implemented"

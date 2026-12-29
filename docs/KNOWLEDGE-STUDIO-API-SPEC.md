@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.77
+- 문서 버전: 0.78
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -152,10 +152,10 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 | 400 | 잘못된 요청 | `validation-failed`, `invalid-gid` |
 | 401 | 인증 실패 | `session-expired` |
 | 403 | 권한 없음 | `host-not-allowed` (지시 63 D-49 — 호스트·Origin 거부, R-AUTH-4). 예약 — 현재 내는 연산 없음: `single-user-locked` |
-| 404 | 없음 | `bucket-not-found`, `node-not-found` |
-| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress`, `idempotency-key-conflict` |
-| 413 | 페이로드 초과 | `upload-too-large` |
-| 422 | 의미상 불가 | `physical-integration-forbidden` |
+| 404 | 없음 | `bucket-not-found`, `node-not-found`, `not-found` (지시 112 D-98 3번 — 위키 페이지·태그 규칙·작업 공간 등 이름 붙은 코드가 없는 일반 대상) |
+| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress`, `idempotency-key-conflict`, `validation-failed` (지시 112 D-98 4번 — 인제스트 잡 충돌·태그 규칙 충돌 등에서 상태는 409, 코드는 `validation-failed`) |
+| 413 | 페이로드 초과 | `upload-too-large`, `validation-failed` (지시 112 D-98 4번 — 노트 본문 한도 초과 등에서 상태는 413, 코드는 `validation-failed`) |
+| 422 | 의미상 불가 | `physical-integration-forbidden`, `validation-failed` (지시 112 D-98 4번 — 완전 삭제 확인 절차·인제스트 상태 전이 불가 등에서 상태는 422, 코드는 `validation-failed`) |
 | 429 | 요청 한도 | `rate-limited` (지시 100 D-86 — 로그인 연속 실패 잠금. `POST /auth/login` 한 곳에서만 낸다) |
 | 500 | 서버 오류 | `internal-error` |
 | 501 | 구현되지 않음 | 예약 — 현재 내는 연산 없음: `not-implemented` (지시 24 D-6 — 거짓 성공 제거. 그 뒤 501을 내던 연산이 모두 실제 구현으로 바뀌었다) |
@@ -610,6 +610,8 @@ POST /api/v1/wiki/generate
   - **자동 재생성 (v0.12)**: 버킷의 그래프 내용을 바꾸는 다음 경로에서 해당 버킷의 위키를 비동기로 재생성한다.
     인제스트 커밋(`POST /ingest/jobs/{jobId}/commit`), 검수 승인·수정(`POST /review/items/{gid}/approve`, `.../edit`),
     수동 링크 생성(`POST /nodes/{gid}/links`), 스토어 재구축(`POST /stores/rebuild`).
+  - **재생성 중에도 기존 페이지가 보인다 (지시 112 D-98 2번)**: 위키 재생성은 지우기와 넣기를 한 트랜잭션으로 묶는다 —
+    조회는 '전부 지워진 중간 상태'를 보지 못하고, 실패하면 기존 페이지가 그대로 남는다.
     재생성은 원래 요청을 지연·실패시키지 않으며(오류는 서버 로그), 같은 버킷에 대한 연이은 요청은 한 번으로 합친다.
     위키 생성 로직은 서버 내부 서비스 함수로 분리돼 있어 수동 생성(본 엔드포인트)과 자동 재생성이 같은 경로를 쓴다.
   - 워커(Python)에서 끝나는 그래프 변경 경로는 없다 — 워커는 검수 큐(`review_item`)까지만 채우고
@@ -1126,7 +1128,7 @@ PUT /api/v1/settings
 | `llmBackend.model` | string (1~200자, 제어문자 불가) | `""` (빈 값) | 지시 38 D-31 |
 | `notifications.retentionDays` | integer (1~365) | `30` | R-NTF-4 |
 | `search.excludeAmbiguous` | boolean | `true` | R-SEA-4 |
-| `session.timeoutMinutes` | integer | `30` | §5 |
+| `session.timeoutMinutes` | integer (1~1440 — 지시 112 D-98 1번, 범위 밖 저장은 설정 PUT이 400으로 거절) | `30` | §5 |
 | `ingest.excludedPatterns` | string[] | 빌드 출력·반복 문서 | R-ING-1 |
 
 `llmBackend.model` (지시 38 D-31): 인제스트 시맨틱 추출에 쓸 백엔드 모델명이다.
@@ -1717,3 +1719,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.75 | 2026-12-29 | 지시 109 D-95 — 요청 본문 계약 차이 두 건을 닫고 본문 검사 한정을 없앤다. ① 노트 요청 선언 수정: 오픈API의 `POST /notes`·`PUT /notes/{noteId}` 가 본문 필드를 `bodyMarkdown` 으로 적고 있었으나 서버 구조체·웹은 `body` 다 (`bodyMarkdown` 은 위키 응답 필드) — 선언대로 보내면 본문이 비어 저장되는 틀린 선언이었다. 구조체대로 고쳤다 (`NoteCreateRequest`·`NoteSaveRequest`). 이것은 '기존 정의를 바꾸지 않는다' 의 예외다 — 틀린 선언이기 때문이다. ② 링크 생성 절(4.4)에 요청 본문을 적었다: `targetGid`(필수)·`linkType`(선택)·`note`(선택), 경로의 `{gid}` 는 출발 노드. ③ 요청 본문 검사(계약 테스트)의 '컴포넌트 참조 선언만' 한정을 없앴다 — `application/json` 본문이 선언된 모든 연산의 2xx 요청을 검사한다. ④ 영구 검사에 '요청 본문 스키마는 전부 컴포넌트 참조' 검사를 추가했고, 기존 인라인 선언 7개(purge·재구축·규칙 생성·규칙 수정·노트 생성·노트 수정·위키 생성)를 이름 붙은 스키마로 옮겼다 (내용은 그대로, 이름만). 핸들러 동작·응답 스키마·엔드포인트·테이블·열·설정 키·마이그레이션·의존성 변경 없음. 엔드포인트 87 유지 |
 | 0.76 | 2026-12-29 | 지시 110 D-96 — 인증 경계를 계약 문서와 조립 경로 시험으로 고정. ① 오픈API에 `securitySchemes.sessionCookie`(쿠키 이름 `studio_session`)를 선언하고 최상위 `security`로 기본 적용 — 공개(인증 라우트 5종)에는 각 연산에 빈 `security: []`. 공개 여부는 코드(`authmw.isPublic`)에서 읽었다, 새로 정한 것이 아니다. ② 부정 입력 훑기에 인증 훑기를 더했다: 연산 전부를 세션 없이 불러 보호 선언 연산은 401+Problem·공개 선언 연산은 미들웨어 차단이 아님을 확인하고, 만료된 세션 쿠키와 깨진 쿠키 값을 쓰기 연산 전부와 GET 표본에 보낸다 — 이 검사가 오픈API 공개 목록과 미들웨어 공개 경로를 서로 묶는다. ③ 흐름 O를 추가했다: 로그인 쿠키 속성(HttpOnly·Secure·SameSite=Strict — Secure는 조건 무관 상수), 로그아웃 뒤 401, 비밀번호 변경 시 세션 전부 만료(현재 동작 — R-AUTH-6의 '다른 세션'보다 좁지 않음, 주석에 적음), 만료 세션 401. 미활동 30분 만료는 코드가 판정하지 않는다(`last_seen_at`은 갱신만, 절대 만료만 검사) — 시계 주입 구조가 없어 '주입 불가'로 보고한다. ④ 영구 검사에 '공개 선언 = 권한 목록(publicOperations)와 정확히 일치'를 추가, 명세 인증 절에 공개 연산 한 줄. 동작 변경 없음 — 핸들러·미들웨어·라우터는 그대로다 |
 | 0.77 | 2026-12-29 | 지시 111 D-97 — 미활동 세션 만료를 구현하고 비밀번호 변경 경로의 인증 빈틈을 닫는다. ① 세션 검증에 미활동 조건(`last_seen_at`이 설정값 분 이내)을 더했다 — 값은 설정 테이블 `sessionTimeoutMinutes`(없거나 범위 밖이면 30분), 설정을 바꾸면 다음 요청부터 적용, 절대 만료 24시간은 그대로(둘 중 먼저 닿는 쪽). ② `POST /auth/password` 는 보호 연산이 됐다 — 유효한 세션 없으면 비밀번호 대조 전에 401, 현재 비밀번호 틀림은 로그인과 같은 연속 실패 계수기에 넣어 잠금 중 429 + Retry-After. 오픈API에서 이 연산의 빈 security를 지우고 429를 선언에 더했다. ③ 미들웨어의 공개 경로에서 이 경로를 뺐다(접근통제 강화 — 공개 경로 줄이는 방향만). ④ 명세 인증 절에 만료 정책(미활동+절대, 설정 적용 시점)·비밀번호 변경의 세션 요구와 429·모든 세션 만료를 실제에 맞게 적었다 |
+| 0.78 | 2026-12-29 | 지시 112 D-98 — 급함 세 잠김 결함을 닫고 위키 재생성 창과 404 오류 코드를 고친다. ① 세션 미활동 한도의 허용 범위를 1~1440분으로 고정: 설정 핸들러는 범위 밖을 400 validation-failed로 거절하고, 세션 검증은 저장된 값이 범위 밖·숫자 아니면 30분으로 본다(지시 111의 '범위 밖이면 30분'을 범위 검사로 명시). 설정 절 표에 범위를 적었다. ② 위키 재생성의 지우기와 넣기를 한 트랜잭션으로 묶었다 — 조회가 '전부 지워진 중간 상태'를 못 보고, 실패하면 기존 페이지가 그대로 남는다(위키 절에 한 줄). ③ 404 오류 코드에 일반 코드 `not-found`를 더했다(problem 상수) — 위키 페이지·태그 규칙·작업 공간 등 이름 붙은 코드가 없는 일반 대상 12곳이 이 코드를 쓴다. 2.4절 표의 404 행에 추가. 상태 코드(404)는 불변 — 본문 type·title만. ④ 짝 영구 검사를 추가: `problem.New` 호출을 소스에서 훑어 명세 2.4절 표의 짝과 다르면 실패하고, 계약 검사(흐름 정리 단계)에 '오류 본문 type이 상태 코드에 허용된 코드인가'를 더했다. 표에 실제 내는 짝(validation-failed의 409·413·422)을 적었다 |

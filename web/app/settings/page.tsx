@@ -236,6 +236,8 @@ export default function SettingsPage() {
 
       <Stack gap={3}>
         <Text weight="semibold">세션 만료 (분)</Text>
+        {/* 지시 112 D-98 1번: 범위는 서버와 같은 1~1440 — 범위 밖 저장은
+            서버가 400으로 거절하고, 저장된 이상값은 서버가 30분으로 본다. */}
         <TextInput
           label="만료 시간"
           value={String(cfg.session.timeoutMinutes)}
@@ -248,7 +250,15 @@ export default function SettingsPage() {
               });
             }
           }}
+          status={
+            cfg.session.timeoutMinutes < 1 || cfg.session.timeoutMinutes > 1440
+              ? { type: 'error', message: '미활동 만료 한도는 1~1440분 사이여야 합니다.' }
+              : undefined
+          }
         />
+        <Text color="secondary">
+          로그인 후 이 시간 동안 활동이 없으면 세션이 만료됩니다.
+        </Text>
       </Stack>
 
       <Stack gap={3}>
