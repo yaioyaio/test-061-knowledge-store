@@ -161,12 +161,13 @@ func HashSessionToken(token string) string {
 
 // CreateUser는 계정을 생성한다. 이미 존재하면 ErrUserExists (POST /auth/setup 409).
 func (s *Store) CreateUser(ctx context.Context, passwordHash, displayName string) error {
-	var count int
-	err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM app_user").Scan(&count)
+	// 계정 유무 조회는 HasUser 와 같은 조회다 (지시 125) — 두 곳에 같은 SQL을
+	// 두지 않으려고 이쪽도 그 함수를 쓴다. 판단 기준은 행 개수 그대로다.
+	exists, err := s.HasUser(ctx)
 	if err != nil {
-		return fmt.Errorf("계정 확인 실패: %w", err)
+		return err
 	}
-	if count > 0 {
+	if exists {
 		return ErrUserExists
 	}
 
@@ -177,6 +178,20 @@ func (s *Store) CreateUser(ctx context.Context, passwordHash, displayName string
 		return fmt.Errorf("계정 생성 실패: %w", err)
 	}
 	return nil
+}
+
+// HasUser는 계정이 하나라도 있는지 본다 (지시 125 D-111).
+//
+// 계정 생성(CreateUser)이 쓰는 것과 같은 조회다 — 행 개수로만 판단하고
+// 비밀번호 해시 등 내용물은 읽지 않는다. 세션 조회가 이 값으로
+// setupRequired 를 답한다.
+func (s *Store) HasUser(ctx context.Context) (bool, error) {
+	var count int
+	err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM app_user").Scan(&count)
+	if err != nil {
+		return false, fmt.Errorf("계정 확인 실패: %w", err)
+	}
+	return count > 0, nil
 }
 
 // GetUser는 계정을 조회한다. 없으면 ErrUserNotFound.

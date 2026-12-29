@@ -215,32 +215,71 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 // SessionResponse는 현재 세션 조회 응답이다.
 // ExpiresAt은 포인터 문자열 — 미인증 시 필드가 빠진다(지금 쓰는 표현을 유지,
 // 지시 93 (가)). 값이 있으면 명세 2.6절 모양(UTC 초 단위 'Z')이다.
+//
+// SetupRequired는 지시 125 D-111: 계정(app_user)이 하나도 없으면 true다.
+// 로그인 여부와 무관하게 항상 실리는 필수 칸이다 — 웹이 '계정이 아직 없다'를
+// 알 수 있어야 계정 설정 화면으로 보낸다. 그 전에는 로그인 화면에서 계정을
+// 만들 길이가 없어 사용자가 주소창에 경로를 직접 쳐야 했다.
+// 새로 드러나는 정보가 아니다: 계정 유무는 POST /auth/setup 의 409 로 누구나
+// 이미 알 수 있고(서버형 단일 사용자·127.0.0.1 바인딩 제품), 이 연산은 이미
+// 공개 연산이다.
 type SessionResponse struct {
 	Authenticated bool    `json:"authenticated"`
+	SetupRequired bool    `json:"setupRequired"`
 	SessionID     string  `json:"sessionId,omitempty"`
 	ExpiresAt     *string `json:"expiresAt,omitempty"`
 }
 
 // CurrentSession은 현재 세션 상태를 반환한다 (GET /auth/session).
 func (h *Handler) CurrentSession(w http.ResponseWriter, r *http.Request) {
+	// 계정 유무는 로그인 여부와 상관없이 항상 답한다 (지시 125 결정 1).
+	setupRequired := h.setupRequired(r)
+
 	cookie, err := r.Cookie(session.CookieName)
 	if err != nil || cookie.Value == "" {
-		writeJSON(w, http.StatusOK, SessionResponse{Authenticated: false})
+		writeJSON(w, http.StatusOK, SessionResponse{
+			Authenticated: false,
+			SetupRequired: setupRequired,
+		})
 		return
 	}
 
 	sess := h.store.ValidateSession(r.Context(), cookie.Value)
 	if sess == nil {
-		writeJSON(w, http.StatusOK, SessionResponse{Authenticated: false})
+		writeJSON(w, http.StatusOK, SessionResponse{
+			Authenticated: false,
+			SetupRequired: setupRequired,
+		})
 		return
 	}
 
 	expiresAt := apitime.Format(sess.ExpiresAt)
 	writeJSON(w, http.StatusOK, SessionResponse{
 		Authenticated: true,
+		SetupRequired: setupRequired,
 		SessionID:     sess.ID,
 		ExpiresAt:     &expiresAt,
 	})
+}
+
+// setupRequired는 계정이 하나도 없는지 본다 (지시 125 결정 1).
+//
+// 조회가 실패하면 500을 내지 않고 false로 답하고 warn 로그를 남긴다 —
+// 계정이 있는 것으로 간주하면 로그인 화면이 죽지 않는다(설정으로 보내지
+// 않아도 로그인은 쓸 수 있다). 로그에는 접속 정보·예외 세부 정보를 싣지
+// 않는다. 부분 초기화된 핸들러(스토어 nil)도 같은 답을 낸다.
+func (h *Handler) setupRequired(r *http.Request) bool {
+	if h.store == nil {
+		return false
+	}
+	has, err := h.store.HasUser(r.Context())
+	if err != nil {
+		if h.log != nil {
+			h.log.Warn("계정 유무 조회 실패 — 계정 있는 것으로 보고한다")
+		}
+		return false
+	}
+	return !has
 }
 
 // ChangePasswordRequest는 비밀번호 변경 요청 본문이다.

@@ -7226,10 +7226,14 @@
       },
       "Session": {
         "type": "object",
-        "description": "현재 세션 (authhandler SessionResponse — 미인증이면 authenticated만)",
+        "description": "현재 세션 (authhandler SessionResponse — 미인증이면 authenticated·setupRequired 만)",
         "properties": {
           "authenticated": {
             "type": "boolean"
+          },
+          "setupRequired": {
+            "type": "boolean",
+            "description": "계정이 하나도 없으면 true (지시 125 D-111) — 로그인 여부와 무관하게 항상 실림"
           },
           "sessionId": {
             "type": "string"
@@ -7240,7 +7244,8 @@
           }
         },
         "required": [
-          "authenticated"
+          "authenticated",
+          "setupRequired"
         ]
       },
       "ReviewQueueStats": {
