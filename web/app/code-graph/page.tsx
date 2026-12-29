@@ -81,12 +81,16 @@ function CodeGraphContent() {
 
   if (!gid) {
     return (
-      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-        <Heading level={1}>코드 그래프 뷰</Heading>
-        <Text color="secondary">
-          심볼이 지정되지 않았습니다. 검색 결과에서 코드 심볼을 선택하면 이 화면으로
-          이동합니다.
-        </Text>
+      <Stack gap={4} style={{ padding: '20px' }}>
+        <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Stack gap={2}>
+            <Heading level={1}>코드 그래프 뷰</Heading>
+            <Text color="secondary">
+              심볼이 지정되지 않았습니다. 검색 결과에서 코드 심볼을 선택하면 이 화면으로
+              이동합니다.
+            </Text>
+          </Stack>
+        </Card>
       </Stack>
     );
   }

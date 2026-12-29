@@ -171,3 +171,16 @@ describe('코드 그래프 뷰 화면', () => {
     expect(calls.filter((u) => u.includes('/code/symbols/'))).toHaveLength(0);
   });
 });
+
+describe('지시 187 AG — 빈 상태 카드', () => {
+  it('심볼이 없으면 제목과 안내가 흰 카드 안에 있다', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText(/심볼이 지정되지 않았습니다/)).toBeInTheDocument());
+    const card = document.querySelector('.astryx-card');
+    expect(card).toBeTruthy();
+    expect(card?.contains(screen.getByText('코드 그래프 뷰'))).toBe(true);
+    expect(card?.contains(screen.getByText(/심볼이 지정되지 않았습니다/))).toBe(true);
+  });
+});

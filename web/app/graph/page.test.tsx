@@ -182,3 +182,30 @@ describe('그래프 탐색기 화면', () => {
     expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
   });
 });
+
+describe('지시 187 AF — 그래프 틀', () => {
+  function stubEmpty() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+  it('필터·신뢰도·커뮤니티 소제목이 있다, 커뮤니티 0개면 —, 노드 0개면 빈 상태', async () => {
+    stubEmpty();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
+    expect(screen.getByText('필터')).toBeTruthy();
+    expect(screen.getByText('신뢰도')).toBeTruthy();
+    expect(screen.getByText('커뮤니티 (서브시스템)')).toBeTruthy();
+    expect(screen.getByText('—')).toBeTruthy();
+  });
+  it('이동 단추 둘이 각 경로로 간다', async () => {
+    stubEmpty();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: '데이터 브라우저' })[0]);
+    expect(routerStub.push).toHaveBeenCalledWith('/browser');
+    fireEvent.click(screen.getAllByRole('button', { name: '코드 그래프' })[0]);
+    expect(routerStub.push).toHaveBeenCalledWith('/code-graph');
+  });
+});

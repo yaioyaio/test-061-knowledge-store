@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Badge, Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, GraphNode, CommunityItem, ApiError } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
@@ -54,73 +54,77 @@ export default function GraphExplorerPage() {
   }, [confidence, router]);
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>그래프 탐색기</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
-      {/* 신뢰도 필터 */}
-      <Stack direction="horizontal" gap={2}>
-        {CONFIDENCE_OPTIONS.map((opt) => (
-          <Button
-            key={opt.value}
-            label={opt.label}
-            isDisabled={confidence === opt.value}
-            clickAction={() => {
-              if (opt.value !== confidence) {
-                setLoading(true);
-                setError(null);
-                setConfidence(opt.value);
-              }
-            }}
-          />
-        ))}
-      </Stack>
-
-      {loading ? (
-        <Text color="secondary">불러오는 중…</Text>
-      ) : (
-        <>
-          {meta && (
-            <Text color="secondary">
+    <Stack direction="horizontal" gap={5} style={{ padding: '20px', alignItems: 'stretch' }}>
+      <Card padding={5} style={{ width: '200px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+        <Stack gap={3}>
+          <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>필터</Text>
+          <Stack gap={2}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>신뢰도</Text>
+            <Stack direction="horizontal" gap={2}>
+              {CONFIDENCE_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  label={opt.label}
+                  isDisabled={confidence === opt.value}
+                  clickAction={() => {
+                    if (opt.value !== confidence) {
+                      setLoading(true);
+                      setError(null);
+                      setConfidence(opt.value);
+                    }
+                  }}
+                />
+              ))}
+            </Stack>
+          </Stack>
+          <Stack gap={2}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>커뮤니티 (서브시스템)</Text>
+            {communities.length === 0 ? (
+              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>—</Text>
+            ) : (
+              <Stack gap={0}>
+                {communities.map((c) => (
+                  <Stack key={c.id} direction="horizontal" gap={1} style={{ height: '22px', alignItems: 'center' }}>
+                    <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', backgroundColor: c.color }} />
+                    <Text style={{ color: '#374151', fontSize: '11px' }}>{formatNodeLabel(c.label)} ({c.size})</Text>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+          </Stack>
+          {!loading && meta && (
+            <Text style={{ color: '#9ca3af', fontSize: '10px' }}>
               노드 {meta.nodeCount}개
-              {/* 지시 157 가: 서버가 주는데 화면이 안 쓰던 간선 수. 값이 없으면 싣지 않는다. */}
               {meta.edgeCount !== undefined && <> · 간선 {meta.edgeCount}개</>}
               {` · 스토어 ${meta.storesQueried}개 조회`}
             </Text>
           )}
-
-          {/* 커뮤니티 범례 (화면 08 — SDD §2.5 커뮤니티 색상·크기 범례) */}
-          {communities.length > 0 && (
-            <Stack gap={1}>
-              <Heading level={3}>커뮤니티</Heading>
-              <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
-                {communities.map((c) => (
-                  <Stack key={c.id} direction="horizontal" gap={1}>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        width: '12px',
-                        height: '12px',
-                        borderRadius: 'var(--radius-full)',
-                        backgroundColor: c.color,
-                      }}
-                    />
-                    <Text size="xsm">{formatNodeLabel(c.label)} ({c.size})</Text>
-                  </Stack>
-                ))}
-              </Stack>
+        </Stack>
+      </Card>
+      <Stack gap={3} style={{ flex: '1 1 0', minWidth: 0 }}>
+        <Card padding={4} style={{ height: '40px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '0 16px' }}>
+          <Stack direction="horizontal" hAlign="between" style={{ height: '40px', alignItems: 'center' }}>
+            <Heading level={1} style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>그래프 탐색기</Heading>
+            <Stack direction="horizontal" gap={2}>
+              <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
+              <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
             </Stack>
-          )}
-
-          {nodes.length === 0 ? (
-            <Text color="secondary">
-              노드가 없습니다. 인제스트 후 그래프가 채워집니다.
+          </Stack>
+        </Card>
+        <Card padding={5} style={{ background: '#fbfcfe', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', minHeight: '620px', overflowY: 'auto' }}>
+          {error && (
+            <Text color="accent" role="alert">
+              {error}
             </Text>
+          )}
+          {loading ? (
+            <Text color="secondary">불러오는 중…</Text>
+          ) : nodes.length === 0 ? (
+            <Stack hAlign="center" vAlign="center" style={{ minHeight: '480px' }}>
+              <Text style={{ color: '#6b7280' }}>
+                노드가 없습니다. 인제스트 후 그래프가 채워집니다.
+              </Text>
+            </Stack>
           ) : (
             <Stack gap={2}>
               {nodes.map((node) => (
@@ -139,8 +143,9 @@ export default function GraphExplorerPage() {
               ))}
             </Stack>
           )}
-        </>
-      )}
+        </Card>
+      </Stack>
     </Stack>
   );
+
 }
