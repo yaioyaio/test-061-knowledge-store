@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,9 +94,22 @@ func TestWikiRegenAllNodesDeterministic(t *testing.T) {
 			len(missing), missing[:min(3, len(missing))], nodeCount)
 	}
 
-	// 페이지 수가 노드 수에 맞는지 확인 (지시 120 D-106 — 개념 페이지 상한 제거).
-	// 지시 118에서는 개념 페이지 상한(20)을 감안했지만, 지시 120에서 상한을 없앴다.
-	// 이제 개념 페이지는 노드마다 하나(라벨 중복은 하나)이므로, 페이지 수는 노드 수와 같거나 더 많다.
+	// 페이지 수를 정확히 셴다 (지시 121 D-107 결정 B).
+	// 개념 페이지 수 = 라벨이 서로 다른 노드 수, 전체 페이지 수 = 그 수 + 커뮤니티 페이지 수.
+	// 라벨은 노드-%03d로 서로 다르므로 라벨이 서로 다른 노드 수는 노드 수와 같다.
+	const distinctLabels = nodeCount // 라벨 노드-000…노드-249 — 서로 다름.
+
+	// 응답 슬러그에서 개념 페이지와 커뮤니티 페이지를 가른다.
+	conceptInResponse := 0
+	communityInResponse := 0
+	for slug := range slugSet1 {
+		if strings.Contains(slug, "-node-") {
+			conceptInResponse++
+		} else {
+			communityInResponse++
+		}
+	}
+
 	// 페이지 목록 API는 페이지네이션이 있으므로 getAllItems로 끝까지 읽어 센다.
 	allItems := getAllItems(t, env.client, "/api/v1/wiki/pages")
 	pageCount := 0
@@ -104,10 +118,23 @@ func TestWikiRegenAllNodesDeterministic(t *testing.T) {
 			pageCount++
 		}
 	}
-	t.Logf("두 번째 재생성 후 페이지 수: %d (노드 수: %d)", pageCount, nodeCount)
+	t.Logf("두 번째 재생성 후 페이지 수: %d (개념 응답 %d, 커뮤니티 응답 %d, 노드 수 %d)",
+		pageCount, conceptInResponse, communityInResponse, nodeCount)
 
-	// 페이지 수가 노드 수보다 적으면 개념 페이지가 잘렸다는 뜻이다 — 지시 120에서 고쳐야 한다.
-	if pageCount < nodeCount {
-		t.Errorf("페이지 수 %d < 노드 수 %d — 개념 페이지가 아직 잘림 (지시 120 기대: 노드마다 하나)", pageCount, nodeCount)
+	// 결정 B-1: 개념 페이지 수 = 라벨이 서로 다른 노드 수.
+	if conceptInResponse != distinctLabels {
+		t.Errorf("개념 페이지 수 = %d, 기대 %d (라벨이 서로 다른 노드 수)", conceptInResponse, distinctLabels)
+	}
+
+	// 결정 B-2: 커뮤니티 페이지 수는 시험이 응답에서 세어 따로 단언한다 — 0개면 안 된다.
+	if communityInResponse == 0 {
+		t.Errorf("커뮤니티 페이지 수 = 0 — 클러스터링 결과가 하나도 없다")
+	}
+
+	// 결정 B-3: 전체 페이지 수 = 개념 + 커뮤니티. 뜻 없이 많아지거나 적어도 여기 잡힌다.
+	wantTotal := distinctLabels + communityInResponse
+	if pageCount != wantTotal {
+		t.Errorf("전체 페이지 수 = %d, 기대 %d (개념 %d + 커뮤니티 %d)",
+			pageCount, wantTotal, distinctLabels, communityInResponse)
 	}
 }

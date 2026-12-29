@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// mkTestBucketID는 Crockford Base32 제약(0·1·I·L·O 제외)을 지키는 버킷 ID를 만든다.
+// mkTestBucketID는 Crockford Base32 제약(0·1·I·L·O·U 제외)을 지키는 버킷 ID를 만든다.
 func mkTestBucketID(tag string) string {
 	// tag를 허용 문자로 치환하고 26자가 되게 채운다.
 	s := strings.Map(func(r rune) rune {
@@ -20,8 +20,14 @@ func mkTestBucketID(tag string) string {
 			return '2'
 		case '1':
 			return '3'
-		case 'I', 'L', 'O':
+		case 'I':
+			return '4'
+		case 'L':
 			return '5'
+		case 'O':
+			return '0'
+		case 'U':
+			return 'V'
 		}
 		return r
 	}, tag)
