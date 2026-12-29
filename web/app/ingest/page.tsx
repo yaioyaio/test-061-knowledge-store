@@ -19,9 +19,7 @@ import { Card } from '@astryxdesign/core/Card';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Badge,
   Button,
-  Heading,
   Stack,
   Text,
 } from '@astryxdesign/core';
@@ -36,8 +34,8 @@ import {
   settings,
   ApiError,
 } from '@/src/lib/api';
-import { formatDateTime } from '@/src/lib/datetime';
-import { ScreenHeader, ProgressBar } from '@/src/components/bucket-screen';
+import { ScreenHeader, ProgressBar, BucketSelector } from '@/src/components/bucket-screen';
+import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { userMessage } from '@/src/lib/user-message';
 
 const STATE_LABEL: Record<string, string> = {
@@ -259,17 +257,8 @@ export default function IngestPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack>} />
+      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /></Stack>} />
 
-      {/* 백엔드(모델) 표시 (지시 40 B) — GET /settings/llm-backend 값만 보여 준다. */}
-      {llmStatus && (
-        <Text color="secondary" size="sm">
-          백엔드: {llmStatus.provider === 'none' ? '사용 안 함' : llmStatus.provider}
-          {llmStatus.model ? ` · 모델 ${llmStatus.model}` : ''} ·{' '}
-          {llmStatus.configured ? '설정됨' : '미설정'}
-          {llmStatus.reachable ? ' · 연결됨' : ''}
-        </Text>
-      )}
 
       {error && (
         <Text color="accent" role="alert">
@@ -277,21 +266,6 @@ export default function IngestPage() {
         </Text>
       )}
 
-      {/* 버킷 선택 */}
-      {bucketList.length > 0 && (
-        <Stack gap={2} style={{ maxWidth: '24rem' }}>
-          <Text weight="semibold">버킷</Text>
-          <Stack direction="horizontal" gap={2}>
-            {bucketList.map((bucket) => (
-              <Button
-                key={bucket.id}
-                label={bucket.name}
-                clickAction={() => setSelectedBucket(bucket.id)}
-              />
-            ))}
-          </Stack>
-        </Stack>
-      )}
 
 
       {(() => {
@@ -309,7 +283,7 @@ export default function IngestPage() {
           const m = map[latest.state] ?? { pct: 0, color: '#e5e7eb', label: STATE_LABEL[latest.state] ?? latest.state, labelColor: '#374151' };
           return { bucket: b, latest, m };
         }).filter(Boolean) as Array<{ bucket: BucketItem; latest: IngestJob; m: { pct: number; color: string; label: string; labelColor: string } }>;
-        if (cards.length === 0) return <Text style={{ color: '#6b7280', fontSize: '13px' }}>진행 중이거나 끝난 인제스트가 없습니다.</Text>;
+        if (cards.length === 0) return (<Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}><Text style={{ color: '#6b7280', fontSize: '13px' }}>진행 중이거나 끝난 인제스트가 없습니다.</Text></Card>);
         return (
           <Stack gap={2}>
             {cards.map(({ bucket, latest, m }) => (
@@ -328,189 +302,115 @@ export default function IngestPage() {
         );
       })()}
 
-      {/* 지시 15-C: 문서 업로드 섹션 */}
+      {/* 지시 145 F: 문서 업로드 + 미리보기 (화면 21) */}
       {selectedBucket && (
-        <Stack id="doc-upload-section" gap={3} style={{ maxWidth: '32rem' }}>
-          <Heading level={2}>문서 업로드</Heading>
-          <Text color="secondary" size="sm">
-            .md, .markdown, .txt 파일만 허용됩니다. 파일당 10MB, 요청당 20개까지 업로드할 수 있습니다.
-          </Text>
-
-          {/* 파일 입력 */}
-          <Stack gap={2}>
-            <label htmlFor="doc-upload-files" style={{ fontWeight: 600 }}>
-              파일 선택
-            </label>
-            <input
-              id="doc-upload-files"
-              type="file"
-              multiple
-              accept=".md,.markdown,.txt"
-              onChange={handleFileSelect}
-              style={{
-                padding: 'var(--spacing-2)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-2)',
-              }}
-            />
-            {uploadFiles.length > 0 && (
-              <Text color="secondary" size="sm">
-                선택된 파일: {uploadFiles.length}개
+        <Stack id="doc-upload-section" gap={3}>
+          <Stack direction="horizontal" hAlign="between" gap={3}>
+            <Stack gap={1}>
+              <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>문서 업로드 + 시맨틱 추출 미리보기</Text>
+              <Text style={{ color: '#6b7280', fontSize: '13px' }}>문서 버킷 반자동 인제스트 (R-ING) · 추출 결과</Text>
+            </Stack>
+            {llmStatus && (
+              <Text style={{ height: '30px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', padding: '0 16px', lineHeight: '30px' }}>
+                백엔드: {llmStatus.provider === 'none' ? '사용 안 함' : llmStatus.provider}{llmStatus.model ? ` · 모델 ${llmStatus.model}` : ''} · {llmStatus.configured ? '설정됨' : '미설정'}{llmStatus.reachable ? ' · 연결됨' : ''}
               </Text>
             )}
           </Stack>
-
-          {/* 업로드 버튼 */}
-          <Button
-            label={uploading ? '업로드 중…' : '업로드'}
-            isDisabled={uploading || uploadFiles.length === 0}
-            clickAction={handleUpload}
-          />
-
-          {/* 업로드 결과 */}
-          {uploadError && (
-            <Text color="accent" role="alert">
-              {uploadError}
-            </Text>
-          )}
-
-          {uploadResult && (
-            <Stack gap={2}>
-              <Text weight="semibold">업로드 결과</Text>
-              <Text color="secondary" size="sm">
-                잡 {uploadResult.jobs.length}개 생성
-              </Text>
-              {uploadResult.jobs.map((job) => (
-                <Stack key={job.jobId} gap={1}>
-                  <Text size="sm">{job.name}</Text>
-                  <Text color="secondary" size="xsm">
-                    jobId: {job.jobId}
-                  </Text>
+          <Stack direction="horizontal" gap={5}>
+            <Stack gap={2} style={{ width: '440px' }}>
+              <Stack style={{ width: '440px', height: '120px', background: '#f9fafb', border: '1px dashed #9ca3af', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} onClick={() => document.getElementById('doc-upload-files')?.click()}>
+                <Stack gap={1} style={{ textAlign: 'center' }}>
+                  <Text style={{ color: '#6b7280', fontSize: '14px' }}>파일을 드래그&드롭 또는 클릭하여 업로드</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>.md · .markdown · .txt — 파일당 10MB, 요청당 20개</Text>
                 </Stack>
-              ))}
-              {uploadResult.skipped.length > 0 && (
+              </Stack>
+              <input id="doc-upload-files" type="file" multiple accept=".md,.markdown,.txt" aria-label="파일 선택" onChange={handleFileSelect} style={{ position: 'absolute', width: '0', height: '0', opacity: 0 }} />
+              {uploadFiles.length > 0 && (<Text color="secondary" size="sm">선택된 파일: {uploadFiles.length}개</Text>)}
+              <Button label={uploading ? '업로드 중…' : '업로드'} isDisabled={uploading || uploadFiles.length === 0} clickAction={handleUpload} />
+              {uploadError && (<Text color="accent" role="alert">{uploadError}</Text>)}
+              {uploadResult && (
                 <Stack gap={1}>
-                  <Text weight="semibold" size="sm">
-                    건너뛴 파일 ({uploadResult.skipped.length}개)
-                  </Text>
-                  {uploadResult.skipped.map((item, idx) => (
-                    <Text key={idx} color="secondary" size="xsm">
-                      {item.name}: {item.reason}
-                    </Text>
+                  <Text weight="semibold">업로드 결과</Text>
+                  <Text color="secondary" size="sm">잡 {uploadResult.jobs.length}개 생성</Text>
+                  {uploadResult.jobs.map((job) => (<Stack key={job.jobId} gap={1}><Text size="sm">{job.name}</Text><Text color="secondary" size="xsm">jobId: {job.jobId}</Text></Stack>))}
+                  {uploadResult.skipped.length > 0 && (
+                    <Stack gap={1}>
+                      <Text weight="semibold" size="sm">건너뛴 파일 ({uploadResult.skipped.length}개)</Text>
+                      {uploadResult.skipped.map((item, idx) => (<Text key={idx} color="secondary" size="xsm">{item.name}: {item.reason}</Text>))}
+                    </Stack>
+                  )}
+                </Stack>
+              )}
+              <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>업로드 파일 ({jobs.length})</Text>
+              {jobs.length === 0 ? (<Text color="secondary">이 버킷에 잡이 없습니다.</Text>) : (
+                <Stack gap={2}>
+                  {jobs.map((job) => (
+                    <Card key={job.id} width={440} height={76} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '0 20px' }}>
+                      <Stack gap={1}>
+                        <Stack direction="horizontal" gap={2} hAlign="between">
+                          <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{job.sourceRef ?? job.id}</Text>
+                          <Text style={{ ...ingestPillStyle(job.state === 'preview_ready' || job.state === 'committed' ? 'auto' : job.state === 'queued' || job.state === 'running' ? 'semi_auto' : 'manual'), height: '20px', fontSize: '10px', borderRadius: '10px', lineHeight: '20px' }}>{STATE_LABEL[job.state] ?? job.state}</Text>
+                        </Stack>
+                        <Stack direction="horizontal" gap={2}>
+                          {preview?.jobId === job.id && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>노드 {preview.preview.nodes.length}</Text>)}
+                          {job.state === 'queued' && (<Button label="취소" clickAction={() => handleCancel(job.id)} />)}
+                          {job.state === 'preview_ready' && (
+                            <Stack direction="horizontal" gap={2}>
+                              <Button label={previewLoading === job.id ? '여는 중…' : '미리보기'} isDisabled={previewLoading === job.id} clickAction={() => handlePreview(job.id)} />
+                              <Button label={committing === job.id ? '적재 중…' : '적재'} isDisabled={committing === job.id} clickAction={() => handleCommit(job.id)} />
+                            </Stack>
+                          )}
+                          {preview?.jobId === job.id && (<Text style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', width: '60px', height: '24px', borderRadius: '6px', textAlign: 'center', lineHeight: '24px' }}>선택됨</Text>)}
+                        </Stack>
+                        {job.errorDetail && (<Text color="accent" size="xsm">{job.errorDetail}</Text>)}
+                      </Stack>
+                    </Card>
                   ))}
                 </Stack>
               )}
             </Stack>
-          )}
-        </Stack>
-      )}
-
-      {/* 잡 목록 */}
-      {selectedBucket && jobs.length === 0 ? (
-        <Text color="secondary">이 버킷에 잡이 없습니다.</Text>
-      ) : (
-        <Stack gap={3}>
-          {jobs.map((job) => (
-            <Stack key={job.id} gap={2}>
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Badge label={STATE_LABEL[job.state] ?? job.state} />
-                <Badge label={job.kind} />
-              </Stack>
-              {job.sourceRef && (
-                <Text color="secondary" size="xsm">
-                  {job.sourceRef}
-                </Text>
-              )}
-              {job.errorDetail && (
-                <Text color="accent" size="xsm">
-                  {job.errorDetail}
-                </Text>
-              )}
-              <Text color="secondary" size="xsm">
-                생성: {formatDateTime(job.createdAt)}
-              </Text>
-              {job.state === 'queued' && (
-                <Button
-                  label="취소"
-                  clickAction={() => handleCancel(job.id)}
-                />
-              )}
-              {/* 미리보기 → 커밋 (지시 39 H2, R-ING-1) — 워커가 추출을 마친 잡만. */}
-              {job.state === 'preview_ready' && (
-                <Stack direction="horizontal" gap={2}>
-                  <Button
-                    label={previewLoading === job.id ? '여는 중…' : '미리보기'}
-                    isDisabled={previewLoading === job.id}
-                    clickAction={() => handlePreview(job.id)}
-                  />
-                  <Button
-                    label={committing === job.id ? '적재 중…' : '적재'}
-                    isDisabled={committing === job.id}
-                    clickAction={() => handleCommit(job.id)}
-                  />
-                </Stack>
-              )}
-
-              {/* 미리보기 본문 (지시 39 H2) — 서버가 준 노드만 표시한다.
-                  지시 41 D-33: 체크박스(기본 전부 선택) + 선택 적재/전체 적재 버튼.
-                  지시 114 D-100 1번: 건너뛴 노드 수가 있으면 '제외된 노드 N개'를
-                  요약 줄 옆에 둔다 — 0이면 표시하지 않는다 (목업 SCREEN-20의 배제
-                  표시 자리는 정적 안내문뿐이라 수치 자리 대신 요약 줄 옆을 택함). */}
-              {preview?.jobId === job.id && (
-                <Stack gap={1} style={{ padding: 'var(--spacing-2)' }}>
-                  <Text weight="semibold" size="sm">
-                    추출 결과 미리보기 — 노드 {preview.preview.nodes.length}건
-                    {(preview.preview.skippedNodes ?? 0) > 0
-                      ? ` · 제외된 노드 ${preview.preview.skippedNodes}개`
-                      : ''}
-                    {preview.meta?.note ? ` · ${preview.meta.note}` : ''}
-                  </Text>
+            <Card width={528} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '478px' }}>
+              {preview ? (
+                <Stack gap={2}>
+                  <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>추출 결과 미리보기 — {jobs.find((j) => j.id === preview.jobId)?.sourceRef ?? preview.jobId}</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>적재 전 검수 — 체크 해제 시 제외됨</Text>
+                  <Stack style={{ height: '1px', background: '#e5e7eb' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 ({preview.preview.nodes.length})</Text>
                   {preview.preview.nodes.map((node, idx) => {
                     const gid = String(node.gid ?? '');
-                    const isChecked = !excludedGids.includes(gid);
+                    const tag = typeof node.confidenceTag === 'string' ? node.confidenceTag : '';
+                    const conf = typeof node.confidence === 'number' ? node.confidence : typeof node.confidence === 'string' ? node.confidence : null;
+                    const pill = tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : tag === 'INFERRED' ? { bg: '#fffbeb', color: '#b45309' } : tag === 'AMBIGUOUS' ? { bg: '#fef2f2', color: '#b91c1c' } : null;
                     return (
-                      <Stack key={idx} direction="horizontal" gap={1}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleExclude(gid)}
-                          aria-label={String(node.label ?? gid ?? `(노드 ${idx + 1})`)}
-                        />
-                        <Text color="secondary" size="xsm">
-                          {String(node.label ?? node.gid ?? '(이름 없음)')}
-                          {node.confidenceTag ? ` · ${String(node.confidenceTag)}` : ''}
-                        </Text>
+                      <Stack key={idx} direction="horizontal" gap={2} hAlign="between">
+                        <Stack direction="horizontal" gap={1}>
+                          <input type="checkbox" checked={!excludedGids.includes(gid)} onChange={() => toggleExclude(gid)} aria-label={String(node.label ?? gid ?? `(노드 ${idx + 1})`)} style={{ width: '14px', height: '14px' }} />
+                          <Text style={{ color: '#111827', fontSize: '13px' }}>{String(node.label ?? node.gid ?? '(이름 없음)')}</Text>
+                        </Stack>
+                        <Stack direction="horizontal" gap={1}>
+                          {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px' }}>{tag}</Text>)}
+                          {conf !== null && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{conf}</Text>)}
+                        </Stack>
                       </Stack>
                     );
                   })}
+                  {(preview.preview.skippedNodes ?? 0) > 0 && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>제외된 노드 {preview.preview.skippedNodes}개</Text>)}
+                  {preview.meta?.note && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{preview.meta.note}</Text>)}
+                  <Stack style={{ height: '1px', background: '#e5e7eb' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>적재 대상: 노드 {preview.preview.nodes.length - excludedGids.length}</Text>
                   <Stack direction="horizontal" gap={2}>
-                    <Button
-                      label={
-                        committing === job.id
-                          ? '적재 중…'
-                          : `선택 항목 적재 (${preview.preview.nodes.length - excludedGids.length})`
-                      }
-                      isDisabled={committing === job.id}
-                      clickAction={() => handleCommit(job.id, excludedGids)}
-                    />
-                    <Button
-                      label={committing === job.id ? '적재 중…' : '전체 적재'}
-                      isDisabled={committing === job.id}
-                      clickAction={() => handleCommit(job.id, [])}
-                    />
+                    <Button label={committing === preview.jobId ? '적재 중…' : `선택 항목 적재 (${preview.preview.nodes.length - excludedGids.length})`} isDisabled={committing === preview.jobId} style={{ height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }} clickAction={() => handleCommit(preview.jobId, excludedGids)} />
+                    <Button label={committing === preview.jobId ? '적재 중…' : '전체 적재'} isDisabled={committing === preview.jobId} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => handleCommit(preview.jobId, [])} />
                   </Stack>
                 </Stack>
+              ) : (
+                <Text style={{ color: '#6b7280', fontSize: '13px' }}>파일을 올리면 추출 결과가 여기에 보입니다.</Text>
               )}
-              {previewError && (preview?.jobId === job.id || preview === null) && (
-                <Text color="accent" size="xsm" role="alert">
-                  {previewError}
-                </Text>
-              )}
-            </Stack>
-          ))}
+              {previewError && (<Text color="accent" size="xsm" role="alert">{previewError}</Text>)}
+            </Card>
+          </Stack>
         </Stack>
       )}
-
       {bucketList.length === 0 && (
         <Text color="secondary">
           버킷이 없습니다. 버킷 관리에서 먼저 생성하세요.
