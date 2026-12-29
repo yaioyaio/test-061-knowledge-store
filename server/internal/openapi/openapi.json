@@ -101,6 +101,26 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -190,6 +210,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       },
@@ -219,14 +249,14 @@
               }
             }
           },
-          "400": {
-            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·이름이 비어 있음"
-          },
           "404": {
             "description": "워크스페이스 행 없음 (validation-failed)"
           },
           "500": {
             "description": "서버 내부 오류 (internal-error)"
+          },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·이름이 비어 있음"
           }
         }
       }
@@ -355,6 +385,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -388,6 +428,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -446,6 +496,26 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -479,6 +549,16 @@
           },
           "404": {
             "description": "버킷 없음 (지시 90 D-76 — 아예 없는 id는 404 유지)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -607,6 +687,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -693,6 +783,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -736,6 +836,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -794,6 +904,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -824,6 +944,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -847,6 +977,26 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -887,6 +1037,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -944,6 +1104,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -981,6 +1151,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1081,6 +1261,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1114,6 +1304,16 @@
           },
           "404": {
             "description": "없는 노드 (node-not-found)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1164,6 +1364,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1235,6 +1445,16 @@
           },
           "404": {
             "description": "없는 노드 (node-not-found)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1351,6 +1571,66 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1394,6 +1674,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1447,6 +1737,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1557,6 +1857,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1630,6 +1940,36 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1692,6 +2032,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1746,6 +2096,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1777,6 +2147,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1817,6 +2197,66 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1850,6 +2290,26 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2180,6 +2640,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -2226,6 +2696,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2461,6 +2941,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -2584,6 +3074,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -2676,6 +3176,26 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -2699,6 +3219,26 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2876,6 +3416,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -2927,6 +3477,26 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -2950,6 +3520,36 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2988,6 +3588,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -3012,6 +3622,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3107,6 +3727,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -3189,6 +3819,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       },
@@ -3204,6 +3844,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3227,6 +3877,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3258,6 +3918,36 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3308,6 +3998,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3446,6 +4146,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -3476,6 +4186,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -3492,6 +4212,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3542,6 +4272,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3610,6 +4350,26 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -3664,6 +4424,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -3703,6 +4473,26 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3824,6 +4614,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       },
@@ -3906,6 +4706,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -3972,6 +4782,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4058,6 +4878,36 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -4101,6 +4951,16 @@
           },
           "404": {
             "description": "노트를 찾을 수 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4184,6 +5044,26 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -4227,6 +5107,16 @@
           },
           "404": {
             "description": "노트를 찾을 수 없음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4281,6 +5171,36 @@
           },
           "503": {
             "description": "스토어 미연동",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "오류 응답 (문서 문제 응답)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "오류 응답 (문서 문제 응답)",
             "content": {
               "application/problem+json": {
                 "schema": {
