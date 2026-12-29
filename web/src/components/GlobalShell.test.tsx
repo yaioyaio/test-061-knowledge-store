@@ -161,3 +161,13 @@ describe('스토어 보조 길 금지 (지시 138)', () => {
     expect(screen.getByText(/로컬 퍼스트/)).toBeTruthy();
   });
 });
+
+describe('지시 174 C — 셸 여백 예외', () => {
+  it('/notes 는 여백 0, /wiki 는 여백 그대로', () => {
+    pathnameRef.value = '/notes'; render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(screen.getByRole('main').className).toContain('x18gyask');
+    cleanup();
+    pathnameRef.value = '/wiki'; render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(screen.getByRole('main').className).toContain('x1rey3nv');
+  });
+});

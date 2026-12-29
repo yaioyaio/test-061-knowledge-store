@@ -94,7 +94,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         height="fill"
         variant="wash"
         style={{ background: '#eef1f5', paddingBottom: '32px' }}
-        contentPadding={4}
+        contentPadding={pathname === '/notes' ? 0 : 4}
         topNav={
           <TopNav
             style={{ background: '#111827', height: '48px', color: '#ffffff' }}
