@@ -259,6 +259,9 @@ type e2eCall struct {
 	Path   string
 	Status int
 	Body   []byte
+	// ReqBody는 요청 본문이다 (지시 108 D-94 — 2xx 요청의 본문 검증용).
+	// 요청 본문이 없으면 nil.
+	ReqBody []byte
 }
 
 // 호출 기록 모음 — 흐름 테스트 전체가 공유한다 (정렬은 테스트가 한다).
@@ -277,6 +280,11 @@ func (e *e2eEnv) callLog() *e2eCallLog {
 // record는 호출 한 건을 기록한다 (2xx만 아니라 전부 — 비 2xx는 계약 검사가 걸러낸다).
 func (l *e2eCallLog) record(method, path string, status int, body []byte) {
 	l.calls = append(l.calls, e2eCall{Method: method, Path: path, Status: status, Body: body})
+}
+
+// recordWithBody는 요청 본문까지 기록한다 (지시 108 D-94 — 2xx 요청 본문 검증용).
+func (l *e2eCallLog) recordWithBody(method, path string, status int, reqBody, body []byte) {
+	l.calls = append(l.calls, e2eCall{Method: method, Path: path, Status: status, Body: body, ReqBody: reqBody})
 }
 
 // ── HTTP 호출 헬퍼 ──────────────────────────────────────────────────────────
@@ -383,7 +391,8 @@ func (c e2eClient) do(method, path, body string) e2eResp {
 		values:  kept,
 	}
 	if c.calls != nil {
-		c.calls.record(method, path, rec.Code, resp.Body)
+		// 지시 108 D-94: 요청 본문도 함께 기록한다 (2xx 요청 본문 검증용).
+		c.calls.recordWithBody(method, path, rec.Code, []byte(body), resp.Body)
 	}
 	return resp
 }
@@ -404,6 +413,54 @@ func (c e2eClient) post(path string, body map[string]any) e2eResp {
 // postBody는 임의 본문을 그대로 보낸다 (삭제 확인 등 비표준 메서드 본문용).
 func (c e2eClient) postBody(method, path, body string) e2eResp {
 	return c.do(method, path, body)
+}
+
+// doWithContentType는 본문을 지정한 Content-Type으로 보낸다 (지시 108).
+// 부정 입력 훑기가 '잘못된 Content-Type'을 만들 때 쓴다 — 예: JSON 본문인데
+// Content-Type을 multipart/form-data로 속이는 요청.
+func (c e2eClient) doWithContentType(method, path, body, contentType string) e2eResp {
+	c.t.Helper()
+
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Host = "127.0.0.1"
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: c.token})
+
+	rec := httptest.NewRecorder()
+	c.handler.ServeHTTP(rec, req)
+	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	if c.calls != nil {
+		c.calls.record(method, path, rec.Code, resp.Body)
+	}
+	return resp
+}
+
+// uploadEmpty는 파일 파트가 없는 multipart 요청을 보낸다 (지시 108).
+// 부정 입력 훑기가 '본문 없는 multipart'를 만들 때 쓴다 — 바디는 multipart
+// 경계만 있고 파일 필드가 없어 핸들러는 '파일이 필요합니다' 400을 낸다.
+func (c e2eClient) uploadEmpty(path string) e2eResp {
+	c.t.Helper()
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	if err := w.Close(); err != nil {
+		c.t.Fatalf("멀티파트 닫기 실패: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, path, &buf)
+	req.Host = "127.0.0.1"
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: c.token})
+
+	rec := httptest.NewRecorder()
+	c.handler.ServeHTTP(rec, req)
+	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	if c.calls != nil {
+		c.calls.record(http.MethodPost, path, rec.Code, resp.Body)
+	}
+	return resp
 }
 
 // del은 DELETE 요청이다.
@@ -844,7 +901,8 @@ func (c e2eClient) postWithHeader(path, headerName, headerValue string, body map
 	c.handler.ServeHTTP(rec, req)
 	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
 	if c.calls != nil {
-		c.calls.record(http.MethodPost, path, rec.Code, resp.Body)
+		// 지시 108 D-94: 요청 본문도 함께 기록한다 (2xx 요청 본문 검증용).
+		c.calls.recordWithBody(http.MethodPost, path, rec.Code, []byte(data), resp.Body)
 	}
 	return resp
 }

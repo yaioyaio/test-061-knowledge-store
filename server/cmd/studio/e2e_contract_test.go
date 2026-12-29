@@ -50,6 +50,12 @@ type e2eOpenAPIDoc struct {
 				Schema json.RawMessage `json:"schema"`
 			} `json:"content"`
 		} `json:"responses"`
+		// RequestBody는 지시 108 D-94 — 2xx 요청 본문의 스키마 검사용.
+		RequestBody *struct {
+			Content map[string]struct {
+				Schema json.RawMessage `json:"schema"`
+			} `json:"content"`
+		} `json:"requestBody"`
 	} `json:"paths"`
 	Components struct {
 		Schemas map[string]json.RawMessage `json:"schemas"`
@@ -320,6 +326,12 @@ func e2eCheckContract(t *testing.T) {
 		k := opKey{parts[0], parts[1]}
 		calls := ops[k]
 
+		// 지시 108 D-94: 2xx를 받은 요청의 JSON 본문을 그 연산의 requestBody
+		// 스키마로 검사한다. 통과하는 요청이 선언된 스키마에 맞지 않으면
+		// 선언이 틀린 것이므로 실패다.
+		reqFailures := e2eCheckRequestBodies(doc, validator, calls)
+		failures = append(failures, reqFailures...)
+
 		// 2xx + 본문 있음 + JSON인 응답만 검사 대상.
 		var targets []e2eCall
 		for _, c := range calls {
@@ -406,6 +418,90 @@ func e2eCheckContract(t *testing.T) {
 	}
 	t.Logf("계약 검사 통과: 연산 %d개 / 응답 %d개 검사, 미문서 응답 코드 0건, 오류 본문 불일치 0건, 시각 형식 위반 0건, 빈 유형 0건, 빈 텍스트 자리 label %d·excerpt %d·reason %d",
 		seenOps, checked, emptyLabelCount, emptyExcerptCount, emptyReasonCount)
+}
+
+// ── 요청 본문 검사 (지시 108 D-94) ───────────────────────────────────────────
+//
+// 흐름 테스트(A~N)가 2xx를 받은 요청의 JSON 본문을 그 연산의 requestBody
+// 스키마로 검사한다. 통과하는 요청이 선언된 스키마에 맞지 않으면 선언이 틀린
+// 것이므로 실패다 — 이 검사는 1번에서 손으로 쓴 스키마를 실제 요청으로
+// 확인하는 장치다.
+//
+// 검사 대상: 2xx이고 요청 본문이 있고 JSON인 요청만. requestBody가 선언된
+// 연산만 (선언 없는 연산은 검사할 것이 없다). multipart 요청은 대상이 아니다.
+
+// e2eCheckRequestBodies는 한 연산의 호출들 중 2xx 요청 본문을 requestBody
+// 스키마로 검사하고 어기면 사유 문구를 모아 돌려준다.
+func e2eCheckRequestBodies(
+	doc e2eOpenAPIDoc,
+	validator *schemaValidator,
+	calls []e2eCall,
+) []string {
+	if len(calls) == 0 {
+		return nil
+	}
+	// 첫 호출로 연산을 찾는다 (같은 키이므로 하나면 충분).
+	c := calls[0]
+	methods, ok := doc.Paths[e2eMatchPattern(c.Path, e2ePatterns(doc))]
+	if !ok {
+		return nil
+	}
+	method := strings.ToUpper(c.Method)
+	spec, ok := methods[strings.ToLower(method)]
+	if !ok {
+		return nil
+	}
+	if spec.RequestBody == nil {
+		return nil // 선언 없는 연산은 검사 대상이 아니다.
+	}
+	content, ok := spec.RequestBody.Content["application/json"]
+	if !ok || len(content.Schema) == 0 {
+		return nil // JSON 본문을 선언하지 않은 연산 (multipart 등)은 대상이 아니다.
+	}
+	// $ref 선언만 검사한다 — 지시 108 1번에서 손으로 쓴 requestBody(컴포넌트
+	// 참조)가 이 검사의 대상이다. 기존 인라인 선언(노트·위키 등 8개)은 1번의
+	// 대상이 아니었고, 그중 노트 선언의 필드 이름(bodyMarkdown)은 구조체
+	// (body)와 달라 표로 보고한 자리다 (지시 2 — 고치지 않고 보고). 이 검사가
+	// 그 자리를 실패로 잡으면 '기존 정의를 바꾸지 않는다'와 마주 막힌다.
+	var refCheck struct {
+		Ref string `json:"$ref"`
+	}
+	if err := json.Unmarshal(content.Schema, &refCheck); err != nil || refCheck.Ref == "" {
+		return nil
+	}
+
+	pattern := e2eMatchPattern(c.Path, e2ePatterns(doc))
+	var failures []string
+	for _, call := range calls {
+		if call.Status < 200 || call.Status >= 300 {
+			continue
+		}
+		if len(call.ReqBody) == 0 {
+			continue // 본문 없는 요청은 검사할 것이 없다.
+		}
+		// 지시 108: 본문이 리터럴 'null'이면 핸들러처럼 '본문 없음'으로 본다.
+		// 예: 인제스트 커밋은 본문이 없거나 깨져도 전체 적재한다(핸들러가 Decode
+		// 오류를 무시) — 하네스의 post(path, nil)이 보내는 'null'은 유효한 요청이다.
+		// 이건 판정 완화가 아니라 핸들러 동작과의 일치다.
+		if strings.TrimSpace(string(call.ReqBody)) == "null" {
+			continue
+		}
+		if !json.Valid(call.ReqBody) {
+			continue // 깨진 본선은 4xx를 받으므로 2xx 대상이 아니다.
+		}
+		var value any
+		if err := json.Unmarshal(call.ReqBody, &value); err != nil {
+			failures = append(failures, fmt.Sprintf("%s %s: 요청 본문 JSON 파싱 실패 — %s",
+				method, pattern, e2eClip(err.Error())))
+			continue
+		}
+		for _, e := range validator.validate(content.Schema, value, "root") {
+			failures = append(failures, fmt.Sprintf("%s %s: 요청 본문 — %s",
+				method, pattern, e2eClip(e)))
+		}
+	}
+	sort.Strings(failures)
+	return failures
 }
 
 // e2eClip은 값 원문을 80자로 자른다 (지시 H4).
