@@ -144,12 +144,12 @@ func join(v []string) string {
 	return out
 }
 
-// 스토어 조회 넷의 쪽 나누기 규칙 (지시 97 D-83 (나)②).
+// 스토어 조회 넷의 쪽 나누기 규칙 (지시 101 D-87).
 //
-// 이 넷은 스토어 쿼리에 정렬이 없어 순서가 결정적이지 않다 — 이웃·링크·역링크
-// 한 곳, 검색은 여러 스토어의 점수 병합 한 곳. 커서로 자를 수 없으므로
-// 요청 규칙(limit 검증·기본 50·최대 200)만 맞추고 응답의 커서는 항상 비운다.
-// 잘렸는지만 hasMore으로 내보낸다. 실제 스토어를 부르지 않는 규칙 검사이다.
+// 이 넷은 지시 101으로 결정적 순서가 생겼다 — 이웃·링크·역링크는 라벨
+// 오름차순·동점이면 gid 오름차순, 검색은 점수 내림차순·동점이면 gid
+// 오름차순. 커서로 쪽을 자르고 다음 커서를 내보낸다. 실제 스토어를 부르지
+// 않는 규칙 검사이다 (스토어를 통한 확인은 cmd/studio 흐름 K-그래프).
 
 // limit 규칙이 명세(기본 50·최대 200·1 미만·비정수 400)와 같은지 본다.
 func TestGraphListLimitRulesMatchSpec(t *testing.T) {
@@ -185,33 +185,81 @@ func TestGraphListLimitRulesMatchSpec(t *testing.T) {
 	}
 }
 
-// 자르기가 한도에서만 일어나고 잘렸는지 정확히 내보내는지 본다.
-func TestCutPageReportsTruncated(t *testing.T) {
+// 자르기가 한도에서만 일어나고 잘렸는지·다음 커서가 정확한지 본다
+// (지시 101 D-87 — 지시 97 의 cutPage 검사를 pageNodeResults 로 옮김).
+func TestPageNodeResultsCutsAndCursor(t *testing.T) {
 	items := make([]graphstore.NodeResult, 0, 5)
 	for i := 0; i < 5; i++ {
-		items = append(items, graphstore.NodeResult{GID: "ws1:test:node" + strconv.Itoa(i)})
+		items = append(items, graphstore.NodeResult{
+			GID:   "ws1:test:node" + strconv.Itoa(i),
+			Label: "라벨" + strconv.Itoa(i),
+		})
 	}
 
-	if got, more := cutPage(items, 10); more || len(got) != 5 {
-		t.Fatalf("한도보다 적을 때 잘렸다고 했다: 건수 %d 더있음 %v", len(got), more)
+	// 한도보다 적게 — 안 자르고 더 없음.
+	page, _ := pagination.ParseCursorWithLimit("", 10, graphListCursorKeys)
+	got, next, more := pageNodeResults(items, page)
+	if more || len(got) != 5 || next != "" {
+		t.Fatalf("한도보다 적을 때: 건수 %d 다음 %q 더있음 %v", len(got), next, more)
 	}
-	got, more := cutPage(items, 3)
-	if !more || len(got) != 3 {
-		t.Fatalf("자르기가 잘못됐다: 건수 %d 더있음 %v", len(got), more)
+
+	// 한도보다 많이 — 자르고 더 있음 + 다음 커서가 마지막 행의 키.
+	page2, _ := pagination.ParseCursorWithLimit("", 3, graphListCursorKeys)
+	got2, next2, more2 := pageNodeResults(items, page2)
+	if !more2 || len(got2) != 3 || next2 == "" {
+		t.Fatalf("자르기가 잘못됐다: 건수 %d 다음 %q 더있음 %v", len(got2), next2, more2)
 	}
-	if got, more := cutPage(items, 5); more || len(got) != 5 {
-		t.Fatalf("한도와 같을 때 잘렸다고 했다: 건수 %d 더있음 %v", len(got), more)
+	if got2[2].GID != "ws1:test:node2" {
+		t.Errorf("셋째 행 = %s, 기대 ws1:test:node2", got2[2].GID)
+	}
+	// 다음 커서를 같은 쪽으로 다시 주면 남는 행이 나와야 한다 — 겹침·누락 확인.
+	page3, err := pagination.ParseCursorWithLimit(next2, 3, graphListCursorKeys)
+	if err != nil {
+		t.Fatalf("다음 커서를 해석하지 못했다: %v", err)
+	}
+	got3, _, more3 := pageNodeResults(items, page3)
+	if more3 || len(got3) != 2 {
+		t.Fatalf("두 번째 쪽: 건수 %d 더있음 %v", len(got3), more3)
+	}
+	if got3[0].GID != "ws1:test:node3" {
+		t.Errorf("두 번째 쪽 첫째 = %s, 기대 ws1:test:node3", got3[0].GID)
+	}
+
+	// 한도와 같을 때 — 안 자르고 더 없음.
+	page4, _ := pagination.ParseCursorWithLimit("", 5, graphListCursorKeys)
+	got4, _, more4 := pageNodeResults(items, page4)
+	if more4 || len(got4) != 5 {
+		t.Fatalf("한도와 같을 때: 건수 %d 더있음 %v", len(got4), more4)
 	}
 }
 
-// 검색 응답 구조가 커서 자리를 항상 비우는지를 본다. 네 스토어 조회 연산이
-// 쓰는 응답 모양은 한 곳의 규칙으로 정해진다 — 순서가 결정적이지 않은 연산은
-// 커서를 내보내지 않는다 (지시 97 D-83 (나)②).
-func TestSearchResponseHasNoCursorWhenOrderNotDeterministic(t *testing.T) {
+// 점수 커서의 문자열 왕복을 확인한다 — 지시 101 D-87 의 전제다.
+// 점수는 실수라 커서에 싣고 다시 읽어도 값이 같아야 동점 판정이 쪽 사이에서
+// 흔들리지 않는다. 검색 핸들러의 정렬·자르기도 같은 전제 위에 선다.
+func TestScoreKeyRoundTrip(t *testing.T) {
+	vals := []float64{0, 0.5, 1, 0.85, 0.35000000000000003,
+		0.1234567890123456789, 0.9999999999999999, 0.30000000000000004}
+	for _, v := range vals {
+		s := scoreKey(v)
+		back, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			t.Fatalf("%v → %q 파싱 실패: %v", v, s, err)
+		}
+		if back != v {
+			t.Errorf("왕복 불일치: %v → %q → %v", v, s, back)
+		}
+	}
+}
+
+// 검색 응답 구조에 커서 자리가 있는지를 본다 (지시 101 D-87 — 지시 97 의
+// '항상 비운다' 검사를 뒤집음: 더 있을 때 커서가 차고, 없으면 비어야 한다).
+func TestSearchResponseCarriesCursor(t *testing.T) {
+	next := "abc"
 	resp := SearchResponse{
-		Items:   []SearchItem{{GID: "ws1:test:node0"}},
-		Meta:    SearchMeta{StoresQueried: 1},
-		HasMore: true,
+		Items:      []SearchItem{{GID: "ws1:test:node0"}},
+		NextCursor: &next,
+		HasMore:    true,
+		Meta:       SearchMeta{StoresQueried: 1},
 	}
 	b, err := json.Marshal(resp)
 	if err != nil {
@@ -221,30 +269,48 @@ func TestSearchResponseHasNoCursorWhenOrderNotDeterministic(t *testing.T) {
 	if err := json.Unmarshal(b, &body); err != nil {
 		t.Fatalf("응답을 읽지 못했다: %v", err)
 	}
-	v, ok := body["nextCursor"]
-	if !ok {
-		t.Fatal("nextCursor 자리가 없다")
+	if body["nextCursor"] != "abc" {
+		t.Errorf("nextCursor = %v, 기대 \"abc\"", body["nextCursor"])
 	}
-	if v != nil {
-		t.Errorf("커서가 있다: %v", v)
+	if body["hasMore"] != true {
+		t.Errorf("hasMore = %v, 기대 true", body["hasMore"])
 	}
-	if _, ok := body["hasMore"]; !ok {
-		t.Error("hasMore 자리가 없다")
+
+	// 다음 쪽이 없으면 빈 자리다 — JSON 에서는 null 로 나가야 한다.
+	resp2 := SearchResponse{
+		Items:   []SearchItem{{GID: "ws1:test:node0"}},
+		Meta:    SearchMeta{StoresQueried: 1},
+		HasMore: false,
+	}
+	b2, err := json.Marshal(resp2)
+	if err != nil {
+		t.Fatalf("응답을 직렬화하지 못했다: %v", err)
+	}
+	var body2 map[string]any
+	if err := json.Unmarshal(b2, &body2); err != nil {
+		t.Fatalf("응답을 읽지 못했다: %v", err)
+	}
+	if body2["nextCursor"] != nil {
+		t.Errorf("다음 쪽이 없는 데 커서가 있다: %v", body2["nextCursor"])
 	}
 }
 
 // 이웃·링크·역링크가 쓰는 응답 조립이 같은 모양인지 본다 — 자른 뒤의 목록과
-// 잘렸는지, 그리고 커서가 항상 비는지.
-func TestGraphListShapeHasNullCursor(t *testing.T) {
+// 잘렸는지, 그리고 커서가 차는지 (지시 101 D-87).
+func TestGraphListShapeCarriesCursor(t *testing.T) {
 	items := make([]graphstore.NodeResult, 0, 4)
 	for i := 0; i < 4; i++ {
-		items = append(items, graphstore.NodeResult{GID: "ws1:test:node" + strconv.Itoa(i)})
+		items = append(items, graphstore.NodeResult{
+			GID:   "ws1:test:node" + strconv.Itoa(i),
+			Label: "라벨" + strconv.Itoa(i),
+		})
 	}
-	cut, more := cutPage(items, 2)
+	page, _ := pagination.ParseCursorWithLimit("", 2, graphListCursorKeys)
+	cut, next, more := pageNodeResults(items, page)
 	body := map[string]any{
 		"items":      cut,
 		"count":      len(cut),
-		"nextCursor": nil,
+		"nextCursor": pagination.NilIfEmpty(next),
 		"hasMore":    more,
 	}
 	b, err := json.Marshal(body)
@@ -255,8 +321,8 @@ func TestGraphListShapeHasNullCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("응답을 읽지 못했다: %v", err)
 	}
-	if got["nextCursor"] != nil {
-		t.Errorf("커서가 있다: %v", got["nextCursor"])
+	if got["nextCursor"] == nil {
+		t.Error("더 있는데 커서가 없다")
 	}
 	if got["hasMore"] != true {
 		t.Errorf("잘렸다고 내보내지 않았다: %v", got["hasMore"])
