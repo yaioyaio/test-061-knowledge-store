@@ -223,6 +223,51 @@ describe('통합 모드 설정 화면 (18)', () => {
     });
   });
 
+  // 지시 170 — 두 벌 금지: 옮긴 덩어리가 두 번 그려지지 않는다.
+  it('제목·저장 버튼·버킷 예외 제목이 각각 한 번씩만 있다 (지시 170)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('통합 모드 설정')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
+    expect(screen.getAllByText('버킷 예외 — 항상 별도 스토어 유지')).toHaveLength(1);
+  });
+
+  // 지시 170 — 고른 모드 카드에만 고른 표식(라디오 체크 상태)이 있다.
+  it('고른 모드 카드에만 고른 표식이 있다 (지시 170)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument();
+    });
+    // 기본 선택은 논리적 — 라디오 체크 상태가 둘 중 하나에만 있다.
+    const logical = screen.getByLabelText('논리적 통합') as HTMLInputElement;
+    const physical = screen.getByLabelText('물리적 통합') as HTMLInputElement;
+    expect(logical.checked).toBe(true);
+    expect(physical.checked).toBe(false);
+
+    fireEvent.click(physical);
+    expect(physical.checked).toBe(true);
+    expect(logical.checked).toBe(false);
+  });
+
+  // 지시 170 — 버킷 예외 줄 묶음에 넘겨 보기 표식(data-testid)이 있다.
+  it('버킷 예외 줄 묶음에 넘겨 보기 표식이 있다 (지시 170)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument();
+    });
+    const rows = screen.getByTestId('bucket-exception-rows');
+    expect(rows.style.maxHeight).toBe('216px');
+    expect(rows.style.overflowY).toBe('auto');
+  });
+
   it('토큰이 console·location 에 나타나지 않는다', async () => {
     const consoleLogSpy = vi.spyOn(console, 'log');
     const consoleWarnSpy = vi.spyOn(console, 'warn');
