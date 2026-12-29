@@ -21,7 +21,11 @@ const CONFIDENCE_OPTIONS = [
 export default function GraphExplorerPage() {
   const [nodes, setNodes] = useState<GraphNode[]>([]);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
-  const [meta, setMeta] = useState<{ storesQueried: number; nodeCount: number } | null>(null);
+  const [meta, setMeta] = useState<{
+    storesQueried: number;
+    nodeCount: number;
+    edgeCount?: number;
+  } | null>(null);
   const [confidence, setConfidence] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +87,10 @@ export default function GraphExplorerPage() {
         <>
           {meta && (
             <Text color="secondary">
-              노드 {meta.nodeCount}개 · 스토어 {meta.storesQueried}개 조회
+              노드 {meta.nodeCount}개
+              {/* 지시 157 가: 서버가 주는데 화면이 안 쓰던 간선 수. 값이 없으면 싣지 않는다. */}
+              {meta.edgeCount !== undefined && <> · 간선 {meta.edgeCount}개</>}
+              {` · 스토어 ${meta.storesQueried}개 조회`}
             </Text>
           )}
 
