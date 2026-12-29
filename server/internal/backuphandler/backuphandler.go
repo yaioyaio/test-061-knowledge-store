@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -337,9 +338,32 @@ func (h *Handler) publishBackupNotification(ctx context.Context, backupID string
 
 // Archives는 아카이브 조회를 반환한다 (GET /backups/archives).
 // R-BKT-4: 아카이브된 버킷 목록 (지시 18-4).
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 97 D-83 (가)). 예전에는 건수
+// 제한이 없었고 이제 기본 50·최대 200이다.
 func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	// 정렬 열은 archived_at이고, 결정 키로 식별자를 덧붙인다.
+	keys := []pagination.Key{
+		{Column: "archived_at", Desc: true, Cast: "timestamptz"},
+		{Column: "id"},
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, keys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
-		`SELECT id, name, archived_at FROM bucket WHERE state = 'archived' ORDER BY archived_at DESC`)
+		`SELECT id, name, archived_at FROM bucket WHERE state = 'archived'`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
 		h.log.Error("아카이브 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -353,6 +377,9 @@ func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
 		ArchivedAt string `json:"archivedAt"`
 	}
 	items := []archiveItem{}
+	// 커서에 담을 마지막 행의 원본 시각을 함께 기억한다 — 응답은 초 단위
+	// 모양이지만 커서는 초보다 정밀해야 한다.
+	var lastArchivedAt time.Time
 	for rows.Next() {
 		var item archiveItem
 		var archivedAt time.Time
@@ -362,10 +389,31 @@ func (h *Handler) Archives(w http.ResponseWriter, r *http.Request) {
 		}
 		item.ArchivedAt = apitime.Format(archivedAt)
 		items = append(items, item)
+		lastArchivedAt = archivedAt
+	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("아카이브 행 반복 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	hasMore := page.HasMore(len(items))
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		next = pagination.CursorOf(keys,
+			[]string{lastArchivedAt.UTC().Format(time.RFC3339Nano), items[len(items)-1].BucketID},
+			[]bool{false, false})
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
 }

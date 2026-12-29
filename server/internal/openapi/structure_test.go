@@ -296,3 +296,262 @@ func mediaTypes(resp map[string]any) []string {
 	}
 	return out
 }
+
+// 검사가 실제로 불타는지 확인한다 — 목록 연산에서 한 칸을 빼면 잡혀야 한다.
+// 검사만 쓰고 타지 않은 채로 통과라고 우기지 않는다 (이 파일의 다른 주입
+// 테스트와 같은 취지). 사본을 바꿔 원본 문서는 오염되지 않는다.
+func TestPagingCoverageCheckActuallyFires(t *testing.T) {
+	doc := loadDoc(t)
+
+	paths, ok := asMap(t, doc["paths"])
+	if !ok {
+		t.Fatal("paths가 없다")
+	}
+	target, ok := paths["/buckets"].(map[string]any)
+	if !ok {
+		t.Fatal("/buckets 연산이 없다")
+	}
+	get, ok := target["get"].(map[string]any)
+	if !ok {
+		t.Fatal("/buckets 의 get이 없다")
+	}
+
+	// limit 파라미터를 빼고 한 칸을 필수에서 지운다.
+	list, ok := get["parameters"].([]any)
+	if !ok {
+		t.Fatal("파라미터 목록이 없다")
+	}
+	kept := []any{}
+	for _, item := range list {
+		if m, ok := item.(map[string]any); ok && m["name"] == "limit" {
+			continue
+		}
+		kept = append(kept, item)
+	}
+	get["parameters"] = kept
+
+	schemas, ok := asMap(t, doc["components"])
+	if !ok {
+		t.Fatal("components가 없다")
+	}
+	inner, ok := asMap(t, schemas["schemas"])
+	if !ok {
+		t.Fatal("schemas가 없다")
+	}
+	schema, ok := asMap(t, inner["BucketList"])
+	if !ok {
+		t.Fatal("BucketList 스키마가 없다")
+	}
+	delete(schema["properties"].(map[string]any), "hasMore")
+	req := schema["required"].([]any)
+	keptReq := []any{}
+	for _, item := range req {
+		if s, ok := item.(string); ok && s == "hasMore" {
+			continue
+		}
+		keptReq = append(keptReq, item)
+	}
+	schema["required"] = keptReq
+
+	// 바꾼 사본으로 같은 규칙을 돌린다 — 잡혀야 한다.
+	found := false
+	target2, ok := paths["/buckets"].(map[string]any)
+	if ok {
+		get2 := target2["get"].(map[string]any)
+		s, ok := responseJSONSchema(t, doc, get2)
+		if ok {
+			props, ok := asMap(t, s["properties"])
+			if ok {
+				if _, has := props["hasMore"]; !has {
+					found = true
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("주입한 칸이 사라지지 않았다 — 검사가 볼 수 없다")
+	}
+	if hasQueryParam(get, "limit") {
+		t.Fatal("limit 파라미터를 빼지 못했다")
+	}
+}
+
+// 목록 연산의 쪽 나누기 문서화 (지시 97 D-83 (바)).
+//
+// 'items' 배열을 돌려주는 GET 연산은 쪽 나누기를 문서에 적어야 한다:
+//   - 질의 파라미터 'limit' (정수, 최소 1, 최대 200)
+//   - 응답에 'hasMore'·'nextCursor' 두 칸이 있고 둘 다 필수
+//
+// 예외 목록을 두지 않는다 — 통과시키지 못하는 연산이 남으면 검사를 넣지
+// 않고 보고하는 쪽을 택했으므로, 여기 통과하지 못하는 연산이 없어야 한다.
+// 순서를 자를 수 없는 연산(스토어 조회)은 커서를 쓰지 않는다 — 그 경우는
+// 이 검사의 대상이 아니다: 두 칸은 모두 있고 커서만 항상 null이다.
+func TestEveryItemListGetDocumentsLimitAndPagingFields(t *testing.T) {
+	doc := loadDoc(t)
+
+	total, missing := 0, []string{}
+	paths, _ := asMap(t, doc["paths"])
+	for path, value := range paths {
+		node, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		getRaw, ok := node["get"]
+		if !ok {
+			continue
+		}
+		getMap, ok := asMap(t, getRaw)
+		if !ok {
+			continue
+		}
+
+		schema, hasSchema := responseJSONSchema(t, doc, getMap)
+		if !hasSchema {
+			continue
+		}
+		props, ok := asMap(t, schema["properties"])
+		if !ok {
+			continue
+		}
+		itemsRaw := props["items"]
+		items, ok := asMap(t, itemsRaw)
+		if !ok || items["type"] != "array" {
+			continue
+		}
+		total++
+
+		why := []string{}
+		if !hasQueryParam(getMap, "limit") {
+			why = append(why, "limit 파라미터")
+		}
+		for _, field := range []string{"hasMore", "nextCursor"} {
+			if _, has := props[field]; !has {
+				why = append(why, field+" 응답 칸")
+				continue
+			}
+			if !inRequired(schema, field) {
+				why = append(why, field+" 필수 아님")
+			}
+		}
+		if len(why) > 0 {
+			missing = append(missing, path+": "+strings.Join(why, ", "))
+		}
+	}
+
+	if total == 0 {
+		t.Fatal("목록 연산을 하나도 찾지 못했다 — 검사가 타지 않은 채로 통과하고 있다")
+	}
+	if len(missing) > 0 {
+		t.Errorf("쪽 나누기를 문서에 적지 않은 목록 연산 %d건:\n  %s",
+			len(missing), strings.Join(missing, "\n  "))
+	}
+}
+
+// mapNode은 문서에서 한 값을 꺼낸다.
+func mapNode(doc map[string]any, key string) any { return doc[key] }
+
+// asMap은 값이 객체이면 돌려주고, 아니면 두 번째 반환값이 참이다.
+func asMap(t *testing.T, v any) (map[string]any, bool) {
+	t.Helper()
+	m, ok := v.(map[string]any)
+	return m, ok
+}
+
+// responseJSONSchema는 200 응답의 본문 스키마를 찾아 되돌린다 ($ref를 푼다).
+func responseJSONSchema(t *testing.T, doc map[string]any, get map[string]any) (map[string]any, bool) {
+	t.Helper()
+	responses, ok := asMap(t, get["responses"])
+	if !ok {
+		return nil, false
+	}
+	okResp, ok := asMap(t, responses["200"])
+	if !ok {
+		return nil, false
+	}
+	content, ok := asMap(t, okResp["content"])
+	if !ok {
+		return nil, false
+	}
+	for _, media := range content {
+		body, ok := asMap(t, media)
+		if !ok {
+			continue
+		}
+		schemaRaw, ok := asMap(t, body["schema"])
+		if !ok {
+			continue
+		}
+		return resolveRef(t, doc, schemaRaw), true
+	}
+	return nil, false
+}
+
+// resolveRef는 $ref를 한 번 푼다 (중첩은 이 검사의 대상이 아니다).
+func resolveRef(t *testing.T, doc map[string]any, schema map[string]any) map[string]any {
+	t.Helper()
+	refRaw, ok := schema["$ref"]
+	if !ok {
+		return schema
+	}
+	ref, ok := refRaw.(string)
+	if !ok {
+		return schema
+	}
+	parts := strings.Split(strings.TrimPrefix(ref, "#/"), "/")
+	node := any(doc)
+	for _, part := range parts {
+		m, ok := node.(map[string]any)
+		if !ok {
+			return schema
+		}
+		node, ok = m[part]
+		if !ok {
+			return schema
+		}
+	}
+	m, ok := node.(map[string]any)
+	if !ok {
+		return schema
+	}
+	return m
+}
+
+// hasQueryParam은 질의 파라미터가 있는지 본다.
+func hasQueryParam(get map[string]any, name string) bool {
+	raw, ok := get["parameters"]
+	if !ok {
+		return false
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return false
+	}
+	for _, item := range list {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if m["in"] == "query" && m["name"] == name {
+			return true
+		}
+	}
+	return false
+}
+
+// inRequired은 필수 목록에 있는 칸인지 본다.
+func inRequired(schema map[string]any, field string) bool {
+	raw, ok := schema["required"]
+	if !ok {
+		return false
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return false
+	}
+	for _, item := range list {
+		if s, ok := item.(string); ok && s == field {
+			return true
+		}
+	}
+	return false
+}

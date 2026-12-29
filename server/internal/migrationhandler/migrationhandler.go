@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -22,6 +23,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
@@ -650,11 +652,33 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Snapshots는 스냅샷(복원 원본) 목록을 반환한다 (GET /migration/snapshots — R-INT-3).
 // 스냅샷은 pre_migration 백업이다 — 삭제하지 않고 보존한다.
+// 스냅샷 목록의 정렬 열은 created_at이고, 결정 키로 식별자를 덧붙인다.
+// 예전에는 LIMIT 100이 하드코딩돼 있었다 — 쪽 크기는 명세(기본 50, 최대 200)를
+// 따르고 그보다 크게 청하면 상한 200에서 멈춘다.
+var snapshotListKeys = []pagination.Key{
+	{Column: "created_at", Desc: true, Cast: "timestamptz"},
+	{Column: "id"},
+}
+
 func (h *Handler) Snapshots(w http.ResponseWriter, r *http.Request) {
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, snapshotListKeys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT id, state::text, COALESCE(byte_size, 0), created_at
-		 FROM backup WHERE kind = 'pre_migration'
-		 ORDER BY created_at DESC LIMIT 100`)
+		 FROM backup WHERE kind = 'pre_migration'`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
 		h.log.Error("스냅샷 목록 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -669,6 +693,9 @@ func (h *Handler) Snapshots(w http.ResponseWriter, r *http.Request) {
 		CreatedAt string `json:"createdAt"`
 	}
 	items := []snapshotInfo{}
+	// 커서에 담을 마지막 행의 시각을 함께 기억해 둔다 — 응답에는 초 단위
+	// 모양이 나가지만 커서는 초보다 정밀해야 하므로 원본 값을 쓴다.
+	var lastCreatedAt time.Time
 	for rows.Next() {
 		var s snapshotInfo
 		var createdAt time.Time
@@ -678,12 +705,47 @@ func (h *Handler) Snapshots(w http.ResponseWriter, r *http.Request) {
 		}
 		s.CreatedAt = apitime.Format(createdAt)
 		items = append(items, s)
+		lastCreatedAt = createdAt
+	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("스냅샷 행 반복 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	hasMore := page.HasMore(len(items))
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		next = pagination.CursorOf(snapshotListKeys,
+			[]string{lastCreatedAt.UTC().Format(time.RFC3339Nano), items[len(items)-1].ID},
+			[]bool{false, false})
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 // newMigrationID는 마이그레이션 ID를 생성한다 — 스키마 제약: mig- + 크록포드 26자.

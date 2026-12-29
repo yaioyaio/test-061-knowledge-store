@@ -724,3 +724,51 @@ func buildPreviewNodes(pool *pgxpool.Pool, ctx context.Context, jobID, sourceRef
 		mk(2, "모호", "Concept", "AMBIGUOUS", 0.3),
 	}
 }
+
+// pagingBody는 목록 쪽 나누기 응답의 이 부분만 읽는다.
+type pagingBody struct {
+	Items      []map[string]any `json:"items"`
+	NextCursor *string          `json:"nextCursor"`
+	HasMore    bool             `json:"hasMore"`
+}
+
+// getAllItems는 목록 응답을 끝까지 읽어 한 배열로 합친다 (지시 97 D-83).
+//
+// 목록 연산에 쪽 나누기가 붙어 기본 50으로 잘린다. 예전에는 전부 나왔으므로
+// "목록에 있는가"를 보던 검사가 한 쪽만 읽고 실패했다 — 기대를 바꾸는 대신
+// 전부 읽는다. 쪽 수 상한은 두어 서버 고장에서 멈추지 않게 한다.
+// 목록을 읽는 쪽만 요구한다 — 격리 스키마 환경과 일반 환경이 둘 다 쓴다.
+type listGetter interface{ get(path string) e2eResp }
+
+func getAllItems(t *testing.T, client listGetter, path string) []map[string]any {
+	t.Helper()
+
+	out := []map[string]any{}
+	cursor := ""
+	for round := 0; round < 1000; round++ {
+		url := path
+		if cursor != "" {
+			sep := "?"
+			if strings.Contains(path, "?") {
+				sep = "&"
+			}
+			url = path + sep + "cursor=" + cursor
+		}
+		res := client.get(url)
+		res.wantStatus(t, http.StatusOK, "목록 쪽")
+		var body pagingBody
+		if err := json.Unmarshal(res.Body, &body); err != nil {
+			t.Fatalf("목록 응답을 읽지 못했다: %v", err)
+		}
+		out = append(out, body.Items...)
+		if !body.HasMore {
+			return out
+		}
+		if body.NextCursor == nil {
+			t.Fatalf("더 있다고 하면서 커서가 없다: %s", path)
+		}
+		cursor = *body.NextCursor
+	}
+	t.Fatalf("목록 쪽 수 상한에 닿았다: %s", path)
+	return nil
+}

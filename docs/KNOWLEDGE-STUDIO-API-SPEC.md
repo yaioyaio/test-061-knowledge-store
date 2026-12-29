@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.65
+- 문서 버전: 0.66
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -124,11 +124,12 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
 - `limit` 기본값 50, 최대 200.
 - 정렬 불가 시 `nextCursor`가 `null`이면 더 없음.
 
-지시 96 D-82로 규칙을 좁혔다. 1단계는 여섯 연산에 적용했다 — `/notifications`·`/review/queue`·`/wiki/pages`·`/backups`·`/buckets/{bucketId}/ingest/status`·`/notes`.
+지시 96 D-82로 규칙을 좁혔고, 지시 97 D-83으로 목록 전부에 옮겼다.
 - 기존 키(`items`·`count` 등)는 그대로 두고 `nextCursor`·`hasMore`을 덧붙인다. `count`의 뜻은 연산마다 그대로다(각 연산 절의 표).
 - `limit`은 정수가 아니거나 1 미만이면 400(validation-failed), 200을 넘으면 200으로 낮춘다(오류 아님). `cursor`는 서버가 준 불투명 문자열이고 해석할 수 없으면 400.
 - 정렬 순서는 예전 그대로이고, 정렬 키가 유일하지 않으면 식별자를 결정 키로 덧붙인다. 초과분 대신 쪽의 마지막 행으로 커서를 만든다.
-- 나머지 목록 연산(`/buckets`·`/stores`·`/tags`·`/search` 등)은 다음 단계에서 같은 규칙으로 옮긴다. 이번에는 손대지 않았다.
+- 쪽을 자를 수 있는 열(버킷·스토어·태그·스냅숏·아카이브·커뮤니티 목록과 앞의 여섯)은 커서로 나눈다. 커뮤니티는 계산 결과를 식별자로 자르고, 폴백 경로의 순서는 유형 이름 오름차순으로 고정했다.
+- 스토어 조회 넷(`/search`·`/graph/neighbors`·`/nodes/{gid}/backlinks`·`/nodes/{gid}/links`)은 조회에 정렬이 없어 순서가 결정적이지 않다 — `limit` 규칙만 맞추고 `nextCursor`는 항상 `null`이며 잘렸는지로만 `hasMore`을 내보낸다(위 문장의 '정렬 불가' 경우).
 
 ### 2.4 에러 응답 (RFC 9457 Problem Details)
 
@@ -296,7 +297,7 @@ PUT /api/v1/workspace/integration-mode
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/buckets` | 버킷 목록 (순서 포함) | R-CONF |
+| GET | `/buckets` | 버킷 목록 (순서 포함) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-CONF |
 | POST | `/buckets` | 버킷 생성 → 새 스토어·프로세스 초기화 | R-BKT-3 |
 | PATCH | `/buckets/{bucketId}` | 이름·순서·예외 변경 (스토어 재구축 없음) | R-BKT-1 |
 | DELETE | `/buckets/{bucketId}` | 아카이브로 이동 (즉시 삭제 아님) | R-BKT-2 |
@@ -383,7 +384,7 @@ POST /api/v1/buckets
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/search` | 통합 검색 (파사드 fan-out + 병합) | R-SEA-1/2/5 |
+| GET | `/search` | 통합 검색 (파사드 fan-out + 병합) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-SEA-1/2/5 |
 | POST | `/search` | 조건이 복잡한 검색 | R-SEA-5 |
 | GET | `/search/suggest` | 자동완성 | |
 
@@ -437,13 +438,13 @@ POST /api/v1/buckets
 |---|---|---|---|
 | GET | `/nodes/{gid}` | 노드 상세 | R-ID-1 |
 | GET | `/nodes/{gid}/context` | 원문 맥락 (검수 컨텍스트) | 화면 22 |
-| GET | `/nodes/{gid}/backlinks` | 역링크 | 화면 27 |
-| GET | `/nodes/{gid}/links` | 나가는 링크 | |
+| GET | `/nodes/{gid}/backlinks` | 역링크 — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | 화면 27 |
+| GET | `/nodes/{gid}/links` | 나가는 링크 — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | |
 | POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
 | GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) | R-VIS-1 |
-| GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) | R-VIS-1 |
+| GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-VIS-1 |
 | GET | `/graph/report` | 그래프 리포트 데이터 | R-VIS-5 |
-| GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 | R-VIS-2 |
+| GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-2 |
 | GET | `/wiki/pages` | 위키 페이지 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-3 |
 | GET | `/wiki/pages/{slug}` | 위키 페이지 본문 | R-VIS-3 |
 | POST | `/wiki/generate` | 위키 생성 파이프라인 실행 (F9) | R-VIS-3 |
@@ -693,7 +694,7 @@ POST /api/v1/review/items/{gid}/approve
 | POST | `/migration/physical` | 논리 → 물리 (버킷 병합) | R-MIG-1 |
 | POST | `/migration/restore-logical` | 물리 → 논리 (스냅샷 복원) | R-MIG-1 |
 | GET | `/migration/{migrationId}` | 진행 상태 | R-INT-4 |
-| GET | `/migration/snapshots` | 스냅샷 목록 | R-INT-3 |
+| GET | `/migration/snapshots` | 스냅샷 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-INT-3 |
 
 ```
 POST /api/v1/migration/physical
@@ -766,7 +767,7 @@ POST /api/v1/migration/physical
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/stores` | 스토어 목록 + 프로세스 상태 | F5 |
+| GET | `/stores` | 스토어 목록 + 프로세스 상태 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | F5 |
 | GET | `/stores/{bucketId}` | 스토어 상세 (상태·저장 경로) | 화면 13 |
 | POST | `/stores/{bucketId}/start` | 기동 | F5 |
 | POST | `/stores/{bucketId}/stop` | 중지 | F5 |
@@ -809,7 +810,7 @@ POST /api/v1/migration/physical
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/tags` | 태그 목록 (사용 수 포함) | R-TAG-1 |
+| GET | `/tags` | 태그 목록 (사용 수 포함) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-TAG-1 |
 | POST | `/tags` | 태그 정의 | R-TAG-1 |
 | PATCH | `/tags/{tagId}` | 이름·색 변경 | |
 | DELETE | `/tags/{tagId}` | 태그 삭제 (노드 부여는 해제) | R-TAG-3 |
@@ -972,7 +973,7 @@ POST /api/v1/notifications/rebuild
 | POST | `/backups` | 백업 생성 | |
 | POST | `/backups/{backupId}/restore` | 복원 | 지시 27 D-11 |
 | DELETE | `/backups/{backupId}` | 백업 삭제 | |
-| GET | `/backups/archives` | 아카이브 조회 (복원 원본) | R-BKT-4 |
+| GET | `/backups/archives` | 아카이브 조회 (복원 원본) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-BKT-4 |
 
 - 설정은 웹 전용이다 (R-APP-2).
 - 백업 대상은 마크다운 원본(P1) + 그래프 스토어 파일이다 (지시 27 D-10).
@@ -1629,3 +1630,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.63 | 2026-12-29 | 지시 93 D-79 — §2.6에 '초 단위, 소수 초·오프셋 없음'을 명시하고 시각을 바꾸는 자리가 서버 공용 함수 하나로 정해졌음을 적었다. 서버가 내보내던 시각 모양이 자리마다 갈려 있었다(공백 구분 `+09`, ISO `+09:00`, 소수 초 있는 형태) — 전부 UTC 초 단위 `…Z` 한 모양으로 맞췄다. 값이 없는 시각의 표현은 그대로다. 오픈API에 `format: date-time`을 채웠다(이름이 `At`으로 끝나는 문자열 속성 24개) — 새 스키마 컴포넌트는 없고 컴포넌트 수 81 유지다. 엔드포인트·테이블·열·설정 키 추가 없음, 페이지네이션 변경 없음 |
 | 0.64 | 2026-12-29 | 지시 94 (바) — 버킷 생성(`POST /buckets`) 응답의 `createdAt`이 빈 문자열로 나 갔었다. 이 필드는 필수·비널 불가인데 값을 채우지 않아 계약 검사가 잡지 못한 채로 지나갔고, 이제 생성 열의 반환값으로 채운다. 같은 응답의 통합 예외도 반환값을 쓰게 했다 |\n
 | 0.65 | 2026-12-29 | 지시 96 D-82 — 명세 §2.3(커서 기반 페이지네이션)을 1단계로 좁혔다. 공용 도우미 `internal/pagination` 한 곳이 요청 규칙을 정한다: `limit` 없으면 50, 정수가 아니거나 1 미만이면 400(validation-failed), 200을 넘으면 200으로 낮춘다(오류 아님). `cursor`는 서버가 준 불투명 문자열(정렬 키+식별자를 URL 안전 base64로 감싼 것)이고 해석할 수 없으면 400. 오프셋이 아니라 키셋이고, 정렬 순서는 예전 그대로이며 정렬 키가 유일하지 않으면 식별자를 결정 키로 덧붙인다. 초과분 대신 쪽의 마지막 행으로 커서를 만든다(초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다). 적용 여섯 — `/notifications`·`/review/queue`·`/wiki/pages`·`/backups`·`/buckets/{bucketId}/ingest/status`·`/notes`. 기존 키(`items`·`count` 등)는 그대로 두고 `nextCursor`(문자열 또는 null)·`hasMore`(불리언)을 덧붙이고 두 칸을 필수로 넣었다. `count`의 뜻은 여섯 곳 모두 그대로다 — 전부 이 쪽에 담은 건수. 기존 기본값·상한을 명세에 맞춘 곳: 위키 목록은 `LIMIT 200`이 하드코딩돼 있고 파라미터가 없었고, 백업 목록은 건수 제한이 없었으며, 검수 큐와 버킷 인제스트 상태는 상한이 없었다 — 네 곳 모두 기본 50·최대 200으로 맞췄다. 노트 목록은 테이블이 없어(결정 D-43) 파일 이름이 곧 정렬 키다 — 버킷 폴더 이름과 파일 이름으로 커서를 만든다. 오픈API에 여섯 연산의 `limit`·`cursor` 파라미터와 여섯 목록 스키마의 두 필드를 넣고 `components.schemas`는 81개 그대로다. 웹은 여섯 응답 타입에 두 칸을 추가하고 목록을 끝까지 받아오는 도우미 하나를 붙였다 — 화면 구조와 '더 보기'는 없다. 검증: 도우미 단위 테스트와 격리 스키마 통합 흐름 K(`cmd/studio/e2e_flow_k_test.go`)가 여섯 연산의 쪽 크기·식별자 집합·순서·마지막 쪽·잘못된 limit·깨진 커서·끼워 넣기를 확인한다. 적용하지 않은 목록(`/buckets`·`/stores`·`/tags`·`/migration/snapshots`·`/backups/archives`·`/graph/*`·`/nodes/*`·`/search`)은 다음 단계이다. 엔드포인트·테이블·열·설정 키 추가 없음, 마이그레이션 변경 없음, 새 외부 의존성 없음. 엔드포인트 87 유지 |
+| 0.66 | 2026-12-29 | 지시 97 D-83 — 페이지네이션 2단계: 목록 연산 전부에 §2.3 규칙을 옮겼다. 작은 목록 여섯(`/buckets`·`/stores`·`/tags`·`/migration/snapshots`·`/backups/archives`·`/graph/communities`)은 앞의 여섯과 같은 규칙(기존 키 유지 + `nextCursor`·`hasMore`, `limit` 기본 50·최대 200, 불투명 커서, 키셋, 정렬 유지 + 결정 키)으로 자른다. 커뮤니티는 계산 결과를 식별자로 자르고, 폴백 경로(노드 수 초과 시 유형 분포)의 순서는 맵 반복이라 실행마다 달랐음 — 유형 이름 오름차순으로 고정했다(같은 입력에서 결정적). 주 경로의 라벨 선택도 식별자 비교로 명시했다. 스토어 조회 넷(`/search`·`/graph/neighbors`·`/nodes/{gid}/backlinks`·`/nodes/{gid}/links`)은 조회에 정렬이 없어 순서가 결정적이지 않다 — 커서로 자를 수 없으므로 `limit` 규칙(기본 50·최대 200·1 미만·비정수 400)만 맞추고 `nextCursor`는 항상 `null`, 잘렸는지로만 `hasMore`을 내보낸다. 검색의 예전 동작 중 200을 넘는 `limit`을 조용히 50으로 되돌리던 부분은 명세대로 200으로 낮춘다. 기존 기본값·상한을 맞춘 곳: 버킷·스토어·태그 목록(제한 없음), 스냅숏 목록(`LIMIT 100` 하드코딩), 아카이브 목록(제한 없음) — 다섯 곳 모두 기본 50·최대 200. 스토어 조회 넷의 예전 한도 해석(비정수·0을 조용히 무시)도 400으로 맞췄다. 오픈API에 열 연산의 `limit`·`cursor` 파라미터와 목록 스키마의 두 필드를 넣고 `components.schemas`는 81개 그대로다. 구조 검사에 영구 검사를 넣었다 — `items` 배열을 돌려주는 GET은 `limit` 파라미터와 두 필드(필수)를 가져야 한다(예외 목록 없음). 집계: 대상 16개 전부 충족. 웹은 버킷·스토어·태그·스냅숏·아카이브·커뮤니티 목록을 끝까지 받아오게 했고, 목록 쪽 나누기 도우미의 단위 테스트를 여섯 경우로 지켰다 — 한 쪽으로 끝남, 세 쪽 이어붙임, 더 있다고 하면서 커서 없음(오류), 같은 커서 반복(오류), 쪽 수 상한(오류), 중간 쪽 오류 전파. 반쯤 받은 목록을 성공처럼 내보내지 않는다. 검증: 격리 스키마 통합 흐름 K에 버킷·태그·스토어·스냅숏·아카이브 다섯 단계를 추가했다. 커뮤니티 쪽 나누기는 임시 스토어가 필요한 계산이라 단위 테스트로 지켰다(결정적 순서·쪽 자르기·`limit` 규칙). 엔드포인트·테이블·열·설정 키 추가 없음, 마이그레이션 변경 없음, 새 외부 의존성 없음. 엔드포인트 87 유지 |

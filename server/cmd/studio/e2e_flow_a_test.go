@@ -112,10 +112,9 @@ func TestE2EFlowADocument(t *testing.T) {
 		st.bucketID = env.e2eCreateBucket(t, "흐름A 코드 버킷", 910)
 
 		// 다음 단계가 읽는다 — 목록에 새로 만든 버킷이 들어 있는지.
-		list := env.client.get("/api/v1/buckets/")
-		list.wantStatus(t, http.StatusOK, "버킷 목록 조회")
-		if !containsBucket(list.Arr(t, "items"), st.bucketID) {
-			t.Fatalf("버킷 목록에 생성한 버킷이 없음: %s", truncate(string(list.Body), 400))
+		// 목록에 쪽 나누기가 붙었다 — 한 쪽만 보면 예전 검사가 깨지므로 전부 읽는다.
+		if !containsBucket(getAllItems(t, env.client, "/api/v1/buckets/"), st.bucketID) {
+			t.Fatalf("버킷 목록에 생성한 버킷이 없음")
 		}
 	})
 
@@ -688,9 +687,7 @@ func TestE2EFlowADocument(t *testing.T) {
 		e2eWantStr(t, res.JSON(t), "status", "archived", "아카이브 상태")
 
 		// 다음 단계가 읽는다 — 활성 목록에서 빠졌는지.
-		list := env.client.get("/api/v1/buckets/")
-		list.wantStatus(t, http.StatusOK, "아카이브 후 목록")
-		if containsBucket(list.Arr(t, "items"), st.bucketID) {
+		if containsBucket(getAllItems(t, env.client, "/api/v1/buckets/"), st.bucketID) {
 			t.Error("아카이브했는데 활성 목록에 남아 있음")
 		}
 	})
