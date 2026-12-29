@@ -214,6 +214,33 @@ describe('검수 큐 화면', () => {
     expect(screen.getByRole('button', { name: itemA.targetGid })).toBeInTheDocument();
   });
 
+  it('수정 승인 502 store-busy (서버 detail 없음) — 한국어 안내 문구가 보인다 (지시 178)', async () => {
+    stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: 'Store Busy',
+          status: 502,
+        },
+      },
+    });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('고쳐서 승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('고쳐서 승인'));
+    await waitFor(() => expect(screen.getByText('수정 승인')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('수정 승인'));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+    );
+  });
+
   it('고쳐서 승인 — 신뢰도가 0~1 밖이면 서버를 부르지 않고 안내한다', async () => {
     const fn = stubFetch({
       '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },

@@ -203,6 +203,57 @@ describe('인제스트 화면 — 미리보기 → 커밋 (지시 39 H2)', () =>
       ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
     );
   });
+
+  it('커밋 502 store-busy (서버 detail 없음) — 한국어 안내 문구가 보인다 (지시 178)', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/commit': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: 'Store Busy',
+          status: 502,
+        },
+      },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+    );
+  });
+
+  it('그 밖의 오류는 서버 detail 이 그대로 보인다 (지시 178)', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/commit': {
+        status: 500,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/internal-error',
+          title: 'Internal Error',
+          status: 500,
+          detail: '커밋 트랜잭션이 실패했습니다. 다시 시도하세요.',
+        },
+      },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('커밋 트랜잭션이 실패했습니다.'),
+    );
+  });
 });
 
 describe('인제스트 화면 — 백엔드 표시·자동 새로 고침 (지시 40 B)', () => {

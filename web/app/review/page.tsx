@@ -24,7 +24,7 @@ import { ScreenHeader, NoticeBox, TableHeaderBand, colStyle } from '@/src/compon
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatDateTime } from '@/src/lib/datetime';
-import { userMessage } from '@/src/lib/user-message';
+import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
@@ -133,7 +133,12 @@ export default function ReviewQueuePage() {
     } catch (err) {
       // 서버가 알려준 사유를 그대로 쓴다 — 502는 그래프 반영 실패, 409는 이미 판정됨.
       if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? '수정 승인에 실패했습니다.');
+        // 지시 178: 서버가 사유(detail)를 싣지 않은 store-busy · host-not-allowed 는
+        // 한국어 안내로, 그 밖은 서버 detail 을 그대로 보여 준다.
+        setError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '수정 승인에 실패했습니다.'),
+        );
       } else {
         setError(userMessage(err, '수정 승인에 실패했습니다.'));
       }
