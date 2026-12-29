@@ -28,11 +28,32 @@ import { confidencePillStyle } from '@/src/lib/confidence-pill';
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
 
-/** 신뢰도 알약 (지시 166): confidence-pill 도우미 색·모양 — 글자는 태그와 같다. */
-function ConfidencePill({ tag, testId }: { tag: string; testId?: string }) {
+/** 알려진 신뢰도 태그 셋 (P7 스키마). 이 셋 가운데 하나일 때만 색 알약을 그린다. */
+const KNOWN_CONFIDENCE_TAGS = ['EXTRACTED', 'INFERRED', 'AMBIGUOUS'] as const;
+
+/**
+ * 신뢰도 알약 (지시 166·168): 응답 태그가 알려진 셋(EXTRACTED·INFERRED·AMBIGUOUS)
+ * 가운데 하나면 confidence-pill 도우미 색, 그 밖의 값·빈 값이면 회색 알약
+ * (바탕 #f3f4f6 · 글자 #6b7280)에 받은 글자 그대로 — 없으면 «—».
+ */
+function ConfidencePill({ tag, testId }: { tag?: string; testId?: string }) {
+  const known = tag != null && (KNOWN_CONFIDENCE_TAGS as readonly string[]).includes(tag);
+  const style = known
+    ? confidencePillStyle(tag as string)
+    : {
+        background: '#f3f4f6',
+        color: '#6b7280',
+        fontSize: '10px',
+        height: '20px',
+        borderRadius: '10px',
+        padding: '0 12px',
+        lineHeight: '20px',
+        textAlign: 'center',
+        display: 'inline-block',
+      };
   return (
-    <Text data-testid={testId} style={confidencePillStyle(tag)}>
-      {tag}
+    <Text data-testid={testId} style={style}>
+      {tag || '—'}
     </Text>
   );
 }

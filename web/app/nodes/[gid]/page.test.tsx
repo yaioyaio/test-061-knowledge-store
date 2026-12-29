@@ -72,7 +72,8 @@ function stubFetch(overrides: {
       );
     }
     if (url.includes('/nodes/')) {
-      return new Response(JSON.stringify(overrides.node ?? NODE), {
+      // 지시 168: overrides.node 는 { status, body } 래퍼 — 본문은 body 를 직렬화한다.
+      return new Response(JSON.stringify(overrides.node ? overrides.node.body : NODE), {
         status: overrides.node ? overrides.node.status : 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -372,5 +373,39 @@ describe('노드 상세 화면 (17)', () => {
     // 알약 색 규칙 (confidence-pill 도우미와 같은 값)
     expect(screen.getByTestId('node-confidence-pill').style.background).toBe('rgb(236, 253, 245)'); // #ecfdf5
     expect(screen.getByTestId('confidence-pill').style.color).toBe('rgb(180, 83, 9)'); // #b45309
+  });
+
+  // 지시 168 — 알 수 없는 태그 값은 회색 알약에 그 글자가 그대로 나온다.
+  it('알 수 없는 신뢰도 태그는 회색 알약에 글자가 그대로 나온다 (지시 168)', async () => {
+    stubFetch({
+      node: { status: 200, body: { ...NODE, confidenceTag: 'GUESSED' } },
+      backlinks: {
+        items: [
+          {
+            gid: 'ws-01:test:node-0151',
+            label: 'Concept: 미정 태그',
+            type: 'Concept',
+            edgeType: 'REFERENCES',
+            confidenceTag: 'UNKNOWN_TAG',
+          },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('node-confidence-pill')).toBeInTheDocument();
+    });
+    // 노드 알약 — 회색 바탕·회색 글자, 받은 글자 그대로
+    const nodePill = screen.getByTestId('node-confidence-pill');
+    expect(nodePill).toHaveTextContent('GUESSED');
+    expect(nodePill.style.background).toBe('rgb(243, 244, 246)'); // #f3f4f6
+    expect(nodePill.style.color).toBe('rgb(107, 114, 128)'); // #6b7280
+    // 연결 카드 알약도 같은 규칙
+    const linkPill = screen.getByTestId('confidence-pill');
+    expect(linkPill).toHaveTextContent('UNKNOWN_TAG');
+    expect(linkPill.style.background).toBe('rgb(243, 244, 246)');
+    expect(linkPill.style.color).toBe('rgb(107, 114, 128)');
   });
 });
