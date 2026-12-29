@@ -102,7 +102,7 @@ describe('지시 172 U', () => {
     render(<ReportPage />); await waitFor(() => expect(screen.getByText('그래프 리포트 대시보드')).toBeInTheDocument());
     expect(screen.getAllByText('핵심 개념').length).toBe(1);
     expect(screen.getAllByText('서브시스템 (커뮤니티)').length).toBe(1);
-    expect(screen.getAllByText('놀라운 연결').length).toBe(1);
+    expect(screen.getAllByText('놀라운 연결 — 예상 밖의 크로스 링크').length).toBe(1);
     expect(screen.getAllByText('추천 질문').length).toBe(1);
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();

@@ -87,7 +87,7 @@ export default function ReportPage() {
             <Stack direction="horizontal" gap={3}>
               <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
                 <Stack gap={2}>
-                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>놀라운 연결</Text>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>놀라운 연결 — 예상 밖의 크로스 링크</Text>
                   {data.surprisingLinks.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>데이터 없음</Text>) : (<Stack gap={2}>{data.surprisingLinks.map((l, i) => (<Text key={i} style={{ color: '#111827', fontSize: '13px', lineHeight: '32px' }}>{l}</Text>))}</Stack>)}
                 </Stack>
               </Card>
