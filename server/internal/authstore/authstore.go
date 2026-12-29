@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -213,7 +214,9 @@ func (s *Store) Login(ctx context.Context, password string, idleTimeout, absolut
 	if err != nil {
 		return nil, "", err
 	}
-	_ = idleTimeout // 미활동 만료는 핸들러 미들웨어가 last_seen_at 갱신으로 처리
+	// 미활동 만료는 검증 시점(ValidateSession)이 설정값으로 판정한다 (지시 111 D-97) —
+	// 생성 시점에는 쓸 값이 없다. 인자는 호출자(핸들러)의 시그니처 호환을 위해 남긴다.
+	_ = idleTimeout
 
 	return sess, token, nil
 }
@@ -243,22 +246,51 @@ func (s *Store) CreateSession(ctx context.Context, token string, absoluteTimeout
 }
 
 // ValidateSession은 토큰으로 세션을 검증하고 만료 시각을 갱신한다.
-// 실패 시 nil, nil 반환 (401 — 세션 만료 또는 없음).
+// 실패 시 nil 반환 (401 — 세션 만료 또는 없음).
+//
+// 만료 판정 (지시 111 D-97, R-AUTH-2): 절대 만료(expires_at)와 미활동 만료
+// (last_seen_at 이 설정값 분 이내) 중 먼저 닿는 쪽으로 자른다. 미활동 한도는
+// 설정 테이블 sessionTimeoutMinutes 에서 매 검증마다 읽는다 (단일 사용자,
+// 설정을 바꾸면 다음 요청부터 적용). 값이 없거나 범위 밖(음수·해석 실패)이면
+// 기본 30분으로 본다 — 허용 범위는 설정 핸들러가 검증하는 범위(0 이상)를
+// 그대로 쓴다. 절대 만료 24시간은 그대로 둔다.
 func (s *Store) ValidateSession(ctx context.Context, token string) *Session {
 	tokenHash := HashSessionToken(token)
+
+	idle := s.sessionIdleTimeout(ctx)
 
 	var sess Session
 	err := s.pool.QueryRow(ctx,
 		`UPDATE app_session
 		 SET last_seen_at = now()
-		 WHERE token_hash = $1 AND expires_at > now()
+		 WHERE token_hash = $1
+		   AND expires_at > now()
+		   AND last_seen_at > now() - make_interval(mins => $2)
 		 RETURNING id, expires_at`,
-		tokenHash,
+		tokenHash, idle,
 	).Scan(&sess.ID, &sess.ExpiresAt)
 	if err != nil {
 		return nil // ErrNoRows 포함 — 모두 "유효하지 않음"
 	}
 	return &sess
+}
+
+// sessionIdleTimeout은 미활동 만료 한도(분)를 설정에서 읽는다.
+// 없거나 범위 밖이면 기본 30분 (지시 111 D-97 2번).
+func (s *Store) sessionIdleTimeout(ctx context.Context) int {
+	const fallback = 30
+
+	var value string
+	err := s.pool.QueryRow(ctx,
+		"SELECT value FROM setting WHERE key = 'sessionTimeoutMinutes'").Scan(&value)
+	if err != nil {
+		return fallback
+	}
+	minutes, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || minutes < 0 {
+		return fallback
+	}
+	return minutes
 }
 
 // DeleteSession은 세션을 삭제한다 (로그아웃).

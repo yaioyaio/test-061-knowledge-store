@@ -1124,12 +1124,13 @@ func checkJSONBodyRefDeclarations(doc map[string]any) []string {
 // 인증 훑기가 잡고, 공개 선언을 빠뜨리거나 extras를 더하는 것은 이 검사가 잡는다.
 
 // publicOperations는 공개(인증 없이 열리는) 연산의 권한 목록이다.
-// 근거: authmw.isPublic — /healthz(문서에 없는 연산)와 인증 라우트 5종.
+// 근거: authmw.isPublic — /healthz(문서에 없는 연산)와 인증 라우트 4종.
+// 지시 111 D-97: POST /auth/password 는 이 목록에서 빠졌다 — 유효한 세션이
+// 있어야 하는 기능이라 미들웨어가 보호한다 (공개 경로 줄이는 방향만 허용).
 // 이 목록을 바꾸려면 API 명세를 먼저 개정한다 (authmw.go 주석과 같은 규칙).
 var publicOperations = []string{
 	"post /auth/login",
 	"post /auth/logout",
-	"post /auth/password",
 	"get /auth/session",
 	"post /auth/setup",
 }

@@ -250,8 +250,22 @@ type ChangePasswordRequest struct {
 }
 
 // ChangePassword는 비밀번호를 변경한다 (POST /auth/password).
-// 타 세션 전부 만료 (R-AUTH-6, 보안 가이드 M-4).
+// 모든 세션(바꾼 쪽 포함)이 만료된다 (R-AUTH-6, 보안 가이드 M-4 — 더 엄격한 쪽,
+// 지시 111 D-97 6번: 화면은 다시 로그인하면 된다).
+//
+// 유효한 세션이 없으면 비밀번호를 대조하기 전에 401 이다 (지시 111 D-97 4번) —
+// 이 경로는 미들웨어 공개 경로에서 빼졌다. 세션 없이도 대조하면 로그인 방어
+// (지시 100)을 돌아서 비밀번호를 무제한으로 대입할 수 있는 길이 된다.
+// 현재 비밀번호 대조 실패는 로그인과 같은 연속 실패 계수기에 넣어 잠금 중이면
+// 429 + Retry-After 를 낸다 (명세 §5.11).
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	// 세션 확인 — 대조 전에 본다 (지시 111 D-97 4번).
+	cookie, err := r.Cookie(session.CookieName)
+	if err != nil || cookie.Value == "" || h.store.ValidateSession(r.Context(), cookie.Value) == nil {
+		problem.Write(w, problem.New(problem.CodeSessionExpired, http.StatusUnauthorized))
+		return
+	}
+
 	var req ChangePasswordRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -265,6 +279,14 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 잠금 중이면 대조하지 않는다 (지시 100 D-86 — 로그인과 같은 문).
+	if h.backoff != nil {
+		if out := h.backoff.BeforePassword(); out.Locked {
+			h.writeLocked(w, out.RetryAfterSeconds)
+			return
+		}
+	}
+
 	// 현재 비밀번호 확인
 	user, err := h.store.GetUser(r.Context())
 	if err != nil {
@@ -272,13 +294,17 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authstore.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
+		// 대조 실패를 계수기에 넣는다 (지시 111 D-97 4번).
+		if h.backoff != nil {
+			h.backoff.RecordFailure()
+		}
 		p := problem.New(problem.CodeSessionExpired, http.StatusUnauthorized)
 		p.Detail = "현재 비밀번호가 올바르지 않습니다."
 		problem.Write(w, p)
 		return
 	}
 
-	// 새 해시 생성 및 교체 (타 세션 만료는 ChangePassword 내부에서 처리)
+	// 새 해시 생성 및 교체 (세션 전부 만료는 ChangePassword 내부에서 처리)
 	hash, err := authstore.HashPassword(req.NewPassword)
 	if err != nil {
 		h.log.Error("비밀번호 해시 실패", err)
@@ -292,7 +318,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 현재 세션도 만료됐으므로 쿠키 삭제
+	// 모든 세션이 만료됐으므로 쿠키 삭제
 	http.SetCookie(w, session.BuildClearedCookie())
 	w.WriteHeader(http.StatusNoContent)
 }
