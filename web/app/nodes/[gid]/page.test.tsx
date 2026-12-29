@@ -72,7 +72,8 @@ function stubFetch(overrides: {
       );
     }
     if (url.includes('/nodes/')) {
-      return new Response(JSON.stringify(overrides.node ?? NODE), {
+      // 지시 168: overrides.node 는 { status, body } 래퍼 — 본문은 body 를 직렬화한다.
+      return new Response(JSON.stringify(overrides.node ? overrides.node.body : NODE), {
         status: overrides.node ? overrides.node.status : 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -288,5 +289,123 @@ describe('노드 상세 화면 (17)', () => {
     fireEvent.click(screen.getByText('코드 그래프 보기'));
 
     expect(pushMock).toHaveBeenCalledWith(`/code-graph?gid=${ENCODED_GID}`);
+  });
+
+  // 지시 166 — 목업 배치: 옮긴 덩어리가 두 벌 그려지지 않는다.
+  it('수동 링크 생성·역링크 보기·연결 노드 제목이 각각 한 번씩만 있다 (지시 166)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/연결 노드 \(/)).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('수동 링크 생성')).toHaveLength(1);
+    expect(screen.getAllByText('역링크 보기')).toHaveLength(1);
+    expect(screen.getAllByText(/연결 노드 \(/)).toHaveLength(1);
+  });
+
+  // 지시 166 — 속성: 응답에 속성 묶음이 없어 값 «—» 로 둔다 (가짜 값 금지).
+  it('속성 필드는 값 «—» 로 나온다 (지시 166)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('속성')).toBeInTheDocument();
+    });
+    // 스텁 응답은 gid·버킷·출처·본문 요약을 다 주므로 «—» 는 속성 칸 하나뿐이다.
+    expect(screen.getAllByText('—')).toHaveLength(1);
+  });
+
+  // 지시 166 — AMBIGUOUS 연결 카드: 점선 테두리 표식(data-testid)이 있다.
+  it('AMBIGUOUS 연결 카드는 점선 테두리 표식을 갖는다 (지시 166)', async () => {
+    stubFetch({
+      backlinks: {
+        items: [
+          {
+            gid: 'ws-01:test:node-0203',
+            label: 'Concept: 통합 모드 파사드',
+            type: 'Concept',
+            edgeType: 'REFERENCES',
+            confidenceTag: 'AMBIGUOUS',
+          },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('link-card-ambiguous')).toBeInTheDocument();
+    });
+    const card = screen.getByTestId('link-card-ambiguous');
+    expect(card.style.borderStyle).toBe('dashed');
+    expect(card.style.borderColor).toBe('rgb(229, 231, 235)'); // #e5e7eb
+    // 흐린 글자 — 대상 라벨이 #9ca3color 계열로 간다.
+    const label = screen.getByText(/← Concept: 통합 모드 파사드/);
+    expect(label.style.color).toBe('rgb(156, 163, 175)'); // #9ca3af
+    // 평범한 카드는 표식이 다르다 (나가는 링크 1건은 link-card).
+    expect(screen.getByTestId('link-card')).toBeInTheDocument();
+  });
+
+  // 지시 166 — 신뢰도 알약 글자는 태그와 같다.
+  it('신뢰도 알약 글자가 태그와 같다 (지시 166)', async () => {
+    stubFetch({
+      backlinks: {
+        items: [
+          {
+            gid: 'ws-01:test:node-0150',
+            label: 'Decision: 멀티유저 보류',
+            type: 'Decision',
+            edgeType: 'REFERENCES',
+            confidenceTag: 'INFERRED',
+          },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('node-confidence-pill')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('node-confidence-pill')).toHaveTextContent('EXTRACTED');
+    expect(screen.getByTestId('confidence-pill')).toHaveTextContent('INFERRED');
+    // 알약 색 규칙 (confidence-pill 도우미와 같은 값)
+    expect(screen.getByTestId('node-confidence-pill').style.background).toBe('rgb(236, 253, 245)'); // #ecfdf5
+    expect(screen.getByTestId('confidence-pill').style.color).toBe('rgb(180, 83, 9)'); // #b45309
+  });
+
+  // 지시 168 — 알 수 없는 태그 값은 회색 알약에 그 글자가 그대로 나온다.
+  it('알 수 없는 신뢰도 태그는 회색 알약에 글자가 그대로 나온다 (지시 168)', async () => {
+    stubFetch({
+      node: { status: 200, body: { ...NODE, confidenceTag: 'GUESSED' } },
+      backlinks: {
+        items: [
+          {
+            gid: 'ws-01:test:node-0151',
+            label: 'Concept: 미정 태그',
+            type: 'Concept',
+            edgeType: 'REFERENCES',
+            confidenceTag: 'UNKNOWN_TAG',
+          },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('node-confidence-pill')).toBeInTheDocument();
+    });
+    // 노드 알약 — 회색 바탕·회색 글자, 받은 글자 그대로
+    const nodePill = screen.getByTestId('node-confidence-pill');
+    expect(nodePill).toHaveTextContent('GUESSED');
+    expect(nodePill.style.background).toBe('rgb(243, 244, 246)'); // #f3f4f6
+    expect(nodePill.style.color).toBe('rgb(107, 114, 128)'); // #6b7280
+    // 연결 카드 알약도 같은 규칙
+    const linkPill = screen.getByTestId('confidence-pill');
+    expect(linkPill).toHaveTextContent('UNKNOWN_TAG');
+    expect(linkPill.style.background).toBe('rgb(243, 244, 246)');
+    expect(linkPill.style.color).toBe('rgb(107, 114, 128)');
   });
 });
