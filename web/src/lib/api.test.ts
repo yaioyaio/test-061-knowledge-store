@@ -9,6 +9,7 @@ import {
   ApiError,
   auth,
   ingest,
+  graph,
   notes,
   notifications,
   parseRetryAfter,
@@ -197,6 +198,44 @@ describe('쿼리 문자열 조립', () => {
     const url = calls[0]?.url ?? '';
     expect(url).toContain('q=a+b');
     expect(url).toContain('bucketId=bkt-1');
+  });
+
+  it('검색 필터를 주지 않으면 예전 주소와 글자까지 같다 (지시 146)', async () => {
+    const { calls } = stubFetch(jsonResponse(200, {}));
+    await search.query('지식');
+    expect(calls[0]?.url).toBe('/api/v1/search?q=' + encodeURIComponent('지식') + '&limit=50');
+  });
+
+  it('검색 필터를 주면 그 파라미터가 요청 주소에 실린다 (명세 §4.3)', async () => {
+    const { calls } = stubFetch(jsonResponse(200, {}));
+    await search.query('지식', 50, { buckets: ['bkt-1', 'bkt-2'], confidence: 'all', types: ['Decision'] });
+    const url = calls[0]?.url ?? '';
+    expect(url).toContain('buckets=bkt-1,bkt-2');
+    expect(url).toContain('confidence=all');
+    expect(url).toContain('types=Decision');
+  });
+
+  it('검색 필터 — 버킷·유형이 비면 그 파라미터를 싣지 않는다', async () => {
+    const { calls } = stubFetch(jsonResponse(200, {}));
+    await search.query('지식', 50, { buckets: [], types: [] });
+    const url = calls[0]?.url ?? '';
+    expect(url).not.toContain('buckets');
+    expect(url).not.toContain('types');
+  });
+
+  it('검색 필터 — 쉼표 구분 꼴은 그래프 탐색과 도우미를 공유한다 (지시 146)', async () => {
+    const { calls } = stubFetch(jsonResponse(200, {}));
+    await search.query('지식', 50, { buckets: ['bkt-1'] });
+    const searchUrl = calls[0]?.url ?? '';
+    expect(searchUrl).toContain('buckets=bkt-1');
+
+    const { calls: graphCalls } = stubFetch(jsonResponse(200, {}));
+    await graph.explore(['bkt-1']);
+    const graphUrl = graphCalls[0]?.url ?? '';
+    expect(graphUrl).toContain('buckets=bkt-1');
+    // 두 곳의 버킷 조각이 글자까지 같아야 한다.
+    const slice = (u: string) => u.slice(u.indexOf('&buckets'));
+    expect(slice(searchUrl)).toBe(slice(graphUrl));
   });
 });
 
