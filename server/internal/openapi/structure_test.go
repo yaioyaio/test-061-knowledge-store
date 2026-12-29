@@ -644,3 +644,173 @@ func hasHeaderParam(post map[string]any, name string) bool {
 	}
 	return false
 }
+
+// 경로 매개변수가 있는 조회·수정·삭제 연산의 404 선언 (지시 106 D-92).
+//
+// 경로에 식별자({...})가 들어가는 연산은 없는 대상을 부를 수 있고, 서버는
+// 실제로 404(문서 문제 응답)를 낸다. 그런데 문서에 404 선언이 없으면 계약
+// 검사가 그 코드를 못 잡는다 — "문서에 적힌 4xx·5xx의 본문만 검사"하기
+// 때문이다(지시 70 D-56). 선언을 더하면 그 코드가 계약 대상이 된다.
+//
+// 예외 목록은 이름을 명시한 것만 둔다. 둘 다 실제로 404를 내지 않는 자리다:
+//
+//  1. 멱등 DELETE — 없는 대상도 204를 낸다 (명세 §2.5).
+//     - DELETE /ingest/jobs/{jobId} — 잡 취소는 멱등 (지시 91 D-77).
+//     - DELETE /tags/{tagId} — 태그 삭제는 멱등 (지시 90 D-76).
+//     - DELETE /tags/rules/{ruleId} — 규칙 삭제는 멱등 (지시 90 D-76).
+//     - DELETE /backups/{backupId} — 백업 삭제는 멱등 (지시 90 D-76).
+//     - DELETE /buckets/{bucketId}/purge — 완전 삭제는 멱등 (지시 91 D-77:
+//     행 없음·이미 삭제됨은 확인 안 묻고 204).
+//
+//  2. 없는 대상을 빈 결과로 보는 조회 — 스토어 조회 실패를 빈 그래프로
+//     보는 자리(지시 56 W1)다. 없는 gid는 노드 상세·원문 맥락과 달리
+//     404가 아니라 빈 목록·빈 결과를 낸다.
+//     - GET /nodes/{gid}/links — 나가는 링크 (스토어 조회 실패=링크 0건).
+//     - GET /nodes/{gid}/backlinks — 역링크 (같은 자리).
+//     - GET /code/symbols/{gid}/calls — 호출 체인 (스토어 조회 실패=503,
+//     없는 심볼은 빈 호출자·피호출).
+//     - GET /code/symbols/{gid}/impact — 영향 범위 (같은 자리).
+//     - GET /buckets/{bucketId}/ingest/status — 인제스트 상태 (없는 버킷은
+//     빈 목록 — 버킷 존재를 묻지 않고 잡 행만 조회).
+//
+// 이 목록에 없는 매개변수 경로의 GET·PUT·PATCH·DELETE는 모두 404를 낼 수
+// 있고, 문서에 없으면 이 검사가 실패한다.
+func TestPathParameterOperationsDeclare404(t *testing.T) {
+	violations := checkPath404Declarations(loadDoc(t))
+	if len(violations) > 0 {
+		t.Errorf("경로 매개변수가 있는데 404를 선언하지 않은 연산 %d건:\n  %s",
+			len(violations), strings.Join(violations, "\n  "))
+	}
+}
+
+// checkPath404Declarations는 매개변수 경로의 404 선언 검사를 돌려준다.
+// 위반 목록(빈 목록이면 통과) — 주입 테스트가 같은 로직을 재사용한다.
+func checkPath404Declarations(doc map[string]any) []string {
+	// 404를 내지 않는 예외 — 연산별로 이유를 함께 둔다 (위 주석).
+	exempt := map[string]map[string]string{
+		"/ingest/jobs/{jobId}": {
+			"delete": "잡 취소는 멱등 — 없는 잡도 204 (지시 91 D-77)",
+		},
+		"/tags/{tagId}": {
+			"delete": "태그 삭제는 멱등 — 없는 태그도 204 (지시 90 D-76)",
+		},
+		"/tags/rules/{ruleId}": {
+			"delete": "규칙 삭제는 멱등 — 없는 규칙도 204 (지시 90 D-76)",
+		},
+		"/backups/{backupId}": {
+			"delete": "백업 삭제는 멱등 — 없는 백업도 204 (지시 90 D-76)",
+		},
+		"/buckets/{bucketId}/purge": {
+			"delete": "완전 삭제는 멱등 — 행 없음·이미 삭제됨은 204 (지시 91 D-77)",
+		},
+		"/nodes/{gid}/links": {
+			"get": "없는 노드도 빈 링크 목록 — 스토어 조회 실패는 빈 그래프 (지시 56 W1)",
+		},
+		"/nodes/{gid}/backlinks": {
+			"get": "없는 노드도 빈 역링크 목록 — 스토어 조회 실패는 빈 그래프 (지시 56 W1)",
+		},
+		"/code/symbols/{gid}/calls": {
+			"get": "없는 심볼도 빈 호출자·피호출 — 스토어 조회 실패만 503",
+		},
+		"/code/symbols/{gid}/impact": {
+			"get": "없는 심볼도 빈 영향 범위 — 스토어 조회 실패만 503",
+		},
+		"/buckets/{bucketId}/ingest/status": {
+			"get": "없는 버킷도 빈 목록 — 버킷 존재를 묻지 않고 잡 행만 조회",
+		},
+	}
+
+	methods := []string{"get", "put", "patch", "delete"}
+	missing := []string{}
+	total := 0
+
+	paths, ok := doc["paths"].(map[string]any)
+	if !ok {
+		return []string{"paths가 없다"}
+	}
+	for path, value := range paths {
+		node, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		// 경로에 매개변수가 있는지 본다.
+		hasParam := strings.Contains(path, "{")
+		for _, method := range methods {
+			raw, ok := node[method]
+			if !ok {
+				continue
+			}
+			op, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if !hasParam {
+				continue // 매개변수 없는 경로는 이 검사의 대상이 아니다.
+			}
+			total++
+			// 예외 목록에 있는 연산은 404를 요구하지 않는다.
+			if reasons, ok := exempt[path]; ok {
+				if _, ok := reasons[method]; ok {
+					continue
+				}
+			}
+			responses, ok := op["responses"].(map[string]any)
+			if !ok {
+				missing = append(missing, path+" "+strings.ToUpper(method)+": responses 없음")
+				continue
+			}
+			if _, ok := responses["404"]; !ok {
+				missing = append(missing, path+" "+strings.ToUpper(method)+": 404 선언 없음")
+			}
+		}
+	}
+
+	if total == 0 {
+		return []string{"매개변수 경로를 하나도 찾지 못했다 — 검사가 타지 않은 채로 통과하고 있다"}
+	}
+	return missing
+}
+
+// 검사가 실제로 불타는지 확인한다 — 404 선언 하나를 빼면 잡혀야 한다.
+// 검사만 쓰고 타지 않은 채로 통과라고 우기지 않는다 (이 파일의 다른 주입
+// 테스트와 같은 취지). 사본을 바꿔 원본 문서는 오염되지 않는다.
+func TestPath404CheckActuallyFires(t *testing.T) {
+	base := loadDoc(t)
+	doc := cloneDoc(t, base)
+
+	// 노드 상세의 404 선언을 빼고 같은 규칙을 돌린다 — 잡혀야 한다.
+	paths, ok := asMap(t, doc["paths"])
+	if !ok {
+		t.Fatal("paths가 없다")
+	}
+	node, ok := asMap(t, paths["/nodes/{gid}"])
+	if !ok {
+		t.Fatal("/nodes/{gid} 경로가 없다")
+	}
+	get, ok := asMap(t, node["get"])
+	if !ok {
+		t.Fatal("/nodes/{gid} 의 get이 없다")
+	}
+	responses, ok := asMap(t, get["responses"])
+	if !ok {
+		t.Fatal("responses가 없다")
+	}
+	delete(responses, "404")
+
+	// 검사를 함수로 분리해 두지 않고 같은 로직을 다시 돌린다 — 이 테스트는
+	// 주입이 실제로 위반을 만드는지 본다.
+	violations := checkPath404Declarations(doc)
+	if len(violations) == 0 {
+		t.Fatal("404 선언을 빼었는데 검사가 못 잡음 — 검사가 동작하지 않음")
+	}
+	found := false
+	for _, v := range violations {
+		if strings.Contains(v, "/nodes/{gid}") && strings.Contains(v, "404") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("주입한 위반이 목록에 없음: %v", violations)
+	}
+}
