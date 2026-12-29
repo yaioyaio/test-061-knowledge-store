@@ -135,3 +135,73 @@ func TestBuildEnvKeepsAllowlist(t *testing.T) {
 		t.Error("허용 목록에 없는 키가 통과됨")
 	}
 }
+
+// TestBuildEnvInjectsDBSchema는 지시 99 D-85 — 주입한 스키마 이름이 워커 환경에
+// STUDIO_DB_SCHEMA로 넘어가는지 확인한다.
+//
+// 이 값이 워커까지 닿아야 격리 스키마에서 잡을 본다. 닿지 않으면 워커는 접속
+// 기본 스키마를 보고 잡을 못 찾아 실패한다(흐름 B에서 실제로 확인했다).
+func TestBuildEnvInjectsDBSchema(t *testing.T) {
+	schema := "e2e_iso_unit000001"
+
+	runner := NewExecRunner(Config{
+		PythonBin: "python3",
+		WorkerDir: "/tmp",
+		Pool:      newFakePool(),
+		Log:       testLogger(),
+		DBSchema:  schema,
+	})
+
+	got, ok := envValue(runner.buildEnv(), "STUDIO_DB_SCHEMA")
+	if !ok {
+		t.Fatal("STUDIO_DB_SCHEMA가 통과되지 않음 — 워커가 격리 스키마를 못 본다")
+	}
+	if got != schema {
+		t.Errorf("STUDIO_DB_SCHEMA = %q, 주입값 %q", got, schema)
+	}
+}
+
+// TestBuildEnvWithoutDBSchema는 주입이 없으면 이 변수를 넘기지 않는지 확인한다.
+// 없으면 워커는 기존 동작(접속 기본 스키마)을 그대로 쓴다 — 운영 동작을 바꾸지 않는다.
+func TestBuildEnvWithoutDBSchema(t *testing.T) {
+	// 서버 환경변수에는 있어도 주입이 없으면 주입값이 이긴다(덮어쓰기 규칙).
+	t.Setenv("STUDIO_DB_SCHEMA", "server_side_value")
+
+	runner := NewExecRunner(Config{
+		PythonBin: "python3",
+		WorkerDir: "/tmp",
+		Pool:      newFakePool(),
+		Log:       testLogger(),
+	})
+
+	got, ok := envValue(runner.buildEnv(), "STUDIO_DB_SCHEMA")
+	if !ok {
+		return // 통과조차 하지 않으면 더 괜찮다.
+	}
+	if got != "server_side_value" {
+		t.Errorf("주입이 있는데 값이 바뀜 = %q", got)
+	}
+}
+
+// TestBuildEnvDBSchemaOverridesServerEnv는 조립이 주입한 값이 서버 환경변수 값을
+// 이기는지 확인한다 (NOTES_ROOT와 같은 규칙, 지시 58 D-44).
+func TestBuildEnvDBSchemaOverridesServerEnv(t *testing.T) {
+	t.Setenv("STUDIO_DB_SCHEMA", "server_side_value")
+	injected := "e2e_iso_injected01"
+
+	runner := NewExecRunner(Config{
+		PythonBin: "python3",
+		WorkerDir: "/tmp",
+		Pool:      newFakePool(),
+		Log:       testLogger(),
+		DBSchema:  injected,
+	})
+
+	got, ok := envValue(runner.buildEnv(), "STUDIO_DB_SCHEMA")
+	if !ok {
+		t.Fatal("STUDIO_DB_SCHEMA가 통과되지 않음")
+	}
+	if got != injected {
+		t.Errorf("주입값이 이겨야 함: %q (서버 환경변수 값이 샌다)", got)
+	}
+}

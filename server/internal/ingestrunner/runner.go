@@ -41,6 +41,10 @@ type ExecRunner struct {
 	// 워커에 NOTES_ROOT로 항상 넘긴다. 비어 있으면 서버 환경변수를 통과시킨다.
 	notesRoot string
 
+	// dbSchema — 워커가 접속 직후 search_path를 고정할 스키마 (지시 99 D-85).
+	// 비어 있으면 이 환경변수를 넘기지 않는다 (워커 기본 동작).
+	dbSchema string
+
 	sem       chan struct{} // 동시 실행 1개 세마포어
 	wg        sync.WaitGroup
 	timeout   time.Duration // 잡당 제한 시간 (기본 30분)
@@ -75,6 +79,13 @@ type Config struct {
 	// NotesRoot — 서버가 쓰는 노트 루트 (지시 58 D-44). 조립이 절대 경로로 주입한다.
 	// 값이 있으면 워커 환경에 NOTES_ROOT로 넘기고, 없으면 서버 환경변수를 통과시킨다.
 	NotesRoot string
+	// DBSchema — 워커가 접속한 뒤 search_path를 고정할 스키마 이름 (지시 99 D-85).
+	// 값이 있으면 워커 환경에 STUDIO_DB_SCHEMA로 넘긴다. 없으면 워커는 지금과
+	// 완전히 같이 동작한다(접속 기본 스키마 사용) — 운영 동작을 바꾸지 않는다.
+	//
+	// 왜 환경변수인가: 워커는 자식 프로세스라 부모의 DB 풀을 물려받을 수 없다.
+	// 접속 문자열을 파싱·변형·출력하지 않고 스키마 이름만 넘기는 것이 가장 좁은 통로다.
+	DBSchema string
 }
 
 // NewExecRunner는 ExecRunner를 생성한다.
@@ -97,6 +108,7 @@ func NewExecRunner(cfg Config) *ExecRunner {
 		notifier:  cfg.Notifier,
 		retention: cfg.Retention,
 		notesRoot: cfg.NotesRoot,
+		dbSchema:  cfg.DBSchema,
 		sem:       make(chan struct{}, 1),
 		timeout:   timeout,
 		shutdownC: make(chan struct{}),
@@ -269,12 +281,18 @@ func (r *ExecRunner) buildEnv() []string {
 		"HOME":         true,
 		// NOTES_ROOT는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다.
 		"NOTES_ROOT": true,
+		// STUDIO_DB_SCHEMA는 아래에서 주입값으로 덮어쓰거나 없으면 통과시킨다 (지시 99 D-85).
+		"STUDIO_DB_SCHEMA": true,
 	}
 	for _, e := range env {
 		for k := range allowed {
 			if len(e) > len(k) && e[:len(k)+1] == k+"=" {
 				if k == "NOTES_ROOT" && r.notesRoot != "" {
 					// 주입값이 있으면 서버 환경변수 값은 버린다 (한 번만 넘어가게).
+					continue
+				}
+				if k == "STUDIO_DB_SCHEMA" && r.dbSchema != "" {
+					// 주입값이 있으면 서버 환경변수 값은 버린다 (지시 99 D-85).
 					continue
 				}
 				filtered = append(filtered, e)
@@ -286,6 +304,10 @@ func (r *ExecRunner) buildEnv() []string {
 	// 지시 58 D-44: 주입된 노트 루트를 항상 넘긴다 (값은 로그에 싣지 않는다).
 	if r.notesRoot != "" {
 		filtered = append(filtered, "NOTES_ROOT="+r.notesRoot)
+	}
+	// 지시 99 D-85: 주입된 스키마 이름을 항상 넘긴다. 스키마 이름은 비밀이 아니다.
+	if r.dbSchema != "" {
+		filtered = append(filtered, "STUDIO_DB_SCHEMA="+r.dbSchema)
 	}
 	return filtered
 }

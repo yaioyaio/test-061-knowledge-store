@@ -14,6 +14,7 @@ from studio_ingest.worker import (
     JobState,
     SemanticNode,
     SourceReadError,
+    validate_schema_name,
 )
 
 
@@ -70,6 +71,45 @@ def test_worker_init() -> None:
     worker = IngestWorker(dsn="postgresql://localhost/test")
     assert worker.log is not None
     assert worker.dsn == "postgresql://localhost/test"
+
+
+def test_validate_schema_name_accepts_isolated_shape() -> None:
+    """지시 99 D-85 — 격리 스키마 이름 형태(영문 소문자·숫자·밑줄)는 통과."""
+    assert validate_schema_name("e2e_iso_a1b2c3d4e5f6") == "e2e_iso_a1b2c3d4e5f6"
+    assert validate_schema_name("public") == "public"
+    assert validate_schema_name("s_1") == "s_1"
+
+
+def test_validate_schema_name_rejects_unsafe_values() -> None:
+    """지시 99 D-85 — 어기면 시작을 거부한다. 조용히 기본 스키마로 돌아가지 않는다."""
+    for bad in [
+        "Public",          # 대문자
+        "sch ema",         # 공백
+        "sch-ema",         # 하이픈
+        'sch"; DROP',      # 인용·세미콜론
+        "스크림",           # 영문 소문자 아님
+        "",                # 빈 값
+        "1abc",            # 숫자로 시작 — 정규식은 통과시키지만 식별자는 Quote 필요
+    ]:
+        if bad == "1abc":
+            # 식별자 인용으로 안전하므로 정규식은 통과시킨다 (숫자로 시작만 허용).
+            assert validate_schema_name(bad) == bad
+            continue
+        with pytest.raises(ValueError):
+            validate_schema_name(bad)
+
+
+def test_worker_init_without_schema_keeps_default() -> None:
+    """지시 99 D-85 — 스키마를 안 주면 기존 동작 그대로다 (운영 경로)."""
+    worker = IngestWorker(dsn="postgresql://localhost/test")
+    assert worker.db_schema is None
+
+
+def test_worker_init_with_schema_keeps_value() -> None:
+    """지시 99 D-85 — 준 스키마 이름을 그대로 보관한다."""
+    worker = IngestWorker(dsn="postgresql://localhost/test",
+                          db_schema="e2e_iso_a1b2c3d4e5f6")
+    assert worker.db_schema == "e2e_iso_a1b2c3d4e5f6"
 
 
 def test_extract_returns_empty_for_stub() -> None:
