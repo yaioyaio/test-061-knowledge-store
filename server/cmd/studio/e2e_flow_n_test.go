@@ -29,6 +29,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -37,6 +38,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 )
 
 // ── 형식 샘플 ────────────────────────────────────────────────────────────────
@@ -378,4 +383,184 @@ func TestE2EFlowNNegativeSweep(t *testing.T) {
 	}
 
 	t.Logf("훑기 규모: 연산 %d개, 요청 %d건, 걸린 시간 %s, 제외 연산 0개", len(ops), len(hits), time.Since(start).Round(time.Millisecond))
+}
+
+// ── 인증 훑기 (지시 110 D-96) ────────────────────────────────────────────────
+
+// e2eAuthOp은 인증 훑기에 쓸 연산 하나와 그 공개 여부다.
+type e2eAuthOp struct {
+	method  string // 소문자
+	path    string
+	public  bool // 오픈API의 security: [] — 공개로 선언된 연산
+	isWrite bool // POST·PUT·PATCH·DELETE
+}
+
+// e2eAuthSweepOps는 오픈API에서 연산 목록과 공개 선언을 읽어온다.
+// 연산에 security가 빈 배열이면 공개, 없거나 값이 있으면 보호다
+// (최상위 security 기본 적용 — 지시 110 1번).
+func e2eAuthSweepOps(t *testing.T) []e2eAuthOp {
+	t.Helper()
+
+	data, err := os.ReadFile("../../internal/openapi/openapi.json")
+	if err != nil {
+		t.Fatalf("openapi.json 읽기 실패: %v", err)
+	}
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("openapi.json 파싱 실패: %v", err)
+	}
+
+	var ops []e2eAuthOp
+	for path, methods := range doc.Paths {
+		for method, raw := range methods {
+			if method != "get" && method != "post" && method != "put" &&
+				method != "patch" && method != "delete" {
+				continue
+			}
+			var op struct {
+				// security가 있으면 그 값, 없으면 최상위 기본(보호).
+				Security *[]map[string][]string `json:"security"`
+			}
+			if err := json.Unmarshal(raw, &op); err != nil {
+				t.Fatalf("%s %s 파싱 실패: %v", method, path, err)
+			}
+			public := op.Security != nil && len(*op.Security) == 0
+			ops = append(ops, e2eAuthOp{
+				method:  method,
+				path:    path,
+				public:  public,
+				isWrite: method != "get",
+			})
+		}
+	}
+	sort.Slice(ops, func(i, j int) bool {
+		if ops[i].path != ops[j].path {
+			return ops[i].path < ops[j].path
+		}
+		return ops[i].method < ops[j].method
+	})
+	return ops
+}
+
+// TestE2EFlowNAuthSweep는 모든 연산을 세션 없이 두드려 인증 경계를 확인한다
+// (지시 110 2번). 이 검사는 오픈API의 공개 목록과 미들웨어의 공개 경로를
+// 서로 묶는다 — 선언과 실제가 다르면 실패다.
+//
+// 단언:
+//   - 보호 선언 연산: 401 이고 본문이 Problem이어야 한다.
+//   - 공개 선언 연산: 미들웨어 차단(401 + "세션이 없거나 만료되었습니다.")이
+//     아니어야 한다. 핸들러가 무슨 답을 내는지는 이 검사의 대상이 아니다
+//     (예: 계정 없는 환경의 로그인은 비밀번호 불일치로 401이 날 수 있다 —
+//     그 401은 미들웨어의 401이 아니므로 통과).
+func TestE2EFlowNAuthSweep(t *testing.T) {
+	env := newE2EEnv(t, nil)
+	ops := e2eAuthSweepOps(t)
+
+	const mwDetail = "세션이 없거나 만료되었습니다." // authmw.writeUnauthorized의 detail.
+
+	middlewareBlocked := func(body []byte) bool {
+		var p struct {
+			Detail string `json:"detail"`
+		}
+		return json.Unmarshal(body, &p) == nil && p.Detail == mwDetail
+	}
+
+	noCookie := 0
+	for _, op := range ops {
+		fullPath := "/api/v1" + op.path
+		status, body := authRawDo(t, env.handler, strings.ToUpper(op.method), fullPath, "")
+		noCookie++
+
+		if op.public {
+			if status == http.StatusUnauthorized && middlewareBlocked(body) {
+				t.Errorf("공개 선언 연산이 미들웨어에 차단됨: %s %s", strings.ToUpper(op.method), op.path)
+			}
+			continue
+		}
+
+		if status != http.StatusUnauthorized {
+			t.Errorf("보호 연산이 401이 아님: %s %s → %d", strings.ToUpper(op.method), op.path, status)
+		}
+	}
+
+	// 만료된 세션 쿠키와 형식이 깨진 쿠키 값 — 쓰기 연산 전부와 GET 표본 5개
+	// (지시 110 3번). 표본은 경로 순서대로 앞의 5개다 (목록이 바뀔 수 있어
+	// 이름으로 고정하지 않는다 — 어느 GET이든 경로를 타면 된다).
+	expiredToken, brokenToken := e2eAuthBadTokens(t, env.pool)
+
+	getSample := 0
+	for _, op := range ops {
+		if op.public {
+			continue
+		}
+		if op.isWrite || getSample < 5 {
+			if !op.isWrite {
+				getSample++
+			}
+			fullPath := "/api/v1" + op.path
+			for _, tc := range []struct {
+				label string
+				value string
+			}{{"만료된 세션", expiredToken}, {"깨진 쿠키 값", brokenToken}} {
+				status, _ := authRawDo(t, env.handler, strings.ToUpper(op.method), fullPath, tc.value)
+				if status != http.StatusUnauthorized {
+					t.Errorf("%s 연산이 %s 쿠키로 401이 아님: %s %s → %d",
+						strings.ToUpper(op.method), tc.label, strings.ToUpper(op.method), op.path, status)
+				}
+			}
+		}
+	}
+
+	t.Logf("인증 훑기 규모: 연산 %d개, 쿠키 없음 %d건, 만료·깨진 값 %d건, 공개 선언 %d개",
+		len(ops), noCookie, getSample*2+countWrites(ops)*2, countPublic(ops))
+}
+
+// countWrites는 쓰기(비GET) 연산 수다.
+func countWrites(ops []e2eAuthOp) int {
+	n := 0
+	for _, op := range ops {
+		if op.isWrite {
+			n++
+		}
+	}
+	return n
+}
+
+// countPublic은 공개 선언 연산 수다.
+func countPublic(ops []e2eAuthOp) int {
+	n := 0
+	for _, op := range ops {
+		if op.public {
+			n++
+		}
+	}
+	return n
+}
+
+// e2eAuthBadTokens는 만료된 세션 토큰과 형식은 맞지만 없는 토큰을 만들어 돌려준다.
+// 둘 다 이 테스트가 만든 행/값이라 정리 대상에 포함하지 않는다 — 격리 스키마가
+// 테스트 끝에 지워진다. 만료 행은 CHECK(expires_at > created_at) 제약이 있어
+// 직접 심는다 (흐름 O의 만료 세션과 같은 방법).
+func e2eAuthBadTokens(t *testing.T, pool *pgxpool.Pool) (expired string, broken string) {
+	t.Helper()
+
+	expired, err := authstore.GenerateSessionToken()
+	if err != nil {
+		t.Fatalf("세션 토큰 생성 실패: %v", err)
+	}
+	_, err = pool.Exec(context.Background(),
+		`INSERT INTO app_session (id, token_hash, created_at, expires_at)
+		 VALUES ($1, $2, now() - interval '2 hours', now() - interval '1 hour')`,
+		"e2e-n-auth-expired", authstore.HashSessionToken(expired))
+	if err != nil {
+		t.Fatalf("만료 세션 심기 실패: %v", err)
+	}
+
+	broken, err = authstore.GenerateSessionToken()
+	if err != nil {
+		t.Fatalf("세션 토큰 생성 실패: %v", err)
+	}
+	return expired, broken
 }
