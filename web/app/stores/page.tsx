@@ -10,7 +10,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader, TableHeaderBand, colStyle } from '@/src/components/bucket-screen';
+import { buckets } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 
@@ -27,6 +31,7 @@ export default function StoreManagePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 재구축 결과 (지시 39 H4) — 서버가 준 수를 그대로 표시한다.
+  const [bucketMap, setBucketMap] = useState<Record<string, string>>({});
   const [rebuildResult, setRebuildResult] = useState<StoreRebuildResult | null>(null);
   const [rebuildBusy, setRebuildBusy] = useState<string | null>(null);
   const router = useRouter();
@@ -34,8 +39,9 @@ export default function StoreManagePage() {
   useEffect(() => {
     async function load() {
       try {
-        const res = await stores.list();
+        const [res, bucketRes] = await Promise.all([stores.list(), buckets.list().catch(() => ({ items: [] as Array<{ id: string; name: string }> }))]);
         setItems(res.items);
+        setBucketMap(Object.fromEntries((bucketRes.items ?? []).map((b) => [b.id, b.name])));
       } catch (err) {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
@@ -104,80 +110,50 @@ export default function StoreManagePage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>스토어</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
+      <ScreenHeader title="스토어 관리" subtitle="버킷당 Relate 프로세스 1개 (F5 오케스트레이션) · 단일 프로세스 제약 — 동시 쓰기는 충돌 처리됨" />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
       {items.length === 0 ? (
-        <Text color="secondary">
-          등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.
-        </Text>
+        <Text color="secondary">등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.</Text>
       ) : (
-        <Stack gap={3}>
+        <Stack gap={2}>
+          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 284 }, { label: '프로세스', width: 280 }, { label: '마지막 확인', width: 180 }, { label: '작업', width: 220 }]} />
           {items.map((item) => (
-            <Stack key={item.bucketId} gap={2}>
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Badge label={STATE_LABEL[item.state] ?? item.state} />
-                {/*
-                  상주 프로세스가 없는 스토어다 — relate 는 파일 기반 단발 도구라
-                  기동·중지는 상태 전이일 뿐이다. 서버는 스키마 제약(running 이면 pid NOT NULL)
-                  때문에 pid 값을 비울 수 없으므로, 프로세스가 없는 사실을 화면으로만 알린다
-                  (지시 38 G2). 서버의 실제 응답 값은 그대로 두고 표시만 바꾼다.
-                */}
-                <Text color="secondary" size="xsm">
-                  상주 프로세스 없음
-                </Text>
+            <Card key={item.bucketId} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px' }}>
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
+                <Stack data-testid="store-col-target" gap={1} style={colStyle(284)}>
+                  <Stack direction="horizontal" gap={2}>
+                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.state === 'running' ? '#10b981' : item.state === 'error' ? '#ef4444' : '#9ca3af', flex: '0 0 10px' }} />
+                    <Stack gap={1}>
+                      <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
+                      <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.bucketId}</Text>
+                    </Stack>
+                  </Stack>
+                </Stack>
+                <Stack data-testid="store-col-process" gap={1} style={colStyle(280)}>
+                  <Text style={{ color: '#374151', fontSize: '12px' }}>{item.pid != null ? `PID ${item.pid}` : '상주 프로세스 없음'}</Text>
+                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
+                </Stack>
+                <Stack data-testid="store-col-seen" gap={1} style={colStyle(180)}>
+                  <Text style={{ color: '#374151', fontSize: '12px' }}>{item.lastSeenAt ? formatDateTime(item.lastSeenAt) : '—'}</Text>
+                  {item.startedAt && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>기동 {formatDateTime(item.startedAt)}</Text>)}
+                  {item.errorDetail && (<Text aria-label={item.errorDetail} style={{ color: '#b91c1c', fontSize: '11px' }}>{item.errorDetail}</Text>)}
+                </Stack>
+                <Stack data-testid="store-col-actions" direction="horizontal" gap={2} style={colStyle(220)}>
+                  <Button label="기동" isDisabled={busy === item.bucketId || item.state === 'running'} style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'start')} />
+                  <Button label="중지" isDisabled={busy === item.bucketId || item.state !== 'running'} style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'stop')} />
+                  <Button label="재시작" isDisabled={busy === item.bucketId} style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'restart')} />
+                  <Button label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'} isDisabled={rebuildBusy === item.bucketId} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRebuild(item.bucketId)} />
+                </Stack>
               </Stack>
-              {/* 지시 56 W2: 스토어 폴더 경로는 서버 응답에 싣지 않는다 — 서버 경로 노출 제거. */}
-              {item.errorDetail && (
-                <Text color="accent" size="xsm">
-                  {item.errorDetail}
-                </Text>
-              )}
-              <Stack direction="horizontal" gap={2}>
-                <Button
-                  label="기동"
-                  isDisabled={busy === item.bucketId || item.state === 'running'}
-                  clickAction={() => act(item.bucketId, 'start')}
-                />
-                <Button
-                  label="중지"
-                  isDisabled={busy === item.bucketId || item.state !== 'running'}
-                  clickAction={() => act(item.bucketId, 'stop')}
-                />
-                <Button
-                  label="재시작"
-                  isDisabled={busy === item.bucketId}
-                  clickAction={() => act(item.bucketId, 'restart')}
-                />
-                {/* 그래프 재구축 (지시 39 H4) — 확인 대화 후 실행. */}
-                <Button
-                  label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'}
-                  isDisabled={rebuildBusy === item.bucketId}
-                  clickAction={() => handleRebuild(item.bucketId)}
-                />
-              </Stack>
-            </Stack>
+            </Card>
           ))}
         </Stack>
       )}
-
-      {/* 재구축 결과 (지시 39 H4) — 서버가 준 수만 표시한다. */}
       {rebuildResult && (
         <Stack gap={1}>
           <Text weight="semibold">재구축 결과</Text>
-          <Text size="xsm">
-            재적재 노드 {rebuildResult.nodes}건 · 잡 {rebuildResult.jobs}건 ·
-            건너뛴 잡 {rebuildResult.skippedJobs}건
-          </Text>
-          <Text size="xsm">
-            검수 반영 {rebuildResult.promoted}건 · 다시 넣은 링크{' '}
-            {rebuildResult.links}건 · 건너뛴 링크 {rebuildResult.skippedLinks}건
-          </Text>
+          <Text size="xsm">재적재 노드 {rebuildResult.nodes}건 · 잡 {rebuildResult.jobs}건 · 건너뛴 잡 {rebuildResult.skippedJobs}건</Text>
+          <Text size="xsm">검수 반영 {rebuildResult.promoted}건 · 다시 넣은 링크 {rebuildResult.links}건 · 건너뛴 링크 {rebuildResult.skippedLinks}건</Text>
         </Stack>
       )}
     </Stack>

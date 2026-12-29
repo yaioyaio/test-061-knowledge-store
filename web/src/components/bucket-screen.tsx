@@ -30,6 +30,18 @@ export function SourceRow({ prefix, name, caption, stateLabel, stateBg }: { pref
   );
 }
 
+/** 칸 고정 폭 스타일 (지시 156 J-1): flex 0 0 폭, 넘침 자르기, min-width 0. */
+export function colStyle(width: number): Record<string, string | number> {
+  return { width: `${width}px`, flex: '0 0 ' + width + 'px', overflow: 'hidden', minWidth: 0 };
+}
+/** 표 머리 띠 (지시 156): 988x36, 배경 #f3f4f6. 칸 정의 배열을 받는다. */
+export function TableHeaderBand({ cols }: { cols: Array<{ label: string; width: number }> }) {
+  return (
+    <Stack direction="horizontal" style={{ width: '988px', height: '36px', background: '#f3f4f6', borderRadius: '6px', padding: '0 24px' }}>
+      {cols.map((c) => (<Text key={c.label} style={{ ...colStyle(c.width), color: '#6b7280', fontSize: '11px', fontWeight: 700, lineHeight: '36px' }}>{c.label}</Text>))}
+    </Stack>
+  );
+}
 /** 안내 상자 (목업 02·03 공통): 폭 988 높이 72, #eff6ff. tone='yellow'면 노란 계열. */
 export function NoticeBox({ title, body, tone }: { title: string; body: string; tone?: 'blue' | 'yellow' }) {
   const yellow = tone === 'yellow';

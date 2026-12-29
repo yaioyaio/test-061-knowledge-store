@@ -8,7 +8,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader, TableHeaderBand, colStyle } from '@/src/components/bucket-screen';
 import { backups, BackupItem, ApiError } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
@@ -96,51 +98,34 @@ export default function BackupsPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>백업 / 복원</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
-      {message && (
-        <Text color="primary" role="status">
-          {message}
-        </Text>
-      )}
-
-      <Button
-        label={creating ? '생성 중…' : '백업 생성'}
-        isDisabled={creating}
-        clickAction={handleCreate}
-      />
-
+      <ScreenHeader title="백업 / 복원" subtitle="Relate clone 기반 스냅샷 백업 · 아카이브(버킷 삭제·물리 통합 원본) 조회 (N9)" right={<Button label={creating ? '생성 중…' : '백업 생성'} isDisabled={creating} style={{ height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px', padding: '0 16px' }} clickAction={handleCreate} />} />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
+      {message && (<Text color="primary" role="status">{message}</Text>)}
+      <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>백업 스냅샷 ({items.length})</Text>
       {items.length === 0 ? (
         <Text color="secondary">백업이 없습니다.</Text>
       ) : (
-        <Stack gap={3}>
+        <Stack gap={2}>
+          <TableHeaderBand cols={[{ label: '백업', width: 460 }, { label: '상태', width: 120 }, { label: '생성 시각', width: 160 }, { label: '작업', width: 160 }]} />
           {items.map((item) => (
-            <Stack key={item.id} gap={2}>
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Badge label={item.kind} />
-                {item.includesGraph && <Badge label="그래프 포함" />}
-                <Badge label={item.state} />
+            <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '16px 24px' }}>
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
+                <Stack data-testid="backup-col-target" gap={1} style={colStyle(460)}>
+                  <Text aria-label={item.path} style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{item.path}</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.kind} · {item.includesGraph ? '그래프 포함' : '그래프 제외'}</Text>
+                </Stack>
+                <Stack data-testid="backup-col-state" gap={1} style={colStyle(120)}>
+                  <Text style={{ background: item.state === 'succeeded' ? '#ecfdf5' : item.state === 'failed' ? '#fef2f2' : '#f3f4f6', color: item.state === 'succeeded' ? '#047857' : item.state === 'failed' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{item.state}</Text>
+                </Stack>
+                <Stack data-testid="backup-col-created" gap={1} style={colStyle(160)}>
+                  <Text style={{ color: '#374151', fontSize: '12px' }}>{formatDateTime(item.createdAt)}</Text>
+                </Stack>
+                <Stack data-testid="backup-col-actions" direction="horizontal" gap={2} style={colStyle(160)}>
+                  <Button label="복원" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRestore(item.id)} />
+                  <Button label="삭제" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDelete(item.id)} />
+                </Stack>
               </Stack>
-              <Text color="secondary" size="xsm">
-                {item.path} · {formatDateTime(item.createdAt)}
-              </Text>
-              <Stack direction="horizontal" gap={2}>
-                <Button
-                  label="복원"
-                  clickAction={() => handleRestore(item.id)}
-                />
-                <Button
-                  label="삭제"
-                  clickAction={() => handleDelete(item.id)}
-                />
-              </Stack>
-            </Stack>
+            </Card>
           ))}
         </Stack>
       )}
