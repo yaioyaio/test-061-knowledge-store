@@ -263,3 +263,18 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     expect(realBulk).toHaveLength(0);
   });
 });
+
+describe('지시 159 N', () => {
+  it('N-1 부제, N-2 태그 줄, N-3 규칙 카드가 있다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText(/태그는 버킷과 별개인 분류 축/)).toBeInTheDocument());
+    expect(screen.getByText('보류')).toBeInTheDocument();
+    expect(screen.getByText('총 1개 태그')).toBeInTheDocument();
+    expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument();
+    expect(screen.getByText('규칙 재계산')).toBeInTheDocument();
+  });
+});

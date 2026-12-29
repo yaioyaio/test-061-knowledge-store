@@ -251,7 +251,7 @@ export default function BucketManagePage() {
                   </Stack>
                 ) : (
                   <>
-                    <Text aria-label={item.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</Text>
+                    <Text data-ellipsis aria-label={item.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</Text>
                     <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
                   </>
                 )}

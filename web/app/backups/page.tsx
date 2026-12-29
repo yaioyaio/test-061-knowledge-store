@@ -111,18 +111,18 @@ export default function BackupsPage() {
             <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
                 <Stack data-testid="backup-col-target" gap={1} style={colStyle(460)}>
-                  <Text aria-label={item.path} style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{item.path}</Text>
+                  <Text data-ellipsis aria-label={item.path} style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{item.path}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.kind} · {item.includesGraph ? '그래프 포함' : '그래프 제외'}</Text>
                 </Stack>
                 <Stack data-testid="backup-col-state" gap={1} style={colStyle(120)}>
-                  <Text style={{ background: item.state === 'succeeded' ? '#ecfdf5' : item.state === 'failed' ? '#fef2f2' : '#f3f4f6', color: item.state === 'succeeded' ? '#047857' : item.state === 'failed' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{item.state}</Text>
+                  <Text style={{ background: item.state === 'succeeded' ? '#ecfdf5' : item.state === 'failed' ? '#fef2f2' : '#f3f4f6', color: item.state === 'succeeded' ? '#047857' : item.state === 'failed' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block' }}>{item.state}</Text>
                 </Stack>
                 <Stack data-testid="backup-col-created" gap={1} style={colStyle(160)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{formatDateTime(item.createdAt)}</Text>
                 </Stack>
-                <Stack data-testid="backup-col-actions" direction="horizontal" gap={2} style={colStyle(160)}>
-                  <Button label="복원" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRestore(item.id)} />
-                  <Button label="삭제" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDelete(item.id)} />
+                <Stack data-testid="backup-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
+                  <Button label="복원" style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRestore(item.id)} />
+                  <Button label="삭제" style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDelete(item.id)} />
                 </Stack>
               </Stack>
             </Card>
