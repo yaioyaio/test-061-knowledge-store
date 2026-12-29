@@ -1714,15 +1714,18 @@ func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 피호출 — 이 심볼에서 나가는 CALLS 엣지 (지시 18-6: 유형 필터)
+	// 지시 56 W1: 스토어 파일 없음은 조회 실패가 아니라 빈 그래프다 — 빈 결과로
+	// 내려야 한다 (형제 연산 SymbolImpact와 같은 규칙). 다른 오류만 503.
 	callees, err := h.stores.Query(r.Context(), bucketID, "links_typed", map[string]any{
 		"gid":   gid,
 		"type":  "CALLS",
 		"limit": limit,
 	})
 	if err != nil {
-		h.log.Error("피호출 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
-		return
+		if h.storeReadFailed(w, "피호출 조회 실패", err) {
+			return
+		}
+		callees = nil // 지시 56 W1: 스토어 파일 없음 — 빈 결과
 	}
 
 	// 호출자 — 이 심볼로 들어오는 CALLS 엣지 (지시 18-6: 유형 필터)
@@ -1732,9 +1735,10 @@ func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
 		"limit": limit,
 	})
 	if err != nil {
-		h.log.Error("호출자 조회 실패", err)
-		problem.Write(w, problem.New(problem.CodeStoreUnavailable, http.StatusServiceUnavailable))
-		return
+		if h.storeReadFailed(w, "호출자 조회 실패", err) {
+			return
+		}
+		callers = nil // 지시 56 W1: 스토어 파일 없음 — 빈 결과
 	}
 	if callers == nil {
 		callers = []graphstore.NodeResult{}
