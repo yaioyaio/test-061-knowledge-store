@@ -146,7 +146,8 @@ describe('버킷 통계·리포트·설정 정규화', () => {
     expect(normalizeReport(null)).toBeNull();
     const res = normalizeReport({});
     expect(res?.keyConcepts).toEqual([]);
-    expect(res?.meta).toEqual({ bucketCount: 0, wikiCount: 0, note: '' });
+    expect(res?.meta).toEqual({ bucketCount: 0, wikiCount: 0, nodeTotal: null, note: '' });
+    expect(normalizeReport({ meta: { nodeTotal: 12 } })?.meta.nodeTotal).toBe(12);
   });
 
   it('리포트 — 문자열 배열이 아니면 빈 배열', () => {
