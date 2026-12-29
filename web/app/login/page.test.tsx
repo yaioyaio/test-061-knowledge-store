@@ -15,6 +15,9 @@ import { watchUnhandledErrors } from '@/src/test-utils/unhandled';
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
 const searchParamsStub: { next: string | null } = { next: null };
+// 지시 125 결정 2: 세션 조회가 답하는 setupRequired — 계정이 없는지 여부.
+// 기본값은 false (계정 있음) — 기존 시험들의 판정을 바꾸지 않는다.
+const sessionStub: { setupRequired: boolean } = { setupRequired: false };
 const routerStub = {
   replace: vi.fn(),
   push: pushMock,
@@ -53,6 +56,13 @@ function stubFetch(
         headers: { 'Content-Type': 'application/json' },
       });
     }
+    // 지시 125 결정 2: 로그인 화면이 계정 유무를 본다 — 계정이 없으면 설정으로 보낸다.
+    if (url.includes('/auth/session')) {
+      return new Response(
+        JSON.stringify({ authenticated: false, setupRequired: sessionStub.setupRequired }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
     if (url.endsWith('/settings')) {
       return new Response(JSON.stringify(settingsBody), {
         status: settingsStatus,
@@ -78,6 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   searchParamsStub.next = null;
+  sessionStub.setupRequired = false;
 });
 
 afterEach(() => {
@@ -392,5 +403,33 @@ describe('로그인 잠금 안내 (지시 100 D-86)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     const text = screen.getByRole('alert').textContent ?? '';
     expect(text).not.toMatch(/계정이 존재|등록된 계정|일치하지 않는 계정/);
+  });
+
+  // ── 지시 125 D-111 결정 2 — 계정이 없으면 설정 화면으로 ────────────────
+  // 고치기 전에는 로그인 화면에 /setup 으로 가는 길이 없어서 사용자가
+  // 주소창에 경로를 직접 쳐야만 계정 설정에 들어갈 수 있었다.
+
+  it('계정이 아직 없으면(setupRequired=true) 설정 화면으로 간다', async () => {
+    sessionStub.setupRequired = true;
+    stubFetch({ count: 0 });
+    const watch = watchUnhandledErrors();
+    render(<LoginPage />);
+
+    // 로그인을 누르기 전에 세션 조회가 계정의 유무를 알려 준다.
+    await waitFor(() => expect(routerStub.replace).toHaveBeenCalledWith('/setup'));
+    expect(watch.errors()).toEqual([]);
+    watch.restore();
+  });
+
+  it('계정이 있으면(setupRequired=false) 설정으로 가지 않는다', async () => {
+    sessionStub.setupRequired = false;
+    stubFetch({ count: 0 });
+    const watch = watchUnhandledErrors();
+    render(<LoginPage />);
+
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    expect(routerStub.replace).not.toHaveBeenCalledWith('/setup');
+    expect(watch.errors()).toEqual([]);
+    watch.restore();
   });
 });
