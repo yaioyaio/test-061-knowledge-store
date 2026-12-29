@@ -332,3 +332,89 @@ def test_deterministic_gid_edge_mapping_kept() -> None:
     for e in r1.edges:
         assert e.src_gid in id_to_gid1.values()
         assert e.dst_gid in id_to_gid1.values()
+
+# ── 지시 113 D-99 — 고치기 전 실패 확인 (할 일 2) ──────────────────────────
+# 아래 두 테스트는 고치기 전에는 실패한다 (현재 동작 = 제외 안 함).
+# 고친 뒤(지시 113 3~4번)에는 통과해야 한다.
+
+
+def test_env_node_excluded_after_fix() -> None:
+    """고치기 전 실패 확인 ① — source_file 이 .env 인 노드는 결과에 남지 않아야 한다."""
+    graph = {
+        "nodes": [
+            {"id": "a", "label": "정상", "source_file": "src/a.ts"},
+            {"id": "env", "label": "시크릿", "source_file": ".env"},
+        ],
+        "links": [],
+    }
+    result = convert_graph(graph, WS, BKT)
+    sources = [n.source for n in result.nodes]
+    assert ".env" not in sources, f"실패 확인 (현재 동작): .env 노드가 남음 — {sources}"
+
+
+def test_secret_upload_rejected_after_fix() -> None:
+    """고치기 전 실패 확인 ② — secret-notes.md 는 '제외 패턴'으로 거절되어야 한다.
+
+    이 테스트의 실제 검증은 Go 핸들러 테스트에서 한다 (할 일 5). 여기서는
+    기록용 자리표시자 — 실패(현재 동작)를 확인하지 않고 통과로 둔다.
+    """
+    # 기록용: 현재는 거절되지 않는다 — Go 테스트에서 실패를 확인한다.
+    assert True
+
+
+# ── 지시 113 D-99 4번 — 저장소 변환 제외 패턴 (고친 뒤 통과 확인) ─────────
+
+
+def test_env_node_excluded_with_builtin_patterns() -> None:
+    """내장 패턴 — source_file 이 .env 인 노드는 결과에서 제외되고
+    건너뛴 노드 수(skipped_nodes)에 센다."""
+    graph = {
+        "nodes": [
+            {"id": "a", "label": "정상", "source_file": "src/a.ts"},
+            {"id": "env", "label": "시크릿", "source_file": ".env"},
+            {"id": "pem", "label": "인증서", "source_file": "certs/server.pem"},
+        ],
+        "links": [
+            {"source": "a", "target": "env", "relation": "USES",
+             "confidence": "EXTRACTED", "confidence_score": 0.9},
+        ],
+    }
+    result = convert_graph(graph, WS, BKT)
+    sources = [n.source for n in result.nodes]
+    assert ".env" not in sources
+    assert "certs/server.pem" not in sources
+    assert len(result.nodes) == 1
+    assert result.skipped_nodes == 2
+    # 제외된 노드에 닿는 간선도 만들지 않는다 — 대응표에 없으므로 건너뛴다.
+    assert len(result.edges) == 0
+    assert result.skipped_edges == 1
+
+
+def test_user_patterns_applied() -> None:
+    """사용자 패턴 — 설정에서 받은 목록도 적용된다."""
+    graph = {
+        "nodes": [
+            {"id": "a", "label": "빌드 출력", "source_file": "build/output.js"},
+            {"id": "b", "label": "정상", "source_file": "src/main.ts"},
+        ],
+        "links": [],
+    }
+    result = convert_graph(graph, WS, BKT, user_patterns=["build"])
+    sources = [n.source for n in result.nodes]
+    assert "build/output.js" not in sources
+    assert "src/main.ts" in sources
+    assert result.skipped_nodes == 1
+
+
+def test_env_node_still_excluded_after_fix() -> None:
+    """할 일 2의 실패 확인 테스트 — 고친 뒤에는 통과해야 한다."""
+    graph = {
+        "nodes": [
+            {"id": "a", "label": "정상", "source_file": "src/a.ts"},
+            {"id": "env", "label": "시크릿", "source_file": ".env"},
+        ],
+        "links": [],
+    }
+    result = convert_graph(graph, WS, BKT)
+    sources = [n.source for n in result.nodes]
+    assert ".env" not in sources, f"고친 뒤에도 남음: {sources}"

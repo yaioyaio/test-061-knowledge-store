@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.78
+- 문서 버전: 0.79
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -644,6 +644,7 @@ POST /api/v1/wiki/generate
   - 디렉터리가 아닌 경로 → `422 validation-failed` (`디렉터리가 아닙니다`)
 - **REPO_ROOT 미설정**: 환경변수가 비어 있으면 모든 입력을 `422 validation-failed`로 거부 (`저장소 루트 미설정`).
 - **저장소 인제스트 ETL (지시 42 — D-34)**: 검증을 통과하면 **잡을 만들고** `202 {jobId, status:"queued", kind:"repository"}`를 반환한다. 워커는 Graphify를 실행하지 않고, 연결 저장소 폴더 안의 사용자가 미리 만든 `{저장소}/graphify-out/graph.json`(가정한 형식 — 실제 Graphify 산출물로 확인하지 않음, networkx node-link JSON)을 표준 라이브러리로 읽어 노드·간선으로 변환한다. 파일 없으면 잡은 `failed` + 사유 `저장소에 Graphify 산출물(graphify-out/graph.json)이 없습니다` (빈 결과 성공 금지). 입력 상한: 파일 50MB·노드 20만 개·간선 100만 개, 심링크 해소 후 루트 밖이면 거부, 저장소의 다른 파일(.env 등)은 읽지 않는다. 원래 id는 노드 속성(`sourceId`)으로 남기지만 노드 적재가 gid 기준 MERGE라 재인제스트 시 자동 중복 제거는 하지 못한다(한계).
+  지시 113 D-99 4번 (a): `source_file`이 내장+사용자 제외 패턴에 맞으면 그 노드는 만들지 않고 닿는 간선도 만들지 않으며, 미리보기 조회(`POST /ingest/jobs/{jobId}/preview`)의 `preview.skippedNodes`에 건너뛴 노드 수가 보인다. 패턴은 워커가 설정 `ingestExcludedPatterns`에서 읽어 넘긴다 — 설정을 못 읽으면 내장 패턴만 적용하고 warn 로그 한 줄.
 - **보안**: 오류 메시지와 로그에 서버 절대 경로를 노출하지 않는다.
 
 **문서 업로드 — 선별 적재 게이트 (R-ING-1)**
@@ -664,6 +665,7 @@ Content-Type: multipart/form-data
 - 파일 N개를 보내면 잡이 N개 생긴다. 응답의 `jobs[]`에 잡별 `{jobId, name}`이 담기고,
   기존 `jobId`·`status` 필드는 유지한다(`jobId`는 첫 잡 — v0.11).
 - 배제 목록은 응답의 `skipped`에 담는다(배제된 파일명과 사유). 빌드 출력·반복 문서는 후속 단계에서 자동 배제된다.
+  지시 113 D-99 4번 (b): 내장+사용자 제외 패턴(설정 `ingest.excludedPatterns`)에 파일명이 맞으면 확장자 검사보다 먼저 `skipped`에 사유 **`제외 패턴`**으로 넣는다. 내장 시크릿 패턴(`.env`·`*.pem`·`*secret*` 등 13종 — 보안 규격 §4.4)은 설정으로 끌 수 없다.
 - 오류: 형식 불가 `400 validation-failed`, 크기 초과 `413 upload-too-large`, 없는 버킷 `404 bucket-not-found`.
 - JSON `{ "path": ... }` 입력은 받지 않는다 — `400 validation-failed` (경로 직접 지정 방식은 제거).
 - 시맨틱 추출은 LLM 백엔드 설정을 쓴다. **제공자가 `none`이면 업로드는 `202`로 받고 워커는 메타데이터만 수집한다** — 업로드가 실패하지 않는다(지시 100 D-86). `503 llm-backend-unavailable`은 **요청 안에서 LLM 을 바로 불러야 하는 연산이 설정된 백엔드에 닿지 못할 때만** 낸다. 이 서버에 그런 연산은 없다 — 추출은 전부 워커(자식 프로세스)가 하고, 요청 중에는 백엔드 주소 확인(`GET /settings/llm-backend`, `POST /settings/llm-backend/test`)만 한다(그 확인은 닿지 않으면 `reachable: false`로 답하고 `200`을 낸다). 그래서 이 코드는 §2.4에서 **예약**이다.
@@ -1129,7 +1131,7 @@ PUT /api/v1/settings
 | `notifications.retentionDays` | integer (1~365) | `30` | R-NTF-4 |
 | `search.excludeAmbiguous` | boolean | `true` | R-SEA-4 |
 | `session.timeoutMinutes` | integer (1~1440 — 지시 112 D-98 1번, 범위 밖 저장은 설정 PUT이 400으로 거절) | `30` | §5 |
-| `ingest.excludedPatterns` | string[] | 빌드 출력·반복 문서 | R-ING-1 |
+| `ingest.excludedPatterns` | string[] (지시 113 D-99 5번 — 항목 50개 이하, 각 항목 앞뒤 공백 뗀 길이 1~200, 제어 문자 없음. 어기면 400 validation-failed) | 빌드 출력·반복 문서 | R-ING-1 |
 
 `llmBackend.model` (지시 38 D-31): 인제스트 시맨틱 추출에 쓸 백엔드 모델명이다.
 빈 값이면 백엔드 기본 모델을 쓴다. 설정 테이블이 키-값 구조라 DDL 변경 없이
@@ -1720,3 +1722,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.76 | 2026-12-29 | 지시 110 D-96 — 인증 경계를 계약 문서와 조립 경로 시험으로 고정. ① 오픈API에 `securitySchemes.sessionCookie`(쿠키 이름 `studio_session`)를 선언하고 최상위 `security`로 기본 적용 — 공개(인증 라우트 5종)에는 각 연산에 빈 `security: []`. 공개 여부는 코드(`authmw.isPublic`)에서 읽었다, 새로 정한 것이 아니다. ② 부정 입력 훑기에 인증 훑기를 더했다: 연산 전부를 세션 없이 불러 보호 선언 연산은 401+Problem·공개 선언 연산은 미들웨어 차단이 아님을 확인하고, 만료된 세션 쿠키와 깨진 쿠키 값을 쓰기 연산 전부와 GET 표본에 보낸다 — 이 검사가 오픈API 공개 목록과 미들웨어 공개 경로를 서로 묶는다. ③ 흐름 O를 추가했다: 로그인 쿠키 속성(HttpOnly·Secure·SameSite=Strict — Secure는 조건 무관 상수), 로그아웃 뒤 401, 비밀번호 변경 시 세션 전부 만료(현재 동작 — R-AUTH-6의 '다른 세션'보다 좁지 않음, 주석에 적음), 만료 세션 401. 미활동 30분 만료는 코드가 판정하지 않는다(`last_seen_at`은 갱신만, 절대 만료만 검사) — 시계 주입 구조가 없어 '주입 불가'로 보고한다. ④ 영구 검사에 '공개 선언 = 권한 목록(publicOperations)와 정확히 일치'를 추가, 명세 인증 절에 공개 연산 한 줄. 동작 변경 없음 — 핸들러·미들웨어·라우터는 그대로다 |
 | 0.77 | 2026-12-29 | 지시 111 D-97 — 미활동 세션 만료를 구현하고 비밀번호 변경 경로의 인증 빈틈을 닫는다. ① 세션 검증에 미활동 조건(`last_seen_at`이 설정값 분 이내)을 더했다 — 값은 설정 테이블 `sessionTimeoutMinutes`(없거나 범위 밖이면 30분), 설정을 바꾸면 다음 요청부터 적용, 절대 만료 24시간은 그대로(둘 중 먼저 닿는 쪽). ② `POST /auth/password` 는 보호 연산이 됐다 — 유효한 세션 없으면 비밀번호 대조 전에 401, 현재 비밀번호 틀림은 로그인과 같은 연속 실패 계수기에 넣어 잠금 중 429 + Retry-After. 오픈API에서 이 연산의 빈 security를 지우고 429를 선언에 더했다. ③ 미들웨어의 공개 경로에서 이 경로를 뺐다(접근통제 강화 — 공개 경로 줄이는 방향만). ④ 명세 인증 절에 만료 정책(미활동+절대, 설정 적용 시점)·비밀번호 변경의 세션 요구와 429·모든 세션 만료를 실제에 맞게 적었다 |
 | 0.78 | 2026-12-29 | 지시 112 D-98 — 급함 세 잠김 결함을 닫고 위키 재생성 창과 404 오류 코드를 고친다. ① 세션 미활동 한도의 허용 범위를 1~1440분으로 고정: 설정 핸들러는 범위 밖을 400 validation-failed로 거절하고, 세션 검증은 저장된 값이 범위 밖·숫자 아니면 30분으로 본다(지시 111의 '범위 밖이면 30분'을 범위 검사로 명시). 설정 절 표에 범위를 적었다. ② 위키 재생성의 지우기와 넣기를 한 트랜잭션으로 묶었다 — 조회가 '전부 지워진 중간 상태'를 못 보고, 실패하면 기존 페이지가 그대로 남는다(위키 절에 한 줄). ③ 404 오류 코드에 일반 코드 `not-found`를 더했다(problem 상수) — 위키 페이지·태그 규칙·작업 공간 등 이름 붙은 코드가 없는 일반 대상 12곳이 이 코드를 쓴다. 2.4절 표의 404 행에 추가. 상태 코드(404)는 불변 — 본문 type·title만. ④ 짝 영구 검사를 추가: `problem.New` 호출을 소스에서 훑어 명세 2.4절 표의 짝과 다르면 실패하고, 계약 검사(흐름 정리 단계)에 '오류 본문 type이 상태 코드에 허용된 코드인가'를 더했다. 표에 실제 내는 짝(validation-failed의 409·413·422)을 적었다 |
+| 0.79 | 2026-12-29 | 지시 113 D-99 — 인제스트 제외 패턴을 실제로 동작하게 한다. ① 내장 시크릿 패턴 13종(`.env`·`*.pem`·`*secret*` 등)은 항상 적용 — 설정으로 끌 수 없다. 사용자 패턴은 설정 `ingest.excludedPatterns`(저장 키 `ingestExcludedPatterns`)에서 읽는다. ② 맞추는 규칙(공통): 글롭(`*`·`?`), 대소문자 무시, 경로를 `/`로 나눈 각 마디에 매칭, 패턴에 `/`가 있으면 상대 경로 전체에도 매칭, 역슬래시는 `/`로 바꿔서 본다. ③ 적용 자리 둘: 저장소 변환(`source_file`이 맞으면 노드·간선 미생성, 미리보기 `preview.skippedNodes`에 수 표시)와 문서 업로드(확장자 검사보다 먼저, `skipped`에 사유 `제외 패턴`). ④ 설정 저장 검증: 항목 50개 이하, 각 항목 앞뒤 공백 뗀 길이 1~200, 제어 문자 없음 — 어기면 400 validation-failed. ⑤ 맞춤 함수는 Go·Python 양쪽에 있고 같은 사례 표(`testdata/exclude-patterns.json`, 27건)로 묶인다. 시드된 값('빌드 출력','반복 문서')은 그대로 둔다 — 마이그레이션 없음 |

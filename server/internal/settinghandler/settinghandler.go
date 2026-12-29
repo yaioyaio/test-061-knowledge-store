@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
@@ -393,9 +394,24 @@ func validateSettingValue(path string, value any) bool {
 		if !ok {
 			return false
 		}
+		// 지시 113 D-99 5번: 항목 50개 이하, 각 항목은 앞뒤 공백을 뗀
+		// 길이 1~200, 제어 문자 없음 — 어기면 400 validation-failed.
+		if len(arr) > 50 {
+			return false
+		}
 		for _, item := range arr {
-			if _, ok := item.(string); !ok {
+			s, ok := item.(string)
+			if !ok {
 				return false
+			}
+			trimmed := strings.TrimSpace(s)
+			if len(trimmed) < 1 || len(trimmed) > 200 {
+				return false
+			}
+			for _, r := range trimmed {
+				if unicode.IsControl(r) {
+					return false
+				}
 			}
 		}
 		return true

@@ -636,3 +636,56 @@ func TestModelSettingRejected(t *testing.T) {
 		})
 	}
 }
+
+// 지시 113 D-99 5번 — 설정 저장 검증: 항목 50개 이하, 각 항목은 앞뒤 공백을
+// 뗀 길이 1~200, 제어 문자 없음 — 어기면 400 validation-failed.
+func TestExcludedPatternsValidation(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 원래 값 저장 (테스트 후 복원).
+	var origValue []byte
+	rowExisted := pool.QueryRow(ctx,
+		"SELECT value FROM setting WHERE key = 'ingestExcludedPatterns'").Scan(&origValue) == nil
+	t.Cleanup(func() {
+		if rowExisted {
+			pool.Exec(context.Background(),
+				"UPDATE setting SET value = $1 WHERE key = 'ingestExcludedPatterns'", origValue)
+		} else {
+			pool.Exec(context.Background(),
+				"DELETE FROM setting WHERE key = 'ingestExcludedPatterns'")
+		}
+	})
+
+	cases := []struct {
+		name   string
+		body   string
+		wantOK bool
+	}{
+		{"51개 → 400", `{"ingest":{"excludedPatterns":["` + strings.Repeat("a", 5) + `",` + strings.TrimSuffix(strings.Repeat(`"x",`, 51), ",") + `]}}`, false},
+		{"빈 문자열 → 400", `{"ingest":{"excludedPatterns":[""]}}`, false},
+		{"201자 → 400", `{"ingest":{"excludedPatterns":["` + strings.Repeat("a", 201) + `"]}}`, false},
+		{"제어 문자 → 400", `{"ingest":{"excludedPatterns":["a\tb"]}}`, false},
+		{"정상 1개 → 200", `{"ingest":{"excludedPatterns":["build"]}}`, true},
+		{"정상 50개 → 200", `{"ingest":{"excludedPatterns":[` + strings.TrimSuffix(strings.Repeat(`"p",`, 50), ",") + `]}}`, true},
+		{"공백 뗀 길이 기준 → 200", `{"ingest":{"excludedPatterns":[" a "]}}`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.Update(rec, req)
+
+			if tc.wantOK {
+				if rec.Code != http.StatusOK {
+					t.Errorf("상태 = %d, 기대 200 — 본문: %s", rec.Code, rec.Body.String())
+				}
+			} else {
+				if rec.Code != http.StatusBadRequest {
+					t.Errorf("상태 = %d, 기대 400 — 본문: %s", rec.Code, rec.Body.String())
+				}
+			}
+		})
+	}
+}

@@ -117,7 +117,8 @@ def build_repo_preview(result: RepoEtlResult) -> dict[str, Any]:
     """저장소(repo_etl) 미리보기 dict를 만든다 — 순수 함수 (지시 82 D-68).
 
     문서·노트와 달리 간선을 싣는다(지시 42 D-34) — 기준 파일과 서버 파싱
-    테스트가 이 형태를 묶는다.
+    테스트가 이 형태를 묶는다. 지시 113 D-99 4번: 건너뛴 노드 수를
+    skippedNodes로 싣는다 — 잡 미리보기에 그 수가 보인다.
     """
     return {
         "nodes": [
@@ -143,6 +144,7 @@ def build_repo_preview(result: RepoEtlResult) -> dict[str, Any]:
             }
             for e in result.edges
         ],
+        "skippedNodes": result.skipped_nodes,
     }
 
 
@@ -431,6 +433,10 @@ class IngestWorker:
         파일 없음·JSON 깨짐·형식 어긋남은 RepoEtlError — run_job이 잡을
         failed로 끝내고 사유를 error_detail에 기록한다 (빈 결과 성공 금지).
 
+        제외 패턴 (지시 113 D-99 4번): 설정에서 사용자 패턴을 읽어 변환에
+        넘긴다. 설정을 못 읽으면 내장 패턴만 적용하고 warn 로그 한 줄을
+        남긴다 — 로그에 패턴 값 외 다른 것은 싣지 않는다.
+
         반환: (변환 결과, 저장소 상대 경로). 사유에 절대 경로를 싣지 않는다.
         """
         import os
@@ -439,9 +445,11 @@ class IngestWorker:
         if not repo_root:
             raise RepoEtlError("저장소 루트 미설정")
 
+        user_patterns = self._load_excluded_patterns()
         workspace_id = self._get_workspace_id(job.bucket_id)
         result, repo_rel = load_and_convert(
-            repo_root, job.source_ref, workspace_id, job.bucket_id
+            repo_root, job.source_ref, workspace_id, job.bucket_id,
+            user_patterns=user_patterns,
         )
         self.log.info(
             "저장소 ETL 변환 완료",
@@ -449,8 +457,31 @@ class IngestWorker:
             nodeCount=len(result.nodes),
             edgeCount=len(result.edges),
             skippedEdges=result.skipped_edges,
+            skippedNodes=result.skipped_nodes,
         )
         return result, repo_rel
+
+    def _load_excluded_patterns(self) -> list[str]:
+        """설정 테이블에서 인제스트 제외 패턴을 읽는다 (지시 113 D-99 4번).
+
+        실패 시 빈 목록 — 내장 패턴만 적용된다 (호출자가 warn 로그를 남긴다).
+        설정 키는 저장 키 'ingestExcludedPatterns' (settinghandler 매핑).
+        """
+        try:
+            with self.connect() as conn:
+                row = conn.execute(
+                    "SELECT value FROM setting WHERE key = 'ingestExcludedPatterns'"
+                ).fetchone()
+        except Exception as e:
+            self.log.warn("제외 패턴 설정 조회 실패 — 내장 패턴만 적용", err=e)
+            return []
+        if row is None:
+            return []
+        # psycopg가 jsonb를 이미 파이썬 값으로 디코딩한다 (문자열 배열).
+        value = row[0]
+        if not isinstance(value, list):
+            return []
+        return [str(v) for v in value if isinstance(v, str)]
 
     def _extract(self, job: IngestJob) -> list[SemanticNode]:
         """시맨틱 추출 — 설정의 LLM 백엔드로 노드 후보를 추출한다 (R-ING-2).
