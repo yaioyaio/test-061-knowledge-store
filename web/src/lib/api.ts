@@ -268,12 +268,9 @@ export const search = {
    *  호출(`query(q, limit)`)은 인자를 더 안 넣으므로 글자까지 같은 주소다. */
   query: (q: string, limit = 50, filters?: SearchFilters) =>
     request<SearchResponse>(
-      `/search?q=${encodeURIComponent(q)}&limit=${limit}` +
-        (filters?.confidence
-          ? `&confidence=${encodeURIComponent(filters.confidence)}`
-          : '') +
-        listParam('buckets', filters?.buckets) +
-        listParam('types', filters?.types),
+      `/search?q=${encodeURIComponent(q)}&limit=${limit}${
+        filters?.confidence ? `&confidence=${encodeURIComponent(filters.confidence)}` : ''
+      }${listParam('buckets', filters?.buckets)}${listParam('types', filters?.types)}`,
     ),
 
   /** 자동완성 제안 (GET /search/suggest — 화면 23 대상 노드 검색). */
