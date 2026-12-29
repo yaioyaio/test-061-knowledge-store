@@ -2,11 +2,10 @@ package storesvc
 
 import (
 	"context"
-	"os"
 	"syscall"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 // TestValidState는 상태 문자열 검증을 검증한다.
@@ -78,15 +77,11 @@ func TestAssumeRunningPID(t *testing.T) {
 // 기록 PID가 현재 프로세스일 때 Stop이 신호를 보내지 않음 — killFn 주입으로 호출 횟수 확인.
 // PID 0·음수도 동일. 테스트 DB가 없으면 스킵한다.
 func TestStopSafetyGuard(t *testing.T) {
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
-	}
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	ctx := context.Background()
 

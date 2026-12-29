@@ -20,28 +20,31 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 
+// setup은 이 테스트 전용의 격리 스키마 풀로 핸들러를 만든다 (지시 95 D-81 (가)).
+//
+// 왜 격리인가: 업로드·커밋이 버킷·문서·인제스트 잡·검수 큐·그래프에 동시에 쓴다.
+// 개발 스키마를 다른 패키지와 같이 쓰면 개수를 세는 단언이 다른 테스트의 행에
+// 흔들린다. 스키마를 따로 쓰면 그 경합이 없고 개수를 정확히 세볼 수 있다.
+// 빈 스키마이므로 워크스페이스 행을 여기서 심는다.
 func setup(t *testing.T) (*Handler, *pgxpool.Pool) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	h := New(pool, logging.New())
 	return h, pool

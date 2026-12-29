@@ -11,13 +11,11 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 )
@@ -27,16 +25,12 @@ const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 func setup(t *testing.T) *Handler {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	return New(pool, logging.New(), nil)
 }
@@ -211,15 +205,11 @@ func (s *stubGraphStore) GetStats(_ context.Context, bucketID string) (*graphsto
 // 스토어 있는 버킷과 없는 버킷이 섞였을 때 노드·간선 합계와 available 값 확인.
 // 테스트 DB가 필요하지만 실제 그래프 스토어는 불필요 — 대역을 주입한다.
 func TestStatsGraphAggregation(t *testing.T) {
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 	ctx := context.Background()
 
 	// 대역 스토어 — 두 버킷에 통계 제공

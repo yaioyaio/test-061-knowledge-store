@@ -17,23 +17,25 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/yaioyaio/knowledge-studio/server/internal/bucketstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 const purgeTestDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 
-// newPurgePool은 테스트 DB 풀을 만든다 — 연결 실패면 스킵 (기존 관례).
+// newPurgePool은 이 테스트 전용의 격리 스키마 풀을 만든다 (지시 95 D-81).
+// 연결 실패·스키마 생성 불가면 스킵 (기존 관례). 빈 스키마이므로 워크스페이스를 심는다.
 func newPurgePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), purgeTestDatabaseURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 	return pool
 }
 

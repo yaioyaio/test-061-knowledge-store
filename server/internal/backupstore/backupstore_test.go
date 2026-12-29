@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 const testDatabaseURL = "postgres://localhost:5433/knowledge_studio"
@@ -18,21 +20,16 @@ const testDatabaseURL = "postgres://localhost:5433/knowledge_studio"
 func setup(t *testing.T) (*Store, *pgxpool.Pool, string) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	// 테스트가 실제 데이터를 오염시키지 않도록 확인
 	var dbname string
-	err = pool.QueryRow(ctx, "SELECT current_database()").Scan(&dbname)
+	err = pool.QueryRow(context.Background(), "SELECT current_database()").Scan(&dbname)
 	if err != nil {
 		t.Skipf("데이터베이스 확인 실패 (스킵): %v", err)
 	}

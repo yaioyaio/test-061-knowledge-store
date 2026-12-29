@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -19,23 +18,25 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 
+// setup은 이 테스트 전용의 격리 스키마 풀로 핸들러를 만든다 (지시 95 D-81 (가)).
+//
+// 왜 격리인가: 이 패키지는 설정 키를 덮어쓰고 일부러 되돌린다. 개발 스키마의
+// 설정을 같은 DB를 쓰는 다른 패키지와 같이 쓰면 그 사이 다른 테스트가 보는
+// 값이 바뀐다. 스키마를 따로 쓰면 그 경합이 없다. 시드된 설정 7개 키는
+// 마이그레이션이 넣으므로 격리 스키마에도 그대로 있다.
 func setup(t *testing.T) (*Handler, *pgxpool.Pool) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
 
 	h := New(pool, logging.New())
 	return h, pool
