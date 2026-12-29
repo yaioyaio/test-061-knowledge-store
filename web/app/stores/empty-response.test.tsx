@@ -46,7 +46,7 @@ describe('스토어 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubStores({});
       render(<StorePage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('스토어 관리')).toBeInTheDocument());
       // 죽지 않는다 — 목록이 비어 있다는 안내가 보인다.
       expect(document.body.textContent).not.toContain('undefined');
 
@@ -63,7 +63,7 @@ describe('스토어 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubStores({ items: [{}], count: 1 });
       render(<StorePage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('스토어 관리')).toBeInTheDocument());
       // 칸이 없는 행이 있어도 화면은 산다.
       expect(document.body.textContent).not.toContain('undefined');
 
@@ -79,7 +79,7 @@ describe('스토어 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubStores({ items: '스토어 없음', count: 0 });
       render(<StorePage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('스토어 관리')).toBeInTheDocument());
       expect(document.body.textContent).not.toContain('undefined');
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
@@ -94,7 +94,7 @@ describe('스토어 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubStores('없음');
       render(<StorePage />);
 
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('스토어 관리')).toBeInTheDocument());
       expect(document.body.textContent).not.toContain('undefined');
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));

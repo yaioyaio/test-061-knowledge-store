@@ -257,3 +257,15 @@ describe('지시 153 H', () => {
     expect(screen.getByText('고쳐서 승인')).toBeInTheDocument();
   });
 });
+
+describe('지시 156 J', () => {
+  it('네 칸 data-testid와 신뢰도 알약 글자가 있다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } }, '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '지식 / 문서' }], count: 1 } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByTestId('review-col-target')).toBeInTheDocument());
+    expect(screen.getByTestId('review-col-confidence')).toBeInTheDocument();
+    expect(screen.getByTestId('review-col-source')).toBeInTheDocument();
+    expect(screen.getByTestId('review-col-actions')).toBeInTheDocument();
+    expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
+  });
+});
