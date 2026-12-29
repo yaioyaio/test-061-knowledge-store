@@ -118,7 +118,7 @@ describe('마지막 인제스트', () => {
     vi.mocked(workspace.stats).mockResolvedValue({ ingest: {} } as never);
     pathnameRef.value = '/buckets';
     render(<GlobalShell><p>본문</p></GlobalShell>);
-    expect(screen.getByText(/스토어/)).toBeTruthy();
+    expect(screen.getByText(/스토어.*로컬 퍼스트/)).toBeTruthy();
     expect(screen.queryByText(/마지막 인제스트/)).toBeNull();
   });
 });

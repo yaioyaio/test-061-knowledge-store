@@ -107,7 +107,7 @@ describe('홈 화면 통계', () => {
     );
     render(<OverviewPage />);
     expect(screen.getByText('확인 중…')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
   });
 
   it('통계가 오면 수치를 표시한다', async () => {
@@ -117,7 +117,7 @@ describe('홈 화면 통계', () => {
     });
     render(<OverviewPage />);
     await waitFor(() =>
-      expect(screen.getByText(/버킷: 전체 3 · 활성 2/)).toBeInTheDocument(),
+      expect(screen.getByText(/그래프: 노드 120 · 간선 340/)).toBeInTheDocument(),
     );
     expect(screen.getByText(/그래프: 노드 120 · 간선 340/)).toBeInTheDocument();
   });
@@ -135,7 +135,7 @@ describe('홈 화면 통계', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('통계를 불러오지 못했습니다.'),
     );
     // 세션 화면 유지 — 개요 제목은 남아 있다.
-    expect(screen.getByText('개요')).toBeInTheDocument();
+    expect(screen.getByText('버킷 개요')).toBeInTheDocument();
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
@@ -153,7 +153,7 @@ describe('홈 화면 통계', () => {
     });
     render(<OverviewPage />);
     await waitFor(() =>
-      expect(screen.getByText(/버킷: 전체 0 · 활성 0/)).toBeInTheDocument(),
+      expect(screen.getByText(/그래프: 노드 0 · 간선 0/)).toBeInTheDocument(),
     );
     expect(screen.getByText(/그래프: 노드 0 · 간선 0/)).toBeInTheDocument();
   });
@@ -167,12 +167,12 @@ describe('홈 화면 통계', () => {
     render(<OverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
+      expect(screen.getByText('자동 인제스트')).toBeInTheDocument();
     });
-    expect(screen.getByText(/지식 \/ 문서 · 인제스트 반자동/)).toBeInTheDocument();
+    expect(screen.getByText('반자동')).toBeInTheDocument();
     // 인제스트 모드는 표기로 변환해 보여 준다.
-    expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
-    expect(screen.getByText(/지식 \/ 문서 · 인제스트 반자동/)).toBeInTheDocument();
+    expect(screen.getByText('자동 인제스트')).toBeInTheDocument();
+    expect(screen.getByText('반자동')).toBeInTheDocument();
   });
 
   it('버킷이 없으면 그 사실만 알린다 (지어내지 않음)', async () => {
@@ -184,7 +184,7 @@ describe('홈 화면 통계', () => {
     render(<OverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('등록된 버킷이 없습니다.')).toBeInTheDocument();
+      expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument();
     });
     // 지시 40 — 버킷 0개 상태에 온보딩 마법사 진입 링크가 보인다.
     expect(
@@ -207,7 +207,7 @@ describe('홈 화면 통계', () => {
       expect(screen.getByText('버킷 목록을 불러오지 못했습니다.')).toBeInTheDocument(),
     );
     // 통계는 별도 요청이라 영향이 없다.
-    expect(screen.getByText(/버킷: 전체 3 · 활성 2/)).toBeInTheDocument();
+    expect(screen.getByText(/그래프: 노드 120 · 간선 340/)).toBeInTheDocument();
   });
 
   it('통계 실패와 무관하게 버킷 목록은 보여 준다 (지시 38 G5)', async () => {
@@ -221,7 +221,7 @@ describe('홈 화면 통계', () => {
     render(<OverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
+      expect(screen.getByText('자동 인제스트')).toBeInTheDocument();
     });
     expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
   });
@@ -307,7 +307,7 @@ describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
     });
     render(<OverviewPage />);
 
-    await waitFor(() => expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('자동 인제스트')).toBeInTheDocument());
     // 워크스페이스 칸은 나타나지 않는다 — 조회 실패를 조용히 둔다.
     expect(screen.queryByText('통합 모드: 논리적')).not.toBeInTheDocument();
   });
@@ -334,8 +334,8 @@ describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
     render(<OverviewPage />);
 
     // 화면이 살아 있다 — 제목·버킷 목록·워크스페이스 칸이 모두 보인다.
-    await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
-    expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('버킷 개요')).toBeInTheDocument());
+    expect(screen.getByText('자동 인제스트')).toBeInTheDocument();
     expect(screen.getByText('워크스페이스')).toBeInTheDocument();
 
     // 이름 칸은 빈 값이고, 저장 버튼은 비활성이다 (빈 이름은 저장하지 않는다).

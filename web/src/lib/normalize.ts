@@ -94,12 +94,15 @@ export function normalizeWorkspaceStats(
   buckets: Counters;
   stores: Counters;
   graph: Counters;
+  ingest?: { lastFinishedAt?: string };
 } | null {
   if (!isObject(raw) || Object.keys(raw).length === 0) return null;
+  const lastFinishedAt = asText(asObject(raw.ingest).lastFinishedAt);
   return {
     buckets: numbersOf(raw.buckets, ['total', 'active']),
     stores: numbersOf(raw.stores, ['total', 'running', 'available']),
     graph: numbersOf(raw.graph, ['nodeCount', 'edgeCount']),
+    ...(lastFinishedAt ? { ingest: { lastFinishedAt } } : {}),
   };
 }
 

@@ -14,6 +14,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { Grid } from '@astryxdesign/core/Grid';
 import {
   auth,
   buckets,
@@ -28,12 +30,18 @@ import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 import { formatDateTime } from '@/src/lib/datetime';
 
-/** 인제스트 모드 표기 (버킷 목록 행). */
+/** 인제스트 모드 표기 (버킷 카드 알약). */
 const INGEST_LABEL: Record<string, string> = {
   manual: '수동',
   semi_auto: '반자동',
-  auto: '자동',
+  auto: '자동 인제스트',
 };
+
+function ingestPillStyle(mode: string) {
+  if (mode === 'auto') return { background: '#ecfdf5', color: '#047857', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px' };
+  if (mode === 'semi_auto') return { background: '#fffbeb', color: '#b45309', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px' };
+  return { background: '#f3f4f6', color: '#4b5563', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px' };
+}
 
 export default function OverviewPage() {
   const [session, setSession] = useState<SessionStatus | null>(null);
@@ -167,89 +175,77 @@ export default function OverviewPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>개요</Heading>
+      <Stack gap={1}>
+        <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 개요</Heading>
+        <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷 = 스토어 = 프로세스 (1:1:1) · 프로젝트당 Relate 스토어 1개</Text>
+      </Stack>
 
-      <Text color="secondary">
-        세션: {session.sessionId} · 만료: {formatDateTime(session.expiresAt)}
-      </Text>
-
-      {/* 워크스페이스 (지시 39 H8) — 목업 01의 '워크스페이스: 내 워크스페이스' 자리.
-          서버가 받는 편집 필드는 이름뿐이고 통합 모드는 전용 엔드포인트만 쓴다. */}
-      {wsInfo && (
-        <Stack gap={2}>
-          <Heading level={2}>워크스페이스</Heading>
-          <Text size="sm">
-            통합 모드: {wsInfo.integrationMode === 'logical' ? '논리적' : wsInfo.integrationMode}
-          </Text>
-          {wsError && (
-            <Text color="accent" role="alert">{wsError}</Text>
-          )}
-          <Stack direction="horizontal" gap={2} hAlign="end">
-            <TextInput
-              label="이름"
-              value={wsName}
-              onChange={setWsName}
-            />
-            <Button
-              label={wsSaving ? '저장 중…' : '저장'}
-              isDisabled={wsSaving || wsName.trim().length === 0 || wsName === asText(wsInfo.name)}
-              clickAction={handleSaveName}
-            />
-          </Stack>
-        </Stack>
+      {bucketError && (
+        <Text color="accent" role="alert">{bucketError}</Text>
       )}
+      <Grid columns={3} gap={3}>
+        {bucketList.map((b) => (
+          <Card key={b.id} width={316} height={200} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+            <Stack gap={2}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>{b.name}</Text>
+              <Text style={ingestPillStyle(b.ingestMode)}>{INGEST_LABEL[b.ingestMode] ?? b.ingestMode}</Text>
+              
+              <Link href="/dashboard">
+                <Text style={{ color: '#2563eb', fontSize: '12px' }}>버킷 대시보드 →</Text>
+              </Link>
+            </Stack>
+          </Card>
+        ))}
+        <Link href="/buckets">
+          <Card width={316} height={120} padding={6} style={{ background: 'transparent', border: '1px dashed #9ca3af', borderRadius: '10px' }}>
+            <Stack gap={1} hAlign="center">
+              <Text style={{ color: '#6b7280', fontSize: '14px' }}>+ 버킷 추가</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>메타데이터(레이블)로 생성 · 재배치 가능</Text>
+            </Stack>
+          </Card>
+        </Link>
+      </Grid>
 
-      {/* 통계 패널 (화면 01 — SDD §2.1) */}
+      {/* 목업 01에 없는 기능은 '워크스페이스' 구역에 모아 둔다 (지시 130 결정 5). */}
       <Stack gap={2}>
-        <Heading level={2}>통계</Heading>
+        <Heading level={2}>워크스페이스</Heading>
+        <Text color="secondary">
+          세션: {session.sessionId} · 만료: {formatDateTime(session.expiresAt)}
+        </Text>
+        {wsInfo && (
+          <Stack gap={2}>
+            <Text size="sm">
+              통합 모드: {wsInfo.integrationMode === 'logical' ? '논리적' : wsInfo.integrationMode}
+            </Text>
+            {wsError && (
+              <Text color="accent" role="alert">{wsError}</Text>
+            )}
+            <Stack direction="horizontal" gap={2} hAlign="end">
+              <TextInput
+                label="이름"
+                value={wsName}
+                onChange={setWsName}
+              />
+              <Button
+                label={wsSaving ? '저장 중…' : '저장'}
+                isDisabled={wsSaving || wsName.trim().length === 0 || wsName === asText(wsInfo.name)}
+                clickAction={handleSaveName}
+              />
+            </Stack>
+          </Stack>
+        )}
         {statsError && (
           <Text color="accent" role="alert">{statsError}</Text>
         )}
-        {stats ? (
-          <Stack gap={1}>
-            <Text>버킷: 전체 {stats.buckets.total} · 활성 {stats.buckets.active}</Text>
-            <Text>스토어: 전체 {stats.stores.total} · 실행 중 {stats.stores.running} · 사용 가능 {stats.stores.available}</Text>
-            <Text>그래프: 노드 {stats.graph.nodeCount} · 간선 {stats.graph.edgeCount}</Text>
-          </Stack>
-        ) : !statsError ? (
-          <Text color="secondary">통계 불러오는 중…</Text>
-        ) : null}
-      </Stack>
-
-      {/* 버킷 목록 (화면 01 — 목업의 버킷 카드). GET /buckets 로 연결한다 (지시 38 G5).
-          목업의 버킷별 노드 수(1,204 등)는 이 응답에 없는 값이라 표시하지 않는다 —
-          버킷 수만큼 통계 API를 추가로 부르는 것은 이 화면 범위가 아니다. */}
-      <Stack gap={2}>
-        <Heading level={2}>버킷</Heading>
-        {bucketError && (
-          <Text color="accent" role="alert">{bucketError}</Text>
+        {stats && (
+          <Text>그래프: 노드 {stats.graph.nodeCount} · 간선 {stats.graph.edgeCount}</Text>
         )}
-        {bucketList.length > 0 ? (
-          <Stack gap={1}>
-            {bucketList.map((b) => (
-              <Text key={b.id}>
-                {b.name} · 인제스트 {INGEST_LABEL[b.ingestMode] ?? b.ingestMode}
-              </Text>
-            ))}
-          </Stack>
-        ) : !bucketError ? (
-          <Text color="secondary">
-            {bucketsLoaded ? '등록된 버킷이 없습니다.' : '버킷 불러오는 중…'}
-          </Text>
-        ) : null}
-        {/* 버킷 0개면 온보딩 마법사 진입 링크 (지시 40 — 첫 실행 판정용 서버 값이
-            없어 경로로만 연다. 브라우저 저장소 판정은 쓰지 않는다). */}
         {bucketsLoaded && !bucketError && bucketList.length === 0 && (
           <Link href="/onboarding">
             <Button label="온보딩 마법사 열기 (워크스페이스 → 첫 버킷)" />
           </Link>
         )}
-      </Stack>
-
-      <Stack gap={2}>
-        <Heading level={2}>바로가기</Heading>
         <Stack direction="horizontal" gap={2}>
-          {/* 전역 내비가 대신하는 항목은 지운다 (지시 126) — 내비에 없는 진입만 남긴다. */}
           <Link href="/dashboard">
             <Button label="버킷 대시보드" />
           </Link>
@@ -257,16 +253,15 @@ export default function OverviewPage() {
             <Button label="데이터 브라우저" />
           </Link>
         </Stack>
+        <Button
+          label="로그아웃"
+          clickAction={async () => {
+            await auth.logout();
+            router.push('/login');
+            router.refresh();
+          }}
+        />
       </Stack>
-
-      <Button
-        label="로그아웃"
-        clickAction={async () => {
-          await auth.logout();
-          router.push('/login');
-          router.refresh();
-        }}
-      />
     </Stack>
   );
 }
