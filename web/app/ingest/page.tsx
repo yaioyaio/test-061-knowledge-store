@@ -34,6 +34,7 @@ import {
   settings,
   ApiError,
 } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 const STATE_LABEL: Record<string, string> = {
@@ -375,7 +376,7 @@ export default function IngestPage() {
                 </Text>
               )}
               <Text color="secondary" size="xsm">
-                생성: {new Date(job.createdAt).toLocaleString('ko-KR')}
+                생성: {formatDateTime(job.createdAt)}
               </Text>
               {job.state === 'queued' && (
                 <Button
