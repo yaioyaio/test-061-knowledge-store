@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -268,6 +269,89 @@ func TestStatsOK(t *testing.T) {
 		if _, ok := resp[field]; !ok {
 			t.Errorf("응답에 %s 필드 없음", field)
 		}
+	}
+}
+
+// TestStatsLastFinishedAt은 버킷 통계의 최근 인제스트 완료 시각을 확인한다 (지시 129 D-115).
+// 목업 02·03 의 '최종 인제스트' 자리에 옮기는 값이다 — 서버가 이미 가진 자료(잡의 완료 시각)에서 낸다.
+// 완료된 잡이 없는 버킷은 그 칸을 싣지 않는다 (선택 칸).
+func TestStatsLastFinishedAt(t *testing.T) {
+	h, pool := setup(t)
+
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, '최근인제스트시험', 993)",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	// 1) 완료된 잡이 없으면 그 칸을 싣지 않는다.
+	rec := do(t, h, "GET", "/buckets/"+bktID+"/stats", "bucketId", bktID, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var empty map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &empty); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if ingest, ok := empty["ingest"].(map[string]any); ok {
+		if v, exists := ingest["lastFinishedAt"]; exists {
+			t.Errorf("완료된 잡이 없는데 최근 인제스트 시각이 있다 — 값 %v", v)
+		}
+	} else {
+		t.Errorf("응답에 ingest 절이 없다")
+	}
+
+	// 2) 완료된 잡이 있으면 그중 가장 늦은 완료 시각을 싣는다.
+	// 진행 중·대기 잡의 시각은 쓰지 않는다 — 아직 끝난 적이 없다.
+	_, err = pool.Exec(context.Background(), `
+		INSERT INTO ingest_job (id, bucket_id, kind, state, queued_at, started_at, finished_at)
+		VALUES ($1, $2, 'repository', 'cancelled', now() - interval '3 hours', now() - interval '3 hours', now() - interval '3 hours'),
+		       ($3, $2, 'repository', 'running', now() - interval '1 hour', now() - interval '1 hour', NULL),
+		       ($4, $2, 'repository', 'failed', now() - interval '2 hours', now() - interval '2 hours', now() - interval '2 hours'),
+		       ($5, $2, 'repository', 'cancelled', now() - interval '5 hours', now() - interval '5 hours', now() - interval '20 minutes')`,
+		"job-"+ulid.New(), bktID, "job-"+ulid.New(), "job-"+ulid.New(), "job-"+ulid.New())
+	if err != nil {
+		t.Fatalf("테스트 잡 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
+	})
+
+	rec = do(t, h, "GET", "/buckets/"+bktID+"/stats", "bucketId", bktID, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Ingest struct {
+			LastFinishedAt *string `json:"lastFinishedAt"`
+		} `json:"ingest"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Ingest.LastFinishedAt == nil {
+		t.Fatalf("완료된 잡이 있는데 최근 인제스트 시각 칸이 없다")
+	}
+	got, err := time.Parse(time.RFC3339, *resp.Ingest.LastFinishedAt)
+	if err != nil {
+		t.Fatalf("시각 모양이 명세 2.6절이 아니다 — %q (%v)", *resp.Ingest.LastFinishedAt, err)
+	}
+	// 가장 늦은 완료 시각은 20분 전 잡이다 (2시간 전 잡보다 늦다).
+	// 심은 시각에 2분 여유를 두고 본다 — 훨씬 오래된 값이면 다른 잡을 집었다는 뜻이다.
+	want := time.Now().Add(-20 * time.Minute)
+	if d := got.Sub(want); d > 2*time.Minute || d < -2*time.Minute {
+		t.Errorf("최근 인제스트 시각 = %s — 심은 완료 시각(약 20분 전, %s)과 아니다",
+			got.Format(time.RFC3339), want.Format(time.RFC3339))
 	}
 }
 
