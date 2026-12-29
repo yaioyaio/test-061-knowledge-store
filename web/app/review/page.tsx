@@ -21,6 +21,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { review, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 
@@ -186,7 +187,7 @@ export default function ReviewQueuePage() {
                 <Badge label={`승격 대상: ${item.promotedTag}`} />
               </Stack>
               <Text color="secondary" size="xsm">
-                제출: {new Date(item.createdAt).toLocaleString('ko-KR')}
+                제출: {formatDateTime(item.createdAt)}
               </Text>
               <Stack direction="horizontal" gap={2}>
                 <Button

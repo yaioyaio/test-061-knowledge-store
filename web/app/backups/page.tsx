@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { backups, BackupItem, ApiError } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 export default function BackupsPage() {
@@ -127,7 +128,7 @@ export default function BackupsPage() {
                 <Badge label={item.state} />
               </Stack>
               <Text color="secondary" size="xsm">
-                {item.path} · {new Date(item.createdAt).toLocaleString('ko-KR')}
+                {item.path} · {formatDateTime(item.createdAt)}
               </Text>
               <Stack direction="horizontal" gap={2}>
                 <Button

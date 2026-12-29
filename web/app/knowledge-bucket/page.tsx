@@ -30,6 +30,7 @@ import {
   IngestJob,
   ApiError,
 } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 /** 최종 업로드 표시 — 커밋된 문서 업로드 잡의 끝난 시각 중 최신. */
@@ -38,7 +39,8 @@ function formatLastUpload(jobs: IngestJob[]): string {
     .filter((j) => j.kind === 'document' && j.state === 'committed' && j.finishedAt)
     .sort((a, b) => (a.finishedAt ?? '').localeCompare(b.finishedAt ?? ''));
   if (committed.length === 0) return '기록 없음';
-  return committed[committed.length - 1].finishedAt ?? '기록 없음';
+  // 정렬은 UTC 원문 그대로 두고 표기만 공용 함수로 바꾼다 (지시 104 D-90).
+  return formatDateTime(committed[committed.length - 1].finishedAt);
 }
 
 export default function KnowledgeBucketPage() {
@@ -199,7 +201,7 @@ export default function KnowledgeBucketPage() {
                           <Badge label={job.state} />
                         </Stack>
                         <Text color="secondary" size="xsm">
-                          문서 업로드 · {job.createdAt}
+                          문서 업로드 · {formatDateTime(job.createdAt)}
                         </Text>
                       </Stack>
                     ))}

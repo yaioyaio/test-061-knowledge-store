@@ -26,6 +26,7 @@ import {
   PurgeChallenge,
   ApiError,
 } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
@@ -254,7 +255,7 @@ export default function BucketManagePage() {
                 <Badge label="아카이브" />
               </Stack>
               <Text color="secondary" size="xsm">
-                {item.bucketId} · {item.archivedAt}
+                {item.bucketId} · {formatDateTime(item.archivedAt)}
               </Text>
               <Stack direction="horizontal" gap={2}>
                 <Button

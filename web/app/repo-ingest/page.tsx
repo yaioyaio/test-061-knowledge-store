@@ -30,6 +30,7 @@ import {
   IngestJob,
   ApiError,
 } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 export default function RepoIngestPage() {
@@ -212,7 +213,7 @@ export default function RepoIngestPage() {
                       <Button label="해제" isDisabled />
                     </Stack>
                     <Text color="secondary" size="xsm">
-                      저장소 인제스트 · {job.createdAt}
+                      저장소 인제스트 · {formatDateTime(job.createdAt)}
                     </Text>
                   </Stack>
                 ))}

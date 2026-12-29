@@ -26,6 +26,7 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
+import { formatDateTime } from '@/src/lib/datetime';
 
 /** 인제스트 모드 표기 (버킷 목록 행). */
 const INGEST_LABEL: Record<string, string> = {
@@ -162,7 +163,7 @@ export default function OverviewPage() {
       <Heading level={1}>개요</Heading>
 
       <Text color="secondary">
-        세션: {session.sessionId} · 만료: {session.expiresAt ?? '-'}
+        세션: {session.sessionId} · 만료: {formatDateTime(session.expiresAt)}
       </Text>
 
       {/* 워크스페이스 (지시 39 H8) — 목업 01의 '워크스페이스: 내 워크스페이스' 자리.

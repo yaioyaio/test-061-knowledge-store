@@ -16,6 +16,7 @@ import {
   WikiPageDetail,
   ApiError,
 } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 export default function WikiPage() {
@@ -145,7 +146,7 @@ export default function WikiPage() {
             {selected.bodyMarkdown}
           </Text>
           <Text color="secondary" size="xsm">
-            갱신: {new Date(selected.updatedAt).toLocaleString('ko-KR')}
+            갱신: {formatDateTime(selected.updatedAt)}
           </Text>
         </Stack>
       )}
