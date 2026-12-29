@@ -115,7 +115,7 @@ describe('저장소 연결 + 인제스트 화면', () => {
     });
   });
 
-  it('연결된 저장소 목록은 저장소 인제스트 잡만 표시하고 상세·해제가 비활성이다', async () => {
+  it('연결된 저장소 목록은 저장소 인제스트 잡만 표시하고 상태 알약이 있다', async () => {
     stubFetch([
       {
         match: (u) => u.includes('/buckets/bkt-1/ingest/status'),
@@ -132,9 +132,7 @@ describe('저장소 연결 + 인제스트 화면', () => {
     expect(screen.getByText('repo/backend')).toBeInTheDocument();
     // 문서 업로드 잡은 저장소 목록에 나가지 않는다.
     expect(screen.queryByText('job-21/문서.md')).not.toBeInTheDocument();
-    // 진행률·상세 세부는 API 없음 — 버튼 비활성.
-    expect(screen.getByRole('button', { name: '상세' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: '해제' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('완료')).toBeInTheDocument();
   });
 
   it('연결 성공 뒤 인제스트 소스 목록을 다시 불러온다 (202 처리)', async () => {

@@ -15,7 +15,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Card,
-  Heading,
   Stack,
   Text,
 } from '@astryxdesign/core';
@@ -29,7 +28,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
-import { StatCard, SourceRow, NoticeBox, QuickLink, BucketSelector } from '@/src/components/bucket-screen';
+import { StatCard, SourceRow, NoticeBox, QuickLink, BucketSelector, ScreenHeader } from '@/src/components/bucket-screen';
 
 /** 최종 업로드 표시 — 커밋된 문서 업로드 잡의 끝난 시각 중 최신. */
 function formatLastUpload(jobs: IngestJob[]): string {
@@ -108,10 +107,7 @@ export default function KnowledgeBucketPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>지식 / 문서 버킷</Heading>
-      <Text style={{ color: '#6b7280', fontSize: '13px' }}>
-        반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)
-      </Text>
+      <ScreenHeader title="지식 / 문서 버킷" subtitle="지식 / 문서 · 선별 인제스트" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
         <Text color="accent" role="alert">
@@ -125,10 +121,6 @@ export default function KnowledgeBucketPage() {
         </Text>
       ) : (
         <>
-          {/* 버킷 선택 — 내비 항목은 특정 버킷을 가리킬 수 없어 목록에서 고른다. */}
-          <Stack direction="horizontal" hAlign="end">
-            <BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />
-          </Stack>
 
           {statsLoading ? (
             <Text color="secondary">통계 불러오는 중…</Text>

@@ -326,3 +326,11 @@ describe('화면 12 배치 (지시 138)', () => {
     await waitFor(() => expect(screen.getAllByText('삭제').length).toBeGreaterThanOrEqual(1));
   });
 });
+describe('지시 139 A-2', () => {
+  it('버킷 이름은 title로 전체 이름이 보인다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getAllByText('현재 리서치').length).toBeGreaterThanOrEqual(1));
+    expect(screen.getAllByText('현재 리서치')[0].getAttribute('aria-label')).toBe('현재 리서치');
+  });
+});
