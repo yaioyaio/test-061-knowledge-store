@@ -28,6 +28,7 @@ import {
   SymbolImpactResponse,
   ApiError,
 } from '@/src/lib/api';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 
 type TabKey = 'callers' | 'callees' | 'impact' | 'path' | 'tests' | 'contracts';
@@ -153,7 +154,7 @@ function CodeGraphContent() {
                 <Stack key={c.gid} gap={1}>
                   <Stack direction="horizontal" gap={2} hAlign="end">
                     <Text weight="medium" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                      {c.label}
+                      {formatNodeLabel(c.label)}
                     </Text>
                     <Badge label={c.confidenceTag ?? '—'} />
                   </Stack>
@@ -176,7 +177,7 @@ function CodeGraphContent() {
                 <Stack key={c.gid} gap={1}>
                   <Stack direction="horizontal" gap={2} hAlign="end">
                     <Text weight="medium" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                      {c.label}
+                      {formatNodeLabel(c.label)}
                     </Text>
                     <Badge label={c.confidenceTag ?? '—'} />
                   </Stack>
@@ -198,7 +199,7 @@ function CodeGraphContent() {
                 <Stack key={i.gid} gap={1}>
                   <Stack direction="horizontal" gap={2} hAlign="end">
                     <Text weight="medium" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                      {i.label}
+                      {formatNodeLabel(i.label)}
                     </Text>
                     <Badge label={`깊이 ${i.depth}`} />
                   </Stack>

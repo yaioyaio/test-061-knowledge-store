@@ -19,6 +19,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { search, ApiError } from '@/src/lib/api';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 import { TransitionBanner } from '@/src/components/TransitionBanner';
@@ -142,7 +143,7 @@ export default function SearchPage() {
                   key: 'label',
                   header: '이름',
                   renderCell: (row) => (
-                    <Link onClick={() => router.push(nodePath(row.gid))}>{row.label}</Link>
+                    <Link onClick={() => router.push(nodePath(row.gid))}>{formatNodeLabel(row.label)}</Link>
                   ),
                 },
                 { key: 'type', header: '유형' },

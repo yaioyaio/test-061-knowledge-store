@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { graph, ApiError, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 
@@ -199,7 +200,7 @@ export default function BacklinksPage() {
               }}
             >
               <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
-                <Text weight="medium">{item.label}</Text>
+                <Text weight="medium">{formatNodeLabel(item.label)}</Text>
                 {item.confidenceTag && (
                   <Badge
                     label={item.confidenceTag}

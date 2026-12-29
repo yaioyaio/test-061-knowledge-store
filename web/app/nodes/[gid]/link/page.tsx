@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { search, graph, ApiError, NodeLinkItem } from '@/src/lib/api';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 
@@ -217,7 +218,7 @@ export default function LinkCreatePage() {
             }}
           >
             <Button
-              label={`${item.label}`}
+              label={formatNodeLabel(item.label)}
               clickAction={() => setTarget(item)}
             />
             <Text color="secondary" size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
@@ -226,7 +227,7 @@ export default function LinkCreatePage() {
           </Stack>
         ))}
         {target && (
-          <Text size="xsm">선택됨: {target.label}</Text>
+          <Text size="xsm">선택됨: {formatNodeLabel(target.label)}</Text>
         )}
         <Text color="secondary" size="xsm">크로스 버킷 대상 선택 가능 — gid로 해석되므로 버킷 위치 무관</Text>
       </Stack>
