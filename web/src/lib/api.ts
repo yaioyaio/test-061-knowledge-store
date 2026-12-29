@@ -94,6 +94,8 @@ export interface SearchItem {
   confidenceTag: string;
   confidence: number;
   score: number;
+  /** 커뮤니티 식별자 (선택 — 서버가 `omitempty` 라 클러스터링 결과가 없으면 안 온다). */
+  communityId?: string;
   source?: string;
   excerpt?: string;
 }
@@ -466,11 +468,21 @@ export interface GraphNode {
   communityId?: string;
 }
 
+/** 그래프 탐색 간선 (GET /graph/explore 응답의 edges[] — 오픈API `ExploreEdge`).
+ *  네 칸 모두 필수다. 지시 150. */
+export interface GraphExploreEdge {
+  gid: string;
+  sourceGid: string;
+  targetGid: string;
+  type: string;
+}
+
 /** 그래프 탐색 응답. */
 export interface GraphExploreResponse {
   nodes: GraphNode[];
-  edges: unknown[];
-  meta: { storesQueried: number; nodeCount: number };
+  edges: GraphExploreEdge[];
+  /** 세 칸 모두 필수다 (오픈API `ExploreResult.meta` — 지시 150 으로 edgeCount 를 넣었다). */
+  meta: { storesQueried: number; nodeCount: number; edgeCount: number };
 }
 
 /** 커뮤니티 항목 (GET /graph/communities 응답의 items[]). */
