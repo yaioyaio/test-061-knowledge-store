@@ -11,8 +11,10 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/authstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/loginbackoff"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/session"
+	"strconv"
 )
 
 // writeJSON은 JSON 응답을 작성한다. Content-Type을 명시적으로 설정한다.
@@ -28,6 +30,13 @@ type Handler struct {
 	log             *logging.Logger
 	idleTimeout     time.Duration
 	absoluteTimeout time.Duration
+	// 대조 함수 자리 — 운영에서는 저장소의 Login 이 들어간다 (테스트는 잠금 규칙만 본다).
+	loginFn loginFunc
+	// 지시 100 D-86 — 로그인 연속 실패 잠금 세는 곳이다 (명세 §5.11).
+	// 핸들러마다 하나다 — 테스트가 조립을 새로 만들면 잠금 상태도 새로 시작한다
+	// (테스트 사이로 상태가 새지 않게 하려는 목적).
+	// 운영에서는 전역 하나다: 단일 사용자 전제(명세 §1.3)이고 주소별로 나누지 않는다.
+	backoff *loginbackoff.Counter
 }
 
 // New는 인증 핸들러를 만든다.
@@ -37,7 +46,19 @@ func New(store *authstore.Store, log *logging.Logger) *Handler {
 		log:             log,
 		idleTimeout:     session.IdleTimeout,     // 보안 가이드 M-3: 30분
 		absoluteTimeout: session.AbsoluteTimeout, // 24시간
+		backoff:         loginbackoff.New(nil),   // 실제 시계
 	}
+}
+
+// NewWithClock는 잠금 시계를 주입받아 인증 핸들러를 만든다 (지시 100 D-86).
+//
+// 테스트 전용이다: 잠금 해제를 실제 60초를 기다리지가 않게 한다. 운영 조립은
+// New 를 쓴다(실제 시계) — 시계를 바꿀 이유가 없고, 바꾸는 경로가 있으면
+// 잠금이 마음대로 풀리거나 안 풀리는 코드가 생기므로 런타임에 주입받지 않는다.
+func NewWithClock(store *authstore.Store, log *logging.Logger, clock loginbackoff.Clock) *Handler {
+	h := New(store, log)
+	h.backoff = loginbackoff.New(clock)
+	return h
 }
 
 // SetupRequest는 계정 생성 요청 본문이다.
@@ -92,8 +113,25 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+// loginFunc은 비밀번호 대조와 세션 생성을 담당하는 함수 모양이다.
+//
+// 핸들러가 이 필드를 거치는 이유는 단위 테스트가 잠금 규칙만 보려고다:
+// 실제 계정을 만들고 세션 행을 쌓지 않고도 '몇 번째 실패에서 429가 나오는지'
+// 확인할 수 있어야 한다. 운영 조립에서는 저장소의 Login 이 그대로 들어간다 —
+// 대조 로직을 감싸거나 바꾸지 않는다.
+type loginFunc func(r *http.Request, password string) (*authstore.Session, string, error)
+
+// login은 대조 함수를 고른다. 로그인 함수가 없으면(부분 초기화된 핸들러) 저장소를 쓴다.
+func (h *Handler) login(r *http.Request, password string) (*authstore.Session, string, error) {
+	if h.loginFn != nil {
+		return h.loginFn(r, password)
+	}
+	return h.store.Login(r.Context(), password, h.idleTimeout, h.absoluteTimeout)
+}
+
 // Login은 로그인을 처리한다 (POST /auth/login).
 // 성공 시 세션 쿠키 설정 (보안 가이드 M-3: HttpOnly·Secure·SameSite=Strict).
+// 연속 실패 잠금은 명세 §5.11 — 잠긴 동안에는 비밀번호를 검사하지 않는다.
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var req LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -101,9 +139,26 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, token, err := h.store.Login(r.Context(), req.Password, h.idleTimeout, h.absoluteTimeout)
+	// 지시 100 D-86 — 비밀번호를 대조하기 '전에' 잠금을 본다.
+	// 잠겨 있으면 비밀번호를 검사하지 않고 429 로 답한다(연결을 붙잡지 않는다).
+	// backoff가 nil인 핸들러(단위 테스트가 부분 초기화한 경우)는 건드리지 않는다.
+	if h.backoff != nil {
+		if out := h.backoff.BeforePassword(); out.Locked {
+			h.writeLocked(w, out.RetryAfterSeconds)
+			return
+		}
+	}
+
+	sess, token, err := h.login(r, req.Password)
 	if err != nil {
 		if err == authstore.ErrInvalidCredentials || err == authstore.ErrUserNotFound {
+			// 지시 100 D-86 — 실패를 세고 필요하면 잠근다.
+			// 본문은 기존과 같다: 계정 존재 여부가 드러나지 않는 한 문장(보안 가이드 §4.1).
+			if h.backoff != nil {
+				out := h.backoff.RecordFailure()
+				// 로그에 싣는 것은 연속 실패 수와 잠금 초뿐이다 (명세 §5.11).
+				h.log.WarnLoginFailure("로그인 실패", out.Failures, out.LockSeconds)
+			}
 			p := problem.New(problem.CodeSessionExpired, http.StatusUnauthorized)
 			p.Detail = "비밀번호가 올바르지 않습니다."
 			problem.Write(w, p)
@@ -114,6 +169,11 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 성공 — 연속 실패 수를 0으로 되돌린다 (명세 §5.11).
+	if h.backoff != nil {
+		h.backoff.RecordSuccess()
+	}
+
 	// 세션 쿠키 설정 — 토큰 원문은 쿠키로만 전달 (보안 가이드 M-3)
 	cookie := session.BuildCookie(token, sess.ExpiresAt)
 	http.SetCookie(w, cookie)
@@ -122,6 +182,21 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		"sessionId": sess.ID,
 		"expiresAt": apitime.Format(sess.ExpiresAt),
 	})
+}
+
+// writeLocked는 잠금 중 응답을 보낸다 — 429 + Retry-After (지시 100 D-86).
+//
+// 본문은 일반 401과 같은 문제 형식을 쓰되 계정이 존재하는지 드러내지 않는다.
+// Retry-After 는 남은 초(올림, 최소 1)다 — 코딩 규칙 §1.5 의 로그 값 금지와
+// 별개로 이 헤더는 클라이언트가 보내라는 값이므로 싣는다.
+func (h *Handler) writeLocked(w http.ResponseWriter, retryAfter int) {
+	if retryAfter < 1 {
+		retryAfter = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+	p := problem.New(problem.CodeRateLimited, http.StatusTooManyRequests)
+	p.Detail = "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+	problem.Write(w, p)
 }
 
 // Logout은 로그아웃을 처리한다 (POST /auth/logout).

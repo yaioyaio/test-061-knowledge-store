@@ -281,11 +281,33 @@ func (l *e2eCallLog) record(method, path string, status int, body []byte) {
 
 // ── HTTP 호출 헬퍼 ──────────────────────────────────────────────────────────
 
-// e2eResp는 응답 상태와 본문을 담는다.
+// e2eResp는 응답 상태와 본문, 그리고 헤더 일부를 담는다.
+//
+// 헤더를 담는 이유 (지시 100 D-86): 로그인 잠금은 Retry-After 헤더로 언제
+// 다시 보내면 되는지 알려준다. 예전에는 상태와 본문만 봐서 그 헤더를
+// 검사할 수가 없었다 — 헤더가 사라져도 아무도 모른다.
+// 모든 헤더가 아니라 필요한 것만 남긴다(전부를 담으면 응답마다 커진다).
 type e2eResp struct {
-	Status int
-	Body   []byte
+	Status  int
+	Body    []byte
+	Headers []string // 남길 헤더 이름 (예: "Retry-After")
+	values  http.Header
 }
+
+// Header는 남긴 헤더 중 값 하나를 돌려준다. 없으면 빈 문자열.
+func (r e2eResp) Header(name string) string {
+	if r.values == nil {
+		return ""
+	}
+	return r.values.Get(name)
+}
+
+// keepHeaders는 응답에서 남길 헤더 이름 목록이다.
+//
+// 전체를 남기지 않는 이유: 응답마다 헤더 사본을 들고 있으면 흐름이 길어질 때
+// 메모리가 늘고, 남는 헤더가 많으면 단언 대상이 흐려진다. 지금 필요한 것은
+// 로그인 잠금의 Retry-After 한 개다 — 새 헤더 검사가 생기면 여기 이름을 더한다.
+var keepHeaders = []string{"Retry-After"}
 
 // JSON은 본문을 map으로 풀었다. 풀지 못하면 실패한다(단언 대상이 깨졌다는 뜻).
 func (r e2eResp) JSON(t *testing.T) map[string]any {
@@ -347,7 +369,19 @@ func (c e2eClient) do(method, path, body string) e2eResp {
 
 	rec := httptest.NewRecorder()
 	c.handler.ServeHTTP(rec, req)
-	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	// 지정한 헤더만 사본에 남긴다 (전체를 들고 있지 않으려고).
+	kept := http.Header{}
+	for _, name := range keepHeaders {
+		if v := rec.Header().Get(name); v != "" {
+			kept.Set(name, v)
+		}
+	}
+	resp := e2eResp{
+		Status:  rec.Code,
+		Body:    rec.Body.Bytes(),
+		Headers: keepHeaders,
+		values:  kept,
+	}
 	if c.calls != nil {
 		c.calls.record(method, path, rec.Code, resp.Body)
 	}
