@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.81
+- 문서 버전: 0.82
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1157,6 +1157,11 @@ PUT /api/v1/settings
 |---|---|---|---|
 | `integrationMode` | `logical` \| `physical` | `logical` | R-INT-2 |
 | `llmBackend.provider` | `ollama` \| `openai-compatible` \| `none` | `none` | R-ING-2 |
+
+`PUT /settings` 는 '이번 요청으로 바뀐 뒤의 값'이 `provider=openai-compatible`
+이고 `model` 이 빈 값이면 저장하지 않고 `400 validation-failed` 를 돌려준다
+(지시 117 D-103 결정 6 — 워커가 처리하지 못하는 조합의 저장을 막는다).
+이미 그런 조합이 저장돼 있어도 `GET` 은 그대로 돌려준다.
 | `llmBackend.endpoint` | string | — | R-ING-2 |
 | `llmBackend.model` | string (1~200자, 제어문자 불가) | `""` (빈 값) | 지시 38 D-31 |
 | `notifications.retentionDays` | integer (1~365) | `30` | R-NTF-4 |
@@ -1756,3 +1761,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.79 | 2026-12-29 | 지시 113 D-99 — 인제스트 제외 패턴을 실제로 동작하게 한다. ① 내장 시크릿 패턴 13종(`.env`·`*.pem`·`*secret*` 등)은 항상 적용 — 설정으로 끌 수 없다. 사용자 패턴은 설정 `ingest.excludedPatterns`(저장 키 `ingestExcludedPatterns`)에서 읽는다. ② 맞추는 규칙(공통): 글롭(`*`·`?`), 대소문자 무시, 경로를 `/`로 나눈 각 마디에 매칭, 패턴에 `/`가 있으면 상대 경로 전체에도 매칭, 역슬래시는 `/`로 바꿔서 본다. ③ 적용 자리 둘: 저장소 변환(`source_file`이 맞으면 노드·간선 미생성, 미리보기 `preview.skippedNodes`에 수 표시)와 문서 업로드(확장자 검사보다 먼저, `skipped`에 사유 `제외 패턴`). ④ 설정 저장 검증: 항목 50개 이하, 각 항목 앞뒤 공백 뗀 길이 1~200, 제어 문자 없음 — 어기면 400 validation-failed. ⑤ 맞춤 함수는 Go·Python 양쪽에 있고 같은 사례 표(`testdata/exclude-patterns.json`, 27건)로 묶인다. 시드된 값('빌드 출력','반복 문서')은 그대로 둔다 — 마이그레이션 없음 |
 | 0.80 | 2026-12-29 | 지시 115 D-101 — 서버 재시작으로 끊긴 인제스트 잡·백업 정리를 명세에 적었다. 기동 때(요청 받기 전, 마이그레이션 정리와 같은 자리) 인제스트 잡의 running·queued 행을 failed('서버 재시작으로 중단됨')로 바꾸고 실패 알림을 잡마다 한 건씩 낸다 — 자동 재실행 없음(모르는 사이 LLM 호출 방지, D-25와 같은 방식, 원본 보존), preview_ready는 그대로. 백업은 파일·레코드 보존(상태만 failed, 삭제는 사용자). 정리 실패는 에러 로그 후 기동 계속, 건수는 info 로그 한 줄. 단일 서버 프로세스 전제(§3.1). 엔드포인트·상태값·마이그레이션 추가 없음 |
 | 0.81 | 2026-12-29 | 지시 116 D-102 — 설정 절에 워커의 프로바이더별 동작을 적었다. 워커 추출이 `openai-compatible`를 실제 처리한다(`POST {endpoint}/v1/chat/completions`, `/v1` 끝말이면 미첨가, 키 없는 로컬 서버만 대상 — 키 필요한 서비스 미지원, 모델 빈 값이면 호출 없이 '모델명이 필요합니다'). 워커의 모든 LLM 요청은 스킴 검사·리다이렉트 미추종·고정 오류 사유를 쓴다(보안 규격 §4.2). 서버 Go 동작은 변화 없음 |
+| 0.82 | 2026-12-29 | 지시 117 D-103 결정 6 — 설정 절에 공급자·모델명 조합 검사를 적었다: PUT 에서 바뀐 뒤의 값이 openai-compatible + 빈 모델명이면 400 validation-failed (저장하지 않음). 기존 조합이 저장돼 있어도 GET 은 그대로. 응답 모양 변화 없음 |

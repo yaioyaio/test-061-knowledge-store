@@ -18,6 +18,9 @@ import {
   TextArea,
   TextInput,
 } from '@astryxdesign/core';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
+import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
+import { RadioIndicator } from '@astryxdesign/core/Indicator';
 import {
   settings,
   auth,
@@ -35,6 +38,25 @@ export const EXCLUDED_PATTERN_MAX_LEN = 200;
 /** 저장 전 거절 안내 문구 — 항목 수·길이 검사를 한 곳에서 쓴다. */
 export const EXCLUDED_PATTERNS_LIMIT_MESSAGE =
   '제외 패턴은 항목당 1줄, 최대 50개까지이며 각 패턴은 200자 이하여야 합니다.';
+
+/** LLM 공급자 선택지 (지시 117 D-103 결정 1) — 서버 허용 셋과 같다. */
+export const LLM_PROVIDERS = [
+  { value: 'none', label: '사용 안 함' },
+  { value: 'ollama', label: 'Ollama' },
+  { value: 'openai-compatible', label: 'OpenAI 호환' },
+] as const;
+
+/** 공급자별 모델명 안내 (결정 4). */
+export const LLM_MODEL_HINTS: Record<string, string> = {
+  none: 'LLM 추출을 쓰지 않습니다 — 문서는 추출 없이 올라갑니다',
+  ollama: '비워 두면 백엔드 기본 모델을 씁니다.',
+  'openai-compatible':
+    '모델명을 반드시 입력하세요. API 키가 필요한 서비스는 지원하지 않습니다',
+};
+
+/** 저장 전 거절 안내 (결정 3) — 서버 Detail 과 같은 문구. */
+export const LLM_PROVIDER_MODEL_REQUIRED_MESSAGE =
+  '이 공급자는 모델명이 필요합니다.';
 
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -60,6 +82,9 @@ export default function SettingsPage() {
   // 인제스트 제외 패턴 편집 (지시 114 D-100 2번) — 여러 줄 입력, 한 줄에 하나.
   const [patternsText, setPatternsText] = useState<string | null>(null);
   const [patternsError, setPatternsError] = useState<string | null>(null);
+
+  // LLM 공급자 선택 저장 전 거절 안내 (지시 117 D-103 결정 3).
+  const [llmProviderError, setLlmProviderError] = useState<string | null>(null);
 
   const router = useRouter();
 
@@ -129,6 +154,18 @@ export default function SettingsPage() {
     setError(null);
     setSaved(false);
     setPatternsError(null);
+    setLlmProviderError(null);
+    // 지시 117 D-103 결정 3: 공급자가 OpenAI 호환이고 모델명이 비어 있으면
+    // 저장 전에 화면에서 막는다 — 서버도 같은 규칙으로 400 을 내지만
+    // (결정 6), 화면에서 먼저 막아 불필요한 요청을 보내지 않는다.
+    if (
+      cfg.llmBackend.provider === 'openai-compatible' &&
+      cfg.llmBackend.model.trim() === ''
+    ) {
+      setLlmProviderError(LLM_PROVIDER_MODEL_REQUIRED_MESSAGE);
+      setSaving(false);
+      return;
+    }
     // 지시 114 D-100 2번: 한도를 넘으면 PUT 이 나가지 않고 안내 문구를 낸다.
     const patterns = parsePatterns();
     if (patterns === null) {
@@ -310,7 +347,7 @@ export default function SettingsPage() {
           value={patternsText ?? ''}
           onChange={(value) => setPatternsText(value)}
           rows={5}
-          placeholder={'예: 빌드 출력\n반복 문서'}
+          placeholder={'예: dist\n*.min.js\ndraft-*'}
         />
         {patternsError && (
           <Text color="accent" role="alert">
@@ -324,6 +361,29 @@ export default function SettingsPage() {
 
       <Stack gap={3}>
         <Text weight="semibold">LLM 엔드포인트</Text>
+        {/* 공급자 선택 (지시 117 D-103 결정 1) — 목업 SCREEN-15 의 LLM 백엔드
+            묶음에서 공급자 표시 자리(섹션 첫 줄의 '로컬 Ollama' 표시)에 둔다.
+            선택 컴포넌트는 통합 화면(integration/page.tsx)이 쓰는 것과 같다. */}
+        <SelectableCardGroup
+          label="LLM 공급자"
+          value={cfg.llmBackend.provider}
+          onChange={(v) =>
+            setCfg({
+              ...cfg,
+              llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
+            })
+          }
+          orientation="horizontal"
+        >
+          {LLM_PROVIDERS.map((p) => (
+            <SelectableCard
+              key={p.value}
+              value={p.value}
+              label={p.label}
+              renderIndicator={(props) => <RadioIndicator {...props} />}
+            />
+          ))}
+        </SelectableCardGroup>
         <TextInput
           label="엔드포인트"
           value={cfg.llmBackend.endpoint}
@@ -334,10 +394,8 @@ export default function SettingsPage() {
             })
           }
         />
-        <Text color="secondary" size="xsm">
-          프로바이더: {cfg.llmBackend.provider}
-        </Text>
-        {/* 모델명 — 지시 38 D-31. 빈 값이면 백엔드 기본 모델을 쓴다. */}
+        {/* 모델명 — 지시 38 D-31. 안내 문구는 공급자별로 다르다 (지시 117 결정 4):
+            Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116). */}
         <TextInput
           label="모델명"
           value={cfg.llmBackend.model}
@@ -349,15 +407,22 @@ export default function SettingsPage() {
           }
         />
         <Text color="secondary" size="xsm">
-          비워 두면 백엔드 기본 모델을 씁니다.
+          {LLM_MODEL_HINTS[cfg.llmBackend.provider] ?? LLM_MODEL_HINTS.none}
         </Text>
+        {llmProviderError && (
+          <Text color="accent" role="alert">
+            {llmProviderError}
+          </Text>
+        )}
 
         {/* LLM 백엔드 연결 확인 (지시 39 H6) — 목업 15의 '연결 테스트' 자리.
-            주소를 콘솔·저장소에 남기지 않는다 — 상태만 표시한다. */}
+            주소를 콘솔·저장소에 남기지 않는다 — 상태만 표시한다.
+            지시 117 결정 5: 공급자가 사용 안 함이면 확인할 대상이 없어
+            버튼을 누를 수 없게 한다. */}
         <Stack direction="horizontal" gap={2}>
           <Button
             label={llmTesting ? '확인 중…' : '연결 확인'}
-            isDisabled={llmTesting}
+            isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
             clickAction={handleLlmTest}
           />
           {llmStatus && (
