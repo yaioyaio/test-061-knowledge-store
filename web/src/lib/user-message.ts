@@ -34,6 +34,23 @@ function problemCode(problem: { type?: string }): string {
   return idx >= 0 ? type.slice(idx + 1) : type;
 }
 
+/** 지시 178: 사용자가 스스로 조치할 수 있는 오류의 한국어 안내 — 서버가 구체적인
+ *  사유(detail)를 싣지 않은 때만 돌려준다. detail 이 있으면 화면은 그것을 그대로
+ *  보여 준다 — «지금 보이던 서버 detail 이 사라지면 안 된다» (지시 178).
+ *  배경: 서버의 store-busy 응답 중 구체적인 한국어 detail 을 싣지 않는 자리는
+ *  인제스트 커밋 하나(서버 ingesthandler)뿐이고, 그 영문 title 이 화면에
+ *  새던 구멍을 이 함수가 막는다. 그 밖의 코드는 null — 화면은 지금 식
+ *  (detail ?? title ?? 고정 문구)을 그대로 쓴다. */
+export function knownUserMessage(err: unknown): string | null {
+  if (err instanceof ApiError) {
+    if (err.problem.detail) return null; // 서버의 구체적 사유가 우선
+    const code = problemCode(err.problem);
+    if (code === 'store-busy') return STORE_BUSY_MESSAGE;
+    if (code === 'host-not-allowed') return HOST_NOT_ALLOWED_MESSAGE;
+  }
+  return null;
+}
+
 /**
  * 오류에서 사용자에게 보여 줄 문구를 고른다.
  *
