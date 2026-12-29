@@ -29,6 +29,7 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
+import { formatDateTime } from '@/src/lib/datetime';
 
 /** 재색인 잡 폴링 — 간격 2초, 최대 60초 (지시 61 D-47 (2)). */
 const REINDEX_POLL_MS = 2000;
@@ -45,6 +46,8 @@ export default function NotesPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
   const [selectedBucket, setSelectedBucket] = useState<string>('');
   const [items, setItems] = useState<NoteListItem[]>([]);
+  // 지시 154 나: 목록 위 검색어. 빈 값이면 notes.list 에 인자를 넘기지 않는다.
+  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<NoteDetail | null>(null);
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
@@ -88,11 +91,12 @@ export default function NotesPage() {
 
   useEffect(() => {
     if (!selectedBucket) return;
+    const trimmed = query.trim();
     notes
-      .list(undefined, selectedBucket)
+      .list(trimmed.length > 0 ? trimmed : undefined, selectedBucket)
       .then((res) => setItems(res.items))
       .catch((err) => setError(userMessage(err, '노트 목록을 불러오지 못했습니다.')));
-  }, [selectedBucket]);
+  }, [selectedBucket, query]);
 
   async function openNote(id: string) {
     // 지시 61 D-47 (2): 다른 노트를 고르면 재색인 폴링을 중단한다.
@@ -280,6 +284,17 @@ export default function NotesPage() {
         </Stack>
       </Stack>
 
+      {/* 지시 154 나: 목록 위 검색어 — 노트 목록 조회의 q 인자로 넘긴다.
+          서버가 이미 받는 파라미터이고 화면에만 없던 칸이다. */}
+      <Stack gap={2} style={{ maxWidth: '28rem' }}>
+        <TextInput
+          label="노트 검색"
+          value={query}
+          onChange={setQuery}
+          placeholder="노트 제목·본문 검색어"
+        />
+      </Stack>
+
       {/* 노트 목록 */}
       {items.length === 0 ? (
         <Text color="secondary">이 버킷에 노트가 없습니다.</Text>
@@ -294,6 +309,10 @@ export default function NotesPage() {
                   clickAction={() => openNote(item.id)}
                 />
                 <Badge label={`${item.sizeBytes}B`} />
+                {/* 지시 154 나: 서버가 주는데 화면이 안 쓰던 수정 시각. 값이 없으면 그리지 않는다. */}
+                {item.updatedAt && (
+                  <Text color="secondary" size="xsm">{formatDateTime(item.updatedAt)}</Text>
+                )}
               </Stack>
             </Stack>
           ))}
