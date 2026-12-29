@@ -121,7 +121,7 @@ export default function IngestPage() {
       if (!cancelled) setAllJobs(Object.fromEntries(pairs));
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [bucketList]);
+  }, [bucketList, selectedBucket]);
 
   // 잡 자동 새로 고침 (지시 40 B) — 진행 중인 잡(queued·running)이 있을 때만
   // 일정 간격으로 다시 읽고, 화면 떠날 때 타이머를 정리한다. 끝난 잡은 조회하지 않는다.
