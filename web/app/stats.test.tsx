@@ -167,9 +167,9 @@ describe('홈 화면 통계', () => {
     render(<OverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+      expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
     });
-    expect(screen.getByText('지식 / 문서')).toBeInTheDocument();
+    expect(screen.getByText(/지식 \/ 문서 · 인제스트 반자동/)).toBeInTheDocument();
     // 인제스트 모드는 표기로 변환해 보여 준다.
     expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
     expect(screen.getByText(/지식 \/ 문서 · 인제스트 반자동/)).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('홈 화면 통계', () => {
     render(<OverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+      expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
     });
     expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
   });
@@ -307,7 +307,7 @@ describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
     });
     render(<OverviewPage />);
 
-    await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument());
     // 워크스페이스 칸은 나타나지 않는다 — 조회 실패를 조용히 둔다.
     expect(screen.queryByText('통합 모드: 논리적')).not.toBeInTheDocument();
   });
@@ -335,7 +335,7 @@ describe('홈 화면 — 워크스페이스 편집 (지시 39 H8)', () => {
 
     // 화면이 살아 있다 — 제목·버킷 목록·워크스페이스 칸이 모두 보인다.
     await waitFor(() => expect(screen.getByText('개요')).toBeInTheDocument());
-    expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+    expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
     expect(screen.getByText('워크스페이스')).toBeInTheDocument();
 
     // 이름 칸은 빈 값이고, 저장 버튼은 비활성이다 (빈 이름은 저장하지 않는다).

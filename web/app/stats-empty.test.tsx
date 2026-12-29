@@ -84,7 +84,7 @@ describe('홈 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       // 지어낸 0이 아니라 '불러오지 못했습니다' — 없는 통계를 0 이라 우기지 않는다.
       expect(screen.getByText('통계를 불러오지 못했습니다.')).toBeInTheDocument();
       // 나머지 영역은 살아 있다.
-      expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+      expect(screen.getByText(/코드 \/ 프로젝트 · 인제스트 자동/)).toBeInTheDocument();
       // 죽임을 알리는 숫자 줄은 없다.
       expect(screen.queryByText(/버킷: 전체/)).not.toBeInTheDocument();
 
