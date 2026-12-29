@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 )
 
 // ErrNotFound는 큐에 해당 항목이 없을 때 반환한다.
@@ -47,6 +48,21 @@ func New(pool *pgxpool.Pool) *Store {
 
 // List는 대기 중인 검수 항목을 반환한다.
 func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, error) {
+	items, _, _, err := s.ListPaged(ctx, bucketID, limit, "")
+	return items, err
+}
+
+// ListPaged는 커서를 함께 받아 한 쪽을 돌려준다.
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 96 D-82). 정렬 순서는 예전과
+// 같게 유지하고(created_at ASC), 정렬 키가 유일하지 않으므로 식별자를 결정
+// 키로 덧붙인다. 버킷 필터가 커서 조건 앞에 들어가므로 자리는 그 뒤부터 센다.
+func (s *Store) ListPaged(ctx context.Context, bucketID string, limit int, cursor string) ([]Item, string, bool, error) {
+	keys := []pagination.Key{
+		{Column: "created_at", Cast: "timestamptz"},
+		{Column: "id"},
+	}
+
 	query := `SELECT id, bucket_id, target_gid, target_kind,
 	                 confidence_at_submit, COALESCE(promoted_tag::text, ''), state, created_at
 	        FROM review_item
@@ -54,19 +70,31 @@ func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, e
 	args := []any{}
 
 	if bucketID != "" {
-		query += " AND bucket_id = $1"
+		query += " AND bucket_id = $" + itoa(len(args)+1)
 		args = append(args, bucketID)
 	}
-	query += " ORDER BY created_at ASC LIMIT $" + itoa(len(args)+1)
-	args = append(args, limit)
+
+	// 커서 조건은 앞 인자 뒤부터 센다.
+	page, err := pagination.ParseCursorAt(cursor, limit, len(args)+1, keys)
+	if err != nil {
+		return nil, "", false, err
+	}
+	where, whereArgs := page.Where()
+	query += where
+	query += " ORDER BY " + page.OrderSQL()
+	query += " LIMIT $" + itoa(len(args)+len(whereArgs)+1)
+	args = append(args, whereArgs...)
+	args = append(args, page.FetchLimit())
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, "", false, err
 	}
 	defer rows.Close()
 
 	items := []Item{}
+	// 행의 생성 시각을 함께 기억해 둔다 — 커서를 만들 때 다시 조회하지 않으려고.
+	var lastCreatedAt time.Time
 	for rows.Next() {
 		var it Item
 		var createdAt time.Time
@@ -74,12 +102,32 @@ func (s *Store) List(ctx context.Context, bucketID string, limit int) ([]Item, e
 			&it.ID, &it.BucketID, &it.TargetGID, &it.TargetKind,
 			&it.ConfidenceAtSubmit, &it.PromotedTag, &it.State, &createdAt,
 		); err != nil {
-			return nil, err
+			return nil, "", false, err
 		}
 		it.CreatedAt = apitime.Format(createdAt)
 		items = append(items, it)
+		lastCreatedAt = createdAt
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", false, err
+	}
+
+	hasMore := page.HasMore(len(items))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	// 초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		next = pagination.CursorOf(keys,
+			[]string{lastCreatedAt.UTC().Format(time.RFC3339Nano), items[len(items)-1].ID},
+			[]bool{false, false})
+	}
+	return items, next, hasMore, nil
 }
 
 // Stats는 큐 통계를 반환한다 — 임계 초과 여부 포함 (R-NTF-1).

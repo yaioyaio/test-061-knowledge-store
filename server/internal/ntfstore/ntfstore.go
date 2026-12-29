@@ -8,11 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
@@ -58,22 +60,57 @@ func New(pool *pgxpool.Pool) *Store {
 
 // List는 알림 목록을 반환한다 (GET /notifications).
 // 미읽음 우선, 최신순.
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 96 D-82). 정렬 순서는 예전과
+// 같게 유지하고(read_at NULLS FIRST, created_at DESC), 정렬 키가 유일하지
+// 않으므로 식별자(id)를 결정 키로 덧붙인다 — 같은 시각의 행이 쪽 경계에서
+// 빠지거나 겹치지 않는다.
+//
+// p가 정한 건수보다 한 건 더 읽는다: 넘친 것이 있으면 다음 쪽이 있다는 뜻이고
+// (hasMore), 그 경우 마지막 행의 정렬 키로 다음 쪽 커서를 만든다.
+// 더 없으면 커서는 없이 끝낸다.
 func (s *Store) List(ctx context.Context, limit int) ([]Notification, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
+	items, _, _, err := s.ListPaged(ctx, limit, "")
+	return items, err
+}
+
+// ListPaged는 커서를 함께 받아 한 쪽을 돌려준다.
+//
+// 돌려주는 것은 (행들, 다음 쪽 커서, 다음 쪽이 있음, 오류)다.
+// 행은 정한 건수까지 잘라서 돌려주고, 초과분은 "더 있음" 판정에만 쓴다.
+func (s *Store) ListPaged(ctx context.Context, limit int, cursor string) ([]Notification, string, bool, error) {
+	if limit <= 0 || limit > pagination.MaxLimit {
+		limit = pagination.DefaultLimit
 	}
 
+	keys := []pagination.Key{
+		{Column: "read_at", Nullable: true, NullsFirst: true},
+		{Column: "created_at", Desc: true, Cast: "timestamptz"},
+		{Column: "id"},
+	}
+	// 커서를 읽을 수 없으면 첫 쪽으로 본다 — 호출자가 이미 400으로 걸러낸다.
+	limitForPage := limit
+	if limitForPage > pagination.MaxLimit {
+		limitForPage = pagination.MaxLimit
+	}
+	page, err := pagination.ParseCursorWithLimit(cursor, limitForPage, keys)
+	if err != nil {
+		return nil, "", false, err
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, event_key,
 		        REPLACE(level::text, '_', '-') AS level,  -- DB→API 표기 (R-NTF-2)
 		        title, body, target_screen,
 		        target_params, read_at, created_at, expires_at
 		 FROM notification
-		 ORDER BY read_at NULLS FIRST, created_at DESC
-		 LIMIT $1`,
-		limit)
+		 WHERE true`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
-		return nil, fmt.Errorf("ntfstore: 목록 조회 실패: %w", err)
+		return nil, "", false, fmt.Errorf("ntfstore: 목록 조회 실패: %w", err)
 	}
 	defer rows.Close()
 
@@ -82,11 +119,41 @@ func (s *Store) List(ctx context.Context, limit int) ([]Notification, error) {
 		var n Notification
 		if err := rows.Scan(&n.ID, &n.EventKey, &n.Level, &n.Title, &n.Body,
 			&n.TargetScreen, &n.TargetParams, &n.ReadAt, &n.CreatedAt, &n.ExpiresAt); err != nil {
-			return nil, fmt.Errorf("ntfstore: 행 스캔 실패: %w", err)
+			return nil, "", false, fmt.Errorf("ntfstore: 행 스캔 실패: %w", err)
 		}
 		items = append(items, n)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", false, fmt.Errorf("ntfstore: 행 반복 실패: %w", err)
+	}
+
+	hasMore := page.HasMore(len(items))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	//
+	// 초과분 행 기준으로 만들면 그 행 자체가 다음 쪽에서 빠진다 — 읽은 건수와
+	// 돌려준 건수가 달라지는 지점에서 행이 하나 사라진다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		last := items[len(items)-1]
+		vals := []string{formatCursorTime(last.ReadAt), formatCursorTime(&last.CreatedAt), last.ID}
+		nulls := []bool{last.ReadAt == nil, false, false}
+		next = pagination.CursorOf(keys, vals, nulls)
+	}
+	return items, next, hasMore, nil
+}
+
+// formatCursorTime은 커서에 담을 시각 문자열을 만든다. NULL이면 빈 문자열.
+func formatCursorTime(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format("2006-01-02T15:04:05.999999999Z07:00")
 }
 
 // UnreadCount는 미읽음 수를 반환한다 (GET /notifications/unread-count, R-NAV-5).

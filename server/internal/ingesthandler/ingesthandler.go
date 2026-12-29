@@ -28,6 +28,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -246,18 +247,34 @@ func formatOptionalTime(t *time.Time) *string {
 func (h *Handler) BucketStatus(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
 	}
+
+	keys := []pagination.Key{
+		{Column: "queued_at", Desc: true, Cast: "timestamptz"},
+		{Column: "id"},
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, keys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	// 버킷 필터가 커서 조건 앞에 들어가므로 자리는 그 뒤부터 센다.
+	page = page.WithStart(2)
+	where, whereArgs := page.Where()
+	args := append([]any{bucketID}, whereArgs...)
 
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT id, bucket_id, kind::text, state::text, source_ref,
 		        error_detail, queued_at, started_at, finished_at
-		 FROM ingest_job WHERE bucket_id = $1
-		 ORDER BY queued_at DESC LIMIT $2`, bucketID, limit)
+		 FROM ingest_job WHERE bucket_id = $1`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(args)+1),
+		append(args, page.FetchLimit())...)
 	if err != nil {
 		h.log.Error("인제스트 상태 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -281,11 +298,55 @@ func (h *Handler) BucketStatus(w http.ResponseWriter, r *http.Request) {
 		j.FinishedAt = formatOptionalTime(finishedAt)
 		items = append(items, j)
 	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("인제스트 행 반복 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	hasMore := page.HasMore(len(items))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	// 초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		last := items[len(items)-1]
+		lastTime, terr := time.Parse(time.RFC3339Nano, last.CreatedAt)
+		if terr != nil {
+			h.log.Error("인제스트 커서 시각 해석 실패", terr)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		next = pagination.CursorOf(keys,
+			[]string{lastTime.UTC().Format(time.RFC3339Nano), last.ID},
+			[]bool{false, false})
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 // GetJob은 잡 상태를 반환한다 (GET /ingest/jobs/{jobId}).
