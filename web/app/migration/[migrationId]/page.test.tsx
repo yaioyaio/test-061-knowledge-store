@@ -8,6 +8,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { formatDateTime } from '@/src/lib/datetime';
+
 import MigrationStatusPage from './page';
 
 const replaceMock = vi.fn();
@@ -304,5 +306,51 @@ describe('마이그레이션 상태 화면 (19)', () => {
       ).not.toBeInTheDocument();
     });
     expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  // ── 지시 154: 정보 줄에 방향·스냅숏 식별자·요청 시각을 싣는다 ──────────────
+
+  it('방향·스냅숏 식별자·요청 시각이 있으면 정보 줄에 보인다', async () => {
+    stubFetch([
+      {
+        status: 200,
+        body: {
+          ...RUNNING,
+          direction: 'physical_to_logical',
+          snapshotId: 'snap-7',
+          requestedAt: '2026-12-30T01:02:03Z',
+        },
+      },
+    ]);
+
+    render(<MigrationStatusPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('단계 진행')).toBeInTheDocument();
+    });
+    // 한 줄에 라벨과 값이 같이 있으므로 줄 전체로 찾는다.
+    expect(screen.getByText('방향: 물리적 → 논리적')).toBeInTheDocument();
+    expect(screen.getByText('스냅숏: snap-7')).toBeInTheDocument();
+    // 요청 시각은 공용 표시 함수로 (지시 104 D-90 — 화면은 formatDateTime 하나).
+    // 기대값도 같은 함수로 만들어 시간대에 기대지 않는다 (기존 화면 시험과 같은 방식).
+    expect(screen.getByText('요청: ' + formatDateTime('2026-12-30T01:02:03Z'))).toBeInTheDocument();
+  });
+
+  it('세 칸이 없으면 그 줄을 그리지 않는다', async () => {
+    stubFetch([
+      {
+        status: 200,
+        body: { ...RUNNING, direction: '', snapshotId: '', requestedAt: '' },
+      },
+    ]);
+
+    render(<MigrationStatusPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('단계 진행')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/^방향:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^스냅숏:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^요청:/)).not.toBeInTheDocument();
   });
 });

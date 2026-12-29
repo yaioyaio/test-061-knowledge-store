@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NotificationsPage from '../../app/notifications/page';
+import { formatDateTime } from '@/src/lib/datetime';
 
 const replaceMock = vi.fn();
 const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
@@ -178,5 +179,75 @@ describe('재구축 · 경과분 정리 (지시 39)', () => {
     await waitFor(() =>
       expect(screen.getByText('경과분 3건 정리')).toBeInTheDocument(),
     );
+  });
+});
+
+// ── 지시 154 다: 이동 대상 화면 링크와 만료 시각 ────────────────────────────
+
+describe('알림 항목의 이동 링크와 만료 시각', () => {
+  function item(extra: Record<string, unknown>) {
+    return { ...notif('n1', 'info', true), ...extra };
+  }
+
+  it('targetScreen 이 표에 있는 값이면 그 화면으로 가는 링크가 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': {
+        status: 200,
+        body: { items: [item({ targetScreen: '/review' })], count: 1 },
+      },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+
+    const link = screen.getByRole('link', { name: '검수 큐로 이동' });
+    expect(link).toHaveAttribute('href', '/review');
+  });
+
+  it('표에 없는 targetScreen 이면 링크를 그리지 않는다 (추측한 경로로 보내지 않는다)', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': {
+        status: 200,
+        body: { items: [item({ targetScreen: 'review-queue' })], count: 1 },
+      },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    // 명세 예문의 표기('review-queue')는 서버가 쓰는 값이 아니다 — 값만 보여 준다.
+    expect(screen.getByText('review-queue')).toBeInTheDocument();
+  });
+
+  it('targetScreen 이 없으면 링크도 만료 시각도 없다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': {
+        status: 200,
+        body: { items: [notif('n1', 'info', true)], count: 1 },
+      },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^만료:/)).not.toBeInTheDocument();
+  });
+
+  it('expiresAt 이 있으면 만료 시각이 보인다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': {
+        status: 200,
+        body: { items: [item({ expiresAt: '2027-01-25T09:14:03Z' })], count: 1 },
+      },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+
+    expect(
+      screen.getByText('만료: ' + formatDateTime('2027-01-25T09:14:03Z')),
+    ).toBeInTheDocument();
   });
 });
