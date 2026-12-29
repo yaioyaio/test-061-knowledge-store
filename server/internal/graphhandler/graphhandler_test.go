@@ -584,3 +584,43 @@ func TestSearchTransitioning(t *testing.T) {
 		t.Errorf("진행 중 있는데 transitioning = false")
 	}
 }
+
+// TestSymbolCallsMissingStoreReturnsEmpty는 스토어 파일이 없을 때 SymbolCalls가
+// 503이 아니라 200 + 빈 결과를 내는지 확인한다 (지시 107 D-93).
+//
+// 지시 56 W1: "스토어 파일이 없는 것은 조회 실패가 아니라 그래프가 빈 상태다" —
+// 인제스트를 한 번도 하지 않은 새 버킷은 빈 결과로 내려야 한다. 다른 그래프 조회는
+// 이 규칙을 따르나 SymbolCalls만 503을 내 형제 연산(SymbolImpact)과 어긋났고,
+// 부정 입력 훑기(흐름 N)가 없는 gid에서 503을 찾아 고쳤다.
+//
+// 스토어 파일이 없으면 조회가 시작되기 전에 확인에서 멈추므로 relate CLI가
+// 필요 없다 (LookPath 검사 없음).
+func TestSymbolCallsMissingStoreReturnsEmpty(t *testing.T) {
+	dir := t.TempDir() // 비어 있음 — 스토어 파일 없음
+	bucketID := "bkt-T6NOSTORE0000000000000"
+	stores := graphstore.NewStoreManager(dir, 0)
+	h := New(stores, logging.New(), &dummyBucketService{}, nil)
+
+	gid := "ws01:" + bucketID + ":t6-nosuchsymbol"
+	req := withGID(httptest.NewRequest(http.MethodGet, "/code/symbols/"+gid+"/calls", nil), gid)
+	rec := httptest.NewRecorder()
+	h.SymbolCalls(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 (지시 56 W1 — 스토어 파일 없음은 빈 결과, 본문: %s)",
+			rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Callers []map[string]any `json:"callers"`
+		Callees []map[string]any `json:"callees"`
+		Count   int              `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if len(resp.Callers) != 0 || len(resp.Callees) != 0 || resp.Count != 0 {
+		t.Errorf("빈 결과가 아님 — callers=%d callees=%d count=%d (본문: %s)",
+			len(resp.Callers), len(resp.Callees), resp.Count, rec.Body.String())
+	}
+}
