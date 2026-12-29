@@ -74,7 +74,7 @@ describe('검수 큐 화면', () => {
     // 지시 35: 행이 노드 맥락(22) 진입 링크가 되어 링크 스타일 버튼으로 표시된다.
     await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThanOrEqual(2));
     expect(screen.getByText('검수 큐')).toBeInTheDocument();
-    expect(screen.getByText('신뢰도 0.87')).toBeInTheDocument();
+    expect(screen.getByText('score 0.87')).toBeInTheDocument();
   });
 
   it('신뢰도가 null 이어도 깨지지 않고 "신뢰도 없음" 으로 표시된다', async () => {
@@ -83,7 +83,7 @@ describe('검수 큐 화면', () => {
       '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
     });
     render(<ReviewQueuePage />);
-    await waitFor(() => expect(screen.getByText('신뢰도 없음')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('score —')).toBeInTheDocument());
   });
 
   it('승인 클릭 시 올바른 경로로 POST 한다', async () => {
@@ -236,5 +236,24 @@ describe('검수 큐 화면', () => {
     );
     const editCalls = fn.mock.calls.filter((c) => String(c[0]).includes('/edit'));
     expect(editCalls).toHaveLength(0);
+  });
+});
+
+describe('지시 153 H', () => {
+  it('H-1 부제와 H-3 표 머리와 H-5 정책 하나가 있다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('신뢰도 게이트 (R-SEA-4) · AMBIGUOUS/INFERRED 노드는 승인 후 기본 그래프에 포함')).toBeInTheDocument());
+    expect(screen.getByText('노드 / 관계')).toBeInTheDocument();
+    expect(screen.getByText('신뢰도')).toBeInTheDocument();
+    expect(screen.getAllByText('검수 정책')).toHaveLength(1);
+  });
+  it('H-4 신뢰도 알약과 score — 가 있다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemB], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('score —')).toBeInTheDocument());
+    expect(screen.getByText('승인')).toBeInTheDocument();
+    expect(screen.getByText('거부')).toBeInTheDocument();
+    expect(screen.getByText('고쳐서 승인')).toBeInTheDocument();
   });
 });
