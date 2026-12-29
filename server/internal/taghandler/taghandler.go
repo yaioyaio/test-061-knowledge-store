@@ -229,7 +229,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 		return
 	}
 
@@ -292,7 +292,7 @@ func (h *Handler) Bulk(w http.ResponseWriter, r *http.Request) {
 		_ = h.pool.QueryRow(r.Context(),
 			"SELECT EXISTS(SELECT 1 FROM tag WHERE id = $1)", req.TagID).Scan(&exists)
 		if !exists {
-			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+			problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 			return
 		}
 	}

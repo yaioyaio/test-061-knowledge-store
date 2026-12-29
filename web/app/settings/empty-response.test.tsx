@@ -114,3 +114,45 @@ describe('설정 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
     }
   });
 });
+
+// 지시 112 D-98 1번 — 세션 만료 입력의 범위 표시.
+describe('설정 화면 — 세션 만료 범위 (지시 112 D-98)', () => {
+  /** 세션 만료 값을 담은 설정 응답으로 화면을 띄운다. */
+  async function renderWithTimeout(minutes: number) {
+    stubSettings({
+      notifications: { retentionDays: 30 },
+      search: { excludeAmbiguous: false },
+      session: { timeoutMinutes: minutes },
+      llmBackend: { endpoint: '', model: '', connected: false },
+    });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+  }
+
+  it('범위 안(1·1440)이면 오류 표시가 없다', async () => {
+    await renderWithTimeout(1);
+    // 범위 안 — 세션 만료 입력에 오류 표시가 없다.
+    // (상태 박스는 aria-invalid 로 검증한다. 라이브 리전은 스크린리더용
+    //  숨김 텍스트라 문서에 상주하므로 화면 표시 검증에 쓰지 않는다.)
+    const inputs = screen.getAllByRole('textbox');
+    const sessionInput = inputs.find((el) => (el as HTMLInputElement).value === '1');
+    expect(sessionInput).toBeDefined();
+    expect(sessionInput).not.toHaveAttribute('aria-invalid');
+
+    cleanup();
+    await renderWithTimeout(1440);
+    expect(screen.getByLabelText('만료 시간')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('범위 밖(0·1441)이면 오류 표시가 뜬다', async () => {
+    // 범위 밖 — 입력에 오류 표시가 뜨고 안내 문구가 보인다.
+    await renderWithTimeout(0);
+    expect(screen.getByLabelText('만료 시간')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(/미활동 만료 한도는 1~1440분/)).toBeInTheDocument();
+
+    cleanup();
+    await renderWithTimeout(1441);
+    expect(screen.getByLabelText('만료 시간')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(/미활동 만료 한도는 1~1440분/)).toBeInTheDocument();
+  });
+});

@@ -393,7 +393,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if tag.RowsAffected() == 0 {
-			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+			problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 			return
 		}
 	}
