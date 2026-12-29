@@ -8,6 +8,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { formatDateTime } from '@/src/lib/datetime';
+
 import NotesPage from './page';
 import { fatalErrors, watchUnhandledErrors } from '@/src/test-utils/unhandled';
 
@@ -384,5 +386,72 @@ describe('노트 화면 재색인 폴링 안내 (지시 61 D-47)', () => {
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
     vi.useRealTimers();
+  });
+});
+
+// ── 지시 154 나: 목록 행의 수정 시각과 검색 입력 ────────────────────────────
+
+describe('노트 목록 행의 수정 시각과 검색', () => {
+  it('행에 수정 시각이 보인다', async () => {
+    stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+    // 표기는 공용 표시 함수 하나 (지시 104 D-90). 스텁의 updatedAt 과 같다.
+    expect(screen.getByText(formatDateTime('2026-12-28T00:00:00Z'))).toBeInTheDocument();
+  });
+
+  it('updatedAt 이 없으면 그 줄을 그리지 않는다', async () => {
+    stubFetch({ state: 'queued' }, (url, init) => {
+      if (url.includes('/notes') && init?.method !== 'POST' && !url.includes('/notes/')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              { id: 'note-1', bucketId: 'bkt-1', title: '테스트 노트', path: 'n.md', sizeBytes: 1 },
+            ],
+            count: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return null;
+    });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+    expect(screen.queryByText('—')).not.toBeInTheDocument();
+  });
+
+  it('검색어를 입력하면 그 값이 목록 요청에 실린다', async () => {
+    const { calls } = stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('노트 검색'), { target: { value: '결정' } });
+
+    await waitFor(() => {
+      const withQ = calls.filter((c) => c.method === 'GET' && c.url.includes('/notes?'));
+      expect(withQ.some((c) => c.url.includes('q=' + encodeURIComponent('결정')))).toBe(true);
+    });
+  });
+
+  it('검색어를 지우면 버킷만 실은 예전 요청으로 돌아간다', async () => {
+    const { calls } = stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('노트 검색'), { target: { value: '결정' } });
+    await waitFor(() => {
+      expect(
+        calls.some((c) => c.url.includes('q=' + encodeURIComponent('결정'))),
+      ).toBe(true);
+    });
+
+    fireEvent.change(screen.getByLabelText('노트 검색'), { target: { value: '' } });
+
+    await waitFor(() => {
+      const noteCalls = calls.filter((c) => c.method === 'GET' && c.url.includes('/notes?'));
+      const last = noteCalls[noteCalls.length - 1];
+      expect(last?.url).not.toContain('q=');
+      expect(last?.url).toContain('bucketId=bkt-1');
+    });
   });
 });
