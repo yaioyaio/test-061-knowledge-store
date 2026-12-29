@@ -130,16 +130,17 @@ export default function RepoIngestPage() {
         <>
 
           {/* 저장소 연결 폼 (목업 그대로) — 지시 42 D-34: 제출 활성화. */}
-          <Card width={988} height={150} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '150px' }}>
             <Stack gap={2}>
               <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>저장소 연결</Text>
               <TextInput
                 label="저장소 경로"
+                isLabelHidden
+                aria-label="저장소 경로"
                 value={repoPath}
                 onChange={setRepoPath}
                 placeholder="저장로 경로 또는 Git URL 입력…"
               />
-              <Text style={{ color: '#6b7280', fontSize: '12px' }}>백엔드 선택</Text>
               <Stack direction="horizontal" gap={2}>
                 <Button label="저장소 연결" isDisabled={submitting || repoPath.trim() === ''} style={{ width: '100px', height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleConnect()} />
                 <Text style={{ color: '#9ca3af', fontSize: '11px' }}>연결 시 자동 인제스트 + 변경 감시 시작</Text>
@@ -185,15 +186,6 @@ export default function RepoIngestPage() {
           </Stack>
 
           <NoticeBox title="인제스트 품질 게이트 (R-ING-1)" body="빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일(.env, .pem 등)은 자동 스킵 · 미지원 언어는 .graphifyrc 매핑 또는 수동 노트화" />
-          {/* 품질 게이트 안내 (목업 문구 그대로) */}
-          <Card variant="blue">
-            <Stack gap={1}>
-              <Text weight="semibold">인제스트 품질 게이트 (R-ING-1)</Text>
-              <Text size="xsm">
-                빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일(.env, .pem 등)은 자동 스킵 · 미지원 언어는 .graphifyrc 매핑 또는 수동 노트화
-              </Text>
-            </Stack>
-          </Card>
         </>
       )}
     </Stack>

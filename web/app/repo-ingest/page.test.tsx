@@ -206,3 +206,17 @@ describe('저장소 연결 + 인제스트 화면', () => {
     expect(screen.queryByRole('button', { name: '저장소 연결' })).not.toBeInTheDocument();
   });
 });
+
+describe('지시 145 E', () => {
+  it('E-3: 품질 게이트 상자가 정확히 하나', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }, { match: (u: string) => u.includes('/ingest/status'), response: json(200, ingestStatus) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getAllByText('인제스트 품질 게이트 (R-ING-1)')).toHaveLength(1));
+  });
+  it('E-1: 연결 버튼이 카드 안에 있다', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }, { match: (u: string) => u.includes('/ingest/status'), response: json(200, ingestStatus) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    expect(screen.queryByText('백엔드 선택')).not.toBeInTheDocument();
+  });
+});
