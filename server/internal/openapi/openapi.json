@@ -66,7 +66,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/logout": {
@@ -89,7 +90,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/password": {
@@ -142,7 +144,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/session": {
@@ -172,7 +175,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/setup": {
@@ -211,7 +215,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/workspace": {
@@ -8563,6 +8568,14 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "studio_session",
+        "description": "서버 세션 쿠키 (이름: studio_session). 보안 가이드 M-3 — HttpOnly·Secure·SameSite=Strict, 미활동 30분 만료(R-AUTH-2). 로그인은 POST /auth/login, 로그아웃은 POST /auth/logout."
+      }
     }
   },
   "tags": [
@@ -8613,6 +8626,11 @@
     {
       "name": "settings",
       "description": "설정·백업 (R-ING-2)"
+    }
+  ],
+  "security": [
+    {
+      "sessionCookie": []
     }
   ]
 }

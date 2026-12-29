@@ -1114,3 +1114,111 @@ func checkJSONBodyRefDeclarations(doc map[string]any) []string {
 	}
 	return violations
 }
+
+// ── 공개 연산 목록은 이름을 명시한 목록과 정확히 같아야 한다 (지시 110 D-96) ────
+//
+// 오픈API에서 security가 빈 배열인 연산 = 인증 없이 열리는 공개 연산이다.
+// 이 목록은 코드(authmw.isPublic)의 공개 경로와 서로 묶여야 한다 — 조립 경로
+// 시험(cmd/studio의 인증 훑기)이 선언과 실제를 대조하고, 이 검사가 선언 쪽의
+// 목록 일관성을 본다. 라우터에 연산을 더하면서 미들웨어 밖에 붙이는 실수는
+// 인증 훑기가 잡고, 공개 선언을 빠뜨리거나 extras를 더하는 것은 이 검사가 잡는다.
+
+// publicOperations는 공개(인증 없이 열리는) 연산의 권한 목록이다.
+// 근거: authmw.isPublic — /healthz(문서에 없는 연산)와 인증 라우트 5종.
+// 이 목록을 바꾸려면 API 명세를 먼저 개정한다 (authmw.go 주석과 같은 규칙).
+var publicOperations = []string{
+	"post /auth/login",
+	"post /auth/logout",
+	"post /auth/password",
+	"get /auth/session",
+	"post /auth/setup",
+}
+
+// TestPublicOperationsMatchDeclaredList는 빈 security를 가진 연산이
+// publicOperations와 정확히 같은지 본다 (지시 110 6번).
+func TestPublicOperationsMatchDeclaredList(t *testing.T) {
+	violations := checkPublicOperationList(loadDoc(t))
+	if len(violations) > 0 {
+		t.Errorf("공개 선언 불일치 %d건:\n  %s",
+			len(violations), strings.Join(violations, "\n  "))
+	}
+}
+
+// 검사가 실제로 불타는지 확인한다 — 공개 선언을 하나 빼거나 extras를
+// 끼워 넣으면 잡혀야 한다 (이 파일의 다른 주입 테스트와 같은 취지).
+func TestPublicOperationCheckActuallyFires(t *testing.T) {
+	doc := cloneDoc(t, loadDoc(t))
+
+	// 주입 1: 공개 선언을 하나 빼는다 (GET /auth/session).
+	paths, _ := asMap(t, doc["paths"])
+	sessionPath, _ := asMap(t, paths["/auth/session"])
+	sessionOp, _ := asMap(t, sessionPath["get"])
+	delete(sessionOp, "security")
+
+	// 주입 2: 공개 목록에 없는 연산에 빈 security를 끼워 넣는다 (GET /backups).
+	backupsPath, _ := asMap(t, paths["/backups"])
+	backupsOp, _ := asMap(t, backupsPath["get"])
+	backupsOp["security"] = []any{}
+
+	violations := checkPublicOperationList(doc)
+	if len(violations) != 2 {
+		t.Errorf("주입한 위반 2건이 검출되지 않음: %v", violations)
+	}
+}
+
+// checkPublicOperationList는 공개 선언과 권한 목록의 차이를 반환한다.
+// 빈 목록이면 통과다 — 주입 테스트가 같은 로직을 재사용한다.
+func checkPublicOperationList(doc map[string]any) []string {
+	violations := []string{}
+
+	declared := map[string]bool{}
+	paths, ok := doc["paths"].(map[string]any)
+	if !ok {
+		return []string{"paths가 없다"}
+	}
+	for path, value := range paths {
+		node, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		for method, raw := range node {
+			op, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			security, has := op["security"]
+			if !has {
+				continue
+			}
+			list, ok := security.([]any)
+			if !ok {
+				violations = append(violations,
+					strings.ToUpper(method)+" "+path+" — security가 배열이 아님")
+				continue
+			}
+			if len(list) == 0 {
+				declared[strings.ToLower(method)+" "+path] = true
+			}
+			// security가 빈 배열이 아닌 연산은 보호 선언(최상위 기본 적용)이다.
+		}
+	}
+
+	allowed := map[string]bool{}
+	for _, entry := range publicOperations {
+		allowed[entry] = true
+	}
+
+	for key := range declared {
+		if !allowed[key] {
+			violations = append(violations,
+				key+" — 공개로 선언됐으나 권한 목록(publicOperations)에 없음")
+		}
+	}
+	for key := range allowed {
+		if !declared[key] {
+			violations = append(violations,
+				key+" — 권한 목록에는 있으나 오픈API에 빈 security 선언이 없음")
+		}
+	}
+	return violations
+}
