@@ -752,20 +752,23 @@ type countRow struct {
 
 var allowedViews = map[string]string{
 	// 지시 37 D-27: 외부 참조 노드(external=true)는 검색·통계·탐색·태그·브라우저에서 제외한다.
-	"search_nodes":    `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt LIMIT $limit`,
+	// 지시 102 D-88: 검색은 점수가 Go에서 계산되므로 조회문은 gid 순으로만 정렬한다.
+	// 이웃·역링크·링크(typed 포함)는 라벨, gid 순으로 정렬한다 — 결정적 순서를
+	// 스토어 차원에서 보장해 창(5000건)이 잘려도 앞쪽이 유지되게 한다.
+	"search_nodes":    `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt ORDER BY n.gid ASC LIMIT $limit`,
 	"count_ambiguous": `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND n.confidenceTag = 'AMBIGUOUS' RETURN count(n) AS cnt`,
 	"node_detail":     `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
 	// 지시 37 D-27: links/backlinks/neighbors는 대상이 외부 참조여도 보여준다 —
 	// 대상 버킷 스토어에서 정보를 읽어 채우거나 dangling으로 표시한다 (제외 대상 아님).
-	"neighbors": `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"backlinks": `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"links":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"neighbors": `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	"backlinks": `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	"links":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
 	// 지시 18-6: 유형 필터 있는 간선 뷰 (코드 심볼)
-	"backlinks_typed": `MATCH (m)-[r]->(n) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
-	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType LIMIT $limit`,
+	"backlinks_typed": `MATCH (m)-[r]->(n) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
 	"graph_stats":     `MATCH (n) WHERE n.external IS NULL RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
-	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt LIMIT $limit`,
+	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt ORDER BY n.gid ASC LIMIT $limit`,
 	// 지시 28: 태그 재계산용 — AMBIGUOUS 포함 전체 노드 속성 (gid·유형·신뢰도·source).
 	"tag_nodes": `MATCH (n) WHERE n.external IS NULL RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
 }
