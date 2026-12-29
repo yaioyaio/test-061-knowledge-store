@@ -8,20 +8,22 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 
 export default function MigrationIndexPage() {
   const router = useRouter();
 
   return (
     <Stack gap={4} padding={4}>
-      <Heading level={1}>마이그레이션 실행 + 상태</Heading>
-      <Text color="secondary">
-        표시할 마이그레이션이 없습니다. 통합 모드 설정에서 전환을 시작하면 이 화면에서 진행 상태를 볼 수 있습니다.
-      </Text>
-      <Stack direction="horizontal" gap={2}>
-        <Button label="통합 모드 설정으로" clickAction={() => router.push('/integration')} />
-      </Stack>
+      <ScreenHeader title="마이그레이션 실행 + 상태" subtitle="논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증" />
+      <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={2}>
+          <Text style={{ color: '#6b7280', fontSize: '13px' }}>표시할 마이그레이션이 없습니다. 통합 모드 설정에서 전환을 시작하면 이 화면에서 진행 상태를 볼 수 있습니다.</Text>
+          <Button label="통합 모드 설정으로" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px', color: '#374151', alignSelf: 'flex-start' }} clickAction={() => router.push('/integration')} />
+        </Stack>
+      </Card>
     </Stack>
   );
 }

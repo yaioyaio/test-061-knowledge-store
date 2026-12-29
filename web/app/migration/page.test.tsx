@@ -41,3 +41,10 @@ describe('마이그레이션 목록 화면', () => {
     expect(screen.getByText('마이그레이션 실행 + 상태')).toBeInTheDocument();
   });
 });
+
+describe('지시 174 D', () => {
+  it('제목이 한 번만 있다', () => {
+    render(<MigrationIndexPage />);
+    expect(screen.getAllByText('마이그레이션 실행 + 상태').length).toBe(1);
+  });
+});

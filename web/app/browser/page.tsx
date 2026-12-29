@@ -8,7 +8,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Badge, Button, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 import { graph, NodeDetail, ApiError } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
@@ -50,37 +52,25 @@ export default function DataBrowserPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>데이터 브라우저</Heading>
-
-      {/* 노드 입력 */}
-      <Stack gap={2} style={{ maxWidth: '40rem' }}>
-        <Text weight="semibold">노드 GID</Text>
-        <Stack direction="horizontal" gap={2}>
-          <TextInput
-            label="GID"
-            value={gid}
-            onChange={setGid}
-            placeholder="예: ws1:bucket-01:node-123"
-          />
-          <Button
-            label={loading ? '조회 중…' : '조회'}
-            isDisabled={loading || gid.trim().length === 0}
-            clickAction={handleLookup}
-          />
+      <ScreenHeader title="데이터 브라우저" subtitle="노드 / 엣지 원자 데이터 열람" />
+      <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={2}>
+          <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>노드 GID</Text>
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}>
+            <TextInput label="GID" value={gid} onChange={setGid} placeholder="예: ws1:bucket-01:node-123" controlStyle={{ width: '420px' }} />
+            <Button label={loading ? '조회 중…' : '조회'} isDisabled={loading || gid.trim().length === 0} style={{ height: '34px', background: '#2563eb', color: '#ffffff', fontSize: '13px', borderRadius: '6px' }} clickAction={handleLookup} />
+          </Stack>
+          {error && (<Text color="accent" role="alert">{error}</Text>)}
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>Cypher 콘솔은 화이트리스트 뷰 쿼리로 제한됩니다 (원시 중계 금지 — 확정 T-1).</Text>
         </Stack>
-      </Stack>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
+      </Card>
 
       {/* 노드 상세 */}
       {node && (
+        <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={3}>
           <Stack gap={2}>
-            <Heading level={2}>{formatNodeLabel(node.label)}</Heading>
+            <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{formatNodeLabel(node.label)}</Text>
             <Stack direction="horizontal" gap={2} hAlign="end">
               <Badge label={node.type} />
               <Badge label={node.confidenceTag} />
@@ -121,11 +111,10 @@ export default function DataBrowserPage() {
             </Text>
           </Stack>
         </Stack>
+        </Card>
       )}
 
-      <Text color="secondary" size="xsm">
-        Cypher 콘솔은 화이트리스트 뷰 쿼리로 제한됩니다 (원시 중계 금지 — 확정 T-1).
-      </Text>
+
     </Stack>
   );
 }
