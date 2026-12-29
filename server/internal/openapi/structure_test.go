@@ -645,14 +645,18 @@ func hasHeaderParam(post map[string]any, name string) bool {
 	return false
 }
 
-// 경로 매개변수가 있는 조회·수정·삭제 연산의 404 선언 (지시 106 D-92).
+// 경로 매개변수가 있는 조회·수정·삭제 연산의 404 선언 (지시 106 D-92, 지시 108 D-94에서 POST 추가).
 //
 // 경로에 식별자({...})가 들어가는 연산은 없는 대상을 부를 수 있고, 서버는
 // 실제로 404(문서 문제 응답)를 낸다. 그런데 문서에 404 선언이 없으면 계약
 // 검사가 그 코드를 못 잡는다 — "문서에 적힌 4xx·5xx의 본문만 검사"하기
 // 때문이다(지시 70 D-56). 선언을 더하면 그 코드가 계약 대상이 된다.
 //
-// 예외 목록은 이름을 명시한 것만 둔다. 둘 다 실제로 404를 내지 않는 자리다:
+// 지시 107 보고에서 '영구 검사가 POST를 보지 않는다'는 것이 드러나
+// (스토어 제어 Start·Stop·Restart의 404·409 누락) 지시 108에서 POST를
+// 검사 대상에 넣었다.
+//
+// 예외 목록은 이름을 명시한 것만 둔다. 셋 다 실제로 404를 내지 않는 자리다:
 //
 //  1. 멱등 DELETE — 없는 대상도 204를 낸다 (명세 §2.5).
 //     - DELETE /ingest/jobs/{jobId} — 잡 취소는 멱등 (지시 91 D-77).
@@ -661,19 +665,21 @@ func hasHeaderParam(post map[string]any, name string) bool {
 //     - DELETE /backups/{backupId} — 백업 삭제는 멱등 (지시 90 D-76).
 //     - DELETE /buckets/{bucketId}/purge — 완전 삭제는 멱등 (지시 91 D-77:
 //     행 없음·이미 삭제됨은 확인 안 묻고 204).
+//     - POST /notifications/{id}/read — 읽음 처리는 멱등 (ntfhandler
+//     MarkRead: 이미 읽었거나 없어도 204). 멱등인데 메서드가 POST인 자리.
 //
 //  2. 없는 대상을 빈 결과로 보는 조회 — 스토어 조회 실패를 빈 그래프로
 //     보는 자리(지시 56 W1)다. 없는 gid는 노드 상세·원문 맥락과 달리
 //     404가 아니라 빈 목록·빈 결과를 낸다.
 //     - GET /nodes/{gid}/links — 나가는 링크 (스토어 조회 실패=링크 0건).
 //     - GET /nodes/{gid}/backlinks — 역링크 (같은 자리).
-//     - GET /code/symbols/{gid}/calls — 호출 체인 (스토어 조회 실패=503,
-//     없는 심볼은 빈 호출자·피호출).
+//     - GET /code/symbols/{gid}/calls — 호출 체인 (스토어 파일 없음은
+//     빈 호출자·피호출 — 지시 107에서 503을 200 빈 결과로 고침, 지시 56 W1).
 //     - GET /code/symbols/{gid}/impact — 영향 범위 (같은 자리).
 //     - GET /buckets/{bucketId}/ingest/status — 인제스트 상태 (없는 버킷은
 //     빈 목록 — 버킷 존재를 묻지 않고 잡 행만 조회).
 //
-// 이 목록에 없는 매개변수 경로의 GET·PUT·PATCH·DELETE는 모두 404를 낼 수
+// 이 목록에 없는 매개변수 경로의 GET·POST·PUT·PATCH·DELETE는 모두 404를 낼 수
 // 있고, 문서에 없으면 이 검사가 실패한다.
 func TestPathParameterOperationsDeclare404(t *testing.T) {
 	violations := checkPath404Declarations(loadDoc(t))
@@ -703,6 +709,9 @@ func checkPath404Declarations(doc map[string]any) []string {
 		"/buckets/{bucketId}/purge": {
 			"delete": "완전 삭제는 멱등 — 행 없음·이미 삭제됨은 204 (지시 91 D-77)",
 		},
+		"/notifications/{id}/read": {
+			"post": "읽음 처리는 멱등 — 없는 알림도 204 (지시 108 보고: 멱등인데 메서드가 POST인 자리)",
+		},
 		"/nodes/{gid}/links": {
 			"get": "없는 노드도 빈 링크 목록 — 스토어 조회 실패는 빈 그래프 (지시 56 W1)",
 		},
@@ -720,7 +729,7 @@ func checkPath404Declarations(doc map[string]any) []string {
 		},
 	}
 
-	methods := []string{"get", "put", "patch", "delete"}
+	methods := []string{"get", "post", "put", "patch", "delete"}
 	missing := []string{}
 	total := 0
 
@@ -813,4 +822,181 @@ func TestPath404CheckActuallyFires(t *testing.T) {
 	if !found {
 		t.Errorf("주입한 위반이 목록에 없음: %v", violations)
 	}
+}
+
+// ── 본문 없는 쓰기 연산 목록 (지시 108 D-94) ──────────────────────────────────
+//
+// 지시 108 1번: 핸들러가 본문을 읽지 않는 연산에는 requestBody를 선언하지
+// 않는다. 그래서 문서에 requestBody가 없는 쓰기 연산은 전부 아래 목록에
+// 있어야 하고, 목록에 없는 쓰기 연산에 requestBody가 없으면 실패한다.
+// 목록과 문서가 어긋나면(핸들러가 본문을 읽기 시작했거나 선언이 사라짐)
+// 이 검사가 잡는다 — 지시 106의 예외 목록과 같은 취지다.
+//
+// 목록은 핸들러 단위 분석(지시 108 3번 표)에서 확정했다: 본문을 읽는 쓰기
+// 연산은 전부 requestBody를 선언했고(기존 인라인 선언 8개 포함), 본문을
+// 읽지 않는 쓰기 연산은 아래 15개다.
+
+// 본문 없는 쓰기 연산 — "메서드 경로" 형식이며 메서드는 대문자다.
+var writeOpsWithoutBody = []string{
+	"POST /auth/logout",
+	"POST /backups/{backupId}/restore",
+	"POST /buckets/{bucketId}/restore",
+	"POST /ingest/jobs/{jobId}/preview",
+	"POST /notes/{noteId}/reindex",
+	"POST /notifications/read-all",
+	"POST /notifications/rebuild",
+	"POST /notifications/{id}/read",
+	"POST /review/items/{gid}/approve",
+	"POST /review/items/{gid}/reject",
+	"POST /settings/llm-backend/test",
+	"POST /stores/{bucketId}/restart",
+	"POST /stores/{bucketId}/start",
+	"POST /stores/{bucketId}/stop",
+	"POST /tags/recalculate",
+}
+
+// TestWriteOpsWithoutBodyAreDeclared는 본문 없는 쓰기 연산 목록이 문서와
+// 일치하는지 본다 (지시 108 5번). 세 가지를 본다:
+//
+//  1. 목록에 있는 연산은 문서에 실제로 있고 requestBody가 없어야 한다
+//     (목록 항목이 낡으면 실패).
+//  2. 목록에 없는 POST·PUT·PATCH 연산은 requestBody가 있어야 한다
+//     (새 쓰기 연산이 목록·선언 없이 들어오면 실패).
+//  3. 목록 항목은 중복되면 안 된다.
+func TestWriteOpsWithoutBodyAreDeclared(t *testing.T) {
+	violations := checkWriteBodyList(loadDoc(t))
+	if len(violations) > 0 {
+		t.Errorf("본문 없는 쓰기 연산 목록 위반 %d건:\n  %s",
+			len(violations), strings.Join(violations, "\n  "))
+	}
+}
+
+// 검사가 실제로 불타는지 확인한다 — 목록에 있는 연산의 requestBody를 사본에
+// 추가하거나 목록에 없는 선언을 빼면 잡혀야 한다 (이 파일의 다른 주입
+// 테스트와 같은 취지). 사본을 바꿔 원본 문서는 오염되지 않는다.
+func TestWriteBodyCheckActuallyFires(t *testing.T) {
+	base := loadDoc(t)
+	doc := cloneDoc(t, base)
+
+	// 주입 1: 목록에 있는 연산에 requestBody를 끼워 넣는다 — 잡혀야 한다.
+	paths, ok := asMap(t, doc["paths"])
+	if !ok {
+		t.Fatal("paths가 없다")
+	}
+	entry := writeOpsWithoutBody[0]
+	method, path := splitOpEntry(t, entry)
+	node, ok := asMap(t, paths[path])
+	if !ok {
+		t.Fatalf("%s 경로가 없다", path)
+	}
+	op, ok := asMap(t, node[method])
+	if !ok {
+		t.Fatalf("%s 연산이 없다: %s", method, path)
+	}
+	op["requestBody"] = map[string]any{"required": true}
+
+	// 주입 2: 목록에 없는 연산(본문 읽는 쓰기)의 requestBody를 뺀다 — 잡혀야 한다.
+	// 본문 없는 목록의 두 번째가 아니라 본문 읽는 쪽에서 고른다.
+	const otherEntry = "POST /auth/login"
+	method2, path2 := splitOpEntry(t, otherEntry)
+	node2, ok := asMap(t, paths[path2])
+	if !ok {
+		t.Fatalf("%s 경로가 없다", path2)
+	}
+	op2, ok := asMap(t, node2[method2])
+	if !ok {
+		t.Fatalf("%s 연산이 없다: %s", method2, path2)
+	}
+	if _, has := op2["requestBody"]; !has {
+		t.Fatalf("주입 전에 %s 에 requestBody가 없다 — 문서가 바뀐 것 아니냐", otherEntry)
+	}
+	delete(op2, "requestBody")
+
+	violations := checkWriteBodyList(doc)
+	got1, got2 := false, false
+	for _, v := range violations {
+		if strings.Contains(v, entry) {
+			got1 = true
+		}
+		if strings.Contains(v, otherEntry) {
+			got2 = true
+		}
+	}
+	if !got1 || !got2 {
+		t.Errorf("주입한 위반이 목록에 없음 (첫째=%t 둘째=%t): %v", got1, got2, violations)
+	}
+}
+
+// checkWriteBodyList는 본문 없는 쓰기 연산 목록 검사의 핵심 로직이다.
+// 위반 목록(빈 목록이면 통과) — 주입 테스트가 같은 로직을 재사용한다.
+func checkWriteBodyList(doc map[string]any) []string {
+	violations := []string{}
+
+	// 목록 중복 검사.
+	seen := map[string]bool{}
+	for _, entry := range writeOpsWithoutBody {
+		if seen[entry] {
+			violations = append(violations, "본문 없음 목록에 중복 항목: "+entry)
+		}
+		seen[entry] = true
+	}
+
+	paths, ok := doc["paths"].(map[string]any)
+	if !ok {
+		return append(violations, "paths가 없다")
+	}
+	for path, value := range paths {
+		node, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		for method := range node {
+			m := strings.ToLower(method)
+			if m != "post" && m != "put" && m != "patch" {
+				continue
+			}
+			op, ok := node[method].(map[string]any)
+			if !ok {
+				continue
+			}
+			entry := strings.ToUpper(method) + " " + path
+			_, hasBody := op["requestBody"]
+			_, listed := seen[entry]
+			switch {
+			case listed && hasBody:
+				violations = append(violations,
+					entry+" — 본문 없음 목록인데 requestBody가 선언되어 있다")
+			case !listed && !hasBody:
+				violations = append(violations,
+					entry+" — 본문 없음 목록에도 requestBody 선언도 없다")
+			}
+		}
+	}
+
+	// 목록에 있는데 문서에 없는 항목도 잡는다 (연산이 사라졌거나 이름이 바뀜).
+	for _, entry := range writeOpsWithoutBody {
+		_, path := splitOpEntry(nil, entry)
+		if path == "" {
+			continue // 형식 오류 — 중복 검사가 이미 잡았다.
+		}
+		if _, ok := paths[path]; !ok {
+			violations = append(violations, entry+" — 목록에 있는데 문서에 경로가 없다")
+		}
+	}
+	return violations
+}
+
+// splitOpEntry는 "메서드 경로" 형식을 (소문자 메서드, 경로)로 나눈다.
+func splitOpEntry(t *testing.T, entry string) (string, string) {
+	if t != nil {
+		t.Helper()
+	}
+	parts := strings.SplitN(entry, " ", 2)
+	if len(parts) != 2 {
+		if t != nil {
+			t.Fatalf("연산 항목 형식 오류: %s", entry)
+		}
+		return "", ""
+	}
+	return strings.ToLower(parts[0]), parts[1]
 }

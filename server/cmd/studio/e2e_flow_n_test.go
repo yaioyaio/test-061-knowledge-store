@@ -82,6 +82,8 @@ type sweepOp struct {
 	required []string
 	// 쿼리 매개변수 이름 목록.
 	query []string
+	// multipart 연산인지 (requestBody가 multipart/form-data).
+	isMultipart bool
 }
 
 // sweepOps는 openapi.json에서 연산 목록을 읽어온다.
@@ -133,6 +135,9 @@ func sweepOps(t *testing.T) []sweepOp {
 				if c, ok := op.RequestBody.Content["application/json"]; ok {
 					s.required = c.Schema.Required
 				}
+				if _, ok := op.RequestBody.Content["multipart/form-data"]; ok {
+					s.isMultipart = true
+				}
 			}
 			ops = append(ops, s)
 		}
@@ -173,6 +178,15 @@ var badBodies = []struct {
 	{"필수 필드 유형 오류", `{"__sweep_type_error__": 1}`},
 }
 
+// 나쁜 본문 시험은 지시 108 D-94 (나)로 모든 POST·PUT·PATCH 연산에 보낸다 —
+// openapi의 requestBody 선언과 무관하게. 본문을 읽지 않는 연산(로그아웃, 스토어
+// 시작 등)은 깨진 본문을 받아도 원래 응답을 내면 되고, 판정은 그대로다
+// ('선언 없는 상태 코드 실패, 500은 따로 모음').
+//
+// multipart 연산에는 별도로 본문 없는 multipart와 잘못된 Content-Type을 보낸다.
+// 업로드 핸들러는 버킷 존재 확인(404) → 멱등 키(400) → 파싱(400) 순서이므로
+// 없는 버킷 자리에서도 404를 내 원래 응답이다.
+
 // 나쁜 쿼리 세 가지 — limit=0, limit=abc, cursor=깨진값.
 var badQueries = []struct {
 	label string
@@ -192,6 +206,9 @@ type sweepHit struct {
 	status int
 	label  string // 어떤 나쁜 입력인지
 	body   []byte
+	// kind는 special 전송 방식 (지시 108): ""=기본, "multipart-empty"=본문 없는
+	// multipart, "bad-content-type"=JSON 본문에 잘못된 Content-Type.
+	kind string
 }
 
 // TestE2EFlowNNegativeSweep는 모든 연산을 잘못된 입력으로 두드린다.
@@ -239,10 +256,25 @@ func TestE2EFlowNNegativeSweep(t *testing.T) {
 			hits = append(hits, sweepHit{method: op.method, path: p, label: label})
 		}
 
-		// (나) 본문 연산: 깨진 JSON, 빈 객체, 필수 필드 유형이 틀린 객체.
-		if op.hasBody {
-			for _, b := range badBodies {
-				hits = append(hits, sweepHit{method: op.method, path: op.path, label: "본문 " + b.label, body: []byte(b.body)})
+		// (나) 본문 시험 — 지시 108 D-94: 모든 POST·PUT·PATCH에 보낸다
+		// (requestBody 선언과 무관하게). 본문을 읽지 않는 연산은 깨진 본문을
+		// 받아도 원래 응답을 내면 된다.
+		if op.method == "post" || op.method == "put" || op.method == "patch" {
+			if op.isMultipart {
+				// multipart 연산: 본문 없는 multipart + 잘못된 Content-Type.
+				hits = append(hits, sweepHit{
+					method: op.method, path: op.path,
+					label: "본문 본문 없는 multipart", kind: "multipart-empty",
+				})
+				hits = append(hits, sweepHit{
+					method: op.method, path: op.path,
+					label: "본문 잘못된 Content-Type", kind: "bad-content-type",
+					body: []byte(`{"__sweep_type_error__": 1}`),
+				})
+			} else {
+				for _, b := range badBodies {
+					hits = append(hits, sweepHit{method: op.method, path: op.path, label: "본문 " + b.label, body: []byte(b.body)})
+				}
 			}
 		}
 
@@ -268,14 +300,23 @@ func TestE2EFlowNNegativeSweep(t *testing.T) {
 		// 경로에 /api/v1 접두를 붙인다 — 다른 흐름 테스트와 같은 방식.
 		fullPath := "/api/v1" + h.path
 		var resp e2eResp
-		if h.body != nil {
-			resp = env.client.postBody(strings.ToUpper(h.method), fullPath, string(h.body))
-		} else if h.method == "get" {
-			resp = env.client.get(fullPath)
-		} else if h.method == "delete" {
-			resp = env.client.del(fullPath)
-		} else {
-			resp = env.client.do(strings.ToUpper(h.method), fullPath, "")
+		switch h.kind {
+		case "multipart-empty":
+			// 본문 없는 multipart (지시 108).
+			resp = env.client.uploadEmpty(fullPath)
+		case "bad-content-type":
+			// JSON 본문인데 Content-Type을 multipart로 속인다 (지시 108).
+			resp = env.client.doWithContentType(strings.ToUpper(h.method), fullPath, string(h.body), "multipart/form-data; boundary=----sweep")
+		default:
+			if h.body != nil {
+				resp = env.client.postBody(strings.ToUpper(h.method), fullPath, string(h.body))
+			} else if h.method == "get" {
+				resp = env.client.get(fullPath)
+			} else if h.method == "delete" {
+				resp = env.client.del(fullPath)
+			} else {
+				resp = env.client.do(strings.ToUpper(h.method), fullPath, "")
+			}
 		}
 		h.status = resp.Status
 		h.body = resp.Body
