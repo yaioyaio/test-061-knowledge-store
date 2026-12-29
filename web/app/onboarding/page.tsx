@@ -20,7 +20,10 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { RadioIndicator } from '@astryxdesign/core/Indicator';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
+import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
 import {
   auth,
   buckets,
@@ -48,6 +51,77 @@ const MY_STEPS: StepKey[] = ['workspace', 'store', 'llm', 'bucket'];
 
 /** LLM 프로바이더 후보 — 서버 검증값 (settinghandler.go: none|ollama|openai-compatible). */
 const PROVIDERS = ['none', 'ollama', 'openai-compatible'] as const;
+
+/** LLM 공급자 카드 글자 (지시 173 W-6) — 글자·색은 목업 그대로. */
+const PROVIDER_CARDS: Record<
+  (typeof PROVIDERS)[number],
+  { title: string; desc: string; pill?: string }
+> = {
+  ollama: {
+    title: '로컬 Ollama',
+    desc: '로컬 Ollama 인스턴스에 연결 — 로컬 퍼스트 원칙(P6)에 부합',
+    pill: '권장 — 데이터 외부 전송 없음',
+  },
+  'openai-compatible': {
+    title: 'API 키 (Anthropic / OpenAI / Gemini 등)',
+    desc: '클라우드 모델 사용 — 시맨틱 추출 품질은 높으나 데이터가 외부로 전송됨',
+  },
+  none: {
+    title: '사용 안 함 (코드만)',
+    desc: '시맨틱 추출 비활성 — 코드 구조 그래프와 마크다운 인덱싱만 동작',
+  },
+};
+
+/** 그리는 순서 (지시 173 W-6) — 목업대로 ollama → API 키 → 사용 안 함.
+ *  PROVIDERS(서버 검증값)는 그대로 두고 이 순위로 정렬해서 그릴 뿐이다. */
+const PROVIDER_RENDER_RANK: Record<(typeof PROVIDERS)[number], number> = {
+  ollama: 0,
+  'openai-compatible': 1,
+  none: 2,
+};
+
+/** LLM 선택지 카드 (지시 173 W-6): 폭 카드 안쪽 전체 · 반지름 10 · 안쪽 여백 12 20.
+ *  고른 카드: 바탕 #eff6ff · 테두리 2px #2563eb. 고른 링(--_card-ring)은 투명 (지시 171 방식). */
+function providerCardStyle(picked: boolean): React.CSSProperties {
+  return {
+    width: '100%',
+    background: picked ? '#eff6ff' : '#ffffff',
+    border: picked ? '2px solid #2563eb' : '1px solid #d1d5db',
+    borderRadius: '10px',
+    padding: '12px 20px',
+    '--_card-ring': '0 0 transparent',
+  } as React.CSSProperties;
+}
+
+/** 선택지 라디오 (지시 173 W-6): 지름 18. 고르면 테두리 #2563eb, 아니면 #9ca3af.
+ *  안쪽 점은 고른 경우만 children 으로 파란 점을 그린다 (기본 검정 점 대체). */
+function providerRadioStyle(picked: boolean): React.CSSProperties {
+  return {
+    width: '18px',
+    height: '18px',
+    borderColor: picked ? '#2563eb' : '#9ca3af',
+  };
+}
+
+/** 보조 버튼 (지시 173 W-8): 흰 바탕 · 테두리 #d1d5db · 반지름 6 · 높이 34 · 글자 13 #374151. */
+const ghostButtonStyle: React.CSSProperties = {
+  background: '#ffffff',
+  border: '1px solid #d1d5db',
+  borderRadius: '6px',
+  height: '34px',
+  color: '#374151',
+  fontSize: '13px',
+};
+
+/** 주 버튼 (지시 173 W-8): 바탕 #2563eb · 흰 글자 13 · 반지름 6 · 높이 34 · 테두리 없음. */
+const primaryButtonStyle: React.CSSProperties = {
+  background: '#2563eb',
+  border: 'none',
+  borderRadius: '6px',
+  height: '34px',
+  color: '#ffffff',
+  fontSize: '13px',
+};
 
 export default function OnboardingWizardPage() {
   const router = useRouter();
@@ -238,166 +312,349 @@ export default function OnboardingWizardPage() {
   const globalIndex = STEPS.findIndex((s) => s.key === currentStep);
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)', maxWidth: '32rem' }}>
-      <Heading level={1}>지식 스튜디오 시작하기</Heading>
-      <Text color="secondary">계정 생성부터 첫 버킷 추가까지 5단계</Text>
-
-      {/* 단계 표시 — 목업 모양(원형 번호 + 라벨)을 따른다. 1단계는 완료로 표시. */}
-      <Stack direction="horizontal" gap={3}>
-        {STEPS.map((s, i) => {
-          const done = i < globalIndex;
-          const active = i === globalIndex;
-          return (
-            <Stack key={s.key} gap={1} hAlign="center">
-              <Badge label={done ? '✓' : String(i + 1)} />
-              <Text size="xsm" color={active ? 'primary' : 'secondary'}>
-                {s.label}
-              </Text>
-            </Stack>
-          );
-        })}
-      </Stack>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
+    /* 바깥 (지시 173 W-1): 바탕 #eef1f5 · 최소 높이 100vh · 카드를 가로 가운데(위 여백 48). */
+    <Stack
+      style={{
+        background: '#eef1f5',
+        minHeight: '100vh',
+        alignItems: 'center',
+        paddingTop: '48px',
+        paddingBottom: 'var(--spacing-4)',
+        paddingInline: 'var(--spacing-4)',
+      }}
+    >
+      {/* 마법사 카드 (지시 173 W-2): 폭 900(maxWidth 100%) · 흰 바탕 · 테두리 #d1d5db · 반지름 14 · 안쪽 40. */}
+      <Stack
+        style={{
+          width: '900px',
+          maxWidth: '100%',
+          background: '#ffffff',
+          border: '1px solid #d1d5db',
+          borderRadius: '14px',
+          padding: '40px',
+          gap: '20px',
+        }}
+      >
+        {/* 제목 (지시 173 W-3): 22·700·#111827 */}
+        <Heading level={1} style={{ fontSize: '22px', fontWeight: 700, color: '#111827' }}>
+          지식 스튜디오 시작하기
+        </Heading>
+        {/* 부제 (지시 173 W-3): 13·#6b7280 */}
+        <Text style={{ fontSize: '13px', color: '#6b7280' }}>
+          계정 생성부터 첫 버킷 추가까지 5단계
         </Text>
-      )}
 
-      {/* ② 워크스페이스 */}
-      {currentStep === 'workspace' && (
-        <Stack gap={3}>
-          <Heading level={2}>워크스페이스</Heading>
-          <Text color="secondary" size="sm">
-            워크스페이스 이름을 정합니다. 통합 모드는 설정 화면에서 바꿉니다.
+        {/* 단계 표시 (지시 173 W-4) — 원·잇는 선, 가로 한 줄. Badge 는 쓰지 않는다.
+            원 중심 간격 160(원 32 + 선 128). 잇는 선은 이 원의 상태 색을 따른다. */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
+          {STEPS.map((s, i) => {
+            const done = i < globalIndex;
+            const active = i === globalIndex;
+            const state = done ? 'done' : active ? 'active' : 'todo';
+            const lineColor =
+              state === 'done' ? '#10b981' : state === 'active' ? '#2563eb' : '#d1d5db';
+            return (
+              <div key={s.key} style={{ display: 'flex', alignItems: 'flex-start' }}>
+                {i > 0 && (
+                  <div
+                    style={{
+                      width: '128px',
+                      height: '2px',
+                      background: lineColor,
+                      marginTop: '15px',
+                    }}
+                  />
+                )}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    width: '32px',
+                  }}
+                >
+                  <div
+                    aria-current={active ? 'step' : undefined}
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      boxSizing: 'border-box',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background:
+                        state === 'done'
+                          ? '#10b981'
+                          : state === 'active'
+                            ? '#2563eb'
+                            : '#ffffff',
+                      border: state === 'todo' ? '2px solid #9ca3af' : undefined,
+                      color: state === 'todo' ? '#9ca3af' : '#ffffff',
+                      fontSize: state === 'done' ? '14px' : '13px',
+                      fontWeight: state === 'todo' ? 400 : 700,
+                    }}
+                  >
+                    {done ? '✓' : String(i + 1)}
+                  </div>
+                  <div
+                    style={{
+                      marginTop: '8px',
+                      fontSize: '12px',
+                      whiteSpace: 'nowrap',
+                      textAlign: 'center',
+                      color:
+                        state === 'done'
+                          ? '#047857'
+                          : state === 'active'
+                            ? '#1d4ed8'
+                            : '#9ca3af',
+                      fontWeight: state === 'done' ? 600 : state === 'active' ? 700 : 400,
+                    }}
+                  >
+                    {s.label}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 단계 표시 아래 가로 구분선 (지시 173 W-4): #e5e7eb, 위아래 여백 24 (카드 간격 20 + 4). */}
+        <div style={{ height: '1px', background: '#e5e7eb', margin: '4px 0' }} />
+
+        {/* 오류 글자 (지시 173 W-10): 구분선 아래·단계 본문 위. */}
+        {error && (
+          <Text color="accent" role="alert">
+            {error}
           </Text>
-          <TextInput
-            label="워크스페이스 이름"
-            value={wsName}
-            onChange={setWsName}
-            placeholder="예: 내 워크스페이스"
-          />
-        </Stack>
-      )}
+        )}
 
-      {/* ③ 스토어 초기화 — 버킷이 없으면 안내만, 있으면 상태 표시.
-          서버에 '초기화 실행' 동작이 없으므로 만들지 않는다 (버킷 생성 시 스토어가 함께 생긴다). */}
-      {currentStep === 'store' && (
-        <Stack gap={3}>
-          <Heading level={2}>스토어 초기화</Heading>
-          {bucketCount === null ? (
-            <Text color="secondary" size="sm">확인 중…</Text>
-          ) : bucketCount === 0 ? (
-            <Text size="sm">
-              첫 버킷을 만들면 스토어가 함께 만들어집니다. 별도 초기화 작업은 없습니다.
+        {/* ② 워크스페이스 */}
+        {currentStep === 'workspace' && (
+          <Stack gap={3}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+              워크스페이스
+            </Heading>
+            <Text style={{ fontSize: '12px', color: '#6b7280' }}>
+              워크스페이스 이름을 정합니다. 통합 모드는 설정 화면에서 바꿉니다.
             </Text>
-          ) : (
-            <Text size="sm">
-              버킷 {bucketCount}개가 있습니다. 스토어 상태:{' '}
-              {storeState ? storeState : '조회됨'} — 이미 초기화되어 있습니다.
-            </Text>
-          )}
-        </Stack>
-      )}
-
-      {/* ④ LLM 백엔드 — 주소·키는 상태에만 두고 저장하지 않는다. */}
-      {currentStep === 'llm' && (
-        <Stack gap={3}>
-          <Heading level={2}>LLM 백엔드 설정</Heading>
-          <Text color="secondary" size="sm">
-            문서·이미지 시맨틱 추출에만 사용됩니다. 코드 파싱은 로컬 AST로 처리됩니다
-            (R-ING-2). 건너뛰면 나중에 설정 화면에서 정할 수 있습니다.
-          </Text>
-          <Stack direction="horizontal" gap={2}>
-            {PROVIDERS.map((p) => (
-              <Button
-                key={p}
-                label={p === 'none' ? '사용 안 함' : p === 'ollama' ? '로컬 Ollama' : '클라우드 (API 키)'}
-                clickAction={() => setProvider(p)}
-              />
-            ))}
+            <TextInput
+              label="워크스페이스 이름"
+              value={wsName}
+              onChange={setWsName}
+              placeholder="예: 내 워크스페이스"
+            />
           </Stack>
-          {provider !== 'none' && (
-            <>
-              <TextInput
-                label="엔드포인트"
-                value={endpoint}
-                onChange={setEndpoint}
-                placeholder="예: 로컬 Ollama 주소"
-              />
-              <TextInput
-                label="모델"
-                value={model}
-                onChange={setModel}
-                placeholder="빈 값이면 백엔드 기본 모델"
-              />
-            </>
+        )}
+
+        {/* ③ 스토어 초기화 — 버킷이 없으면 안내만, 있으면 상태 표시.
+            서버에 '초기화 실행' 동작이 없으므로 만들지 않는다 (버킷 생성 시 스토어가 함께 생긴다). */}
+        {currentStep === 'store' && (
+          <Stack gap={3}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+              스토어 초기화
+            </Heading>
+            {bucketCount === null ? (
+              <Text style={{ fontSize: '12px', color: '#6b7280' }}>확인 중…</Text>
+            ) : bucketCount === 0 ? (
+              <Text style={{ fontSize: '12px', color: '#6b7280' }}>
+                첫 버킷을 만들면 스토어가 함께 만들어집니다. 별도 초기화 작업은 없습니다.
+              </Text>
+            ) : (
+              <Text style={{ fontSize: '12px', color: '#6b7280' }}>
+                버킷 {bucketCount}개가 있습니다. 스토어 상태:{' '}
+                {storeState ? storeState : '조회됨'} — 이미 초기화되어 있습니다.
+              </Text>
+            )}
+          </Stack>
+        )}
+
+        {/* ④ LLM 백엔드 — 주소·키는 상태에만 두고 저장하지 않는다. */}
+        {currentStep === 'llm' && (
+          <Stack gap={3}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+              LLM 백엔드 설정
+            </Heading>
+            <Text style={{ fontSize: '12px', color: '#6b7280' }}>
+              문서·이미지 시맨틱 추출에만 사용됩니다. 코드 파싱은 로컬 AST로 처리됩니다
+              (R-ING-2). 건너뛰면 나중에 설정 화면에서 정할 수 있습니다.
+            </Text>
+            {/* LLM 선택지 (지시 173 W-6) — 세로 카드 셋. 그리는 순서만 목업대로(PROVIDERS 는 그대로). */}
+            <SelectableCardGroup
+              label="LLM 공급자"
+              isLabelHidden
+              value={provider}
+              onChange={(v) => setProvider(v)}
+              orientation="vertical"
+              controlStyle={{ gap: '12px' }}
+            >
+              {[...PROVIDERS]
+                .sort((a, b) => PROVIDER_RENDER_RANK[a] - PROVIDER_RENDER_RANK[b])
+                .map((p) => {
+                  const picked = provider === p;
+                  const card = PROVIDER_CARDS[p];
+                  return (
+                    <SelectableCard
+                      key={p}
+                      value={p}
+                      label={card.title}
+                      renderIndicator={(props) => (
+                        <RadioIndicator {...props} style={providerRadioStyle(picked)}>
+                          {props.state !== 'unchecked' && (
+                            <span
+                              style={{
+                                width: '10px',
+                                height: '10px',
+                                borderRadius: '50%',
+                                background: '#2563eb',
+                              }}
+                            />
+                          )}
+                        </RadioIndicator>
+                      )}
+                      style={providerCardStyle(picked)}
+                    >
+                      <Stack gap={2}>
+                        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                          <Text
+                            style={{
+                              fontSize: '14px',
+                              fontWeight: picked ? 700 : 600,
+                              color: picked ? '#111827' : '#374151',
+                            }}
+                          >
+                            {card.title}
+                          </Text>
+                          {card.pill && (
+                            <span
+                              style={{
+                                background: '#dbeafe',
+                                color: '#1d4ed8',
+                                fontSize: '10px',
+                                height: '20px',
+                                borderRadius: '10px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '0 8px',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {card.pill}
+                            </span>
+                          )}
+                        </Stack>
+                        <Text
+                          style={{
+                            fontSize: '12px',
+                            color: picked ? '#6b7280' : '#9ca3af',
+                          }}
+                        >
+                          {card.desc}
+                        </Text>
+                      </Stack>
+                    </SelectableCard>
+                  );
+                })}
+            </SelectableCardGroup>
+            {/* 엔드포인트·모델 (지시 173 W-7): 그대로 두고 가로 한 줄(각각 flex 1, 간격 12). */}
+            {provider !== 'none' && (
+              <Stack direction="horizontal" style={{ gap: '12px' }}>
+                <Stack style={{ flex: 1, minWidth: 0 }}>
+                  <TextInput
+                    label="엔드포인트"
+                    value={endpoint}
+                    onChange={setEndpoint}
+                    placeholder="예: 로컬 Ollama 주소"
+                  />
+                </Stack>
+                <Stack style={{ flex: 1, minWidth: 0 }}>
+                  <TextInput
+                    label="모델"
+                    value={model}
+                    onChange={setModel}
+                    placeholder="빈 값이면 백엔드 기본 모델"
+                  />
+                </Stack>
+              </Stack>
+            )}
+          </Stack>
+        )}
+
+        {/* ⑤ 첫 버킷 추가 */}
+        {currentStep === 'bucket' && (
+          <Stack gap={3}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+              첫 버킷 추가
+            </Heading>
+            <Text style={{ fontSize: '12px', color: '#6b7280' }}>
+              버킷 = 스토어 = 프로세스 (1:1:1). 버킷을 만들면 스토어도 함께 만들어집니다.
+            </Text>
+            <TextInput
+              label="버킷 이름"
+              value={bucketName}
+              onChange={setBucketName}
+              placeholder="예: 코드 / 프로젝트"
+            />
+          </Stack>
+        )}
+
+        {/* 버튼 줄 (지시 173 W-8): 한 줄·오른쪽 정렬(간격 12).
+            순서: 연결 확인(LLM 전용) → 건너뛰기 → 다음…/버킷 만들기. 결과 글자는 왼쪽 끝.
+            label·isDisabled·clickAction·단계별 조건은 그대로. */}
+        <Stack direction="horizontal" style={{ gap: '12px', alignItems: 'center' }}>
+          {currentStep === 'llm' && llmTestResult && (
+            <Text style={{ fontSize: '12px', color: '#6b7280' }}>{llmTestResult}</Text>
           )}
-          <Stack direction="horizontal" gap={2}>
-            <Button label="연결 확인" clickAction={testLlm} />
-            {llmTestResult && (
-              <Text color="secondary" size="sm">{llmTestResult}</Text>
+          <Stack
+            direction="horizontal"
+            style={{ gap: '12px', alignItems: 'center', marginLeft: 'auto' }}
+          >
+            {currentStep === 'llm' && (
+              <Button label="연결 확인" clickAction={testLlm} style={ghostButtonStyle} />
+            )}
+            {!isLast ? (
+              <Button label="건너뛰기" clickAction={goNext} style={ghostButtonStyle} />
+            ) : (
+              // 지시 50 D-39: 마지막 단계의 건너뛰기도 온보딩을 끝낸 것으로 저장한다.
+              // 중간 단계의 건너뛰기는 다음 단계로 갈 뿐 완료로 치지 않는다.
+              <Button label="건너뛰기" clickAction={finishOnboarding} style={ghostButtonStyle} />
+            )}
+            {currentStep === 'workspace' && (
+              <Button
+                label={wsSaving ? '저장 중…' : '다음 — 스토어 초기화'}
+                isDisabled={wsSaving}
+                clickAction={nextWorkspace}
+                style={primaryButtonStyle}
+              />
+            )}
+            {currentStep === 'store' && (
+              <Button label="다음 — LLM 백엔드" clickAction={goNext} style={primaryButtonStyle} />
+            )}
+            {currentStep === 'llm' && (
+              <Button
+                label={llmSaving ? '저장 중…' : '다음 — 첫 버킷'}
+                isDisabled={llmSaving}
+                clickAction={saveLlmAndNext}
+                style={primaryButtonStyle}
+              />
+            )}
+            {currentStep === 'bucket' && isLast && (
+              <Button
+                label={bucketSaving ? '만드는 중…' : '버킷 만들기'}
+                isDisabled={bucketSaving}
+                clickAction={createBucketAndFinish}
+                style={primaryButtonStyle}
+              />
             )}
           </Stack>
         </Stack>
-      )}
 
-      {/* ⑤ 첫 버킷 추가 */}
-      {currentStep === 'bucket' && (
-        <Stack gap={3}>
-          <Heading level={2}>첫 버킷 추가</Heading>
-          <Text color="secondary" size="sm">
-            버킷 = 스토어 = 프로세스 (1:1:1). 버킷을 만들면 스토어도 함께 만들어집니다.
-          </Text>
-          <TextInput
-            label="버킷 이름"
-            value={bucketName}
-            onChange={setBucketName}
-            placeholder="예: 코드 / 프로젝트"
-          />
-        </Stack>
-      )}
-
-      {/* 단계 버튼 — '건너뛰기'는 목업 문구를 따른다. */}
-      <Stack direction="horizontal" gap={2}>
-        {currentStep === 'workspace' && (
-          <Button
-            label={wsSaving ? '저장 중…' : '다음 — 스토어 초기화'}
-            isDisabled={wsSaving}
-            clickAction={nextWorkspace}
-          />
-        )}
-        {currentStep === 'store' && (
-          <Button label="다음 — LLM 백엔드" clickAction={goNext} />
-        )}
-        {currentStep === 'llm' && (
-          <Button
-            label={llmSaving ? '저장 중…' : '다음 — 첫 버킷'}
-            isDisabled={llmSaving}
-            clickAction={saveLlmAndNext}
-          />
-        )}
-        {currentStep === 'bucket' && !isLast && null}
-        {currentStep === 'bucket' && isLast && (
-          <Button
-            label={bucketSaving ? '만드는 중…' : '버킷 만들기'}
-            isDisabled={bucketSaving}
-            clickAction={createBucketAndFinish}
-          />
-        )}
-        {!isLast && (
-          <Button label="건너뛰기" clickAction={goNext} />
-        )}
-        {isLast && currentStep === 'bucket' && (
-          // 지시 50 D-39: 마지막 단계의 건너뛰기도 온보딩을 끝낸 것으로 저장한다.
-          // 중간 단계의 건너뛰기는 다음 단계로 갈 뿐 완료로 치지 않는다.
-          <Button label="건너뛰기" clickAction={finishOnboarding} />
-        )}
+        {/* 맨 아래 (지시 173 W-9): 11·#9ca3af. 목업 둘째 줄(표시 이름 안내)은 그리지 않는다. */}
+        <Text style={{ fontSize: '11px', color: '#9ca3af' }}>
+          설정은 이 후 [설정] 화면에서 언제든 변경할 수 있습니다.
+        </Text>
       </Stack>
-
-      <Text color="secondary" size="xsm">
-        설정은 이 후 [설정] 화면에서 언제든 변경할 수 있습니다.
-      </Text>
     </Stack>
   );
 }
