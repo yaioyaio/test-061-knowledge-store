@@ -71,6 +71,12 @@ func TestWikiRegenAllNodesDeterministic(t *testing.T) {
 	// 두 번째 재생성 — 같은 버킷, 노드 수 그대로.
 	gen2 := env.client.post("/api/v1/wiki/generate", map[string]any{"bucketId": st.bucketID})
 	gen2.wantStatus(t, http.StatusOK, "두 번째 재생성")
+	var body2 struct {
+		Pages []string `json:"pages"`
+	}
+	if err := json.Unmarshal(gen2.Body, &body2); err == nil {
+		t.Logf("두 번째 재생성: 페이지 %d개", len(body2.Pages))
+	}
 
 	// 두 번째 재생성 후에도 첫 페이지가 전부 남아 있는지 확인.
 	// 하나가이라도 사라지면 가설 (다)가 확인된 것이다.
@@ -90,10 +96,10 @@ func TestWikiRegenAllNodesDeterministic(t *testing.T) {
 	// 페이지 수가 노드 수에 맞는지 확인 (지시 120 D-106 — 개념 페이지 상한 제거).
 	// 지시 118에서는 개념 페이지 상한(20)을 감안했지만, 지시 120에서 상한을 없앴다.
 	// 이제 개념 페이지는 노드마다 하나(라벨 중복은 하나)이므로, 페이지 수는 노드 수와 같거나 더 많다.
-	list := env.client.get("/api/v1/wiki/pages")
-	list.wantStatus(t, http.StatusOK, "페이지 목록")
+	// 페이지 목록 API는 페이지네이션이 있으므로 getAllItems로 끝까지 읽어 센다.
+	allItems := getAllItems(t, env.client, "/api/v1/wiki/pages")
 	pageCount := 0
-	for _, item := range list.Arr(t, "items") {
+	for _, item := range allItems {
 		if str(t, item, "bucketId") == st.bucketID {
 			pageCount++
 		}
