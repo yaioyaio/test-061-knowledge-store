@@ -240,6 +240,34 @@ describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
     logSpy.mockRestore();
   });
 
+  it('연결 확인 502 store-busy (서버 detail 없음) — 한국어 안내가 보인다 (지시 186)', async () => {
+    // 서버 쪽에서 이 자리(설정 화면 연결 확인)에 store-busy 가 실제로 날
+    // 여부는 확인하지 않았다 — 화면 식(knownUserMessage)의 동작만 검증한다.
+    stubFetch({
+      '/settings/llm-backend/test': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: 'Store Busy',
+          status: 502,
+        },
+      },
+      '/settings/llm-backend': { status: 200, body: { provider: 'ollama', endpoint: 'x', model: '', configured: true, reachable: false } },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('연결 확인'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.',
+      ),
+    );
+  });
+
   it('백엔드 상태 미설정 — 배너에 미설정으로 표시된다', async () => {
     stubFetch({
       '/settings/llm-backend': {

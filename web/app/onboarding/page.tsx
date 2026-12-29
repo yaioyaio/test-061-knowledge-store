@@ -32,7 +32,7 @@ import {
   workspace,
   ApiError,
 } from '@/src/lib/api';
-import { userMessage } from '@/src/lib/user-message';
+import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 
 /** 마법사 단계 — 목업의 5단계를 그대로 따른다 (1단계는 /setup). */
@@ -218,7 +218,12 @@ export default function OnboardingWizardPage() {
       goNext();
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? '이름을 저장하지 못했습니다.');
+        // 지시 186: 서버가 사유(detail)를 싣지 않은 store-busy · host-not-allowed 는
+        // 한국어 안내로, 그 밖은 서버 detail 을 그대로 보여 준다 (인제스트 화면과 같은 식).
+        setError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '이름을 저장하지 못했습니다.'),
+        );
       } else {
         setError(userMessage(err, '이름을 저장하지 못했습니다.'));
       }
@@ -238,7 +243,11 @@ export default function OnboardingWizardPage() {
       goNext();
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? 'LLM 설정을 저장하지 못했습니다.');
+        // 지시 186: 인제스트 화면과 같은 식 — detail 없으면 한국어 안내.
+        setError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? 'LLM 설정을 저장하지 못했습니다.'),
+        );
       } else {
         setError(userMessage(err, 'LLM 설정을 저장하지 못했습니다.'));
       }
@@ -258,7 +267,11 @@ export default function OnboardingWizardPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         setLlmTestResult('연결 확인 실패');
-        setError(err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.');
+        // 지시 186: 인제스트 화면과 같은 식 — detail 없으면 한국어 안내.
+        setError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.'),
+        );
       } else {
         setLlmTestResult('연결 확인 실패');
         setError(userMessage(err, '연결 확인에 실패했습니다.'));
@@ -299,7 +312,12 @@ export default function OnboardingWizardPage() {
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? '버킷을 만들지 못했습니다.');
+        // 지시 186: 인제스트 화면과 같은 식 — detail 없으면 한국어 안내.
+        // 버킷 생성은 스토어 초기화와 함께 도므로 store-busy 가 날 수 있는 자리다.
+        setError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '버킷을 만들지 못했습니다.'),
+        );
       } else {
         setError(userMessage(err, '버킷을 만들지 못했습니다.'));
       }

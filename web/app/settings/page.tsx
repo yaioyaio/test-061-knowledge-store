@@ -30,7 +30,7 @@ import {
   LlmBackendTestResult,
   ApiError,
 } from '@/src/lib/api';
-import { rateLimitedMessage, userMessage } from '@/src/lib/user-message';
+import { knownUserMessage, rateLimitedMessage, userMessage } from '@/src/lib/user-message';
 
 /** 인제스트 제외 패턴 한도 (지시 114 D-100 2번) — 서버 검증(지시 113 D-99 5번)
  *  과 같은 숫자. 한 곳의 상수로 둔다: 화면도 같은 한도로 막고 같은 문구를 낸다. */
@@ -147,7 +147,11 @@ export default function SettingsPage() {
       );
     } catch (err) {
       if (err instanceof ApiError) {
-        setLlmError(err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.');
+        // 지시 186: 인제스트 화면과 같은 식 — detail 없으면 한국어 안내.
+        setLlmError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '연결 확인에 실패했습니다.'),
+        );
       } else {
         setLlmError(userMessage(err, '연결 확인에 실패했습니다.'));
       }
@@ -226,7 +230,11 @@ export default function SettingsPage() {
       router.push('/onboarding');
     } catch (err) {
       if (err instanceof ApiError) {
-        setReplayError(err.problem.detail ?? err.problem.title ?? '온보딩을 열지 못했습니다.');
+        // 지시 186: 인제스트 화면과 같은 식 — detail 없으면 한국어 안내.
+        setReplayError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '온보딩을 열지 못했습니다.'),
+        );
       } else {
         setReplayError(userMessage(err, '온보딩을 열지 못했습니다.'));
       }
