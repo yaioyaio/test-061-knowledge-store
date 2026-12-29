@@ -1,0 +1,63 @@
+'use client';
+import { Card } from '@astryxdesign/core/Card';
+import { Stack, Text } from '@astryxdesign/core';
+import Link from 'next/link';
+
+/** 통계 카드 (목업 02·03 공통): 폭 316 높이 120, 라벨 12px, 숫자 26px. */
+export function StatCard({ label, value, caption, captionColor }: { label: string; value: string; caption: string; captionColor: string }) {
+  return (
+    <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+      <Stack gap={1}>
+        <Text style={{ color: '#6b7280', fontSize: '12px' }}>{label}</Text>
+        <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>{value}</Text>
+        <Text style={{ color: captionColor, fontSize: '11px' }}>{caption}</Text>
+      </Stack>
+    </Card>
+  );
+}
+
+/** 소스/문서 행 (목업 02·03 공통): 높이 52, 상태 알약 100x24. */
+export function SourceRow({ prefix, name, caption, stateLabel, stateBg }: { prefix: string; name: string; caption: string; stateLabel: string; stateBg: string }) {
+  return (
+    <Stack direction="horizontal" gap={3} hAlign="between" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px' }}>
+      <Text style={{ color: '#6b7280', fontSize: '11px' }}>{prefix}</Text>
+      <Stack gap={0}>
+        <Text style={{ color: '#111827', fontSize: '13px' }}>{name}</Text>
+        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{caption}</Text>
+      </Stack>
+      <Text style={{ background: stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px' }}>{stateLabel}</Text>
+    </Stack>
+  );
+}
+
+/** 안내 상자 (목업 02·03 공통): 폭 988 높이 72, #eff6ff. */
+export function NoticeBox({ title, body }: { title: string; body: string }) {
+  return (
+    <Card width={988} height={72} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px' }}>
+      <Stack gap={1}>
+        <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{title}</Text>
+        <Text style={{ color: '#1e40af', fontSize: '11px' }}>{body}</Text>
+      </Stack>
+    </Card>
+  );
+}
+
+/** 빠른 이동 링크 카드 (목업 02·03 공통): 240x44. */
+export function QuickLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href}>
+      <Card width={240} height={44} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', paddingLeft: '24px' }}>
+        <Text style={{ color: '#374151', fontSize: '13px' }}>{label}</Text>
+      </Card>
+    </Link>
+  );
+}
+
+/** 버킷 선택 상자 (목업 02·03 공통): 폭 240 높이 30. */
+export function BucketSelector({ items, selected, onChange }: { items: Array<{ id: string; name: string }>; selected: string; onChange: (id: string) => void }) {
+  return (
+    <select aria-label="버킷 선택" value={selected} onChange={(e) => onChange(e.target.value)} style={{ width: '240px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px', color: '#374151' }}>
+      {items.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+    </select>
+  );
+}

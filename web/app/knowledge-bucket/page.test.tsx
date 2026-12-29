@@ -149,8 +149,8 @@ describe('지식 / 문서 버킷 화면', () => {
       expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument();
     });
     // 빠른 이동 버튼 3종 (목업 문구).
-    expect(screen.getByRole('button', { name: '노트 편집기 (개인 노트와 동일 규격)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '위키 뷰 (문서 개념 페이지)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '문서 업로드 (12에서 업로드)' })).toBeInTheDocument();
+    expect(screen.getByText('노트 편집기 (개인 노트와 동일 규격)')).toBeInTheDocument();
+    expect(screen.getByText('위키 뷰 (문서 개념 페이지)')).toBeInTheDocument();
+    expect(screen.getByText('문서 업로드 (12에서 업로드)')).toBeInTheDocument();
   });
 });

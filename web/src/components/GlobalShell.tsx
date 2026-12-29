@@ -12,7 +12,7 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Stack, Text } from '@astryxdesign/core';
-import { notifications, review, stores, workspace } from '@/src/lib/api';
+import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 
 export interface NavItemDef {
@@ -73,9 +73,6 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
     workspace.get()
       .then((w) => { if (!cancelled) { setWsName(w.name ?? ''); setIntegrationMode(w.integrationMode ?? 'logical'); } })
       .catch(() => { /* 조회 실패해도 바는 그대로 보인다 */ });
-    stores.list()
-      .then((r) => { if (!cancelled) setStoreCount((r as { items?: unknown[] }).items?.length ?? 0); })
-      .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
     workspace.stats()
       .then((s) => { if (!cancelled && s) { if (s.stores?.total != null) setStoreCount(s.stores.total); setLastFinishedAt(s.ingest?.lastFinishedAt ?? null); } })
       .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
@@ -137,6 +134,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       label={item.label}
                       href={item.href}
+                      data-testid="nav-item"
                       isSelected={isSelected(pathname, item.href)}
                       style={isSelected(pathname, item.href)
                         ? { background: '#eff6ff', color: '#1d4ed8', borderLeft: '3px solid #2563eb', borderRadius: '6px', height: '28px', fontSize: '13px', fontWeight: 600 }
@@ -159,13 +157,13 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </AppShell>
-      <Stack
+      <Stack data-testid="status-bar"
         direction="horizontal"
         hAlign="between"
         style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', minHeight: '32px', padding: '0 20px', zIndex: 10 }}
       >
         <Text style={{ color: '#6b7280', fontSize: '11px' }}>
-          {storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '스토어 확인 중 · 로컬 퍼스트'}
+          {storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}
           {lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}
         </Text>
         <Stack direction="horizontal" gap={2}>
