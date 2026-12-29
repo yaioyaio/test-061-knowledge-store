@@ -5,11 +5,13 @@
  * 규격: 목업 SCREEN-18-INTEGRATION-SETTINGS, API 명세 §4.1 PUT /workspace/integration-mode.
  * 지시 32 D-22: 물리적 통합은 확인 토큰 2단계 — 첫 요청 422에서 미리보기·토큰을 받고,
  * 확인하면 토큰을 넣어 다시 보낸다. 토큰은 컴포넌트 상태에만 두고 URL·저장소에 남기지 않는다.
+ * 지시 170: 목업 배치 — 제목 줄은 공용 ScreenHeader, 모드 카드 둘(각 484·최소 220·간격 20),
+ * 버킷 예외는 카드 하나 안에 세로 넘김, 안내 상자와 버튼 줄은 목업 색·크기.
  */
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Badge, Button, Stack, Text } from '@astryxdesign/core';
 import { RadioIndicator } from '@astryxdesign/core/Indicator';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { SelectableCard } from '@astryxdesign/core/SelectableCard';
@@ -22,11 +24,51 @@ import {
   PhysicalPreview,
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 
 /** 확인 대화 상태 — 물리적 통합 2단계용. */
 interface ConfirmState {
   preview: PhysicalPreview;
   token: string;
+}
+
+/** 모드 카드 (지시 170): 폭 484 · 최소 높이 220 · 흰 바탕 · 반지름 10 · 안쪽 여백 24.
+ * 고른 카드 테두리 2px #2563eb, 고르지 않은 카드 1px #d1d5db.
+ * 지시 171: 컴포넌트의 고른 상태 링(inset 2px, 테마 악센트 #1b1b1b=검정)은
+ * --_card-ring 을 투명 값으로 덮어 없앤다 — 파란 테두리 한 겹만 남는다.
+ * 포커스 링(focus-visible)은 별개 속성·변수라 이 값의 영향받지 않는다. */
+function modeCardStyle(isPicked: boolean) {
+  return {
+    width: '484px',
+    minHeight: '220px',
+    background: '#ffffff',
+    border: isPicked ? '2px solid #2563eb' : '1px solid #d1d5db',
+    borderRadius: '10px',
+    padding: '24px',
+    '--_card-ring': '0 0 transparent',
+  } as React.CSSProperties;
+}
+
+/** 모드 카드 라디오 (지시 171): 지름 18. 고른 상태 테두리·점 #2563eb,
+ * 고르지 않은 상태 테두리 #9ca3af. 점(안쪽 원)은 컴포넌트 기본(검정 CanvasText)
+ * 대신 children 로 파란 점을 준다 — 체크 상태일 때만 렌더된다. */
+function modeRadioStyle(state: string) {
+  return {
+    width: '18px',
+    height: '18px',
+    borderColor: state === 'unchecked' ? '#9ca3af' : '#2563eb',
+  };
+}
+
+/** 목업 배지 (지시 170): 높이 22 · 반지름 11 · 글자 11. */
+function modeBadgeStyle(bg: string, color: string) {
+  return {
+    background: bg,
+    color,
+    height: '22px',
+    borderRadius: '11px',
+    fontSize: '11px',
+  };
 }
 
 export default function IntegrationSettingsPage() {
@@ -169,10 +211,11 @@ export default function IntegrationSettingsPage() {
 
   return (
     <Stack gap={4} padding={4}>
-      <Heading level={1}>통합 모드 설정</Heading>
-      <Text color="secondary" size="xsm">
-        통합 모드는 사용자 선택 (R-INT-1/2) · 기본값 논리적 통합 · 변경은 워크스페이스 단위
-      </Text>
+      {/* 제목 줄 (지시 170: 공용 ScreenHeader) */}
+      <ScreenHeader
+        title="통합 모드 설정"
+        subtitle="통합 모드는 사용자 선택 (R-INT-1/2) · 기본값 논리적 통합 · 변경은 워크스페이스 단위"
+      />
 
       {error && (
         <Text color="accent" role="alert">
@@ -180,85 +223,167 @@ export default function IntegrationSettingsPage() {
         </Text>
       )}
 
-      {/* 옵션 카드 2개 — 목업의 라디오 선택 카드 */}
+      {/* 옵션 카드 2개 (지시 170) — 가로 나란히, 간격 20.
+          «통합 모드 선택» 라벨은 화면에서 감추고 라디오 묶음의 접근성 이름으로만 남긴다. */}
       <SelectableCardGroup
         label="통합 모드 선택"
+        isLabelHidden
         value={selected}
         onChange={(v) => setSelected(v)}
         orientation="horizontal"
         isDisabled={saving}
+        controlStyle={{ gap: '20px' }}
       >
         <SelectableCard
           value="logical"
           label="논리적 통합"
-          renderIndicator={(props) => <RadioIndicator {...props} />}
+          renderIndicator={(props) => (
+            <RadioIndicator
+              {...props}
+              style={modeRadioStyle(props.state)}
+            >
+              {props.state !== 'unchecked' && (
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />
+              )}
+            </RadioIndicator>
+          )}
+          style={modeCardStyle(selected === 'logical')}
         >
-          <Stack gap={1}>
-            <Stack direction="horizontal" gap={2}>
-              <Text weight="semibold">논리적 통합</Text>
-              <Badge label="기본값 · 권장" variant="blue" />
+          <Stack gap={2}>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>
+                논리적 통합
+              </Text>
+              <Badge
+                label="기본값 · 권장"
+                style={modeBadgeStyle('#eff6ff', '#1d4ed8')}
+              />
             </Stack>
-            <Text color="secondary" size="xsm">· 버킷별 스토어 유지 (프로젝트당 1개)</Text>
-            <Text color="secondary" size="xsm">· 검색 시 파사드 fan-out 후 결과 병합</Text>
-            <Text color="secondary" size="xsm">· 데이터 중복 없음 · 원본 버킷 불변</Text>
-            <Text color="secondary" size="xsm">· 모드 전환 비용 낮음 (설정 변경)</Text>
+            <Stack style={{ gap: 0 }}>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 버킷별 스토어 유지 (프로젝트당 1개)
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 검색 시 파사드 fan-out 후 결과 병합
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 데이터 중복 없음 · 원본 버킷 불변
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 모드 전환 비용 낮음 (설정 변경)
+              </Text>
+            </Stack>
+            <Stack style={{ height: '1px', background: '#e5e7eb' }} />
             {mode === 'logical' && (
-              <Text weight="medium" size="xsm">현재 사용 중</Text>
+              <Text style={{ color: '#047857', fontSize: '12px' }}>현재 사용 중</Text>
             )}
           </Stack>
         </SelectableCard>
         <SelectableCard
           value="physical"
           label="물리적 통합"
-          renderIndicator={(props) => <RadioIndicator {...props} />}
+          renderIndicator={(props) => (
+            <RadioIndicator
+              {...props}
+              style={modeRadioStyle(props.state)}
+            >
+              {props.state !== 'unchecked' && (
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />
+              )}
+            </RadioIndicator>
+          )}
+          style={modeCardStyle(selected === 'physical')}
         >
-          <Stack gap={1}>
-            <Stack direction="horizontal" gap={2}>
-              <Text weight="semibold">물리적 통합</Text>
-              <Badge label="명시적 선택 시에만" variant="yellow" />
+          <Stack gap={2}>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>
+                물리적 통합
+              </Text>
+              <Badge
+                label="명시적 선택 시에만"
+                style={modeBadgeStyle('#fffbeb', '#b45309')}
+              />
             </Stack>
-            <Text color="secondary" size="xsm">· 선택된 버킷들을 대상 스토어로 병합</Text>
-            <Text color="secondary" size="xsm">· 단일 스토어 직접 쿼리 (가장 빠름)</Text>
-            <Text color="secondary" size="xsm">· 대상 스토장에 복사본 생성 · 스냅샷 필요</Text>
-            <Text color="secondary" size="xsm">· 마이그레이션기 실행 필요 (R-MIG-1)</Text>
+            <Stack style={{ gap: 0 }}>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 선택된 버킷들을 대상 스토어로 병합
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 단일 스토어 직접 쿼리 (가장 빠름)
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 대상 스토장에 복사본 생성 · 스냅샷 필요
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
+                · 마이그레이션기 실행 필요 (R-MIG-1)
+              </Text>
+            </Stack>
+            <Stack style={{ height: '1px', background: '#e5e7eb' }} />
             {mode === 'physical' && (
               <Badge label="현재 사용 중" variant="warning" />
             )}
-            <Text weight="medium" size="xsm">
+            <Text style={{ color: '#b45309', fontSize: '12px' }}>
               전환 시 원본 버킷은 읽기 전용 아카이브 보존 (R-INT-3)
             </Text>
           </Stack>
         </SelectableCard>
       </SelectableCardGroup>
 
-      {/* 버킷 예외 설정 — 목업 체크박스 목록 */}
+      {/* 버킷 예외 설정 (지시 170) — 섹션 제목 아래 카드 하나, 체크 줄은 카드 안에서만 세로 넘김 */}
       <Stack gap={2}>
-        <Text weight="semibold">버킷 예외 — 항상 별도 스토어 유지</Text>
-        {bucketItems.map((b) => (
-          <CheckboxInput
-            key={b.id}
-            label={b.name}
-            value={b.integrationException}
-            isDisabled={saving}
-            onChange={(checked) => void handleToggleException(b, checked)}
-          />
-        ))}
-        <Text color="secondary" size="xsm">
-          예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)
+        <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>
+          버킷 예외 — 항상 별도 스토어 유지
         </Text>
+        <Stack
+          style={{
+            width: '988px',
+            background: '#ffffff',
+            border: '1px solid #d1d5db',
+            borderRadius: '10px',
+            padding: '24px',
+            gap: '12px',
+          }}
+        >
+          <Stack
+            data-testid="bucket-exception-rows"
+            style={{
+              maxHeight: '216px',
+              overflowY: 'auto',
+              gap: '16px',
+            }}
+          >
+            {bucketItems.map((b) => (
+              <CheckboxInput
+                key={b.id}
+                label={b.name}
+                size="sm"
+                value={b.integrationException}
+                isDisabled={saving}
+                onChange={(checked) => void handleToggleException(b, checked)}
+              />
+            ))}
+          </Stack>
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>
+            예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)
+          </Text>
+        </Stack>
       </Stack>
 
-      {/* 안내 박스 */}
+      {/* 안내 상자 (지시 170) — 글자·보이는 조건은 그대로, 모양만 목업 맞춤 */}
       <Stack
-        gap={1}
         style={{
-          border: '1px solid var(--color-accent-muted)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--spacing-3)',
+          width: '988px',
+          background: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          borderRadius: '10px',
+          padding: '12px 24px',
+          gap: '4px',
         }}
       >
-        <Text weight="semibold" size="xsm">물리적 통합으로 전환하면?</Text>
-        <Text color="secondary" size="xsm">
+        <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>
+          물리적 통합으로 전환하면?
+        </Text>
+        <Text style={{ color: '#1e40af', fontSize: '11px' }}>
           대상 버킷의 노드/엣지가 대상 스토어로 복사되고(gid 보존), 원본 스토어는 읽기 전용 아카이브로 보존됩니다. 되돌리려면 아카이브 복원이 필요합니다.
         </Text>
       </Stack>
@@ -305,13 +430,34 @@ export default function IntegrationSettingsPage() {
         </Stack>
       )}
 
-      {/* 취소 / 저장 */}
-      <Stack direction="horizontal" gap={2} hAlign="end">
-        <Button label="취소" isDisabled={saving} clickAction={() => router.push('/settings')} />
+      {/* 취소 / 저장 (지시 170) — 오른쪽 정렬, 간격 12. 동작·비활성 조건은 그대로. */}
+      <Stack direction="horizontal" hAlign="end" style={{ gap: '12px' }}>
+        <Button
+          label="취소"
+          isDisabled={saving}
+          clickAction={() => router.push('/settings')}
+          width={72}
+          style={{
+            height: '34px',
+            background: '#ffffff',
+            border: '1px solid #d1d5db',
+            borderRadius: '6px',
+            color: '#374151',
+            fontSize: '13px',
+          }}
+        />
         <Button
           label={saving ? '저장 중…' : '저장'}
           isDisabled={saving}
           clickAction={handleSave}
+          width={80}
+          style={{
+            height: '34px',
+            background: '#2563eb',
+            borderRadius: '6px',
+            color: '#ffffff',
+            fontSize: '13px',
+          }}
         />
       </Stack>
     </Stack>
