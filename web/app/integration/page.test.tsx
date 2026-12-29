@@ -255,6 +255,28 @@ describe('통합 모드 설정 화면 (18)', () => {
     expect(logical.checked).toBe(false);
   });
 
+  // 지시 182 — 고른 라디오의 시각적 원: 컴포넌트가 고른 원을 테마 강조색(검정)으로
+  // 채우던 것을 흰 바탕 + 테두리 2px #2563eb 로 덮는다 (지시 181 온보딩과 같은 방식).
+  // 실제 색 겹침은 jsdom 이 보지 못하므로 「화면 확인 필요」.
+  it('고른 라디오는 흰 바탕 + 테두리 2px #2563eb 이다 (지시 182)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument();
+    });
+    // 기본 선택은 논리적 — 그 라디오 입력의 형제인 aria-hidden 래퍼 안의
+    // RadioIndicator 루트 span 의 인라인 style 을 본다.
+    const logical = screen.getByLabelText('논리적 통합');
+    const wrapper = logical.parentElement?.querySelector('span[aria-hidden="true"]');
+    expect(wrapper).not.toBeNull();
+    const visual = wrapper?.querySelector('span');
+    expect(visual).not.toBeNull();
+    const style = (visual as HTMLElement).style;
+    expect(style.borderColor).toBe('rgb(37, 99, 235)'); // #2563eb
+    expect(style.backgroundColor).toBe('rgb(255, 255, 255)'); // 흰 바탕 (지시 182)
+  });
+
   // 지시 170 — 버킷 예외 줄 묶음에 넘겨 보기 표식(data-testid)이 있다.
   it('버킷 예외 줄 묶음에 넘겨 보기 표식이 있다 (지시 170)', async () => {
     stubFetch();

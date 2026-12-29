@@ -93,13 +93,20 @@ function providerCardStyle(picked: boolean): React.CSSProperties {
   } as React.CSSProperties;
 }
 
-/** 선택지 라디오 (지시 173 W-6): 지름 18. 고르면 테두리 #2563eb, 아니면 #9ca3af.
- *  안쪽 점은 고른 경우만 children 으로 파란 점을 그린다 (기본 검정 점 대체). */
+/** 선택지 라디오 (지시 173 W-6): 지름 18. 고르면 테두리 2px #2563eb · 흰 바탕,
+ *  아니면 테두리 #9ca3af. 안쪽 점은 고른 경우만 children 으로 파란 점(지름 10)을
+ *  그린다 (기본 검정 점 대체).
+ *  지시 181 AD-2: 컴포넌트의 고른 상태는 테두리뿐 아니라 바탕도 테마 악센트로
+ *  칠는다(RadioIndicator checked — 이 테마선 #1b1b1b 검정). 목업은 «흰 바탕 +
+ *  테두리 2px 파랑 + 안쪽 파란 점» 이므로 고른 때 backgroundColor 를 흰색으로
+ *  덮는다 (인라인이 컴포넌트 스타일을 이김). 고르지 않은 때는 건드리지 않는다. */
 function providerRadioStyle(picked: boolean): React.CSSProperties {
   return {
     width: '18px',
     height: '18px',
     borderColor: picked ? '#2563eb' : '#9ca3af',
+    borderWidth: picked ? '2px' : undefined,
+    backgroundColor: picked ? '#ffffff' : undefined,
   };
 }
 
