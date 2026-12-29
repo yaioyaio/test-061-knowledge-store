@@ -56,6 +56,16 @@
           "500": {
             "description": "서버 내부 오류 (internal-error)"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -122,6 +132,16 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -180,6 +200,16 @@
           },
           "500": {
             "description": "서버 내부 오류 (internal-error)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
           }
         }
       }
@@ -257,6 +287,16 @@
           },
           "400": {
             "description": "잘못된 요청 (validation-failed) — 본문 파싱 실패·이름이 비어 있음"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceUpdateRequest"
+              }
+            }
           }
         }
       }
@@ -353,6 +393,16 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationModeUpdateRequest"
               }
             }
           }
@@ -517,6 +567,16 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BucketCreateRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -624,7 +684,17 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BucketUpdateRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/buckets/{bucketId}/purge": {
@@ -912,6 +982,16 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
               }
             }
           }
@@ -1642,7 +1722,17 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCreateRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/wiki/pages": {
@@ -1993,7 +2083,17 @@
               "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepoConnectRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/buckets/{bucketId}/ingest/status": {
@@ -2268,7 +2368,17 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestCommitRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/ingest/jobs/{jobId}/preview": {
@@ -2367,6 +2477,16 @@
           },
           "500": {
             "description": "서버 내부 오류 (internal-error)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepoDisconnectRequest"
+              }
+            }
           }
         }
       }
@@ -2538,7 +2658,17 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewEditRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/review/items/{gid}/reject": {
@@ -2808,7 +2938,17 @@
               "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysicalMigrationRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/migration/restore-logical": {
@@ -2902,7 +3042,17 @@
               "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogicalRestoreRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/migration/snapshots": {
@@ -3538,6 +3688,16 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagCreateRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -3595,6 +3755,16 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagBulkRequest"
               }
             }
           }
@@ -4006,7 +4176,17 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagUpdateRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/notifications": {
@@ -4425,7 +4605,17 @@
               "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupCreateRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/backups/archives": {
@@ -4716,6 +4906,16 @@
           },
           "500": {
             "description": "서버 내부 오류 (internal-error)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsUpdateRequest"
+              }
+            }
           }
         }
       }
@@ -7958,6 +8158,382 @@
         "required": [
           "markedRead"
         ]
+      },
+      "SetupRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "newPassword"
+        ]
+      },
+      "IntegrationModeUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "logical 또는 physical"
+          },
+          "targetBuckets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmToken": {
+            "type": "string",
+            "description": "물리 통합은 필수 (없으면 422 미리보기)"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "WorkspaceUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PhysicalMigrationRequest": {
+        "type": "object",
+        "properties": {
+          "sourceBuckets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "병합할 원본 버킷 (2개 이상)"
+          },
+          "targetBucket": {
+            "type": "string",
+            "description": "생략 시 첫 원본 버킷 이름 + -merged"
+          },
+          "confirmToken": {
+            "type": "string",
+            "description": "2차 실행에 필요 (없으면 422 미리보기)"
+          }
+        },
+        "required": [
+          "sourceBuckets"
+        ]
+      },
+      "LogicalRestoreRequest": {
+        "type": "object",
+        "properties": {
+          "migrationId": {
+            "type": "string"
+          },
+          "confirmToken": {
+            "type": "string",
+            "description": "2차 실행에 필요 (없으면 422 미리보기)"
+          }
+        },
+        "required": [
+          "migrationId"
+        ]
+      },
+      "SearchRequest": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "검색어"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "q"
+        ]
+      },
+      "LinkCreateRequest": {
+        "type": "object",
+        "properties": {
+          "targetGid": {
+            "type": "string",
+            "description": "링크 대상 노드 gid"
+          },
+          "linkType": {
+            "type": "string",
+            "description": "생략 시 LINKS_TO"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetGid"
+        ]
+      },
+      "BucketCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ingestMode": {
+            "type": "string",
+            "description": "manual·semi_auto·auto (생략 시 manual)"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "integrationException": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "BucketUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ingestMode": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "integrationException": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RepoConnectRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "저장소 경로 (REPO_ROOT 아래)"
+          },
+          "name": {
+            "type": "string",
+            "description": "디코딩만 되고 미사용"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "IngestCommitRequest": {
+        "type": "object",
+        "properties": {
+          "excludedGids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "제외할 gid (없으면 전체 적재)"
+          }
+        }
+      },
+      "RepoDisconnectRequest": {
+        "type": "object",
+        "properties": {
+          "bucketId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucketId",
+          "path"
+        ]
+      },
+      "ReviewEditRequest": {
+        "type": "object",
+        "properties": {
+          "confidenceTag": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confidenceTag"
+        ]
+      },
+      "TagCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "TagUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "TagBulkRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "assign 또는 unassign"
+          },
+          "tagId": {
+            "type": "string"
+          },
+          "targetGids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "SettingsUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "notifications": {
+            "type": "object",
+            "properties": {
+              "retentionDays": {
+                "type": "integer"
+              }
+            }
+          },
+          "search": {
+            "type": "object",
+            "properties": {
+              "excludeAmbiguous": {
+                "type": "boolean"
+              }
+            }
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "timeoutMinutes": {
+                "type": "integer"
+              }
+            }
+          },
+          "llmBackend": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              }
+            }
+          },
+          "integrationMode": {
+            "type": "string"
+          },
+          "onboarding": {
+            "type": "object",
+            "properties": {
+              "completed": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "BackupCreateRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "manual 또는 scheduled (생략 시 manual)"
+          },
+          "includesGraph": {
+            "type": "boolean",
+            "description": "기본 false"
+          }
+        }
       }
     }
   },
