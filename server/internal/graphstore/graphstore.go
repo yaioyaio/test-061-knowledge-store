@@ -780,7 +780,10 @@ var allowedViews = map[string]string{
 	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
 	"graph_stats":     `MATCH (n) WHERE n.external IS NULL RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
-	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt ORDER BY n.gid ASC LIMIT $limit`,
+	// 지시 118 D-104: 오프셋 지원 — 위키 재생성이 끝까지 따라 읽을 수 있게 한다.
+	// SKIP $offset LIMIT $limit — 오프셋이 0이면 처음부터, limit만큼 읽는다.
+	// 다른 호출자(reporthandler·graphhandler·migration_adapter)는 offset 0을 넘긴다.
+	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt ORDER BY n.gid ASC SKIP $offset LIMIT $limit`,
 	// 지시 28: 태그 재계산용 — AMBIGUOUS 포함 전체 노드 속성 (gid·유형·신뢰도·source).
 	"tag_nodes": `MATCH (n) WHERE n.external IS NULL RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
 }

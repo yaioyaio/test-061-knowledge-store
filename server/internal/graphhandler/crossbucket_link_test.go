@@ -225,6 +225,7 @@ func TestCrossBucketExternalNotCounted(t *testing.T) {
 	// all_nodes 뷰로 조회한 노드 수에 외부 참조가 없어야 한다.
 	results, err := stores.Query(context.Background(), "xa", "all_nodes", map[string]any{
 		"limit":      100,
+		"offset":     0,
 		"confidence": "all",
 	})
 	if err != nil {

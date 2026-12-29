@@ -60,6 +60,7 @@ func (a *migrationGraphAdapter) UpsertEdges(ctx context.Context, bucketID string
 func (a *migrationGraphAdapter) ListNodes(ctx context.Context, bucketID string) ([]migrationhandler.GraphNodeInput, error) {
 	results, err := a.mgr.Query(ctx, bucketID, "all_nodes", map[string]any{
 		"confidence": "all",
+		"offset":     0,
 		"limit":      100000,
 	})
 	if err != nil {

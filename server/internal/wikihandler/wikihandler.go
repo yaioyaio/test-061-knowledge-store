@@ -34,6 +34,11 @@ type Handler struct {
 	log  *logging.Logger
 	// graphStores는 위키 생성 시 그래프 노드 조회용 — nil이면 생성 불가.
 	graphStores GraphStore
+	// nodeWindow는 재생성이 노드를 따라 읽을 창 크기 (지시 118 D-104 결정 2).
+	// 그래프 핸들러의 storeWindow(기본 5000)와 같은 숫자를 쓴다 — 창보다 많이
+	// 있으면 같은 크기의 창을 밀어 가며 끝까지 읽는다. 테스트가 작게 바꿀 수
+	// 있게 필드로 둔다 (지시 102 D-88의 SetStoreWindow와 같은 이유).
+	nodeWindow int
 }
 
 // GraphStore는 위키 생성용 노드 조회 인터페이스다. 구현체: graphstore.StoreManager.
@@ -43,7 +48,20 @@ type GraphStore interface {
 
 // New는 위키 핸들러를 생성한다. graphStores는 선택 (nil 허용).
 func New(pool *pgxpool.Pool, log *logging.Logger, graphStores GraphStore) *Handler {
-	return &Handler{pool: pool, log: log, graphStores: graphStores}
+	return &Handler{pool: pool, log: log, graphStores: graphStores, nodeWindow: DefaultNodeWindow}
+}
+
+// DefaultNodeWindow는 위키 재생성이 노드를 따라 읽을 창 크기다 (지시 118 D-104).
+// 그래프 핸들러의 DefaultStoreWindow(5000)와 같은 숫자다 — 두 곳의 창이 다르면
+// 어느 쪽이 작은지 확인하는 비용이 생긴다.
+const DefaultNodeWindow = 5000
+
+// SetNodeWindow는 따라 읽기 창 크기를 주입한다 (지시 118 결정 2 테스트용).
+// 0 이하이면 기본값을 유지한다.
+func (h *Handler) SetNodeWindow(n int) {
+	if n > 0 {
+		h.nodeWindow = n
+	}
 }
 
 type pageListItem struct {
@@ -262,6 +280,53 @@ func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// queryAllNodes는 버킷의 노드를 창 크기만큼씩 끝까지 따라 읽는다
+// (지시 118 D-104 결정 2·3). 정렬은 all_nodes 뷰의 ORDER BY n.gid ASC 하나다 —
+// 창 경계가 겹치지 않게 오프셋을 창 크기만큼 미는 식이다.
+//
+// 결정 3: 도중 조회가 실패하면 오류를 반환한다 — 호출자는 이 오류를 받으면
+// 아무것도 쓰지/지우지 않는다. 뷰가 오프셋을 무시해 같은 행을 다시 돌려주면
+// (앞 행과 같은 gid) 중복으로 보고 같은 이유로 중단한다.
+func (h *Handler) queryAllNodes(ctx context.Context, bucketID string) ([]graphstore.NodeResult, error) {
+	window := h.nodeWindow
+	if window <= 0 {
+		window = DefaultNodeWindow
+	}
+
+	all := []graphstore.NodeResult{}
+	offset := 0
+	for {
+		page, err := h.graphStores.Query(ctx, bucketID, "all_nodes", map[string]any{
+			"confidence": "all",
+			"offset":     offset,
+			"limit":      window,
+		})
+		if err != nil {
+			// 결정 3 — 따라 읽기 도중 실패: 불완전한 집합으로 계속하지 않는다.
+			return nil, err
+		}
+		if len(page) == 0 {
+			break // 끝
+		}
+		// 오프셋 미지원 스토어(훅 등)가 같은 행을 반복 돌려주면 중복이다 —
+		// 무한 루프와 잘못된 집합을 막는다.
+		if len(all) > 0 && page[0].GID == all[len(all)-1].GID {
+			return nil, errors.New("wikihandler: 노드 따라 읽기 중복 감지 — 오프셋 미지원 스토어")
+		}
+		all = append(all, page...)
+		if len(page) < window {
+			break // 마지막 창
+		}
+		offset += window
+		// 안전판: 창을 100번 넘게 타도 못 끝내면 중단한다 (무한 루프 방지 —
+		// 정상에서는 노드 수/창 + 1번 만에 끝난다).
+		if offset > 100*window {
+			return nil, errors.New("wikihandler: 노드 따라 읽기 상한 초과 — 끝을 못 찾음")
+		}
+	}
+	return all, nil
+}
+
 // GenerateForBucket은 특정 버킷의 위키를 생성하거나 갱신한다 (지시 12-B).
 // 커뮤니티 페이지 + 개념 페이지를 생성하고, 생성된 페이지 수와 슬러그 목록을 반환한다.
 // 수동 생성(Generate)과 자동 재생성 트리거가 모두 이 함수를 호출한다.
@@ -272,10 +337,13 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 		return 0, nil, errors.New("그래프 스토어 미연동")
 	}
 
-	results, err := h.graphStores.Query(ctx, bucketID, "all_nodes", map[string]any{
-		"confidence": "all",
-		"limit":      200,
-	})
+	// 지시 118 D-104 결정 2: 버킷의 노드를 전부 읽는다 — 창(nodeWindow)만큼씩
+	// 끝까지 따라 읽는다. 예전에는 limit 200 한 번이었어서, 노드가 200개를
+	// 넘으면 처음 200개에 들지 못한 노드 쪽 페이지가 다음 재생성에서 '고아'로
+	// 판정돼 지워졌다 (문서를 빨리 많이 올리는 회차에서만 나는 간헐 실패의 원인).
+	// 결정 3: 따라 읽기 도중 조회가 실패하거나 중간에 끊기면 아무것도 지우지
+	// 않고 끝낸다 — 불완전한 집합으로 고아 정리를 하면 멀쩡한 페이지가 사라진다.
+	results, err := h.queryAllNodes(ctx, bucketID)
 	if err != nil {
 		return 0, nil, err
 	}

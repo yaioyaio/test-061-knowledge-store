@@ -614,6 +614,7 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 	for _, bk := range buckets {
 		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
 			"confidence": confidence,
+			"offset":     0,
 			"limit":      limit,
 		})
 		if err != nil {
@@ -1190,6 +1191,7 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 	for _, bk := range buckets {
 		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
 			"confidence": "all",
+			"offset":     0,
 			"limit":      200,
 		})
 		if err != nil {
@@ -1286,6 +1288,7 @@ func (h *Handler) fallbackCommunities(w http.ResponseWriter, r *http.Request, bu
 	for _, bk := range buckets {
 		results, err := h.stores.Query(context.Background(), bk.ID, "all_nodes", map[string]any{
 			"confidence": "all",
+			"offset":     0,
 			"limit":      200,
 		})
 		if err != nil {
