@@ -59,6 +59,25 @@ export const LLM_MODEL_HINTS: Record<string, string> = {
 export const LLM_PROVIDER_MODEL_REQUIRED_MESSAGE =
   '이 공급자는 모델명이 필요합니다.';
 
+function llmProviderCardStyle(picked: boolean): React.CSSProperties {
+  return {
+    background: picked ? '#eff6ff' : '#ffffff',
+    border: picked ? '2px solid #2563eb' : '1px solid #d1d5db',
+    borderRadius: '10px',
+    '--_card-ring': '0 0 transparent',
+  } as React.CSSProperties;
+}
+
+function llmProviderRadioStyle(picked: boolean): React.CSSProperties {
+  return {
+    width: '18px',
+    height: '18px',
+    backgroundColor: '#ffffff',
+    borderColor: picked ? '#2563eb' : '#9ca3af',
+    borderWidth: '2px',
+  };
+}
+
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -291,15 +310,24 @@ export default function SettingsPage() {
           }
           orientation="horizontal"
         >
-          {LLM_PROVIDERS.map((p) => (
-            <SelectableCard
-              key={p.value}
-              value={p.value}
-              label={p.label}
-              renderIndicator={(props) => <RadioIndicator {...props} />}>
-              <Text weight="semibold">{p.label}</Text>
-            </SelectableCard>
-          ))}
+          {LLM_PROVIDERS.map((p) => {
+            const picked = cfg.llmBackend.provider === p.value;
+            return (
+              <SelectableCard
+                key={p.value}
+                value={p.value}
+                label={p.label}
+                style={llmProviderCardStyle(picked)}
+                renderIndicator={(props) => (
+                  <RadioIndicator {...props} style={llmProviderRadioStyle(picked)}>
+                    {picked && <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />}
+                  </RadioIndicator>
+                )}
+              >
+                <Text weight="semibold" style={{ color: picked ? '#111827' : '#374151' }}>{p.label}</Text>
+              </SelectableCard>
+            );
+          })}
         </SelectableCardGroup>
         <TextInput
           label="엔드포인트"
@@ -340,6 +368,7 @@ export default function SettingsPage() {
           <Button
             label={llmTesting ? '확인 중…' : '연결 확인'}
             isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
+            style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', height: '30px', color: '#374151', fontSize: '12px' }}
             clickAction={handleLlmTest}
           />
           {llmStatus && (

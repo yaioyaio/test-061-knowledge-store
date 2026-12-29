@@ -272,3 +272,29 @@ describe('지시 159 O', () => {
     expect(screen.getByText('Ollama')).toBeInTheDocument();
   });
 });
+
+describe('지시 183 AF — 공급자 선택지 색', () => {
+  function pickedCard() {
+    return [...document.querySelectorAll('*')].find((el) => el.getAttribute('style')?.includes('border: 2px solid rgb(37, 99, 235)'));
+  }
+  function pickedRadio() {
+    return [...document.querySelectorAll('*')].find((el) => el.getAttribute('style')?.includes('border-color: rgb(37, 99, 235)') && el.getAttribute('style')?.includes('background-color: rgb(255, 255, 255)'));
+  }
+  it('고른 카드 테두리 파란색, 고른 라디오 흰 바탕·파란 테두리', async () => {
+    stubDefault({ provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    expect(pickedCard()).toBeTruthy();
+    expect(pickedRadio()).toBeTruthy();
+    expect(pickedRadio()?.querySelector('span')?.getAttribute('style')?.includes('background: rgb(37, 99, 235)')).toBe(true);
+  });
+  it('공급자를 바꾸면 고른 카드가 바뀐다', async () => {
+    stubDefault({ provider: 'none', endpoint: '', model: '' });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    const before = pickedCard();
+    fireEvent.click(screen.getByLabelText('Ollama'));
+    await waitFor(() => expect(pickedCard()).not.toBe(before));
+    expect(pickedCard()?.querySelector('input[type="radio"]')?.getAttribute('value')).toBe('ollama');
+  });
+});
