@@ -1000,3 +1000,117 @@ func splitOpEntry(t *testing.T, entry string) (string, string) {
 	}
 	return strings.ToLower(parts[0]), parts[1]
 }
+
+// ── 요청 본문 스키마는 컴포넌트 참조 (지시 109 D-95) ───────────────────────────
+//
+// application/json 요청 본문(requestBody)의 스키마는 전부 components.schemas
+// 참조여야 한다 — 그 자리에 직접 쓴(인라인) 스키마는 금지다. 인라인 스키마는
+// 이름이 없어 계약 검사·문서 생성이 재사용할 수 없고, 지시 108에서 노트 선언
+// 처럼 틀린 선언이 오래 남는 온상이 된다. 기존에 직접 쓴 스키마가 있으면
+// 이름 붙은 스키마로 옮긴다 — 내용은 그대로, 이름만 준다.
+//
+// multipart(form-data) 본문은 이 검사의 대상이 아니다 (지시가 application/json만 명시).
+
+// TestJSONRequestBodySchemasAreComponentRefs는 모든 application/json
+// requestBody의 스키마가 $ref인지 본다 (지시 109 4번).
+func TestJSONRequestBodySchemasAreComponentRefs(t *testing.T) {
+	violations := checkJSONBodyRefDeclarations(loadDoc(t))
+	if len(violations) > 0 {
+		t.Errorf("직접 쓴 요청 본문 스키마 %d건:\n  %s",
+			len(violations), strings.Join(violations, "\n  "))
+	}
+}
+
+// 검사가 실제로 불타는지 확인한다 — 인라인 스키마를 사본에 끼워 넣으면
+// 잡혀야 한다 (이 파일의 다른 주입 테스트와 같은 취지).
+func TestJSONBodyRefCheckActuallyFires(t *testing.T) {
+	doc := cloneDoc(t, loadDoc(t))
+
+	// 주입: 태그 일괄 할당의 requestBody를 인라인 스키마로 바꾼다.
+	paths, ok := asMap(t, doc["paths"])
+	if !ok {
+		t.Fatal("paths가 없다")
+	}
+	node, ok := asMap(t, paths["/tags/bulk"])
+	if !ok {
+		t.Fatal("/tags/bulk 경로가 없다")
+	}
+	op, ok := asMap(t, node["post"])
+	if !ok {
+		t.Fatal("/tags/bulk 의 post가 없다")
+	}
+	rb, ok := asMap(t, op["requestBody"])
+	if !ok {
+		t.Fatal("/tags/bulk 에 requestBody가 없다")
+	}
+	content, ok := asMap(t, rb["content"])
+	if !ok {
+		t.Fatal("content가 없다")
+	}
+	jsonContent, ok := asMap(t, content["application/json"])
+	if !ok {
+		t.Fatal("application/json이 없다")
+	}
+	jsonContent["schema"] = map[string]any{
+		"type":       "object",
+		"properties": map[string]any{"action": map[string]any{"type": "string"}},
+	}
+
+	violations := checkJSONBodyRefDeclarations(doc)
+	found := false
+	for _, v := range violations {
+		if strings.Contains(v, "/tags/bulk") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("주입한 위반이 목록에 없음: %v", violations)
+	}
+}
+
+// checkJSONBodyRefDeclarations는 인라인 요청 본문 스키마 검사의 핵심 로직이다.
+// 위반 목록(빈 목록이면 통과) — 주입 테스트가 같은 로직을 재사용한다.
+func checkJSONBodyRefDeclarations(doc map[string]any) []string {
+	violations := []string{}
+	paths, ok := doc["paths"].(map[string]any)
+	if !ok {
+		return []string{"paths가 없다"}
+	}
+	for path, value := range paths {
+		node, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		for method, raw := range node {
+			op, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			rb, ok := op["requestBody"].(map[string]any)
+			if !ok {
+				continue
+			}
+			content, ok := rb["content"].(map[string]any)
+			if !ok {
+				continue
+			}
+			jsonContent, ok := content["application/json"].(map[string]any)
+			if !ok {
+				continue // application/json 본문이 아닌 연산 (multipart 등)은 대상이 아니다.
+			}
+			schema, ok := jsonContent["schema"].(map[string]any)
+			if !ok {
+				violations = append(violations,
+					strings.ToUpper(method)+" "+path+" — requestBody의 application/json에 schema가 없다")
+				continue
+			}
+			ref, _ := schema["$ref"].(string)
+			if ref == "" {
+				violations = append(violations,
+					strings.ToUpper(method)+" "+path+" — 요청 본문 스키마가 직접 쓰여 있다 ($ref 아님)")
+			}
+		}
+	}
+	return violations
+}
