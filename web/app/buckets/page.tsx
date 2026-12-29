@@ -216,7 +216,7 @@ export default function BucketManagePage() {
 
   return (
     <Stack gap={3} style={{ padding: 'var(--spacing-4)' }}>
-      <Stack direction="horizontal" hAlign="between" gap={3}>
+      <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px' }}>
         <Stack gap={1}>
           <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 관리</Heading>
           <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷은 메타데이터(레이블) — 추가·이름변경·순서는 속성 변경, 삭제는 아카이브 보존 권장 (Q1)</Text>
@@ -229,7 +229,7 @@ export default function BucketManagePage() {
 
       {error && (<Text color="accent" role="alert">{error}</Text>)}
 
-      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px' }}>
+      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px', paddingLeft: '24px' }}>
         <Stack direction="horizontal" gap={0}>
           {headerCells.map(([label, w]) => (
             <Text key={label} style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: w, lineHeight: '36px' }}>{label}</Text>
@@ -251,7 +251,7 @@ export default function BucketManagePage() {
                   </Stack>
                 ) : (
                   <>
-                    <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{item.name}</Text>
+                    <Text aria-label={item.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</Text>
                     <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
                   </>
                 )}

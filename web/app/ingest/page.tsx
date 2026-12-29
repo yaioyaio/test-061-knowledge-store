@@ -15,7 +15,9 @@
  * {"excludedGids": [...]}로 보내고, 서버는 그래프·검수 큐에서 뺀다.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { Card } from '@astryxdesign/core/Card';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
@@ -35,6 +37,7 @@ import {
   ApiError,
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
+import { ScreenHeader, ProgressBar } from '@/src/components/bucket-screen';
 import { userMessage } from '@/src/lib/user-message';
 
 const STATE_LABEL: Record<string, string> = {
@@ -47,9 +50,11 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 export default function IngestPage() {
+  const router = useRouter();
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
   const [selectedBucket, setSelectedBucket] = useState<string>('');
   const [jobs, setJobs] = useState<IngestJob[]>([]);
+  const [allJobs, setAllJobs] = useState<Record<string, IngestJob[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,6 +111,17 @@ export default function IngestPage() {
     if (!selectedBucket) return;
     refreshJobs(selectedBucket);
   }, [selectedBucket, refreshJobs]);
+
+  const allJobsLoaded = useRef(false);
+  useEffect(() => {
+    if (bucketList.length === 0 || allJobsLoaded.current) return;
+    allJobsLoaded.current = true;
+    let cancelled = false;
+    Promise.all(bucketList.filter((b) => b.id !== selectedBucket).map(async (b) => [b.id, await ingest.bucketStatus(b.id).then((r) => r.items)] as const)).then((pairs) => {
+      if (!cancelled) setAllJobs(Object.fromEntries(pairs));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [bucketList, selectedBucket]);
 
   // 잡 자동 새로 고침 (지시 40 B) — 진행 중인 잡(queued·running)이 있을 때만
   // 일정 간격으로 다시 읽고, 화면 떠날 때 타이머를 정리한다. 끝난 잡은 조회하지 않는다.
@@ -243,7 +259,7 @@ export default function IngestPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>인제스트</Heading>
+      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack>} />
 
       {/* 백엔드(모델) 표시 (지시 40 B) — GET /settings/llm-backend 값만 보여 준다. */}
       {llmStatus && (
@@ -277,9 +293,44 @@ export default function IngestPage() {
         </Stack>
       )}
 
+
+      {(() => {
+        const cards = bucketList.map((b) => {
+          const list = b.id === selectedBucket ? jobs : (allJobs[b.id] ?? []);
+          if (list.length === 0) return null;
+          const latest = list.reduce((acc, j) => (j.createdAt > acc.createdAt ? j : acc), list[0]);
+          const map: Record<string, { pct: number; color: string; label: string; labelColor: string }> = {
+            running: { pct: 50, color: '#2563eb', label: '진행 중', labelColor: '#374151' },
+            queued: { pct: 0, color: '#2563eb', label: '대기', labelColor: '#374151' },
+            committed: { pct: 100, color: '#10b981', label: '완료', labelColor: '#047857' },
+            preview_ready: { pct: 100, color: '#10b981', label: '완료', labelColor: '#047857' },
+            failed: { pct: 100, color: '#f59e0b', label: '실패', labelColor: '#b45309' },
+          };
+          const m = map[latest.state] ?? { pct: 0, color: '#e5e7eb', label: STATE_LABEL[latest.state] ?? latest.state, labelColor: '#374151' };
+          return { bucket: b, latest, m };
+        }).filter(Boolean) as Array<{ bucket: BucketItem; latest: IngestJob; m: { pct: number; color: string; label: string; labelColor: string } }>;
+        if (cards.length === 0) return <Text style={{ color: '#6b7280', fontSize: '13px' }}>진행 중이거나 끝난 인제스트가 없습니다.</Text>;
+        return (
+          <Stack gap={2}>
+            {cards.map(({ bucket, latest, m }) => (
+              <Card key={bucket.id} width={988} height={88} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+                <Stack gap={1}>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucket.name}</Text>
+                  <Text style={{ color: '#6b7280', fontSize: '12px' }}>{STATE_LABEL[latest.state] ?? latest.state} · {latest.kind}{latest.sourceRef ? ` · ${latest.sourceRef}` : ''}</Text>
+                  <Stack direction="horizontal" gap={2}>
+                    <ProgressBar pct={m.pct} color={m.color} />
+                    <Text style={{ color: m.labelColor, fontSize: '12px', fontWeight: 600 }}>{m.label}</Text>
+                  </Stack>
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        );
+      })()}
+
       {/* 지시 15-C: 문서 업로드 섹션 */}
       {selectedBucket && (
-        <Stack gap={3} style={{ maxWidth: '32rem' }}>
+        <Stack id="doc-upload-section" gap={3} style={{ maxWidth: '32rem' }}>
           <Heading level={2}>문서 업로드</Heading>
           <Text color="secondary" size="sm">
             .md, .markdown, .txt 파일만 허용됩니다. 파일당 10MB, 요청당 20개까지 업로드할 수 있습니다.

@@ -507,7 +507,7 @@ describe('인제스트 화면 — 업로드 배제 사유 표시 (지시 114 D-1
       },
     });
     render(<IngestPage />);
-    await waitFor(() => expect(screen.getByText('문서 업로드')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('문서 업로드').length).toBeGreaterThanOrEqual(2));
 
     // 버킷 선택.
     fireEvent.click(screen.getByText('지식 / 문서'));
@@ -525,5 +525,30 @@ describe('인제스트 화면 — 업로드 배제 사유 표시 (지시 114 D-1
       expect(screen.getByText(/secret-notes\.md: 제외 패턴/)).toBeInTheDocument(),
     );
     expect(screen.getByText(/건너뛴 파일 \(1개\)/)).toBeInTheDocument();
+  });
+});
+describe('화면 05 (지시 139)', () => {
+  it('머리 제목과 버튼 둘과 진행 카드가 있다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/llm-backend': { status: 200, body: { enabled: false } },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('인제스트 / 인덱싱 상태')).toBeInTheDocument());
+    expect(screen.getAllByText('문서 업로드').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('저장소 연결')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('지식 / 문서').length).toBeGreaterThanOrEqual(2));
+  });
+});
+describe('화면 05 잡 0개 (지시 139)', () => {
+  it('잡이 없으면 진행 카드가 없고 안내 문구가 있다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [], count: 0 } },
+      '/llm-backend': { status: 200, body: { enabled: false } },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('진행 중이거나 끝난 인제스트가 없습니다.')).toBeInTheDocument());
   });
 });
