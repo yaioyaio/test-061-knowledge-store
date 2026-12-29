@@ -86,13 +86,17 @@ function prNumber(output) {
 	return m ? m[1] : null;
 }
 
-function run(label, cmd, args, capture) {
+function run(label, cmd, args, capture, allowFail) {
 	console.log(`▶ ${label}: ${cmd} ${args.join(" ")}`);
 	const opts = capture
 		? { cwd: repoRoot, encoding: "utf8" }
 		: { cwd: repoRoot, stdio: "inherit" };
 	const r = spawnSync(cmd, args, opts);
 	if (r.status !== 0) {
+		if (allowFail) {
+			// 이미 있는 PR 등 — 실패해도 계속한다. 출력에서 번호를 뽑는다.
+			return (r.stdout ?? "") + (r.stderr ?? "");
+		}
 		console.error(`✗ ${label} 실패 (종료 코드 ${r.status}) — 여기서 멈춘다. 아무것도 되돌리지 않았다.`);
 		if (r.stderr) console.error(r.stderr);
 		process.exit(1);
@@ -142,11 +146,11 @@ function main() {
 	// 1. 푸시
 	run("push feature", "git", ["push", "-u", "origin", branch]);
 
-	// 2. PR → develop
+	// 2. PR → develop — 이미 있으면 그 번호를 쓴다.
 	const pr1Out = run("PR → develop (생성)", "gh", [
 		"pr", "create", "--base", "develop", "--head", branch,
 		"--title", title, "--body", title,
-	], true);
+	], true, true);
 	const pr1 = prNumber(pr1Out);
 	if (!pr1) {
 		console.error("✗ PR 번호를 뽑지 못함 — 출력: " + pr1Out);
@@ -157,11 +161,11 @@ function main() {
 	// 3. 머지 → develop (squash)
 	run("머지 → develop (squash)", "gh", ["pr", "merge", pr1, "--squash"]);
 
-	// 4. PR → main
+	// 4. PR → main — 이미 있으면 그 번호를 쓴다.
 	const pr2Out = run("PR → main (생성)", "gh", [
 		"pr", "create", "--base", "main", "--head", "develop",
 		"--title", `릴리스 ${tag}`, "--body", `릴리스 ${tag}`,
-	], true);
+	], true, true);
 	const pr2 = prNumber(pr2Out);
 	if (!pr2) {
 		console.error("✗ PR 번호를 뽑지 못함 — 출력: " + pr2Out);
