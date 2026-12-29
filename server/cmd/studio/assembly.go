@@ -16,6 +16,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -424,6 +425,26 @@ func buildApp(cfg AppConfig) (*App, error) {
 				Retention: retentionDays,
 				NotesRoot: absNotesRoot,
 			})
+		}
+		// 지시 115 D-101: 인제스트 잡·백업의 끊긴 행을 기동 때 정리한다
+		// (실행기가 만든 뒤 — 위 마이그레이션 정리(D-25)와 같은 자리에서 부른다).
+		// 실행기는 워커가 끝났을 때와 시간 초과 때만 상태를 고쳐서, 서버가 워커
+		// 실행 도중 죽으면 행이 running·queued로 영원히 남았다. 실패하면 에러
+		// 로그 한 줄만 남기고 기동을 계속한다 (결정 4). 건수는 info 로그 한 줄 —
+		// 잡 내용·경로는 싣지 않는다 (결정 4).
+		// 단일 서버 프로세스 전제 (결정 5) — 다른 프로세스가 같은 DB에서 잡을
+		// 돌리고 있을 경우는 다루지 않는다 (API 명세 §3.1 단일 사용자 서버형).
+		if ownsRunner {
+			if execRunner, ok := runner.(*ingestrunner.ExecRunner); ok {
+				cleanup, cerr := execRunner.CleanupInterrupted(ctx)
+				if cerr != nil {
+					log.Error("인제스트·백업 재시작 정리 실패", cerr)
+				} else {
+					log.Info(fmt.Sprintf(
+						"재시작 정리: 인제스트 잡 %d건, 백업 %d건, 알림 %d건",
+						cleanup.JobsChanged, cleanup.BackupsChanged, cleanup.Notified))
+				}
+			}
 		}
 		ingestHandler.SetRunner(runner)
 
