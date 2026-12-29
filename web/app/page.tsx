@@ -29,19 +29,10 @@ import {
 import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 import { formatDateTime } from '@/src/lib/datetime';
+import { ingestPillStyle } from '@/src/lib/ingest-pill';
 
 /** 인제스트 모드 표기 (버킷 카드 알약). */
-const INGEST_LABEL: Record<string, string> = {
-  manual: '수동',
-  semi_auto: '반자동',
-  auto: '자동 인제스트',
-};
-
-function ingestPillStyle(mode: string) {
-  if (mode === 'auto') return { background: '#ecfdf5', color: '#047857', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px' };
-  if (mode === 'semi_auto') return { background: '#fffbeb', color: '#b45309', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px' };
-  return { background: '#f3f4f6', color: '#4b5563', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px' };
-}
+const INGEST_LABEL: Record<string, string> = { manual: '수동', semi_auto: '반자동', auto: '자동 인제스트' };
 
 export default function OverviewPage() {
   const [session, setSession] = useState<SessionStatus | null>(null);

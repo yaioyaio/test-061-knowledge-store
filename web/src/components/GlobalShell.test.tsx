@@ -142,3 +142,12 @@ describe('예외 경로', () => {
       expect(isNavHidden(path)).toBe(false);
     });
 });
+
+describe('스토어 전체 수 (지시 135)', () => {
+  it('목록 한 쪽 50개여도 통계의 전체 131을 보인다', async () => {
+    vi.mocked(stores.list).mockResolvedValue({ items: Array.from({ length: 50 }, () => ({})) } as never);
+    vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 131 }, ingest: {} } as never);
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(await screen.findByText(/스토어 131개 · 로컬 퍼스트/)).toBeTruthy();
+  });
+});
