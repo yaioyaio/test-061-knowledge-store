@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // RELEASE-GATE.js — 릴리스 관문 (지시 119 D-105)
-// 릴리스 전에 돌려야 하는 27개 검사를 정해진 순서로 하나씩 실행한다.
+// 릴리스 전에 돌려야 하는 검사를 정해진 순서로 하나씩 실행한다.
+// 검사 수는 여기에 적지 않는다 — 실제 목록의 길이를 읽는 시험이 대조한다
+// (RELEASE-GATE-count.test.js, 지시 132). 손으로 세어 적으면 검사를 더
+// 때마다 어긋나므로 숫자를 쓰지 않는다.
 // 관문은 '커밋된 상태'만 검사한다 — 시작할 때 작업 폴더가 더러우면 아무것도
 // 돌리지 않고 종료 코드 2, 끝날 때 다시 확인해 검사 도중 추적 파일이 바뀌었으면
 // (문서 도구가 변환 HTML을 다시 써서 차이가 나는 경우 포함) 실패로 판정한다.
@@ -111,7 +114,7 @@ export function checkList() {
 	push("web-lint", repoRoot, "pnpm", ["--filter", "web", "lint"]);
 	push("pytest", ingestDir, "python3", ["-m", "pytest", "-q"]);
 	push("mypy", ingestDir, "python3", ["-m", "mypy", "studio_ingest"]);
-	// 관문 도구 자신의 시험 — 27번째 줄 (지시 119 결정 6).
+	// 관문 도구 자신의 시험 — 목록의 마지막 줄 (지시 119 결정 6).
 	// 디렉토리를 직접 넘기면 모듈 해석 오류가 나므로 glob 패턴으로 넘긴다.
 	push("tools-test", repoRoot, "node", ["--test", "tools/*.test.js"]);
 	return list;
