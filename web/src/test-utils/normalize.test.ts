@@ -233,7 +233,7 @@ describe('목록 정규화', () => {
     expect(normalizeIngestPreview(null)).toEqual({
       jobId: '',
       state: '',
-      preview: { nodes: [], skippedNodes: 0 },
+      preview: { nodes: [], edges: [], skippedNodes: 0 },
       note: '',
     });
     expect(
@@ -241,9 +241,32 @@ describe('목록 정규화', () => {
     ).toEqual({
       jobId: '',
       state: '',
-      preview: { nodes: [{ g: 1 }], skippedNodes: 0 },
+      preview: { nodes: [{ g: 1 }], edges: [], skippedNodes: 0 },
       note: 'n',
     });
+  });
+
+  it('인제스트 미리보기 — 간선을 넘긴다 (지시 42 D-34, 지시 146)', () => {
+    expect(
+      normalizeIngestPreview({
+        preview: {
+          nodes: [{ gid: 'a:b:c' }],
+          edges: [{ srcGid: 'a:b:c', dstGid: 'd:e:f', edgeType: 'REFERENCES' }],
+        },
+      }).preview.edges,
+    ).toEqual([{ srcGid: 'a:b:c', dstGid: 'd:e:f', edgeType: 'REFERENCES' }]);
+  });
+
+  it('인제스트 미리보기 — 간선이 없으면 빈 배열', () => {
+    expect(normalizeIngestPreview({ preview: { nodes: [] } }).preview.edges).toEqual([]);
+    expect(normalizeIngestPreview(null).preview.edges).toEqual([]);
+  });
+
+  it('인제스트 미리보기 — 간선이 배열이 아니면 빈 배열 (지시 114 꼴)', () => {
+    expect(normalizeIngestPreview({ preview: { edges: 'x' } }).preview.edges).toEqual([]);
+    expect(normalizeIngestPreview({ preview: { edges: 7 } }).preview.edges).toEqual([]);
+    expect(normalizeIngestPreview({ preview: { edges: null } }).preview.edges).toEqual([]);
+    expect(normalizeIngestPreview({ preview: { edges: { a: 1 } } }).preview.edges).toEqual([]);
   });
 
   it('마이그레이션 상태 — 단계가 문자열이면 빈 목록', () => {
