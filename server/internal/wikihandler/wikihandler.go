@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -619,46 +620,68 @@ func buildConceptPage(bucketID string, n WikiNode) string {
 	return sb.String()
 }
 
-// conceptPageSlugs는 개념 페이지 슬러그 목록을 반환한다 (지시 120 D-106 결정 1).
-// 라벨 중복은 하나만 — 같은 라벨이 여럿이면 gid가 가장 작은 노드를 대표로 삼는다.
-// 노드마다 하나, 개수 상한은 없다.
-func (h *Handler) conceptPageSlugs(bucketID string, results []graphstore.NodeResult) []string {
+// conceptPageNodes는 개념 페이지의 대표 노드 목록을 고른다 (지시 120 D-106 결정 1·2).
+// 결정 1: 노드마다 하나, 개수 상한은 없다. 라벨 중복은 하나만 — 같은 라벨이 여럿이면
+// gid가 가장 작은 노드를 대표로 삼는다. gid 오름차순으로 먼저 정렬하므로 입력 순서와
+// 무관하게 같은 결과를 낸다(결정적).
+// 결정 2: 대표를 고르는 논리는 이 한 곳에 모았다 — 슬러그 목록과 본문 쓰기가
+// 서로 다른 대표를 고르지 않는다.
+func (h *Handler) conceptPageNodes(bucketID string, results []graphstore.NodeResult) []WikiNode {
+	// gid 오름차순 정렬 — 결정적 대표 선물의 전제.
+	sorted := make([]graphstore.NodeResult, len(results))
+	copy(sorted, results)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].GID < sorted[j].GID })
+
 	seen := map[string]bool{}
-	slugs := []string{}
-	for _, n := range results {
+	out := []WikiNode{}
+	for _, n := range sorted {
 		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
 		if seen[wn.Label] {
 			continue
 		}
 		seen[wn.Label] = true
-		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
-		slugs = append(slugs, slug)
+		out = append(out, wn)
+	}
+	return out
+}
+
+// conceptPageSlugs는 개념 페이지 슬러그 목록을 반환한다 (지시 120 D-106 결정 1·2).
+func (h *Handler) conceptPageSlugs(bucketID string, results []graphstore.NodeResult) []string {
+	slugs := []string{}
+	for _, wn := range h.conceptPageNodes(bucketID, results) {
+		slugs = append(slugs, conceptSlug(bucketID, wn.GID))
 	}
 	return slugs
+}
+
+// conceptSlug는 개념 페이지 슬러그를 만든다.
+func conceptSlug(bucketID, gid string) string {
+	return "wiki-" + slugify(bucketID) + "-node-" + slugify(gid)
 }
 
 // upsertConceptPages는 개념 페이지를 묶음으로 upsert한다 (지시 120 D-106 결정 3·4).
 // 결정 3: 쓰기는 묶음으로 보낸다 — 노드 5000개에서 문장 5000번 왕복을 하지 않는다.
 // 결정 4: upsert나 고아 정리가 하나라도 실패하면 그 재생성 전체를 실패로 끝낸다 (롤백).
+// 대표 선별은 conceptPageNodes 한 곳에 있다 (결정 2).
 func (h *Handler) upsertConceptPages(ctx context.Context, tx pgx.Tx, bucketID string, results []graphstore.NodeResult) error {
-	// 라벨 중복 제거 — gid가 가장 작은 노드를 대표로.
-	seen := map[string]bool{}
-	type conceptRow struct {
+	rows := []struct {
 		slug  string
 		title string
 		body  string
 		gid   string
-	}
-	rows := []conceptRow{}
-	for _, n := range results {
-		wn := WikiNode{GID: n.GID, Label: n.Label, Type: n.Type}
-		if seen[wn.Label] {
-			continue
-		}
-		seen[wn.Label] = true
-		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
-		body := buildConceptPage(bucketID, wn)
-		rows = append(rows, conceptRow{slug: slug, title: wn.Label, body: body, gid: wn.GID})
+	}{}
+	for _, wn := range h.conceptPageNodes(bucketID, results) {
+		rows = append(rows, struct {
+			slug  string
+			title string
+			body  string
+			gid   string
+		}{
+			slug:  conceptSlug(bucketID, wn.GID),
+			title: wn.Label,
+			body:  buildConceptPage(bucketID, wn),
+			gid:   wn.GID,
+		})
 	}
 
 	if len(rows) == 0 {
