@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, GraphNode, CommunityItem, ApiError } from '@/src/lib/api';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 
 const CONFIDENCE_OPTIONS = [
@@ -102,7 +103,7 @@ export default function GraphExplorerPage() {
                         backgroundColor: c.color,
                       }}
                     />
-                    <Text size="xsm">{c.label} ({c.size})</Text>
+                    <Text size="xsm">{formatNodeLabel(c.label)} ({c.size})</Text>
                   </Stack>
                 ))}
               </Stack>
@@ -118,7 +119,7 @@ export default function GraphExplorerPage() {
               {nodes.map((node) => (
                 <Stack key={node.gid} gap={1}>
                   <Stack direction="horizontal" gap={2} hAlign="end">
-                    <Text weight="medium">{node.label}</Text>
+                    <Text weight="medium">{formatNodeLabel(node.label)}</Text>
                     <Badge label={node.type} />
                     <Badge label={node.confidenceTag} />
                     <Badge label={node.bucketName} />

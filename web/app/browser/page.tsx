@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { graph, NodeDetail, ApiError } from '@/src/lib/api';
+import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 
@@ -79,7 +80,7 @@ export default function DataBrowserPage() {
       {node && (
         <Stack gap={3}>
           <Stack gap={2}>
-            <Heading level={2}>{node.label}</Heading>
+            <Heading level={2}>{formatNodeLabel(node.label)}</Heading>
             <Stack direction="horizontal" gap={2} hAlign="end">
               <Badge label={node.type} />
               <Badge label={node.confidenceTag} />
