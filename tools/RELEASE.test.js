@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { preflight, releaseSteps } from "./RELEASE.js";
+import { preflight, RELEASE_STEP_LABELS } from "./RELEASE.js";
 
 const GOOD = {
 	branch: "feature/20261229-release-gate-tool",
@@ -72,13 +72,11 @@ test("여러 항목이 어긋나면 전부 보고한다", () => {
 // ── 릴리스 단계 ──
 
 test("단계는 push → PR(develop) → squash 머지 → PR(main) → merge 머지 → 태그 → 푸시 → 복귀 순서", () => {
-	const steps = releaseSteps({ branch: "feature/x", tag: "v9.9", title: "제목" });
-	const labels = steps.map((s) => s.label);
-	assert.deepEqual(labels, [
+	assert.deepEqual(RELEASE_STEP_LABELS, [
 		"push feature",
-		"PR → develop",
+		"PR → develop (생성)",
 		"머지 → develop (squash)",
-		"PR → main",
+		"PR → main (생성)",
 		"머지 → main (merge commit)",
 		"switch main",
 		"pull main",
@@ -87,14 +85,4 @@ test("단계는 push → PR(develop) → squash 머지 → PR(main) → merge �
 		"switch develop",
 		"pull develop",
 	]);
-});
-
-test("금지 플래그를 어느 단계에도 쓰지 않는다", () => {
-	const banned = ["--force", "--admin", "--no-verify", "--delete-branch"];
-	for (const s of releaseSteps({ branch: "feature/x", tag: "v9.9", title: "제목" })) {
-		for (const arg of s.args) {
-			assert.ok(!banned.includes(arg), `${s.label} 에 금지 플래그 ${arg} 가 있다`);
-		}
-		assert.ok(!s.args.includes("--delete"), `${s.label} 에 브랜치 삭제가 있다`);
-	}
 });

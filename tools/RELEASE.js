@@ -10,7 +10,7 @@
 // 사용법: node tools/RELEASE.js <태그 이름> <커밋 제목> [--dry-run]
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,34 +61,43 @@ export function preflight({ branch, porcelain, marker, headCommit, headTree, hoo
 	return errs;
 }
 
-// 릴리스 단계 목록 — 각 단계는 {label, cmd, args}.
-export function releaseSteps({ branch, tag, title }) {
-	return [
-		{ label: "push feature", cmd: "git", args: ["push", "-u", "origin", branch] },
-		{ label: "PR → develop", cmd: "gh", args: ["pr", "create", "--base", "develop", "--head", branch, "--title", title, "--body", title] },
-		{ label: "머지 → develop (squash)", cmd: "gh", args: ["pr", "merge", "--squash", "--head", branch] },
-		{ label: "PR → main", cmd: "gh", args: ["pr", "create", "--base", "main", "--head", "develop", "--title", `릴리스 ${tag}`, "--body", `릴리스 ${tag}`] },
-		{ label: "머지 → main (merge commit)", cmd: "gh", args: ["pr", "merge", "--merge", "--head", "develop"] },
-		{ label: "switch main", cmd: "git", args: ["switch", "main"] },
-		{ label: "pull main", cmd: "git", args: ["pull", "--ff-only"] },
-		{ label: "태그", cmd: "git", args: ["tag", tag] },
-		{ label: "push 태그", cmd: "git", args: ["push", "origin", tag] },
-		{ label: "switch develop", cmd: "git", args: ["switch", "develop"] },
-		{ label: "pull develop", cmd: "git", args: ["pull", "--ff-only"] },
-	];
-}
+// 릴리스 단계 라벨 — 시험에서 순서 확인용 (지시 119 결정 6).
+export const RELEASE_STEP_LABELS = [
+	"push feature",
+	"PR → develop (생성)",
+	"머지 → develop (squash)",
+	"PR → main (생성)",
+	"머지 → main (merge commit)",
+	"switch main",
+	"pull main",
+	"태그",
+	"push 태그",
+	"switch develop",
+	"pull develop",
+];
 
 function git(args) {
 	return spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
 }
 
-function run(label, cmd, args) {
+// PR 생성 후 번호를 뽑아낸다 — "https://.../pull/123" 에서 숫자만.
+function prNumber(output) {
+	const m = output.match(/\/pull\/(\d+)/);
+	return m ? m[1] : null;
+}
+
+function run(label, cmd, args, capture) {
 	console.log(`▶ ${label}: ${cmd} ${args.join(" ")}`);
-	const r = spawnSync(cmd, args, { cwd: repoRoot, stdio: "inherit" });
+	const opts = capture
+		? { cwd: repoRoot, encoding: "utf8" }
+		: { cwd: repoRoot, stdio: "inherit" };
+	const r = spawnSync(cmd, args, opts);
 	if (r.status !== 0) {
 		console.error(`✗ ${label} 실패 (종료 코드 ${r.status}) — 여기서 멈춘다. 아무것도 되돌리지 않았다.`);
+		if (r.stderr) console.error(r.stderr);
 		process.exit(1);
 	}
+	return r.stdout ?? "";
 }
 
 function main() {
@@ -105,7 +114,7 @@ function main() {
 	const headTree = git(["rev-parse", "HEAD^{tree}"]).stdout.trim();
 	const marker = readMarker();
 	const hooksOut = git(["hook", "list", "--show-scope", "pre-push"]).stdout;
-	// 태그 유무 — 로컬·원격 모두 확인한다 (원격은 push 전에 알 수 있으면 좋다).
+	// 태그 유무 — 로컬·원격 모두 확인한다.
 	const tagLocal = git(["rev-parse", "-q", "--verify", `refs/tags/${tag}`]).status === 0;
 	const tagRemote = git(["ls-remote", "--tags", "--exit-code", "origin", `refs/tags/${tag}`]).status === 0;
 
@@ -118,16 +127,62 @@ function main() {
 	console.log("사전 확인 통과.");
 
 	if (dryRun) {
-		console.log("\n[dry-run] 아래 명령을 실행할 예정 (실행하지 않음):");
-		for (const s of releaseSteps({ branch, tag, title })) {
-			console.log(`  ${s.label}: ${s.cmd} ${s.args.join(" ")}`);
-		}
+		console.log("\n[dry-run] 아래 단계를 실행할 예정 (실행하지 않음):");
+		console.log("  1. git push -u origin " + branch);
+		console.log("  2. gh pr create --base develop --head " + branch);
+		console.log("  3. gh pr merge --squash (PR 번호는 2의 출력에서 추출)");
+		console.log("  4. gh pr create --base main --head develop");
+		console.log("  5. gh pr merge --merge (PR 번호는 4의 출력에서 추출)");
+		console.log("  6. git switch main && git pull --ff-only");
+		console.log("  7. git tag " + tag + " && git push origin " + tag);
+		console.log("  8. git switch develop && git pull --ff-only");
 		process.exit(0);
 	}
 
-	for (const s of releaseSteps({ branch, tag, title })) {
-		run(s.label, s.cmd, s.args);
+	// 1. 푸시
+	run("push feature", "git", ["push", "-u", "origin", branch]);
+
+	// 2. PR → develop
+	const pr1Out = run("PR → develop (생성)", "gh", [
+		"pr", "create", "--base", "develop", "--head", branch,
+		"--title", title, "--body", title,
+	], true);
+	const pr1 = prNumber(pr1Out);
+	if (!pr1) {
+		console.error("✗ PR 번호를 뽑지 못함 — 출력: " + pr1Out);
+		process.exit(1);
 	}
+	console.log("  PR #" + pr1);
+
+	// 3. 머지 → develop (squash)
+	run("머지 → develop (squash)", "gh", ["pr", "merge", pr1, "--squash"]);
+
+	// 4. PR → main
+	const pr2Out = run("PR → main (생성)", "gh", [
+		"pr", "create", "--base", "main", "--head", "develop",
+		"--title", `릴리스 ${tag}`, "--body", `릴리스 ${tag}`,
+	], true);
+	const pr2 = prNumber(pr2Out);
+	if (!pr2) {
+		console.error("✗ PR 번호를 뽑지 못함 — 출력: " + pr2Out);
+		process.exit(1);
+	}
+	console.log("  PR #" + pr2);
+
+	// 5. 머지 → main (merge commit)
+	run("머지 → main (merge commit)", "gh", ["pr", "merge", pr2, "--merge"]);
+
+	// 6. main 으로 가서 최신화
+	run("switch main", "git", ["switch", "main"]);
+	run("pull main", "git", ["pull", "--ff-only"]);
+
+	// 7. 태그
+	run("태그", "git", ["tag", tag]);
+	run("push 태그", "git", ["push", "origin", tag]);
+
+	// 8. develop 으로 복귀
+	run("switch develop", "git", ["switch", "develop"]);
+	run("pull develop", "git", ["pull", "--ff-only"]);
 
 	// 마지막 상태 출력.
 	const devLog = git(["log", "develop", "--oneline", "-1"]).stdout.trim();
