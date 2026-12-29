@@ -12,6 +12,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -851,4 +852,77 @@ func filterByBucket(items []map[string]any, bucketID string) []map[string]any {
 func e2eFileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// ── 지시 114 D-100 2번 — 조립 경로 시험: 제외 패턴 (격리 스키마) ─────────────
+// 설정 PUT으로 사용자 패턴을 저장하고 업로드에 반영되는지, 설정 검사가
+// 400을 내는지 본다. 응답은 기존 흐름처럼 계약 검사(openapi 스키마)를 지난다.
+
+// TestE2EFlowExcludedPatternsUpload는 사용자 패턴이 업로드에 반영되는지 본다.
+func TestE2EFlowExcludedPatternsUpload(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+	bucketID := env.e2eCreateBucket(t, "제외 패턴 버킷", 911)
+
+	t.Run("01 설정 PUT으로 사용자 패턴을 저장한다", func(t *testing.T) {
+		body := `{"ingest":{"excludedPatterns":["draft-*"]}}`
+		res := env.client.postBody(http.MethodPut, "/api/v1/settings/", body)
+		res.wantStatus(t, http.StatusOK, "설정 저장")
+	})
+
+	t.Run("02 세 파일을 한 요청으로 업로드하면 둘이 배제되고 잡은 하나", func(t *testing.T) {
+		res := env.client.upload("/api/v1/buckets/"+bucketID+"/ingest/documents", map[string]string{
+			"draft-notes.md":  "# 초안\n\n무해한 글자\n",
+			"secret-notes.md": "# 비밀\n\n무해한 글자\n",
+			"guide.md":        "# 가이드\n\n무해한 글자\n",
+		})
+		res.wantStatus(t, http.StatusAccepted, "문서 업로드")
+
+		body := res.JSON(t)
+		if got := num(t, body, "count"); got != 1 {
+			t.Fatalf("업로드 잡 수 = %v, 기대 1 (정상 파일 하나만)", got)
+		}
+		skipped, _ := body["skipped"].([]any)
+		if len(skipped) != 2 {
+			t.Fatalf("skipped 수 = %d, 기대 2 — 본문: %s", len(skipped), truncate(string(res.Body), 300))
+		}
+		// 배제된 둘: 사용자 패턴(draft-*)과 내장 시크릿(*secret*).
+		reasons := map[string]string{}
+		for _, item := range skipped {
+			m, ok := item.(map[string]any)
+			if !ok {
+				t.Fatalf("skipped 항목이 객체가 아님: %v", item)
+			}
+			reasons[str(t, m, "name")] = str(t, m, "reason")
+		}
+		if reasons["draft-notes.md"] != "제외 패턴" {
+			t.Errorf("draft-notes.md 사유 = %q, 기대 '제외 패턴' (사용자 패턴 draft-*)", reasons["draft-notes.md"])
+		}
+		if reasons["secret-notes.md"] != "제외 패턴" {
+			t.Errorf("secret-notes.md 사유 = %q, 기대 '제외 패턴' (내장 패턴 *secret*)", reasons["secret-notes.md"])
+		}
+	})
+
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowExcludedPatternsLimit는 설정 검사가 51개를 400으로 거절하는지 본다.
+func TestE2EFlowExcludedPatternsLimit(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+
+	t.Run("01 설정 PUT 51개는 400이다", func(t *testing.T) {
+		items := make([]string, 51)
+		for i := range items {
+			items[i] = "p"
+		}
+		data, err := json.Marshal(map[string]any{
+			"ingest": map[string]any{"excludedPatterns": items},
+		})
+		if err != nil {
+			t.Fatalf("본문 직렬화 실패: %v", err)
+		}
+		res := env.client.postBody(http.MethodPut, "/api/v1/settings/", string(data))
+		res.wantStatus(t, http.StatusBadRequest, "설정 저장 51개")
+	})
+
+	e2eCheckContract(t)
 }

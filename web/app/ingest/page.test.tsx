@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 /** 경로 매칭: 구체적 경로 우선 — 버킷 인제스트 상태는 '/buckets/…/ingest/status'. */
 function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const order = ['/ingest/status', '/preview', '/commit'];
+  const order = ['/ingest/status', '/preview', '/commit', '/ingest/documents'];
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
@@ -405,5 +405,125 @@ describe('인제스트 화면 — 선택 적재 (지시 41 D-33)', () => {
       expect(msg).toContain('1개 적재');
       expect(msg).toContain('1개 제외');
     });
+  });
+});
+
+// 지시 114 D-100 1번 — 미리보기의 '제외된 노드 N개' 표시.
+describe('인제스트 화면 — 건너뛴 노드 수 표시 (지시 114 D-100)', () => {
+  it('건너뛴 노드가 3개면 "제외된 노드 3개"가 보인다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': {
+        status: 200,
+        body: { ...previewBody, preview: { ...previewBody.preview, skippedNodes: 3 } },
+      },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/제외된 노드 3개/)).toBeInTheDocument(),
+    );
+  });
+
+  it('건너뛴 노드가 0이면 표시하지 않는다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': {
+        status: 200,
+        body: { ...previewBody, preview: { ...previewBody.preview, skippedNodes: 0 } },
+      },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/제외된 노드/)).not.toBeInTheDocument();
+  });
+
+  it('값이 없거나 숫자가 아니면 0으로 취급해 깨지지 않는다', async () => {
+    // skippedNodes 없음 — 정규화 기본값 0.
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/제외된 노드/)).not.toBeInTheDocument();
+    cleanup();
+    vi.unstubAllGlobals();
+
+    // skippedNodes 가 문자열 — 숫자가 아니므로 0.
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': {
+        status: 200,
+        body: { ...previewBody, preview: { ...previewBody.preview, skippedNodes: '세 개' } },
+      },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('미리보기'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/추출 결과 미리보기 — 노드 2건/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/제외된 노드/)).not.toBeInTheDocument();
+  });
+});
+
+// 지시 114 D-100 5번 — 업로드 결과의 배제 사유가 화면에 보이는지.
+describe('인제스트 화면 — 업로드 배제 사유 표시 (지시 114 D-100)', () => {
+  it('배제된 파일의 사유 "제외 패턴"이 화면에 보인다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [], count: 0 } },
+      '/ingest/documents': {
+        status: 202,
+        body: {
+          jobId: 'job-9',
+          status: 'queued',
+          count: 1,
+          jobs: [{ jobId: 'job-9', name: 'guide.md' }],
+          skipped: [{ name: 'secret-notes.md', reason: '제외 패턴' }],
+        },
+      },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('문서 업로드')).toBeInTheDocument());
+
+    // 버킷 선택.
+    fireEvent.click(screen.getByText('지식 / 문서'));
+
+    // 파일 선택 — 테스트용 무해 파일 2개.
+    const input = document.getElementById('doc-upload-files') as HTMLInputElement;
+    const file = new File(['가이드'], 'guide.md', { type: 'text/markdown' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+
+    fireEvent.click(screen.getByText('업로드'));
+
+    // 건너뛴 파일 목록과 사유가 보인다 (기존 표시 자리 — 파일명: 사유).
+    await waitFor(() =>
+      expect(screen.getByText(/secret-notes\.md: 제외 패턴/)).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/건너뛴 파일 \(1개\)/)).toBeInTheDocument();
   });
 });

@@ -15,6 +15,7 @@ import {
   Stack,
   Switch,
   Text,
+  TextArea,
   TextInput,
 } from '@astryxdesign/core';
 import {
@@ -26,6 +27,14 @@ import {
   ApiError,
 } from '@/src/lib/api';
 import { rateLimitedMessage, userMessage } from '@/src/lib/user-message';
+
+/** 인제스트 제외 패턴 한도 (지시 114 D-100 2번) — 서버 검증(지시 113 D-99 5번)
+ *  과 같은 숫자. 한 곳의 상수로 둔다: 화면도 같은 한도로 막고 같은 문구를 낸다. */
+export const EXCLUDED_PATTERNS_MAX_COUNT = 50;
+export const EXCLUDED_PATTERN_MAX_LEN = 200;
+/** 저장 전 거절 안내 문구 — 항목 수·길이 검사를 한 곳에서 쓴다. */
+export const EXCLUDED_PATTERNS_LIMIT_MESSAGE =
+  '제외 패턴은 항목당 1줄, 최대 50개까지이며 각 패턴은 200자 이하여야 합니다.';
 
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -48,12 +57,20 @@ export default function SettingsPage() {
   const [llmTestResult, setLlmTestResult] = useState<LlmBackendTestResult | null>(null);
   const [llmError, setLlmError] = useState<string | null>(null);
 
+  // 인제스트 제외 패턴 편집 (지시 114 D-100 2번) — 여러 줄 입력, 한 줄에 하나.
+  const [patternsText, setPatternsText] = useState<string | null>(null);
+  const [patternsError, setPatternsError] = useState<string | null>(null);
+
   const router = useRouter();
 
   useEffect(() => {
     settings
       .get()
-      .then(setCfg)
+      .then((loaded) => {
+        setCfg(loaded);
+        // 지시 114 D-100 2번: 저장된 패턴을 여러 줄 텍스트로 불러온다.
+        setPatternsText((loaded['ingest.excludedPatterns'] ?? []).join('\n'));
+      })
       .catch((err) => {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
@@ -94,20 +111,42 @@ export default function SettingsPage() {
     }
   }
 
+  /** 저장할 제외 패턴을 정리한다 (지시 114 D-100 2번): 빈 줄은 버리고
+   *  앞뒤 공백을 뗀다. 한도(개수·길이)를 넘으면 null — 저장 전에 화면이 막는다. */
+  function parsePatterns(): string[] | null {
+    const lines = (patternsText ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+    if (lines.length > EXCLUDED_PATTERNS_MAX_COUNT) return null;
+    if (lines.some((line) => line.length > EXCLUDED_PATTERN_MAX_LEN)) return null;
+    return lines;
+  }
+
   async function handleSave() {
     if (!cfg) return;
     setSaving(true);
     setError(null);
     setSaved(false);
+    setPatternsError(null);
+    // 지시 114 D-100 2번: 한도를 넘으면 PUT 이 나가지 않고 안내 문구를 낸다.
+    const patterns = parsePatterns();
+    if (patterns === null) {
+      setPatternsError(EXCLUDED_PATTERNS_LIMIT_MESSAGE);
+      setSaving(false);
+      return;
+    }
     try {
       await settings.update({
         notifications: { retentionDays: cfg.notifications.retentionDays },
         search: { excludeAmbiguous: cfg.search.excludeAmbiguous },
         session: { timeoutMinutes: cfg.session.timeoutMinutes },
         llmBackend: cfg.llmBackend,
+        'ingest.excludedPatterns': patterns,
       });
       setSaved(true);
     } catch (err) {
+      // 서버 400 은 기존 설정 화면의 오류 표시 방식 그대로 (화면 상단 오류).
       setError(userMessage(err, '저장에 실패했습니다.'));
     } finally {
       setSaving(false);
@@ -258,6 +297,28 @@ export default function SettingsPage() {
         />
         <Text color="secondary">
           로그인 후 이 시간 동안 활동이 없으면 세션이 만료됩니다.
+        </Text>
+      </Stack>
+
+      {/* 인제스트 제외 패턴 (지시 114 D-100 2번) — 목업 SCREEN-15 에 전용
+          자리가 없어 기존 설정 섹션 패턴(제목 + 입력 + 안내)대로 둔다.
+          여러 줄 입력, 한 줄에 패턴 하나. 저장 시 빈 줄은 버리고 공백을 뗀다. */}
+      <Stack gap={3}>
+        <Text weight="semibold">인제스트 제외 패턴</Text>
+        <TextArea
+          label="제외 패턴 (한 줄에 하나)"
+          value={patternsText ?? ''}
+          onChange={(value) => setPatternsText(value)}
+          rows={5}
+          placeholder={'예: 빌드 출력\n반복 문서'}
+        />
+        {patternsError && (
+          <Text color="accent" role="alert">
+            {patternsError}
+          </Text>
+        )}
+        <Text color="secondary" size="xsm">
+          .env, *.pem, *.key 등 시크릿 파일은 이 목록과 상관없이 항상 제외됩니다
         </Text>
       </Stack>
 
