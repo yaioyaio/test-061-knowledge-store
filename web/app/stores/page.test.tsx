@@ -139,6 +139,31 @@ describe('스토어 화면 (지시 39 H4)', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('실행 중인 스토어는 재구축할 수 없습니다.'),
     );
   });
+
+  it('재구축 502 store-busy (서버 detail 없음) — 한국어 안내 문구가 보인다 (지시 178)', async () => {
+    stubFetch({
+      '/stores?': { status: 200, body: { items: [storeItem], count: 1 } },
+      '/stores/rebuild': {
+        status: 502,
+        body: {
+          type: 'https://knowledge-studio.dev/errors/store-busy',
+          title: 'Store Busy',
+          status: 502,
+        },
+      },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('재구축'));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('그래프 스토어가 다른 작업을 처리 중입니다. 잠시 뒤 다시 시도하세요.'),
+    );
+  });
 });
 
 describe('지시 156 K', () => {

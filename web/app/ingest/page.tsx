@@ -36,7 +36,7 @@ import {
 } from '@/src/lib/api';
 import { ScreenHeader, ProgressBar, BucketSelector } from '@/src/components/bucket-screen';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
-import { userMessage } from '@/src/lib/user-message';
+import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 
 const STATE_LABEL: Record<string, string> = {
   queued: '대기',
@@ -203,7 +203,12 @@ export default function IngestPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        setPreviewError(err.problem.detail ?? err.problem.title ?? '적재에 실패했습니다.');
+        // 지시 178: 서버가 사유(detail)를 싣지 않은 store-busy · host-not-allowed 는
+        // 한국어 안내로, 그 밖은 서버 detail 을 그대로 보여 준다.
+        setPreviewError(
+          knownUserMessage(err) ??
+            (err.problem.detail ?? err.problem.title ?? '적재에 실패했습니다.'),
+        );
       } else {
         setPreviewError(userMessage(err, '적재에 실패했습니다.'));
       }
