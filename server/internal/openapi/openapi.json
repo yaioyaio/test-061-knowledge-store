@@ -709,17 +709,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "confirmToken": {
-                    "type": "string",
-                    "description": "1차 응답의 토큰. 없으면 1차(미리보기)다."
-                  },
-                  "bucketName": {
-                    "type": "string",
-                    "description": "미리보기의 버킷 이름과 정확히 같아야 한다."
-                  }
-                }
+                "$ref": "#/components/schemas/PurgeConfirmRequest"
               }
             }
           }
@@ -3273,15 +3263,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "bucketId": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "bucketId"
-                ]
+                "$ref": "#/components/schemas/StoreRebuildRequest"
               }
             }
           }
@@ -3863,26 +3845,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "expression": {
-                    "type": "string"
-                  },
-                  "tagId": {
-                    "type": "string"
-                  },
-                  "enabled": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "name",
-                  "expression",
-                  "tagId"
-                ]
+                "$ref": "#/components/schemas/TagRuleCreateRequest"
               }
             }
           }
@@ -3963,18 +3926,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "expression": {
-                    "type": "string"
-                  },
-                  "enabled": {
-                    "type": "boolean"
-                  }
-                }
+                "$ref": "#/components/schemas/TagRuleUpdateRequest"
               }
             }
           }
@@ -5075,15 +5027,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "bodyMarkdown": {
-                    "type": "string"
-                  }
-                }
+                "$ref": "#/components/schemas/NoteCreateRequest"
               }
             }
           }
@@ -5231,15 +5175,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "bodyMarkdown": {
-                    "type": "string"
-                  }
-                }
+                "$ref": "#/components/schemas/NoteSaveRequest"
               }
             }
           }
@@ -5378,12 +5314,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "bucketId": {
-                    "type": "string"
-                  }
-                }
+                "$ref": "#/components/schemas/WikiGenerateRequest"
               }
             }
           }
@@ -8532,6 +8463,103 @@
           "includesGraph": {
             "type": "boolean",
             "description": "기본 false"
+          }
+        }
+      },
+      "NoteCreateRequest": {
+        "type": "object",
+        "properties": {
+          "bucketId": {
+            "type": "string",
+            "description": "노드를 넣을 버킷 (없으면 404)"
+          },
+          "title": {
+            "type": "string",
+            "description": "노트 제목 (없으면 400)"
+          },
+          "body": {
+            "type": "string",
+            "description": "마크다운 본문 (없어도 저장됨)"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "NoteSaveRequest": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "마크다운 본문"
+          }
+        }
+      },
+      "PurgeConfirmRequest": {
+        "type": "object",
+        "properties": {
+          "confirmToken": {
+            "type": "string",
+            "description": "1차 응답의 토큰. 없으면 1차(미리보기)다."
+          },
+          "bucketName": {
+            "type": "string",
+            "description": "미리보기의 버킷 이름과 정확히 같아야 한다."
+          }
+        }
+      },
+      "StoreRebuildRequest": {
+        "type": "object",
+        "properties": {
+          "bucketId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucketId"
+        ]
+      },
+      "TagRuleCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "tagId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "expression",
+          "tagId"
+        ]
+      },
+      "TagRuleUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WikiGenerateRequest": {
+        "type": "object",
+        "properties": {
+          "bucketId": {
+            "type": "string"
           }
         }
       }
