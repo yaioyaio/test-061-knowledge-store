@@ -188,10 +188,17 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		h.log.Error("백업 실행 실패", execErr)
 		// 지시 26 D-7 N3: 백업 실패 알림 — 발행 실패는 본 작업을 실패시키지 않는다 (D-8)
 		h.publishBackupNotification(r.Context(), backup.ID, false)
-		// 실패 응답 — 레코드는 생성 유지 (상태는 failed로 기록됨)
-		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
-		p.Detail = "백업 파일 생성에 실패했습니다."
-		problem.Write(w, p)
+		// 지시 107 D-93: 명세 §4.10 — 백업은 비동기다. "202 Accepted + 백업 레코드,
+		// 진행은 폴링"이고 "담을 것이 하나도 없으면 failed로 기록된다". 따라서 실패해도
+		// 500을 내지 않고 202 + 레코드(상태는 ExecuteScoped가 failed로 기록)를
+		// 돌려주고 클라이언트는 폴링으로 실패를 확인한다. 기존에는 여기서 500을
+		// 내 명세와 어긋났다 (부정 입력 훑기가 빈 환경에서 500을 찾아 고침).
+		updated, gerr := h.store.Get(r.Context(), backup.ID)
+		if gerr != nil {
+			updated = backup
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(toResponse(updated))
 		return
 	}
 

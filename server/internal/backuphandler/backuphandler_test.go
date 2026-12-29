@@ -550,3 +550,56 @@ func TestBackupCreateGraphExcludedSucceeds(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", resp.ID)
 	})
 }
+
+// TestBackupCreateEmptyReturns202Failed는 담을 것이 없는 환경에서 백업 생성이
+// 500이 아니라 202 + failed 레코드를 내는지 확인한다 (지시 107 D-93).
+//
+// 명세 §4.10: "POST /backups — 202 Accepted + 백업 레코드. 비동기이므로 진행은
+// 폴링한다. 담을 것이 하나도 없으면 failed로 기록된다." 기존에는 여기서 500을
+// 내 명세와 어긋났고, 부정 입력 훑기(흐름 N)가 빈 환경에서 500을 찾아 고쳤다.
+func TestBackupCreateEmptyReturns202Failed(t *testing.T) {
+	h, pool := setup(t)
+
+	// 임시 폴더 — 비어 있는 노트·업로드 폴더, 그래프 미포함. 담을 것이 없다.
+	tmp := t.TempDir()
+	notesDir := filepath.Join(tmp, "notes")
+	backupRoot := filepath.Join(tmp, "backups")
+	for _, d := range []string{notesDir, backupRoot} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.SetScope(backupstore.Scope{
+		BackupRoot: backupRoot,
+		StoresDir:  filepath.Join(tmp, "stores"),
+		NotesDir:   notesDir,
+		UploadsDir: filepath.Join(tmp, "uploads"),
+	})
+
+	body := `{"kind":"manual","includesGraph":false}`
+	rec := do(t, h, "POST", "/backups", "", body)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("백업 생성 상태 = %d, 기대 202 (명세 §4.10 — 빈 환경도 202, 본문: %s)",
+			rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		ID    string `json:"id"`
+		State string `json:"state"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+
+	// 상태 확인 — failed (담을 것이 없음). 500이 아니라 레코드가.failed로 남는다.
+	var state string
+	pool.QueryRow(context.Background(),
+		"SELECT state::text FROM backup WHERE id = $1", resp.ID).Scan(&state)
+	if state != "failed" {
+		t.Errorf("백업 상태 = %s, 기대 failed (명세 §4.10 — 담을 것이 없으면 failed)", state)
+	}
+
+	// 테스트가 만든 백업 행은 반드시 정리한다.
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", resp.ID)
+	})
+}

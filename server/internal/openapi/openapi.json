@@ -3286,6 +3286,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "없는 버킷 (bucket-not-found) — 지시 107 D-93 부정 입력 훑기가 찾음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -3326,6 +3336,26 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "없는 버킷 (bucket-not-found) — 지시 107 D-93 부정 입력 훑기가 찾음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "아카이브된 스토어거나 이미 기동 중 (bucket-archived/store-busy) — 지시 107 D-93 부정 입력 훑기가 찾음",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -3359,6 +3389,16 @@
           },
           "401": {
             "description": "인증 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 버킷 (bucket-not-found) — 지시 107 D-93 부정 입력 훑기가 찾음",
             "content": {
               "application/problem+json": {
                 "schema": {
