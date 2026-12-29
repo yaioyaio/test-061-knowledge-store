@@ -48,6 +48,11 @@ export function isNavHidden(pathname: string): boolean {
   return pathname.startsWith('/nodes/') && pathname.endsWith('/backlinks');
 }
 
+/** 인증 전 세 경로만 셸 자체(상단 띠·바닥 띠·바탕)를 생략한다 — 지시 190 AL. */
+export function isShellHidden(pathname: string): boolean {
+  return pathname === '/login' || pathname === '/setup' || pathname === '/onboarding';
+}
+
 function isSelected(pathname: string, href: string): boolean {
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -79,7 +84,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
-  if (isNavHidden(pathname)) {
+  if (isShellHidden(pathname)) {
     return <>{children}</>;
   }
 
@@ -113,7 +118,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
             }
           />
         }
-        sideNav={
+        sideNav={isNavHidden(pathname) ? undefined : (
           <SideNav
             style={{ background: '#ffffff', borderRight: '1px solid #d1d5db', width: '220px' }}
             resizable={{ defaultWidth: 220, minWidth: 220, maxWidth: 220 }}
@@ -153,7 +158,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
               </SideNavSection>
             ))}
           </SideNav>
-        }
+        )}
       >
         {children}
       </AppShell>
