@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/tagrule"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
@@ -68,11 +70,32 @@ type tagResponse struct {
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // List는 태그 목록을 반환한다 (GET /tags — 사용 수 포함, R-TAG-1).
+// 태그 목록의 정렬 열은 name이고, 결정 키로 식별자를 덧붙인다.
+var tagListKeys = []pagination.Key{
+	{Column: "name"},
+	{Column: "id"},
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, tagListKeys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT t.id, t.name, t.color, t.description,
 		        (SELECT count(*) FROM tag_assignment a WHERE a.tag_id = t.id)::int
-		 FROM tag t ORDER BY t.name ASC`)
+		 FROM tag t WHERE true`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
 		h.log.Error("태그 목록 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -90,11 +113,45 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, t)
 	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("태그 행 반복 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	hasMore := page.HasMore(len(items))
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		last := items[len(items)-1]
+		next = pagination.CursorOf(tagListKeys,
+			[]string{last.Name, last.ID}, []bool{false, false})
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 type createRequest struct {

@@ -357,6 +357,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -367,7 +377,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "버킷 생성 → 새 스토어·프로세스 초기화",
@@ -672,6 +705,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -682,7 +725,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "조건이 복잡한 검색",
@@ -840,6 +897,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -850,7 +917,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          }
+        ]
       }
     },
     "/graph/explore": {
@@ -900,6 +981,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -910,7 +1001,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          }
+        ]
       }
     },
     "/graph/report": {
@@ -1010,6 +1115,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1028,6 +1143,18 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
             }
           }
         ]
@@ -1100,6 +1227,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -1118,6 +1255,18 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
             }
           }
         ]
@@ -2166,6 +2315,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -2176,7 +2335,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       }
     },
     "/migration/{migrationId}": {
@@ -2256,6 +2438,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -2266,7 +2458,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       }
     },
     "/stores/rebuild": {
@@ -2515,6 +2730,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -2525,7 +2750,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "태그 정의",
@@ -3246,6 +3494,16 @@
               }
             }
           },
+          "400": {
+            "description": "잘못된 요청 (validation-failed) — limit·cursor 해석 실패",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "인증 실패",
             "content": {
@@ -3256,7 +3514,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
+          }
+        ]
       }
     },
     "/backups/{backupId}": {
@@ -4733,11 +5014,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 항상 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "한도를 채워 더 있을 수 있는지 (순서가 결정적이지 않아 커서는 없다)"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "BacklinkList": {
@@ -4772,12 +5064,23 @@
               "failedStores",
               "note"
             ]
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 항상 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "한도를 채워 더 있을 수 있는지 (순서가 결정적이지 않아 커서는 없다)"
           }
         },
         "required": [
           "items",
           "count",
-          "meta"
+          "meta",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "NeighborList": {
@@ -4793,11 +5096,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 항상 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "한도를 채워 더 있을 수 있는지 (순서가 결정적이지 않아 커서는 없다)"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "CreateLinkResult": {
@@ -4917,12 +5231,23 @@
             "required": [
               "note"
             ]
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 잘렸는지로만 내보낸다 (지시 97 (나)②)"
           }
         },
         "required": [
           "items",
           "count",
-          "meta"
+          "meta",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "Community": {
@@ -4961,11 +5286,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "BucketArchiveResult": {
@@ -5701,11 +6037,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "StoreList": {
@@ -5720,11 +6067,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "TagList": {
@@ -5739,11 +6097,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "TagRuleList": {
@@ -6018,11 +6387,22 @@
           },
           "count": {
             "type": "integer"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null (명세 2.3절)"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "다음 쪽이 남아 있는지"
           }
         },
         "required": [
           "items",
-          "count"
+          "count",
+          "nextCursor",
+          "hasMore"
         ]
       },
       "Snapshot": {

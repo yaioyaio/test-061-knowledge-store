@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 )
 
 // 오류 정의.
@@ -72,13 +75,37 @@ func New(pool *pgxpool.Pool, storeDir, relateBin string) *Service {
 // ── 조회 (API 명세 §4.8) ─────────────────────────────────────────────────
 
 // List는 전체 스토어 목록을 반환한다 (GET /stores).
+// List는 스토어 목록을 전부 돌려준다 — 기존 호출자가 있다.
 func (s *Service) List(ctx context.Context) ([]StoreInfo, error) {
+	stores, _, _, err := s.ListPaged(ctx, 0, "")
+	return stores, err
+}
+
+// ListPaged는 커서를 함께 받아 한 쪽을 돌려준다.
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 97 D-83 (가)). 정렬 순서는 예전과
+// 같게 유지하고(bucket_id 오름차순), 커서는 자른 뒤의 마지막 행으로 만든다.
+func (s *Service) ListPaged(ctx context.Context, limit int, cursor string) ([]StoreInfo, string, bool, error) {
+	if limit <= 0 {
+		limit = pagination.DefaultLimit
+	}
+	keys := []pagination.Key{
+		{Column: "bucket_id"},
+	}
+	page, err := pagination.ParseCursorWithLimit(cursor, limit, keys)
+	if err != nil {
+		return nil, "", false, err
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := s.pool.Query(ctx,
 		`SELECT bucket_id, store_path, state::text, pid, last_seen_at, error_detail, started_at
-		 FROM bucket_store
-		 ORDER BY bucket_id`)
+		 FROM bucket_store WHERE true`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
-		return nil, fmt.Errorf("storesvc: 목록 조회 실패: %w", err)
+		return nil, "", false, fmt.Errorf("storesvc: 목록 조회 실패: %w", err)
 	}
 	defer rows.Close()
 
@@ -87,11 +114,28 @@ func (s *Service) List(ctx context.Context) ([]StoreInfo, error) {
 		var st StoreInfo
 		if err := rows.Scan(&st.BucketID, &st.StorePath, &st.State,
 			&st.PID, &st.LastSeenAt, &st.ErrorDetail, &st.StartedAt); err != nil {
-			return nil, fmt.Errorf("storesvc: 행 스캔 실패: %w", err)
+			return nil, "", false, fmt.Errorf("storesvc: 행 스캔 실패: %w", err)
 		}
 		stores = append(stores, st)
 	}
-	return stores, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", false, fmt.Errorf("storesvc: 행 반복 실패: %w", err)
+	}
+
+	hasMore := page.HasMore(len(stores))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(stores) > page.Limit() {
+		stores = stores[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	next := ""
+	if hasMore && len(stores) > 0 {
+		next = pagination.CursorOf(keys,
+			[]string{stores[len(stores)-1].BucketID}, []bool{false})
+	}
+	return stores, next, hasMore, nil
 }
 
 // Get은 단일 스토어 상태를 반환한다 (GET /stores/{bucketId}).

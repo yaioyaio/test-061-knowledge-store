@@ -55,10 +55,9 @@ func TestE2EFlowFSchemaCoverage(t *testing.T) {
 		}
 
 		// 목록에서 다시 읽어 같은 값인지 확인한다.
-		list := env.client.get("/api/v1/buckets")
-		list.wantStatus(t, http.StatusOK, "버킷 목록")
+		// 목록에 쪽 나누기가 붙었다 — 전부 읽는다.
 		found := false
-		for _, item := range list.Arr(t, "items") {
+		for _, item := range getAllItems(t, env.client, "/api/v1/buckets") {
 			if str(t, item, "id") != st.bucketID {
 				continue
 			}
@@ -105,10 +104,8 @@ func TestE2EFlowFSchemaCoverage(t *testing.T) {
 		}
 
 		// 살아났는지 목록으로 확인한다.
-		list := env.client.get("/api/v1/buckets")
-		list.wantStatus(t, http.StatusOK, "복원 뒤 버킷 목록")
 		found := false
-		for _, item := range list.Arr(t, "items") {
+		for _, item := range getAllItems(t, env.client, "/api/v1/buckets") {
 			if str(t, item, "id") == st.bucketID {
 				found = true
 				if got := str(t, item, "state"); got != "active" {

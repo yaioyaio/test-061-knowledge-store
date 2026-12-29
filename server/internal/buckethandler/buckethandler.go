@@ -7,10 +7,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 )
 
@@ -116,11 +119,33 @@ type bucketResponse struct {
 }
 
 // List는 버킷 목록을 반환한다 (GET /buckets) — 활성 버킷, 순서 포함 (R-CONF).
+// 버킷 목록의 정렬 열은 sort_order이고, 결정 키로 식별자를 덧붙인다.
+// 정렬 순서는 예전과 같게 유지한다(sort_order ASC).
+var bucketListKeys = []pagination.Key{
+	{Column: "sort_order"},
+	{Column: "id"},
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, bucketListKeys)
+	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT id, name, ingest_mode::text, sort_order, integration_exception,
 		        state::text, created_at
-		 FROM bucket WHERE state = 'active' ORDER BY sort_order ASC`)
+		 FROM bucket WHERE state = 'active'`+where+`
+		 ORDER BY `+page.OrderSQL()+`
+		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
+		append(append([]any{}, whereArgs...), page.FetchLimit())...)
 	if err != nil {
 		h.log.Error("버킷 목록 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -141,11 +166,48 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		b.CreatedAt = apitime.Format(createdAt)
 		items = append(items, b)
 	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("버킷 행 반복 실패", err)
+		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+		return
+	}
+
+	hasMore := page.HasMore(len(items))
+
+	// 초과분은 버린다 — 정한 건수만 돌려준다.
+	if len(items) > page.Limit() {
+		items = items[:page.Limit()]
+	}
+
+	// 커서는 이 쪽의 마지막 행(자른 뒤의 마지막)으로 만든다.
+	next := ""
+	if hasMore && len(items) > 0 {
+		last := items[len(items)-1]
+		next = pagination.CursorOf(bucketListKeys,
+			[]string{strconv.Itoa(last.SortOrder), last.ID},
+			[]bool{false, false})
+	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 type createRequest struct {

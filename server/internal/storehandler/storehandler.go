@@ -6,6 +6,7 @@ package storehandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/storesvc"
 )
@@ -137,9 +139,24 @@ func toResponse(st *storesvc.StoreInfo) storeResponse {
 }
 
 // List는 스토어 목록을 반환한다 (GET /stores).
+// List는 스토어 목록을 반환한다 (GET /stores).
+//
+// 쪽 나누기는 커서 기반이다 (명세 2.3절, 지시 97 D-83 (가)). 기존 키(items,
+// count)는 그대로 두고 nextCursor·hasMore을 덧붙인다. 예전에는 건수 제한이
+// 없어 전부 가져왔다 — 이제 기본 50이고 최대 200이다.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	stores, err := h.svc.List(r.Context())
+	limit, err := pagination.ParseLimit(r)
 	if err != nil {
+		h.writeBadRequest(w, r, err)
+		return
+	}
+
+	stores, next, hasMore, err := h.svc.ListPaged(r.Context(), limit, r.URL.Query().Get("cursor"))
+	if err != nil {
+		if errors.Is(err, pagination.ErrBadCursor) {
+			h.writeBadRequest(w, r, err)
+			return
+		}
 		h.log.Error("스토어 목록 조회 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -151,9 +168,25 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
+		"items":      items,
+		"count":      len(items),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 	})
+}
+
+// writeBadRequest는 쪽 나누기 요청 오류를 400(problem)으로 보낸다.
+func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause error) {
+	p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+	switch {
+	case errors.Is(cause, pagination.ErrBadLimit):
+		p.Detail = "limit은 1 이상의 정수여야 합니다."
+	case errors.Is(cause, pagination.ErrBadCursor):
+		p.Detail = "cursor를 해석할 수 없습니다."
+	default:
+		p.Detail = "목록 요청을 해석할 수 없습니다."
+	}
+	problem.Write(w, p)
 }
 
 // Get은 스토어 상세를 반환한다 (GET /stores/{bucketId}).
