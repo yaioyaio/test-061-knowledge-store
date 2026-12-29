@@ -7,6 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
+import { formatDateTime } from '@/src/lib/datetime';
+
 import CodeBucketPage from './page';
 
 const bucketItems = [
@@ -107,8 +109,11 @@ describe('코드 / 프로젝트 버킷 화면', () => {
     });
     // 엣지 카운트.
     expect(screen.getByText('17')).toBeInTheDocument();
-    // 최종 인제스트 시각 — 저장소 잡 커밋 시각.
-    expect(screen.getByText('2026-12-28T10:05:00Z')).toBeInTheDocument();
+    // 최종 인제스트 시각 — 저장소 잡 커밋 시각 (지시 104: 공용 함수로 표시).
+    // 표기는 환경 시간대에 따라 달라지므로 기대값을 조립하지 않고 공용 함수로
+    // 만든다 — 화면이 원문 ISO 를 찍으면 이 단언은 깨진다.
+    expect(screen.getByText(formatDateTime('2026-12-28T10:05:00Z'))).toBeInTheDocument();
+    expect(screen.queryByText('2026-12-28T10:05:00Z')).not.toBeInTheDocument();
   });
 
   it('연결 소스 목록에 저장소 인제스트 잡만 표시한다', async () => {

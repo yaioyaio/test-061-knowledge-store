@@ -17,6 +17,7 @@ import {
   NotificationRebuildResult,
   ApiError,
 } from '@/src/lib/api';
+import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
 export default function NotificationsPage() {
@@ -225,7 +226,7 @@ export default function NotificationsPage() {
               </Stack>
               {item.body && <Text color="secondary">{item.body}</Text>}
               <Text color="secondary" size="xsm">
-                {new Date(item.createdAt).toLocaleString('ko-KR')}
+                {formatDateTime(item.createdAt)}
               </Text>
             </Stack>
           ))}
