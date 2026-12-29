@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -235,23 +236,34 @@ func TestMeasure_ManifestResealWithMatchingHash(t *testing.T) {
 
 	t.Logf("[C-2 결과] 오류 %v / 노트가 변조본으로 바뀌었나: %v", restoreErr, string(before) != string(after))
 
-	// DB 의 content_hash 를 읽어 복원에 쓰였는지 본다.
-	var dbHash *string
-	var dbByteSize *int64
-	if err := pool.QueryRow(ctx,
-		"SELECT content_hash, byte_size FROM backup WHERE id = $1", b.ID).
-		Scan(&dbHash, &dbByteSize); err != nil {
-		t.Logf("[C-2 확인] backup 행 조회 실패: %v", err)
-	} else {
-		t.Logf("[C-2 확인] backup.content_hash = %v, byte_size = %v — 복원 전에 이 값과 대조하는지가 핵심",
-			hashPreview(dbHash), dbByteSize)
+	// 지시 122 D-108 결정 2: 재봉해도 이제 거부된다.
+	// 복원이 매니페스트 바이트의 SHA-256 을 DB 의 content_hash 와 먼저 대조하기 때문에,
+	// 매니페스트의 파일별 해시만 다시 써서는 통과할 수 없다.
+	if restoreErr == nil {
+		t.Errorf("[4(c)] 재봉했는데 복원이 통과했다 — content_hash 대조가 작동하지 않음")
+	} else if !errors.Is(restoreErr, ErrManifestMismatch) {
+		t.Errorf("[4(c)] 거부 사유가 ErrManifestMismatch 가 아니다: %v", restoreErr)
 	}
 
-	// 현재 동작을 단언한다 — 재봉했으므로 매니페스트 해시는 맞고, 통과한다.
-	if restoreErr != nil {
-		t.Logf("[C-2 측정] 재봉했는데도 거부됨: %v — 매니페스트 외 다른 대조가 있다", restoreErr)
+	// 현재 데이터가 하나도 바뀌지 않았는지.
+	if string(before) != string(after) {
+		t.Errorf("[4(c)] 거부됐는데 대상 노트가 바뀌었다: %q → %q", before, after)
+	}
+	t.Logf("[4(c) 결과] 재봉 → 거부 %v / 대상 노트 불변 %v",
+		restoreErr != nil, string(before) == string(after))
+
+	// 지시 122 결정 1: DB 의 content_hash 에 매니페스트 해시가 기록됐는지 확인한다.
+	// (4(a)의 일부 — 여기서는 재봉 실패 경로에서도 값이 남아 있는지 본다.)
+	var dbHash *string
+	if err := pool.QueryRow(ctx,
+		"SELECT content_hash FROM backup WHERE id = $1", b.ID).
+		Scan(&dbHash); err != nil {
+		t.Logf("[4(a) 확인] backup 행 조회 실패: %v", err)
 	} else {
-		t.Logf("[C-2 측정] 재봉하면 복원이 통과한다 — 변조 내용이 제자리로 복구된다: %v", string(before) != string(after))
+		t.Logf("[4(a) 확인] backup.content_hash = %v", hashPreview(dbHash))
+		if dbHash == nil || len(*dbHash) != 64 {
+			t.Errorf("[4(a)] content_hash 가 64자 16진수가 아니다: %v", hashPreview(dbHash))
+		}
 	}
 }
 

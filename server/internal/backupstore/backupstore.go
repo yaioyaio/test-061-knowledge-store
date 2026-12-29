@@ -6,6 +6,9 @@ package backupstore
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -17,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
@@ -51,6 +55,49 @@ type Store struct {
 	// backupRoot는 백업 폴더 루트 (지시 37 Z1). 빈 값이면 "backups" (운영 기본).
 	// 테스트는 t.TempDir()로 교체해 실제 작업 폴더 쓰기를 막는다.
 	backupRoot string
+	// log는 경고 로그 (지시 122 D-108 결정 3) — 해시 없는 이전 백업을 복원할 때
+	// 한 줄 남긴다. nil이면 남기지 않는다 (테스트가 로그를 세지 않는 경우).
+	log *logging.Logger
+}
+
+// SetLogger는 경고 로그용 로거를 주입한다 (지시 122 D-108).
+// 조립이 한 번 부른다 — 복원이 해시 없는 이전 백업을 만나면 남기는 한 줄이 여기로 간다.
+func (s *Store) SetLogger(l *logging.Logger) {
+	s.log = l
+}
+
+// manifestPath는 백업 폴더 안 매니페스트 경로다.
+func (s *Store) manifestPath(id string) string {
+	return filepath.Join(s.backupDir(id), "manifest.json")
+}
+
+// manifestSHA256은 매니페스트 파일 바이트의 SHA-256을 16진수로 돌려준다.
+// 매니페스트가 파일별 해시를 담으므로 이 값 하나가 백업 전체를 묶는다
+// (지시 122 D-108 결정 1). 파일이 없으면 빈 문자열과 false.
+func manifestSHA256(path string) (string, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", false
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), true
+}
+
+// hashesEqual은 두 해시 문자열을 상수 시간으로 비교한다 (지시 122 D-108 결정 2).
+// 길이가 다르면 곧장 false — 해시 길이는 비밀이 아니다.
+func hashesEqual(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+// derefHash는 해시 포인터를 문자열로 — NULL 이면 빈 문자열.
+func derefHash(h *string) string {
+	if h == nil {
+		return ""
+	}
+	return *h
 }
 
 // New는 연결 풀을 받아 스토어를 만든다.
@@ -268,11 +315,29 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 }
 
 // MarkFinished는 백업 완료를 기록한다 (실제 백업 실행기 결과 기록 지점).
+//
+// 지시 122 D-108 결정 1: 성공과 같은 UPDATE 문에서 매니페스트의 SHA-256 을 함께 쓴다.
+// 이 경로는 백업을 실행하지 않고 상태만 바꿀 수 있으므로 매니페스트가 없을 수 있다.
+// 매니페스트가 없으면 해시를 쓸 수 없고(빈 값 유지), 그 백업은 복원할 수 없다 —
+// 복원은 매니페스트를 읽고 없으면 ErrManifestMissing 으로 거부한다 (지시 122 확인).
 func (s *Store) MarkFinished(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE backup SET state = 'succeeded', finished_at = now() WHERE id = $1`,
-		id)
-	if err != nil {
+	hash, ok := manifestSHA256(s.manifestPath(id))
+	if !ok {
+		// 매니페스트 없는 성공 — 해시 없는 틈을 조용히 만들지 않고 남긴다.
+		if s.log != nil {
+			s.log.Warn("백업 성공but 매니페스트 없음 — 해시 미기록, 이 백업은 복원할 수 없다")
+		}
+		_, err := s.pool.Exec(ctx,
+			`UPDATE backup SET state = 'succeeded', finished_at = now() WHERE id = $1`,
+			id)
+		if err != nil {
+			return fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
+		}
+		return nil
+	}
+	if _, err := s.pool.Exec(ctx,
+		`UPDATE backup SET state = 'succeeded', finished_at = now(), content_hash = $2 WHERE id = $1`,
+		id, hash); err != nil {
 		return fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
 	}
 	return nil

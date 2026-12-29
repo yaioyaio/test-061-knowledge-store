@@ -10,6 +10,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -284,11 +287,154 @@ func TestE2EFlowIBackupRestore(t *testing.T) {
 		res2.wantStatus(t, http.StatusNoContent, "두 번째 삭제 (멱등)")
 	})
 
+	// 지시 122 D-108 결정 2 — 매니페스트 재봉(파일과 매니페스트를 같이 고침)은
+	// 파일별 해시만으로는 통과하지만, 매니페스트 바이트의 SHA-256 을 DB 의
+	// content_hash 와 먼저 대조하므로 이제 거부된다. 응답은 기존 오류 응답이고
+	// 계약 검사(마지막)를 그대로 지난다.
+	t.Run("09b 매니페스트를 재봉해도 복원이 422다", func(t *testing.T) {
+		res := env.client.post("/api/v1/backups", map[string]any{
+			"kind":          "manual",
+			"includesGraph": true,
+		})
+		res.wantStatus(t, http.StatusAccepted, "세 번째 백업")
+		backupID3 := str(t, res.JSON(t), "id")
+
+		// 재봉: 대상 노트 한 단어를 바꾸고, 그 새 해시를 매니페스트에 다시 쓴다.
+		backupNotesDir := filepath.Join(env.paths.BackupRoot, backupID3, "notes")
+		tamperedNote := filepath.Join(backupNotesDir, "note-1.md")
+		data, err := os.ReadFile(tamperedNote)
+		if err != nil {
+			t.Fatalf("백업 노트 읽기 실패: %v", err)
+		}
+		if err := os.WriteFile(tamperedNote, []byte(strings.Replace(string(data), "원본", "변조", 1)), 0o644); err != nil {
+			t.Fatalf("백업 노트 변조 실패: %v", err)
+		}
+		manifestPath := filepath.Join(env.paths.BackupRoot, backupID3, "manifest.json")
+		resealManifestForE2E(t, manifestPath, tamperedNote)
+
+		// 복원 → 422 (기존 오류 응답 — 매니페스트 불일치).
+		res2 := env.client.post("/api/v1/backups/"+backupID3+"/restore", nil)
+		res2.wantStatus(t, http.StatusUnprocessableEntity, "재봉한 매니페스트 복원")
+
+		// 현재 데이터가 하나도 바뀌지 않았는지 (데이터 손실 없음).
+		current := filepath.Join(env.paths.NotesDir, "note-1.md")
+		got, err := os.ReadFile(current)
+		if err != nil {
+			t.Fatalf("현재 노트 읽기 실패: %v", err)
+		}
+		if string(got) != "# 노트 1\n원본 내용" {
+			t.Errorf("재봉한 백업의 복원 뒤 노트 내용 = %q, 기대 원본 내용 (데이터 손실)", string(got))
+		}
+
+		// 정리 — 이 단계가 만든 백업은 지운다.
+		env.client.del("/api/v1/backups/"+backupID3).wantStatus(t, http.StatusNoContent, "재봉 백업 삭제")
+	})
+
+	// 지시 122 결정 6 — 백업 삭제의 식별자 자리에 경로 순회·인코딩 값을 넣는다.
+	// 판정 기준은 '루트 밖 파일이 지워졌는지'뿐이다. 삭제는 멱등(지시 90 D-76)이라
+	// 없는 식별자도 204를 내고, 라우터는 경로를 정규화하지 않으므로 순회 세그먼트가
+	// 식별자 자리에 그대로 들어온다. 따라서 응답 상태는 판정 근거가 되지 않는다.
+	// 대상은 시험이 만든 임시 폴더 안의 무해한 파일뿐이다.
+	t.Run("09c 삭제 식별자에 경로 순회를 넣어도 루트 밖은 안 지워진다", func(t *testing.T) {
+		// 백업 루트 밖의 임시 대상 파일 — 삭제 경로가 새면 이것이 사라져야 한다.
+		outside := filepath.Join(env.root, "outside-target")
+		if err := os.MkdirAll(outside, 0o755); err != nil {
+			t.Fatalf("대상 폴더 생성 실패: %v", err)
+		}
+		outsideFile := filepath.Join(outside, "keep-me.md")
+		if err := os.WriteFile(outsideFile, []byte("남아 있어야 한다"), 0o644); err != nil {
+			t.Fatalf("대상 파일 쓰기 실패: %v", err)
+		}
+
+		// 삭제 식별자 자리에 넣을 값들 — 마지막이 임시 대상 폴더의 이름이다.
+		ids := []string{
+			"../../../" + filepath.Base(outside) + "/keep-me.md",
+			"../" + filepath.Base(outside),
+			"..",
+			".",
+			"%2e%2e%2fkeep-me.md",
+			"/etc",
+			"bkp-00000000000000000000000000",
+		}
+		for _, id := range ids {
+			res := env.client.del("/api/v1/backups/" + id)
+			// 상태는 멱등 때문에 모두 204일 수 있다 — 기록만 하고 판정하지 않는다.
+			// 대신 '그 요청이 어떤 경로를 보냈는지'를 함께 남긴다 (라우터 정규화 확인).
+			t.Logf("[결정 6] 삭제 식별자 %q → 상태 %d", id, res.Status)
+
+			// 이 식별자 때문에 루트 밖 파일이 사라졌는지 — 즉시 본다.
+			if _, err := os.Stat(outsideFile); err != nil {
+				t.Errorf("[결정 6] 식별자 %q 뒤 백업 루트 밖의 파일이 사라졌다: %v", id, err)
+				break
+			}
+		}
+
+		// 전부가 끝난 뒤에도 남아 있는지 다시 확인한다.
+		if _, err := os.Stat(outsideFile); err != nil {
+			t.Errorf("[결정 6] 모든 삭제 뒤 백업 루트 밖의 파일이 사라졌다: %v", err)
+		}
+	})
+
 	// 호출 기록을 전역 모음에 합쳐 계약 검사를 태운다.
 	e2eGlobalCalls.mu.Lock()
 	e2eGlobalCalls.calls = append(e2eGlobalCalls.calls, env.calls.calls...)
 	e2eGlobalCalls.mu.Unlock()
 	e2eCheckContract(t)
+}
+
+// resealManifestForE2E는 매니페스트의 파일별 해시를 실제 파일에 맞춰 다시 쓴다.
+// 재봉 시험이 쓴다 — 매니페스트만 고치면 파일별 대조가 잡지만, 재봉하면 잡지
+// 못해야 하므로 이 지시(지시 122 결정 2)가 매니페스트 자체의 해시로 막는다.
+func resealManifestForE2E(t *testing.T, manifestPath, tamperedFile string) {
+	t.Helper()
+	raw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatalf("매니페스트 읽기 실패: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatalf("매니페스트 파싱 실패: %v", err)
+	}
+	// 파일별 해시 항목을 실제 파일 해시로 바꾼다.
+	files, ok := m["files"].([]any)
+	if !ok || len(files) == 0 {
+		t.Fatalf("매니페스트에 파일 항목이 없음")
+	}
+	sum := sha256.Sum256(mustReadForE2E(t, tamperedFile))
+	newHex := hex.EncodeToString(sum[:])
+	replaced := make([]any, len(files))
+	for i, f := range files {
+		mm, ok := f.(map[string]any)
+		if !ok {
+			t.Fatalf("매니페스트 항목 형태가 이상함: %T", f)
+		}
+		cp := map[string]any{}
+		for k, v := range mm {
+			cp[k] = v
+		}
+		if _, has := cp["sha256"]; has {
+			cp["sha256"] = newHex
+		}
+		replaced[i] = cp
+	}
+	m["files"] = replaced
+	out, err := json.Marshal(m)
+	if err != nil {
+		t.Fatalf("매니페스트 재기록 준비 실패: %v", err)
+	}
+	if err := os.WriteFile(manifestPath, out, 0o644); err != nil {
+		t.Fatalf("매니페스트 재봉 실패: %v", err)
+	}
+}
+
+// mustReadForE2E는 파일을 읽고 실패하면 멈춘다.
+func mustReadForE2E(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("파일 읽기 실패: %v", err)
+	}
+	return data
 }
 
 // flowIState는 단계 사이 값을 옮긴다.
