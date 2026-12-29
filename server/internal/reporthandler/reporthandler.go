@@ -100,6 +100,7 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 			for _, bucketID := range bucketIDs {
 				results, err := h.graphStores.Query(r.Context(), bucketID, "all_nodes", map[string]any{
 					"confidence": "all",
+					"offset":     0,
 					"limit":      200,
 				})
 				if err != nil {
