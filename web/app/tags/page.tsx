@@ -9,13 +9,13 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Badge,
   Button,
-  Heading,
   Stack,
   Text,
   TextInput,
 } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 import { tags, TagItem, TagRule, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 
@@ -228,199 +228,86 @@ export default function TagsPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>태그</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
-      {/* 새 태그 */}
-      <Stack gap={2} style={{ maxWidth: '24rem' }}>
-        <Text weight="semibold">새 태그</Text>
-        <Stack direction="horizontal" gap={2}>
-          <TextInput
-            label="태그 이름"
-            value={newName}
-            onChange={setNewName}
-            placeholder="예:.archived"
-          />
-          <Button
-            label={creating ? '생성 중…' : '생성'}
-            isDisabled={creating || newName.trim().length === 0}
-            clickAction={handleCreate}
-          />
-        </Stack>
-      </Stack>
-
-      {/* 태그 목록 */}
-      {items.length === 0 ? (
-        <Text color="secondary">정의된 태그가 없습니다.</Text>
-      ) : (
-        <Stack gap={3}>
-          {items.map((item) => (
-            <Stack key={item.id} gap={2}>
-              <Stack direction="horizontal" gap={2} hAlign="end">
-                <Text weight="medium">{item.name}</Text>
-                <Badge label={`사용 ${item.usageCount}건`} />
-              </Stack>
-              {item.description && (
-                <Text color="secondary" size="xsm">
-                  {item.description}
-                </Text>
-              )}
-              <Button
-                label="삭제"
-                clickAction={() => handleDelete(item.id)}
-              />
+      <ScreenHeader title="태그 관리" subtitle="태그는 버킷과 별개인 분류 축 — 버킷은 격리 단위(스토어), 태그는 조회·그룹 단위 (N12)" />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
+      <Stack direction="horizontal" gap={5}>
+        <Card width={612} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+          <Stack gap={2}>
+            <Stack direction="horizontal" gap={2}>
+              <TextInput label="태그 이름" isLabelHidden value={newName} onChange={setNewName} placeholder="예:.archived" controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
+              <Button label={creating ? '생성 중…' : '생성'} isDisabled={creating || newName.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreate} />
             </Stack>
-          ))}
-        </Stack>
-      )}
-
-      {/* 자동 부여 규칙 구역 (화면 11 목업 — 지시 30 D-18) */}
-      <Stack gap={3} style={{ maxWidth: '32rem' }}>
-        <Text weight="semibold">자동 부여 규칙</Text>
-        <Text color="secondary" size="xsm">
-          자동 태그는 규칙이 바뀌면 재계산됩니다. 규칙 변경은 다음 인제스트부터 적용됩니다.
-        </Text>
-
-        {/* 자동 태그 재계산 (지시 39 H3) — 결과를 서버가 준 수로 표시한다. */}
-        <Stack direction="horizontal" gap={2}>
-          <Button
-            label={recalcBusy ? '재계산 중…' : '규칙 재계산'}
-            isDisabled={recalcBusy}
-            clickAction={handleRecalculate}
-          />
-        </Stack>
-        {recalcResult && (
-          <Text color="secondary" size="xsm">
-            {recalcResult}
-          </Text>
-        )}
-        {recalcError && (
-          <Text color="accent" role="alert">
-            {recalcError}
-          </Text>
-        )}
-
-        {ruleError && (
-          <Text color="accent" role="alert">
-            {ruleError}
-          </Text>
-        )}
-
-        {rules.length === 0 ? (
-          <Text color="secondary">정의된 규칙이 없습니다.</Text>
-        ) : (
-          <Stack gap={3}>
-            {rules.map((rule) => (
-              <Stack key={rule.id} gap={2}>
-                <Stack direction="horizontal" gap={2} hAlign="end">
-                  <Text weight="medium">{rule.name}</Text>
-                  <Badge label={rule.enabled ? '켜짐' : '꺼짐'} />
-                </Stack>
-                <Text size="xsm">{rule.expression}</Text>
-                <Text color="secondary" size="xsm">
-                  태그: {rule.tagId}
-                </Text>
-                <Stack direction="horizontal" gap={2}>
-                  <Button
-                    label={rule.enabled ? '끄기' : '켜기'}
-                    clickAction={() => handleToggleRule(rule)}
-                  />
-                  <Button
-                    label="삭제"
-                    clickAction={() => handleDeleteRule(rule)}
-                  />
-                </Stack>
+            <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px' }}>태그</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '212px' }}>적용 노드</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>작업</Text>
+            </Stack>
+            {items.length === 0 ? (<Text color="secondary">정의된 태그가 없습니다.</Text>) : (
+              <Stack gap={1}>
+                {items.map((item) => (
+                  <Stack key={item.id} direction="horizontal" gap={2} style={{ width: '572px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0 12px', alignItems: 'center' }}>
+                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb', flex: '0 0 10px' }} />
+                    <Text data-ellipsis style={{ color: '#111827', fontSize: '13px', fontWeight: 600, width: '276px' }}>{item.name}</Text>
+                    {item.description && (<Text color="secondary" size="xsm">{item.description}</Text>)}
+                    <Text style={{ color: '#374151', fontSize: '13px' }}>사용 {item.usageCount}건</Text>
+                    <Button label="삭제" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleDelete(item.id)} />
+                  </Stack>
+                ))}
               </Stack>
-            ))}
+            )}
+            <Text style={{ color: '#9ca3af', fontSize: '11px' }}>총 {items.length}개 태그</Text>
           </Stack>
-        )}
-
-        {/* 규칙 추가 폼 */}
+        </Card>
+        <Card width={356} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+          <Stack gap={3}>
+            <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>자동 부여 규칙</Text>
+            <Text color="secondary" size="xsm">자동 태그는 규칙이 바뀌면 재계산됩니다. 규칙 변경은 다음 인제스트부터 적용됩니다.</Text>
+            <Button label={recalcBusy ? '재계산 중…' : '규칙 재계산'} isDisabled={recalcBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={handleRecalculate} />
+            {recalcResult && (<Text color="secondary" size="xsm">{recalcResult}</Text>)}
+            {recalcError && (<Text color="accent" role="alert">{recalcError}</Text>)}
+            {ruleError && (<Text color="accent" role="alert">{ruleError}</Text>)}
+            {rules.length === 0 ? (<Text color="secondary">정의된 규칙이 없습니다.</Text>) : (
+              <Stack gap={3}>
+                {rules.map((rule) => (
+                  <Stack key={rule.id} gap={2}>
+                    <Stack direction="horizontal" gap={2} hAlign="between">
+                      <Text weight="medium">{rule.name}</Text>
+                      <Text style={{ color: '#374151', fontSize: '12px' }}>{rule.enabled ? '켜짐' : '꺼짐'}</Text>
+                    </Stack>
+                    <Text size="xsm">{rule.expression}</Text>
+                    <Text color="secondary" size="xsm">태그: {rule.tagId}</Text>
+                    <Stack direction="horizontal" gap={2}>
+                      <Button label={rule.enabled ? '끄기' : '켜기'} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleToggleRule(rule)} />
+                      <Button label="삭제" style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleDeleteRule(rule)} />
+                    </Stack>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+            <Stack gap={2}>
+              <TextInput label="규칙 이름" value={ruleName} onChange={setRuleName} placeholder="예:.archived 자동" />
+              <TextInput label="표현식" value={ruleExpression} onChange={setRuleExpression} placeholder="예:.archived=true" />
+              <TextInput label="태그 ID" value={ruleTagId} onChange={setRuleTagId} placeholder="부여할 태그의 ID" />
+              <Button label="규칙 추가" isDisabled={ruleName.trim().length === 0 || ruleExpression.trim().length === 0 || ruleTagId.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreateRule} />
+            </Stack>
+          </Stack>
+        </Card>
+      </Stack>
+      <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
         <Stack gap={2}>
-          <TextInput
-            label="규칙 이름"
-            value={ruleName}
-            onChange={setRuleName}
-            placeholder="예:.archived 자동"
-          />
-          <TextInput
-            label="표현식"
-            value={ruleExpression}
-            onChange={setRuleExpression}
-            placeholder="예:.archived=true"
-          />
-          <TextInput
-            label="태그 ID"
-            value={ruleTagId}
-            onChange={setRuleTagId}
-            placeholder="부여할 태그의 ID"
-          />
-          <Button
-            label="규칙 추가"
-            isDisabled={
-              ruleName.trim().length === 0 ||
-              ruleExpression.trim().length === 0 ||
-              ruleTagId.trim().length === 0
-            }
-            clickAction={handleCreateRule}
-          />
+          <Text weight="semibold">일괄 부여 · 해제</Text>
+          <Text color="secondary" size="xsm">대상 노드 gid를 줄바꿈 또는 쉼표로 구분해 넣습니다. 실행 전 대상 수를 확인합니다.</Text>
+          {bulkError && (<Text color="accent" role="alert">{bulkError}</Text>)}
+          {bulkResult && (<Text color="secondary" size="xsm">{bulkResult}</Text>)}
+          <TextInput label="일괄 태그 ID" value={bulkTagId} onChange={setBulkTagId} placeholder="부여·해제할 태그의 ID" />
+          <TextInput label="대상 gid" value={bulkGids} onChange={setBulkGids} placeholder="여러 개는 쉼표 또는 줄바꿈으로" />
+          <Stack direction="horizontal" gap={2}>
+            <Button label={bulkBusy ? '처리 중…' : '일괄 부여'} isDisabled={bulkBusy} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('assign')} />
+            <Button label={bulkBusy ? '처리 중…' : '일괄 해제'} isDisabled={bulkBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('unassign')} />
+          </Stack>
         </Stack>
-      </Stack>
-
-      {/* 일괄 부여 · 해제 (지시 39 H3) — 목업 11의 '일괄 부여 · 해제' 자리.
-          대상 노드 선택 위젯이 없어 gid 목록을 붙여넣는 최소 형태다.
-          해제는 되돌리기가 번거로워 확인 대화를 거친다. */}
-      <Stack gap={2}>
-        <Text weight="semibold">일괄 부여 · 해제</Text>
-        <Text color="secondary" size="xsm">
-          대상 노드 gid를 줄바꿈 또는 쉼표로 구분해 넣습니다. 실행 전 대상 수를 확인합니다.
-        </Text>
-
-        {bulkError && (
-          <Text color="accent" role="alert">
-            {bulkError}
-          </Text>
-        )}
-        {bulkResult && (
-          <Text color="secondary" size="xsm">
-            {bulkResult}
-          </Text>
-        )}
-
-        <TextInput
-          label="일괄 태그 ID"
-          value={bulkTagId}
-          onChange={setBulkTagId}
-          placeholder="부여·해제할 태그의 ID"
-        />
-        <TextInput
-          label="대상 gid"
-          value={bulkGids}
-          onChange={setBulkGids}
-          placeholder="여러 개는 쉼표 또는 줄바꿈으로"
-        />
-        <Stack direction="horizontal" gap={2}>
-          <Button
-            label={bulkBusy ? '처리 중…' : '일괄 부여'}
-            isDisabled={bulkBusy}
-            clickAction={() => handleBulk('assign')}
-          />
-          <Button
-            label={bulkBusy ? '처리 중…' : '일괄 해제'}
-            isDisabled={bulkBusy}
-            clickAction={() => handleBulk('unassign')}
-          />
-        </Stack>
-      </Stack>
-
-      <Text color="secondary" size="xsm">
-        태그 정의는 버킷 아카이브와 무관하게 보존됩니다 (R-TAG-3). 삭제 시 노드 부여는 해제됩니다.
-      </Text>
+      </Card>
+      <Text color="secondary" size="xsm">태그 정의는 버킷 아카이브와 무관하게 보존됩니다 (R-TAG-3). 삭제 시 노드 부여는 해제됩니다.</Text>
     </Stack>
   );
 }

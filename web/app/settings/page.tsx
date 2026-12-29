@@ -20,6 +20,8 @@ import {
 } from '@astryxdesign/core';
 import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 import { RadioIndicator } from '@astryxdesign/core/Indicator';
 import {
   settings,
@@ -270,29 +272,18 @@ export default function SettingsPage() {
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)', maxWidth: '36rem' }}>
-      <Stack direction="horizontal" gap={2}>
-        <Heading level={1}>설정</Heading>
-        <Stack direction="horizontal" gap={2} hAlign="end">
-          <Button label="통합 모드 설정" clickAction={() => router.push('/integration')} />
-          <Button label="마이그레이션" clickAction={() => router.push('/migration')} />
-        </Stack>
-      </Stack>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
+    <Stack gap={5} style={{ padding: 'var(--spacing-4)' }}>
+      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2}><Button label="마이그레이션" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
       {saved && <Text color="secondary">저장했습니다.</Text>}
-
-      {/* 읽기 전용 정보 */}
+      <Stack direction="horizontal" gap={5}>
+      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={2}>
         <Text weight="semibold">통합 모드</Text>
         <Text color="secondary">{cfg.integrationMode}</Text>
       </Stack>
-
-      {/* 편집 가능 항목 */}
+      </Card>
+      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
         <Text weight="semibold">알림 보관 기간 (일)</Text>
         <TextInput
@@ -309,7 +300,10 @@ export default function SettingsPage() {
           }}
         />
       </Stack>
-
+      </Card>
+      </Stack>
+      <Stack direction="horizontal" gap={5}>
+      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
         <Text weight="semibold">세션 만료 (분)</Text>
         {/* 지시 112 D-98 1번: 범위는 서버와 같은 1~1440 — 범위 밖 저장은
@@ -336,10 +330,9 @@ export default function SettingsPage() {
           로그인 후 이 시간 동안 활동이 없으면 세션이 만료됩니다.
         </Text>
       </Stack>
-
-      {/* 인제스트 제외 패턴 (지시 114 D-100 2번) — 목업 SCREEN-15 에 전용
-          자리가 없어 기존 설정 섹션 패턴(제목 + 입력 + 안내)대로 둔다.
-          여러 줄 입력, 한 줄에 패턴 하나. 저장 시 빈 줄은 버리고 공백을 뗀다. */}
+      </Card>
+      </Stack>
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
         <Text weight="semibold">인제스트 제외 패턴</Text>
         <TextArea
@@ -358,9 +351,55 @@ export default function SettingsPage() {
           .env, *.pem, *.key 등 시크릿 파일은 이 목록과 상관없이 항상 제외됩니다
         </Text>
       </Stack>
+      </Card>
+      <Stack direction="horizontal" gap={5}>
+      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      <Switch
+        label="모호(AMBIGUOUS) 노드 검색 제외"
+        value={cfg.search.excludeAmbiguous}
+        onChange={(checked) =>
+          setCfg({
+            ...cfg,
+            search: { excludeAmbiguous: checked },
+          })
+        }
+      />
 
+      <Button
+        label={saving ? '저장 중…' : '저장'} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }}
+        isDisabled={saving}
+        clickAction={handleSave}
+      />
+      </Card>
+      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
-        <Text weight="semibold">LLM 엔드포인트</Text>
+        <Heading level={2}>계정</Heading>
+        {pwError && <Text color="accent" role="alert">{pwError}</Text>}
+        {pwSuccess && <Text>비밀번호가 변경되었습니다. 잠시 후 로그인 화면으로 이동합니다.</Text>}
+        <TextInput
+          label="현재 비밀번호"
+          type="password"
+          value={currentPw}
+          onChange={setCurrentPw}
+        />
+        <TextInput
+          label="새 비밀번호 (8자 이상)"
+          type="password"
+          value={newPw}
+          onChange={setNewPw}
+        />
+        <Button
+          label={pwSaving ? '변경 중…' : '비밀번호 변경'} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }}
+          isDisabled={pwSaving || !currentPw || !newPw}
+          clickAction={handleChangePassword}
+        />
+      </Stack>
+      </Card>
+      </Stack>
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={3}>
+        <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>LLM 백엔드</Text>
+        <Text style={{ color: '#6b7280', fontSize: '12px' }}>문서·이미지 시맨틱 추출에만 사용 — 코드 파싱은 로컬 AST로 처리 (R-ING-2)</Text>
         {/* 공급자 선택 (지시 117 D-103 결정 1) — 목업 SCREEN-15 의 LLM 백엔드
             묶음에서 공급자 표시 자리(섹션 첫 줄의 '로컬 Ollama' 표시)에 둔다.
             선택 컴포넌트는 통합 화면(integration/page.tsx)이 쓰는 것과 같다. */}
@@ -380,8 +419,9 @@ export default function SettingsPage() {
               key={p.value}
               value={p.value}
               label={p.label}
-              renderIndicator={(props) => <RadioIndicator {...props} />}
-            />
+              renderIndicator={(props) => <RadioIndicator {...props} />}>
+              <Text weight="semibold">{p.label}</Text>
+            </SelectableCard>
           ))}
         </SelectableCardGroup>
         <TextInput
@@ -444,51 +484,9 @@ export default function SettingsPage() {
             {llmError}
           </Text>
         )}
-      </Stack>
-
-      <Switch
-        label="모호(AMBIGUOUS) 노드 검색 제외"
-        value={cfg.search.excludeAmbiguous}
-        onChange={(checked) =>
-          setCfg({
-            ...cfg,
-            search: { excludeAmbiguous: checked },
-          })
-        }
-      />
-
-      <Button
-        label={saving ? '저장 중…' : '저장'}
-        isDisabled={saving}
-        clickAction={handleSave}
-      />
-
-      {/* 계정 카드 — 비밀번호 변경 (화면 15, SDD §2.14, R-AUTH-6) */}
-      <Stack gap={3}>
-        <Heading level={2}>계정</Heading>
-        {pwError && <Text color="accent" role="alert">{pwError}</Text>}
-        {pwSuccess && <Text>비밀번호가 변경되었습니다. 잠시 후 로그인 화면으로 이동합니다.</Text>}
-        <TextInput
-          label="현재 비밀번호"
-          type="password"
-          value={currentPw}
-          onChange={setCurrentPw}
-        />
-        <TextInput
-          label="새 비밀번호 (8자 이상)"
-          type="password"
-          value={newPw}
-          onChange={setNewPw}
-        />
-        <Button
-          label={pwSaving ? '변경 중…' : '비밀번호 변경'}
-          isDisabled={pwSaving || !currentPw || !newPw}
-          clickAction={handleChangePassword}
-        />
-      </Stack>
-
-      {/* 온보딩 다시 보기 (지시 50 D-39) — 관리 영역 맨 아래.
-          목업 15에 자리가 없어 최소한으로 둔다. */}
+        </Stack>
+      </Card>
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
         <Heading level={2}>온보딩</Heading>
         <Text color="secondary" size="sm">
@@ -496,11 +494,14 @@ export default function SettingsPage() {
         </Text>
         {replayError && <Text color="accent" role="alert">{replayError}</Text>}
         <Button
-          label={replayBusy ? '여는 중…' : '온보딩 다시 보기'}
+          label={replayBusy ? '여는 중…' : '온보딩 다시 보기'} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }}
           isDisabled={replayBusy}
           clickAction={replayOnboarding}
         />
       </Stack>
+      </Card>
     </Stack>
   );
 }
+
+
