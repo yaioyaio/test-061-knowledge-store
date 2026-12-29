@@ -164,7 +164,7 @@ export default function ReviewQueuePage() {
         </Card>
       ) : (
         <Stack gap={2}>
-          <TableHeaderBand cols={[{ label: '노드 / 관계', width: 340 }, { label: '신뢰도', width: 110 }, { label: '출처', width: 300 }, { label: '작업', width: 160 }]} />
+          <TableHeaderBand cols={[{ label: '노드 / 관계', width: 340 }, { label: '신뢰도', width: 110 }, { label: '출처', width: 230 }, { label: '작업', width: 230 }]} />
           {items.map((item) => (
             <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
@@ -175,10 +175,10 @@ export default function ReviewQueuePage() {
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
                 <Stack data-testid="review-col-confidence" gap={1} style={colStyle(110)}>
-                  <Text style={confidencePillStyle(item.promotedTag)}>{item.promotedTag}</Text>
+                  <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start' }}>{item.promotedTag}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
                 </Stack>
-                <Stack data-testid="review-col-source" gap={1} style={colStyle(300)}>
+                <Stack data-testid="review-col-source" gap={1} style={colStyle(230)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
                 </Stack>
                 <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
