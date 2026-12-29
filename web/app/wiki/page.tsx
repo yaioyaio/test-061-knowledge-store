@@ -9,7 +9,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text } from '@astryxdesign/core';
+import { Badge, Button, Stack, Text } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
 import {
   wiki,
   WikiPageListItem,
@@ -89,67 +90,53 @@ export default function WikiPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>위키</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
-      {/* 위키 전체 재생성 (지시 39 H7) — 목업 09의 자리. 파생물이라 확인 없이도
-          되돌릴 수 있지만, 그래프를 훑는 작업이라 버튼을 눌러야 실행된다. */}
-      <Stack direction="horizontal" gap={2}>
-        <Button
-          label={generating ? '생성 중…' : '위키 전체 재생성'}
-          isDisabled={generating}
-          clickAction={handleGenerate}
-        />
-      </Stack>
-      {generatedCount != null && (
-        <Text color="secondary" size="xsm">
-          생성 {generatedCount}건
-        </Text>
-      )}
-
-      {items.length === 0 ? (
-        <Text color="secondary">
-          위키 페이지가 없습니다. 그래프 커뮤니티에서 생성됩니다.
-        </Text>
-      ) : (
-        <Stack direction="horizontal" gap={2}>
-          {items.map((item) => (
-            <Button
-              key={item.id}
-              label={item.title}
-              isDisabled={selected?.slug === item.slug}
-              clickAction={() => openPage(item.slug)}
-            />
-          ))}
-        </Stack>
-      )}
-
-      {bodyLoading && <Text color="secondary">본문 불러오는 중…</Text>}
-
-      {selected && (
-        <Stack gap={2}>
-          <Stack direction="horizontal" gap={2} hAlign="end">
-            <Heading level={2}>{selected.title}</Heading>
-            <Badge label={selected.slug} />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
+      <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
+        <Card width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+          <Stack gap={2}>
+            <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>위키 페이지</Text>
+            {items.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>위키 페이지가 없습니다. 그래프 커뮤니티에서 생성됩니다.</Text>) : (
+              <Stack gap={1}>
+                {items.map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '26px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '12px', fontWeight: selected?.slug === item.slug ? 600 : 400 }} clickAction={() => openPage(item.slug)} />))}
+              </Stack>
+            )}
+            <Text style={{ color: '#9ca3af', fontSize: '11px' }}>페이지 {items.length}</Text>
           </Stack>
-          <Text
-            style={{
-              whiteSpace: 'pre-wrap',
-              fontFamily: 'var(--font-mono, monospace)',
-            }}
-          >
-            {selected.bodyMarkdown}
-          </Text>
-          <Text color="secondary" size="xsm">
-            갱신: {formatDateTime(selected.updatedAt)}
-          </Text>
+        </Card>
+        <Card padding={5} style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+          {bodyLoading ? (<Text color="secondary">본문 불러오는 중…</Text>) : !selected ? (<Text style={{ color: '#9ca3af', fontSize: '13px' }}>왼쪽에서 페이지를 고르세요.</Text>) : (
+            <Stack gap={2}>
+              <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{selected.title}</Text>
+              <Stack direction="horizontal" gap={2}>
+                <Badge label={selected.slug} style={{ background: '#f3f4f6', color: '#6b7280', fontSize: '11px' }} />
+                <Text style={{ color: '#6b7280', fontSize: '11px' }}>위키 생성: 그래프 변환 · 편집은 원본 노트에서</Text>
+              </Stack>
+              <Stack style={{ borderTop: '1px solid #e5e7eb' }} />
+              <Text style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono, monospace)', fontSize: '13px', lineHeight: '1.7', color: '#374151' }}>{selected.bodyMarkdown}</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>갱신: {formatDateTime(selected.updatedAt)}</Text>
+            </Stack>
+          )}
+        </Card>
+        <Stack gap={5} style={{ width: '240px', flex: '0 0 240px' }}>
+          <Card padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+            <Stack gap={2}>
+              <Text style={{ color: '#374151', fontSize: '12px', fontWeight: 600 }}>위키 작업</Text>
+              <Button label={generating ? '생성 중…' : '위키 전체 재생성'} isDisabled={generating} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={handleGenerate} />
+              {generatedCount != null && (<Text color="secondary" size="xsm">생성 {generatedCount}건</Text>)}
+            </Stack>
+          </Card>
+          <Card padding={5} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '20px' }}>
+            <Stack gap={1}>
+              <Text style={{ color: '#92400e', fontSize: '12px', fontWeight: 700 }}>위키 정책</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 위키는 그래프의 파생물 — 직접 편집하지 않음</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 내용 수정은 원본 노트에서 (P1 원칙)</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 그래프 갱신 시 자동 재생성</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px' }}>· LLM Wiki: 커뮤니티별 페이지 + 개념 페이지</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 위키 링크는 gid 참조 — 재배치에도 생존</Text>
+            </Stack>
+          </Card>
         </Stack>
-      )}
+      </Stack>
     </Stack>
   );
 }

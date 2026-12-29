@@ -222,7 +222,7 @@ export default function NotesPage() {
             ))}
           </Stack>
         )}
-        <Button label="+ 새 노트" style={{ color: '#2563eb', fontSize: '12px' }} clickAction={() => setShowNewForm(!showNewForm)} />
+        <Button label="+ 새 노트" data-testid="notes-new-link" style={{ background: 'transparent', border: 'none', color: '#2563eb', fontSize: '12px', padding: '0', height: 'auto', alignSelf: 'flex-start' }} clickAction={() => setShowNewForm(!showNewForm)} />
         {showNewForm && (
           <Stack gap={2}>
             <TextInput label="노트 제목" value={newTitle} onChange={setNewTitle} placeholder="예: 아키텍처 결정록" />

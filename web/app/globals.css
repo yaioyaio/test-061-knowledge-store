@@ -37,3 +37,5 @@
 
 /* 지시 159 M-1 — 말줄임은 필요한 글자 요소에만: data-ellipsis 속성으로 한정한다 */
 [data-ellipsis] { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+[data-testid="notes-new-link"] { background: transparent; border: none; color: #2563eb; font-size: 12px; padding: 0; height: auto; align-self: flex-start; }
