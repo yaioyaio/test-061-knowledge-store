@@ -389,9 +389,16 @@ func (s *Store) ExecuteScoped(ctx context.Context, id string, includesGraph bool
 	}
 
 	// 성공: 상태와 크기 기록 (실제 합계).
+	// 지시 122 D-108 결정 1: 같은 문에서 매니페스트의 SHA-256 도 함께 쓴다 —
+	// 매니페스트를 방금 썼으므로 여기서는 항상 있다. 복원이 이 값과 먼저 대조한다.
+	manifestHash, ok := manifestSHA256(filepath.Join(backupDir, "manifest.json"))
+	if !ok {
+		s.markFailed(ctx, id, errors.New("backupstore: 매니페스트 재확인 실패"))
+		return total, fmt.Errorf("backupstore: 매니페스트 재확인 실패")
+	}
 	if _, err := s.pool.Exec(ctx,
-		`UPDATE backup SET state = 'succeeded', finished_at = now(), byte_size = $2
-		 WHERE id = $1`, id, total); err != nil {
+		`UPDATE backup SET state = 'succeeded', finished_at = now(), byte_size = $2, content_hash = $3
+		 WHERE id = $1`, id, total, manifestHash); err != nil {
 		return total, fmt.Errorf("backupstore: 완료 기록 실패: %w", err)
 	}
 	return total, nil
@@ -438,6 +445,26 @@ func (s *Store) Restore(ctx context.Context, id string, scope Scope) (*RestoreRe
 	m, err := loadManifest(backupDir)
 	if err != nil {
 		return nil, err
+	}
+
+	// 지시 122 D-108 결정 2: 파일별 대조보다 먼저 매니페스트 바이트의 SHA-256 을
+	// DB 의 content_hash 와 비교한다. 매니페스트와 파일을 같이 고쳐도 여기서 막힌다 —
+	// 매니페스트의 파일별 해시만으로는 매니페스트 자체를 다시 쓰면 통과하기 때문이다.
+	// 다르면 기존 ErrManifestMismatch 로 거부하고 아무것도 바꾸지 않는다.
+	manifestHash, hashOK := manifestSHA256(filepath.Join(backupDir, "manifest.json"))
+	if !hashOK {
+		return nil, fmt.Errorf("%w: 매니페스트 읽기 실패", ErrManifestMismatch)
+	}
+	if !hashesEqual(derefHash(b.ContentHash), manifestHash) {
+		// 결정 3: 해시가 없는 이전 백업(이 수정 전에 만든 것)은 복원을 막지 않는다 —
+		// 막으면 지금 가진 백업이 전부 쓸모없어진다. 대신 파일별 대조만 하고 남긴다.
+		if b.ContentHash == nil || *b.ContentHash == "" {
+			if s.log != nil {
+				s.log.Warn("해시 없는 이전 백업 — 매니페스트 대조만 함")
+			}
+		} else {
+			return nil, fmt.Errorf("%w: 백업 해시 불일치", ErrManifestMismatch)
+		}
 	}
 
 	// ③ 대상 스토어 실행 중이면 409 (자동으로 멈추지 않는다).
