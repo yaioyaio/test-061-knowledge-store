@@ -293,16 +293,50 @@ func TestE2EFlowOIdleTimeout(t *testing.T) {
 			t.Errorf("설정 없음 + 미활동 29분 상태 = %d, 기대 200 (기본 30분)", got)
 		}
 
-		// 범위 밖(음수)도 30분으로 본다 — 허용 범위는 설정 핸들러의 범위(0 이상).
-		_, err = env.pool.Exec(context.Background(),
-			`INSERT INTO setting (key, value) VALUES ('sessionTimeoutMinutes', '-5')`)
-		if err != nil {
-			t.Fatalf("범위 밖 설정 심기 실패: %v", err)
+		// 지시 112 D-98 1번: 범위 밖 저장값은 30분으로 본다 —
+		// 0(영구 잠김 결함의 값)·음수·1441(상한 초과)·숫자가 아닌 값 모두.
+		// 열은 JSON 형식이라 숫자는 리터럴로, 문자열은 따옴포함으로 저장된다
+		// (핸들러가 json.Marshal 로 넣는 형식과 같다).
+		for _, bad := range []string{"0", "-5", "1441", `"abc"`} {
+			_, err = env.pool.Exec(context.Background(),
+				`UPDATE setting SET value = $1 WHERE key = 'sessionTimeoutMinutes'`, bad)
+			if err != nil {
+				t.Fatalf("범위 밖 설정(%s) 심기 실패: %v", bad, err)
+			}
+			token3 := newToken("e2e-o-idle-bad-" + bad)
+			ageLastSeen("e2e-o-idle-bad-"+bad, 29)
+			if got := getStatus(token3); got != http.StatusOK {
+				t.Errorf("범위 밖 설정(%s) + 미활동 29분 상태 = %d, 기대 200 (기본 30분)", bad, got)
+			}
+			// 30분 한도 밖(31분)은 401 — 기본값이 실제로 30분인지 확인.
+			token4 := newToken("e2e-o-idle-bad2-" + bad)
+			ageLastSeen("e2e-o-idle-bad2-"+bad, 31)
+			if got := getStatus(token4); got != http.StatusUnauthorized {
+				t.Errorf("범위 밖 설정(%s) + 미활동 31분 상태 = %d, 기대 401 (기본 30분)", bad, got)
+			}
 		}
-		token3 := newToken("e2e-o-idle-bad")
-		ageLastSeen("e2e-o-idle-bad", 29)
-		if got := getStatus(token3); got != http.StatusOK {
-			t.Errorf("범위 밖 설정(-5) + 미활동 29분 상태 = %d, 기대 200 (기본 30분)", got)
+	})
+
+	t.Run("설정 저장은 범위 밖을 400으로 거절 — 1·1440은 통과", func(t *testing.T) {
+		// 지시 112 D-98 1번: 화면에서도 같은 범위를 강제한다.
+		// 0·1441은 400, 경계값 1·1440은 200.
+		for _, tc := range []struct {
+			value  string
+			wantOK bool
+		}{
+			{"0", false}, {"1441", false}, {"1", true}, {"1440", true},
+		} {
+			res := env.client.do(http.MethodPut, "/api/v1/settings",
+				`{"session.timeoutMinutes": `+tc.value+`}`)
+			if tc.wantOK {
+				if res.Status != http.StatusOK {
+					t.Errorf("저장값 %s 상태 = %d, 기대 200", tc.value, res.Status)
+				}
+			} else {
+				if res.Status != http.StatusBadRequest {
+					t.Errorf("저장값 %s 상태 = %d, 기대 400", tc.value, res.Status)
+				}
+			}
 		}
 	})
 }

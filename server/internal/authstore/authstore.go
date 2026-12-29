@@ -286,8 +286,11 @@ func (s *Store) sessionIdleTimeout(ctx context.Context) int {
 	if err != nil {
 		return fallback
 	}
+	// 허용 범위는 설정 핸들러와 같은 1~1440 (지시 112 D-98 1번):
+	// 0 이면 세션이 만들어지자마자 만료되어 잠긴다 — 저장된 0·음수·1441·
+	// 숫자가 아니면 기본 30분으로 본다. 상한 1440은 절대 만료(24시간)와 같다.
 	minutes, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || minutes < 0 {
+	if err != nil || minutes < 1 || minutes > 1440 {
 		return fallback
 	}
 	return minutes

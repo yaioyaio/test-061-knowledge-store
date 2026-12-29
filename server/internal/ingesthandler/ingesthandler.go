@@ -368,7 +368,7 @@ func (h *Handler) GetJob(w http.ResponseWriter, r *http.Request) {
 		// 스펙 §2.4: 잡 없음은 404 — node-not-found 대신 bucket 컨텍스트의 표준 코드 재사용 금지.
 		// 새 코드 추가는 API 명세 개정 필요 — 여기서는 기존 코드 중 가장 가까운 것으로 처리하고
 		// 명세 §2.4에 job-not-found를 추가한다 (별도 커밋).
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 		return
 	}
 	j.CreatedAt = apitime.Format(queuedAt)
@@ -1070,7 +1070,7 @@ func (h *Handler) PreviewJob(w http.ResponseWriter, r *http.Request) {
 		"SELECT state::text, preview FROM ingest_job WHERE id = $1", jobID).
 		Scan(&state, &preview)
 	if err != nil {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 		return
 	}
 
@@ -1182,7 +1182,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		Scan(&bucketID, &previewRaw)
 	if err != nil {
 		// 잡 없음
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 		return
 	}
 
@@ -1190,7 +1190,7 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 	err = h.pool.QueryRow(r.Context(),
 		"SELECT state::text FROM ingest_job WHERE id = $1", jobID).Scan(&state)
 	if err != nil {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 		return
 	}
 	if state != "preview_ready" {

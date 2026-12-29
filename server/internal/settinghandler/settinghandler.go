@@ -371,7 +371,14 @@ func validateSettingValue(path string, value any) bool {
 			return false
 		}
 		return validModelSetting(s)
-	case "notifications.retentionDays", "session.timeoutMinutes":
+	case "session.timeoutMinutes":
+		// 지시 112 D-98 1번: 미활동 한도는 1~1440 분 — 0 이면 세션이
+		// 만들어지자마자 만료되어 잠기고, 1440 초과(절대 만료 24시간 초과)는
+		// 의미가 없다. 범위 밖은 저장하지 않는다 (세션 검증은 저장된 이상값을
+		// 30분으로 본다 — 이미 0 이 저장된 DB 에서도 잠기지 않는다).
+		n, ok := numericValue(value)
+		return ok && n >= 1 && n <= 1440
+	case "notifications.retentionDays":
 		n, ok := numericValue(value)
 		return ok && n >= 0
 	case "search.excludeAmbiguous":

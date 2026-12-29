@@ -261,9 +261,53 @@ func e2eCheckProblemBodies(
 		for _, e := range validator.validate(content.Schema, value, "root") {
 			failures = append(failures, label+": "+e2eClip(e))
 		}
+
+		// 지시 112 D-98 4번: 받은 오류 본문의 type 이 그 상태 코드에
+		// 허용된 코드인지 본다 — 명세 2.4절 표의 짝과 다르면 실패다.
+		if m, ok := value.(map[string]any); ok {
+			if typeStr, ok := m["type"].(string); ok {
+				code := strings.TrimPrefix(typeStr, "https://knowledge-studio.dev/errors/")
+				if code != typeStr {
+					allowed, ok := problemCodeStatusPairs[code]
+					if !ok {
+						failures = append(failures, label+": 본문 type 의 코드가 표에 없음: "+code)
+					} else if !allowed[c.Status] {
+						failures = append(failures, label+": 본문 코드 "+code+" 가 상태 "+
+							strings.TrimSpace(fmt.Sprint(c.Status))+" 와 짝이 아님")
+					}
+				}
+			}
+		}
 	}
 	sort.Strings(failures)
 	return failures
+}
+
+// problemCodeStatusPairs 는 명세 2.4절 표의 '코드 → 허용 상태' 사원이다.
+// 한 코드가 여러 상태에 속할 수 있다 (표처럼 — validation-failed 는
+// 400·409·413·422 에 모두 적혀 있다). internal/problem 의 짝 검사와
+// 같은 표에서 가져온 것이다 — 표를 고치면 이 사원도 함께 고친다.
+var problemCodeStatusPairs = map[string]map[int]bool{
+	"validation-failed":              {400: true, 409: true, 413: true, 422: true},
+	"invalid-gid":                    {400: true},
+	"session-expired":                {401: true},
+	"host-not-allowed":               {403: true},
+	"single-user-locked":             {403: true},
+	"bucket-not-found":               {404: true},
+	"node-not-found":                 {404: true},
+	"not-found":                      {404: true},
+	"store-busy":                     {409: true},
+	"bucket-not-empty":               {409: true},
+	"bucket-archived":                {409: true},
+	"migration-in-progress":          {409: true},
+	"idempotency-key-conflict":       {409: true},
+	"upload-too-large":               {413: true},
+	"physical-integration-forbidden": {422: true},
+	"rate-limited":                   {429: true},
+	"internal-error":                 {500: true},
+	"not-implemented":                {501: true},
+	"store-unavailable":              {503: true},
+	"llm-backend-unavailable":        {503: true},
 }
 
 // ── 계약 검사 ──────────────────────────────────────────────────────────────

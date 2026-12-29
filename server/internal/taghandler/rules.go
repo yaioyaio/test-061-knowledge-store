@@ -186,7 +186,7 @@ func (h *Handler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 		Scan(&cur.ID, &cur.Name, &cur.Expression, &cur.TagID, &cur.Enabled, &curTS)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			p := problem.New(problem.CodeValidationFailed, http.StatusNotFound)
+			p := problem.New(problem.CodeNotFound, http.StatusNotFound)
 			p.Detail = "규칙을 찾을 수 없습니다: " + ruleID
 			problem.Write(w, p)
 			return
@@ -236,7 +236,7 @@ func (h *Handler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		p := problem.New(problem.CodeValidationFailed, http.StatusNotFound)
+		p := problem.New(problem.CodeNotFound, http.StatusNotFound)
 		p.Detail = "규칙을 찾을 수 없습니다: " + ruleID
 		problem.Write(w, p)
 		return

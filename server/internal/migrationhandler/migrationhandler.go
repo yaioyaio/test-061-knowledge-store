@@ -604,7 +604,7 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		Scan(&sourceBuckets, &targetBucket, &snapshotID, &state)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+			problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 			return
 		}
 		h.log.Error("마이그레이션 조회 실패", err)
@@ -765,7 +765,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 			&snapshotID, &steps, &errorDetail, &requestedAt, &finishedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+			problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 			return
 		}
 		h.log.Error("마이그레이션 조회 실패", err)

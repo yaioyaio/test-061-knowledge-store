@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
@@ -166,7 +167,9 @@ func (h *Handler) GetPage(w http.ResponseWriter, r *http.Request) {
 		 FROM wiki_page WHERE slug = $1`, slug).
 		Scan(&p.ID, &p.Slug, &p.Title, &p.BucketID, &p.Body, &generatedAt)
 	if err != nil {
-		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusNotFound))
+		// 지시 112 D-98 3번: 일반 대상 없음은 not-found 다 —
+		// validation-failed 는 명세 표에서 400 에 속한다.
+		problem.Write(w, problem.New(problem.CodeNotFound, http.StatusNotFound))
 		return
 	}
 	p.UpdatedAt = apitime.Format(generatedAt)
@@ -280,6 +283,15 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 		return 0, []string{}, nil
 	}
 
+	// 위키 페이지 쓰기(업서트·고아 정리)는 한 트랜잭션으로 묶는다 (지시 112 D-98 2번):
+	// 조회자가 '전부 지워진 중간 상태'를 보지 못한다. 실패하면 롤백되어
+	// 기존 페이지가 그대로 남는다. 그래프 조회(읽기)는 트랜잭션 밖이다.
+	tx, err := h.pool.Begin(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer tx.Rollback(ctx)
+
 	generated := 0
 	pages := []string{}
 
@@ -304,7 +316,7 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 	if err != nil {
 		if err == community.ErrTooManyNodes {
 			// 노드 수 초과 — 유형 분포로 대체
-			return h.generateForBucketByType(ctx, bucketID, results)
+			return h.generateForBucketByType(ctx, tx, bucketID, results)
 		}
 		return 0, nil, err
 	}
@@ -321,7 +333,7 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 		title := "커뮤니티 " + strconv.Itoa(commNum) + " (버킷)"
 		body := buildClusterPage(bucketID, commNum, group)
 		communityID := "c" + strconv.Itoa(commNum)
-		if err := h.upsertPage(ctx, slug, title, body, bucketID, communityID); err != nil {
+		if err := h.upsertPage(ctx, tx, slug, title, body, bucketID, communityID); err != nil {
 			h.log.Error("위키 페이지 upsert 실패", err)
 			continue
 		}
@@ -340,7 +352,7 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 		seen[wn.Label] = true
 		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
 		body := buildConceptPage(bucketID, wn)
-		if err := h.upsertPage(ctx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
+		if err := h.upsertPage(ctx, tx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
 			h.log.Error("개념 페이지 upsert 실패", err)
 			continue
 		}
@@ -352,10 +364,16 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 	// 지시 15-A: 생성 성공 시 같은 버킷의 고아 페이지 정리
 	// 생성된 페이지 수가 0이면 정리하지 않음 (그래프가 일시적으로 비어 보일 때 위키가 통째로 사라지는 것 방지)
 	if generated > 0 {
-		if err := h.cleanupOrphanPages(ctx, bucketID, pages); err != nil {
+		if err := h.cleanupOrphanPages(ctx, tx, bucketID, pages); err != nil {
 			h.log.Error("고아 페이지 정리 실패", err)
 			// 정리 실패가 생성 자체를 실패시키지 않음
 		}
+	}
+
+	// 지시 112 D-98 2번: 업서트와 정리를 한 커밋으로 끝낸다 — 조회는
+	// '전부 반영된 상태' 또는 '변경 전 상태' 중 하나만 본다.
+	if err := tx.Commit(ctx); err != nil {
+		return 0, nil, err
 	}
 
 	return generated, pages, nil
@@ -364,7 +382,8 @@ func (h *Handler) GenerateForBucket(ctx context.Context, bucketID string) (int, 
 // cleanupOrphanPages는 같은 버킷의 고아 페이지를 정리한다 (지시 15-A).
 // 이번 생성 결과의 slug 집합에 없는 같은 bucket_id 행을 삭제한다.
 // bucket_id가 NULL인 행이나 다른 버킷 행은 건드리지 않는다.
-func (h *Handler) cleanupOrphanPages(ctx context.Context, bucketID string, currentSlugs []string) error {
+// 지시 112 D-98 2번: 업서트와 같은 트랜잭션(tx)에서 실행한다 — 호출자가 커밋한다.
+func (h *Handler) cleanupOrphanPages(ctx context.Context, tx pgx.Tx, bucketID string, currentSlugs []string) error {
 	if len(currentSlugs) == 0 {
 		return nil
 	}
@@ -374,45 +393,39 @@ func (h *Handler) cleanupOrphanPages(ctx context.Context, bucketID string, curre
 	slugList := make([]string, len(currentSlugs))
 	copy(slugList, currentSlugs)
 
-	// 트랜잭션: 삭제와 로깅을 함께
-	tx, err := h.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
 	// 같은 버킷의 페이지 중 현재 slug 집합에 없는 것을 삭제
 	// bucket_id가 NULL인 행은 건드리지 않음 (IS NOT NULL 조건)
-	_, err = tx.Exec(ctx,
+	_, err := tx.Exec(ctx,
 		`DELETE FROM wiki_page
 		 WHERE bucket_id = $1
 		   AND bucket_id IS NOT NULL
 		   AND slug <> ALL($2::text[])`,
 		bucketID, slugList)
-	if err != nil {
-		return err
-	}
-
-	return tx.Commit(ctx)
+	return err
 }
 
 // upsertPage는 위키 페이지를 생성 또는 갱신한다 (동일 slug).
-func (h *Handler) upsertPage(ctx context.Context, slug, title, body, bucketID, communityID string) error {
+// 지시 112 D-98 2번: 쓰기 전용이라 받은 트랜잭션(tx)에서 실행한다 —
+// 기존 페이지 확인(읽기)도 같은 트랜잭션에서 해야 커밋 전 상태를 볼 수 있다.
+func (h *Handler) upsertPage(ctx context.Context, tx pgx.Tx, slug, title, body, bucketID, communityID string) error {
 	// 기존 페이지 확인 — 있으면 갱신, 없으면 생성
 	var existingID string
-	err := h.pool.QueryRow(ctx,
+	err := tx.QueryRow(ctx,
 		"SELECT id FROM wiki_page WHERE slug = $1", slug).Scan(&existingID)
 
 	if err == nil {
-		_, err = h.pool.Exec(ctx,
+		_, err = tx.Exec(ctx,
 			`UPDATE wiki_page SET title = $2, body_markdown = $3,
 			 community_id = $4, generated_at = now()
 			 WHERE slug = $1`, slug, title, body, communityID)
 		return err
 	}
+	if err != pgx.ErrNoRows {
+		return err
+	}
 
 	id := ulid.Prefix("wkp", ulid.New())
-	_, err = h.pool.Exec(ctx,
+	_, err = tx.Exec(ctx,
 		`INSERT INTO wiki_page (id, slug, bucket_id, community_id, title, body_markdown, generated_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, now())`,
 		id, slug, bucketID, communityID, title, body)
@@ -497,7 +510,7 @@ func buildClusterPage(bucketID string, commNum int, group []WikiNode) string {
 
 // generateForBucketByType은 유형 분포 방식으로 위키를 생성한다 (폴백).
 // 노드 수 초과 시 기존 방식 — 커뮤니티 페이지는 유형별 1개.
-func (h *Handler) generateForBucketByType(ctx context.Context, bucketID string, results []graphstore.NodeResult) (int, []string, error) {
+func (h *Handler) generateForBucketByType(ctx context.Context, tx pgx.Tx, bucketID string, results []graphstore.NodeResult) (int, []string, error) {
 	generated := 0
 	pages := []string{}
 
@@ -511,7 +524,7 @@ func (h *Handler) generateForBucketByType(ctx context.Context, bucketID string, 
 		slug := "wiki-" + slugify(bucketID) + "-" + slugify(nodeType)
 		title := nodeType + " (버킷)"
 		body := buildCommunityPage(bucketID, nodeType, group)
-		if err := h.upsertPage(ctx, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
+		if err := h.upsertPage(ctx, tx, slug, title, body, bucketID, "c-"+slugify(nodeType)); err != nil {
 			h.log.Error("위키 페이지 upsert 실패", err)
 			continue
 		}
@@ -530,7 +543,7 @@ func (h *Handler) generateForBucketByType(ctx context.Context, bucketID string, 
 		seen[wn.Label] = true
 		slug := "wiki-" + slugify(bucketID) + "-node-" + slugify(wn.GID)
 		body := buildConceptPage(bucketID, wn)
-		if err := h.upsertPage(ctx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
+		if err := h.upsertPage(ctx, tx, slug, wn.Label, body, bucketID, wn.GID); err != nil {
 			h.log.Error("개념 페이지 upsert 실패", err)
 			continue
 		}
