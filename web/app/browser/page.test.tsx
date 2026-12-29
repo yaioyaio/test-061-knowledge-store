@@ -190,3 +190,10 @@ describe('데이터 브라우저 화면', () => {
     watch.restore();
   });
 });
+
+describe('지시 174 D', () => {
+  it('제목이 한 번만 있다', () => {
+    render(<DataBrowserPage />);
+    expect(screen.getAllByText('데이터 브라우저').length).toBe(1);
+  });
+});

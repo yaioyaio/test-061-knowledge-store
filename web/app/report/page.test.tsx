@@ -106,8 +106,16 @@ describe('지시 172 U', () => {
     expect(screen.getAllByText('추천 질문').length).toBe(1);
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('4')).toBeInTheDocument();
     expect(screen.queryByText('엣지')).not.toBeInTheDocument();
     expect(screen.queryByText('고아 노드')).not.toBeInTheDocument();
+  });
+});
+
+describe('지시 174 B', () => {
+  it('nodeTotal 12가 노드 카드에 나온다', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 2, nodeTotal: 12, questionsSupported: false } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('12')).toBeInTheDocument());
   });
 });

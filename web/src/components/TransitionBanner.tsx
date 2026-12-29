@@ -6,7 +6,7 @@
  * 지시 34: 검색 응답 meta.transitioning이 true일 때 표시. 위치·문구는 목업대로.
  */
 
-import { Badge, Stack, Text } from '@astryxdesign/core';
+import { Stack, Text } from '@astryxdesign/core';
 
 /**
  * 전환 중 배너 — transitioning이 true면 목업 문구대로 배너를 보여준다.
@@ -15,24 +15,14 @@ import { Badge, Stack, Text } from '@astryxdesign/core';
  */
 export function TransitionBanner() {
   return (
-    <Stack
-      gap={1}
-      style={{
-        border: '2px solid var(--color-warning)',
-        borderRadius: 'var(--radius-lg)',
-        padding: 'var(--spacing-3)',
-        backgroundColor: 'var(--color-warning-subtle)',
-      }}
-    >
-      <Stack direction="horizontal" gap={2}>
-        <Badge label="!" variant="warning" />
-        <Text weight="semibold">
-          통합 모드 전환 진행 중 — 검색 결과가 부분적일 수 있습니다 (R-INT-4)
-        </Text>
+    <Stack role="status" direction="horizontal" gap={3} style={{ background: '#fffbeb', border: '2px solid #f59e0b', borderRadius: '10px', padding: '16px 24px', alignItems: 'center' }}>
+      <Stack aria-hidden="true" style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#f59e0b', flex: '0 0 28px', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#ffffff', fontSize: '16px', fontWeight: 700, textAlign: 'center' }}>!</Text>
       </Stack>
-      <Text color="secondary" size="xsm">
-        물리적 병합 완료 전까지 논리/물리 모드 결과를 병합하지 않습니다. 전환 완료 배너가 뜰 때까지 결과를 그대로 신뢰하지 마십시오.
-      </Text>
+      <Stack gap={1}>
+        <Text style={{ color: '#92400e', fontSize: '14px', fontWeight: 700 }}>통합 모드 전환 진행 중 — 검색 결과가 부분적일 수 있습니다 (R-INT-4)</Text>
+        <Text style={{ color: '#b45309', fontSize: '12px' }}>물리적 병합 완료 전까지 논리/물리 모드 결과를 병합하지 않습니다. 전환 완료 배너가 뜰 때까지 결과를 그대로 신뢰하지 마십시오.</Text>
+      </Stack>
     </Stack>
   );
 }
