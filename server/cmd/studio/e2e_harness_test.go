@@ -772,3 +772,69 @@ func getAllItems(t *testing.T, client listGetter, path string) []map[string]any 
 	t.Fatalf("목록 쪽 수 상한에 닿았다: %s", path)
 	return nil
 }
+
+// postWithHeader는 멱등 키 헤더를 붙인 JSON 전송이다 (지시 98 D-84).
+//
+// 기존 post는 헤더를 붙일 수 없다 — 멱등 검사는 헤더가 있는 요청과 없는
+// 요청을 가른단에서 시작하므로 그 둘을 같은 클라이언트로 보낼 수 있어야 한다.
+func (c e2eClient) postWithHeader(path, headerName, headerValue string, body map[string]any) e2eResp {
+	c.t.Helper()
+	data, err := json.Marshal(body)
+	if err != nil {
+		c.t.Fatalf("요청 본문 직렬화 실패: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(string(data)))
+	req.Host = "127.0.0.1"
+	req.Header.Set("Content-Type", "application/json")
+	if headerValue != "" {
+		req.Header.Set(headerName, headerValue)
+	}
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: c.token})
+
+	rec := httptest.NewRecorder()
+	c.handler.ServeHTTP(rec, req)
+	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	if c.calls != nil {
+		c.calls.record(http.MethodPost, path, rec.Code, resp.Body)
+	}
+	return resp
+}
+
+// postMultipartWithHeader는 멱등 키 헤더를 붙인 파일 업로드다 (지시 98 D-84).
+//
+// 문서 업로드는 멀티파트라 JSON 본문 경로로 보낼 수 없다. 파일 내용과 이름은
+// 호출자가 넘긴다 — 업로드 검증(확장자·크기)은 핸들러가 하고 여기는 요청만 만든다.
+func (c e2eClient) postMultipartWithHeader(
+	path, headerName, headerValue, fieldName, fileName, fileBody string,
+) e2eResp {
+	c.t.Helper()
+
+	var buf strings.Builder
+	mw := multipart.NewWriter(&buf)
+	part, err := mw.CreateFormFile(fieldName, fileName)
+	if err != nil {
+		c.t.Fatalf("업로드 파트 만들기 실패: %v", err)
+	}
+	if _, err := part.Write([]byte(fileBody)); err != nil {
+		c.t.Fatalf("업로드 본문 쓰기 실패: %v", err)
+	}
+	if err := mw.Close(); err != nil {
+		c.t.Fatalf("멀티파트 닫기 실패: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(buf.String()))
+	req.Host = "127.0.0.1"
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if headerValue != "" {
+		req.Header.Set(headerName, headerValue)
+	}
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: c.token})
+
+	rec := httptest.NewRecorder()
+	c.handler.ServeHTTP(rec, req)
+	resp := e2eResp{Status: rec.Code, Body: rec.Body.Bytes()}
+	if c.calls != nil {
+		c.calls.record(http.MethodPost, path, rec.Code, resp.Body)
+	}
+	return resp
+}

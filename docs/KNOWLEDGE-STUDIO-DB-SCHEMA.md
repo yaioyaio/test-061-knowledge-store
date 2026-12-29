@@ -1,6 +1,6 @@
 # 지식 스튜디오 DB 스키마 (DB SCHEMA)
 
-- 문서 버전: 0.10
+- 문서 버전: 0.11
 - 작성일: 2026-12-26
 - 상위 문서: [[`KNOWLEDGE-STUDIO-API-SPEC.md`](KNOWLEDGE-STUDIO-API-SPEC.html)](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2
 - 대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자
@@ -368,12 +368,19 @@ CREATE TABLE ingest_job (
   CONSTRAINT ingest_job_time_order CHECK (
     started_at IS NULL OR finished_at IS NULL OR finished_at >= started_at
   ),
-  -- 멱등 키는 버킷 안에서 유일해야 새 잡을 만들지 않는다
+  -- 멱등 키는 버킷 안에서 유일해야 새 잡을 만들지 않는다.
+  -- 지시 98 D-84 뒤로는 아래 전역 부분 유니크 인덱스가 더 강한 규칙이라
+  -- 이 제약은 남아 있어도 결과가 같다 (버킷별로 나눈 규칙은 더 느슨하다).
   CONSTRAINT ingest_job_idempotency_unique UNIQUE (bucket_id, idempotency_key)
 );
 
 CREATE INDEX ingest_job_bucket_state ON ingest_job (bucket_id, state);
 CREATE INDEX ingest_job_queued ON ingest_job (queued_at) WHERE state IN ('queued', 'running');
+-- 지시 98 D-84: 멱등 키는 테이블 안에서 하나만 잡을 가리킨다 (명세 §2.5).
+-- 버킷과 무관한 전역 유일이라야 다른 버킷에 같은 키가 들어와 409로 잡힌다.
+-- 키 없는 잡(열이 NULL)은 서로 겹치지 않는다 — 부분 인덱스라 그렇다.
+CREATE UNIQUE INDEX ingest_job_idem_key_unique ON ingest_job (idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- 8. 검수 큐 (R-SEA-4)
@@ -537,6 +544,8 @@ CREATE TABLE backup (
   content_hash   TEXT,
   byte_size      BIGINT,
   state          run_state NOT NULL DEFAULT 'queued',
+  -- 지시 98 D-84: 멱등 키 (명세 §2.5). 없으면 NULL — 헤더 없는 요청은 기존 동작.
+  idempotency_key VARCHAR(128),
   error_detail   TEXT,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   finished_at    TIMESTAMPTZ,
@@ -547,6 +556,9 @@ CREATE TABLE backup (
 );
 
 CREATE INDEX backup_created ON backup (created_at DESC);
+-- 키 없는 백업은 서로 겹치지 않는다 — 부분 인덱스라 그렇다.
+CREATE UNIQUE INDEX backup_idem_key_unique ON backup (idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- 12. 통합 모드 마이그레이션 (R-MIG-1, R-INT-3)
@@ -560,6 +572,8 @@ CREATE TABLE migration (
   target_bucket_id   VARCHAR(40) REFERENCES bucket(id) ON DELETE RESTRICT,
   snapshot_backup_id VARCHAR(40) REFERENCES backup(id) ON DELETE RESTRICT,
   steps              JSONB NOT NULL DEFAULT '[]'::jsonb,
+  -- 지시 98 D-84: 멱등 키 (명세 §2.5). 없으면 NULL — 헤더 없는 요청은 기존 동작.
+  idempotency_key    VARCHAR(128),
   error_detail       TEXT,
   requested_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   finished_at        TIMESTAMPTZ,
@@ -576,6 +590,9 @@ CREATE TABLE migration (
 );
 
 CREATE INDEX migration_state ON migration (state) WHERE state IN ('pending', 'running');
+-- 키 없는 마이그레이션은 서로 겹치지 않는다 — 부분 인덱스라 그렇다.
+CREATE UNIQUE INDEX migration_idem_key_unique ON migration (idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- 13. 위키 페이지 (R-VIS-3)
@@ -770,7 +787,7 @@ COMMIT;
 |---|---|
 | 버킷당 스토어 정확히 1개 (R-STORE) | `bucket_store.bucket_id` 가 기본 키 — 두 번째 삽입이 거절된다 |
 | 워크스페이스 행 1개 | `workspace_single_row` 유일 인덱스 |
-| 멱등 키 재전송 차단 (API §2.5) | `ingest_job (bucket_id, idempotency_key)` 유일 |
+| 멱등 키 재전송 차단 (API §2.5) | 세 테이블의 부분 유일 인덱스 — `idempotency_key` WHERE NOT NULL (지시 98 D-84) |
 | 검수 대상당 미결 1건 | 부분 유일 인덱스 |
 | 태그-노드 쌍 유일 | `tag_assignment (tag_id, target_gid)` 유일 |
 
@@ -966,3 +983,4 @@ COMMIT;
 | 0.8 | 2026-12-28 | 지시 50 D-39 — 설정 시드 행 1건 추가(한계 L9 해소): `onboardingCompleted` (기본 `false`, 불리언). DDL 변경 없음 — 테이블·열·제약 그대로이고 키-값 행만 늘었다(`llmBackendModel`과 같은 방식). 시드는 마이그레이션 `000002` (기존 설치에 넣기 위해 별도). §4.1 시드 목록 주석과 점 표기 매핑 표에 `onboarding.completed` 행 추가. 저장은 UPSERT라 시드 행이 없어도 동작한다 |
 | 0.9 | 2026-12-29 | 지시 86 D-72 — §4 DDL의 `app_user_password_shape` CHECK를 마이그레이션 (000001)과 같게 개정: argon2id 허용 식 OR 64자 hex 식으로 (D9 확정 반영, 문서 오기 수정). §8 D9 행의 '§4 DDL은 아직 구버전' 문구도 함께 고쳤다. `tools/CHECK-SCHEMA-DOC.js` 확장(제약 본문·이름 없는 표 제약·인라인 제약·인덱스 정의 비교)으로 처음 낸 차이가 이 1건뿐이었고 이 수정으로 해소. 스키마 구조 변경 없음(열·테이블·제약 이름·개수 동일), 새 의존성 없음 |
 | 0.10 | 2026-12-29 | 지시 88 D-74 — §4 workspace 주석에 서버 시작 시 워크스페이스 행 보장 사실을 한 줄 추가했다(지시 88 D-74). DDL·제약·인덱스는 그대로다 |
+| 0.11 | 2026-12-29 | 지시 98 D-84 — 멱등 키(API 명세 §2.5) 열과 인덱스를 마이그레이션 000003 으로 더했다. 종이에만 있던 약속이었다 — 명세는 쓰여 있었지만 열도 인덱스도 Go 코드에도 없었다. 새 테이블은 만들지 않고(테이블 수 17 유지) `backup`·`migration` 에 `idempotency_key VARCHAR(128)` 열을 더하고, 세 테이블(`ingest_job`·`backup`·`migration`)에 `idempotency_key IS NOT NULL` 조건의 부분 유니크 인덱스를 둔다. 열은 nullable 이라 헤더 없는 요청은 NULL 로 남고 기존 동작과 같으며, 부분 인덱스라 키 없는 잡은 얼마든 만들 수 있다. 버킷과 무관한 전역 유일이라야 다른 버킷에 같은 키가 들어와도 DB 가 잡아 409 로 답할 수 있다(명세 §2.5). 인제스트 잡의 열은 000001 에 이미 있고 예전 유일 제약 `(bucket_id, idempotency_key)` 은 남아 있다 — 버킷별로 나눈 규칙이라 더 느슨하고 새 전역 인덱스가 그 역할을 대신한다. 예전 제약을 지우는 문장은 이 문서의 대조 도구가 지원하지 않으므로 남기기로 했다(결과가 같다). 인덱스 23개·이름 붙은 CONSTRAINT 54개 — 대조 도구와 문서가 같은 모습을 본다 |
