@@ -9,15 +9,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
@@ -25,16 +23,12 @@ const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 func setup(t *testing.T) *Handler {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	return New(pool, logging.New(), nil)
 }

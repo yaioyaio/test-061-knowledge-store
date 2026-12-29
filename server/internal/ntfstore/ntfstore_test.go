@@ -7,10 +7,11 @@ package ntfstore
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
@@ -18,16 +19,12 @@ const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 func setup(t *testing.T) (*Store, *pgxpool.Pool) {
 	t.Helper()
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := testdb.NewIsolatedE(t)
 	if err != nil {
-		t.Skipf("테스트 DB 연결 실패 (스킵): %v", err)
+		// DB가 없거나 스키마를 만들 수 없으면 건너뛴다 — 기존과 같은 환경 조건.
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	testdb.SeedWorkspaceT(t, pool)
 
 	return New(pool), pool
 }
@@ -148,8 +145,10 @@ func TestUnreadCountOK(t *testing.T) {
 	if err != nil {
 		t.Fatalf("미읽음 수 조회 실패: %v", err)
 	}
-	if count < 0 {
-		t.Errorf("미읽음 수 = %d, 음수일 수 없음", count)
+	// 지시 95 (나): 격리 스키마는 빈 테이블로 시작하므로 정확한 수로 단언한다.
+	// 예전에는 다른 테스트의 잔여물이 섞일 수 있어 '음수가 아님'만 봤다.
+	if count != 0 {
+		t.Errorf("미읽음 수 = %d, 기대 0 (빈 격리 스키마)", count)
 	}
 }
 
@@ -186,11 +185,10 @@ func TestUnreadCountOnlyActionRequired(t *testing.T) {
 		t.Fatalf("미읽음 수 조회 실패: %v", err)
 	}
 
-	// 주의: 다른 테스트나 기존 데이터가 있을 수 있으므로,
-	// 정확히 1건이라고 확인하면 불안정할 수 있음.
-	// 대신 발행 전후 차이를 확인하거나, 최소한 info가 세어지지 않는지 확인.
-	// 여기서는 최소한 음수가 아니고 조회가 된다는 것만 확인 (위 TestUnreadCountOK와 동일).
-	if count < 0 {
-		t.Errorf("미읽음 수 = %d, 음수일 수 없음", count)
+	// 지시 95 (나): 격리 스키마에서는 이 테스트가 만든 행만 있으므로 정확한 수로 단언한다.
+	// 예전에는 다른 테스트나 기존 데이터가 섞일 수 있어 '차이만 확인'으로 느슨하게 썼다.
+	// 이 테스트가 발행한 것 중 배지에 세지는 것은 action-required 1건뿐이다.
+	if count != 1 {
+		t.Errorf("미읽음 수 = %d, 기대 1 (action-required 1건만 세인다)", count)
 	}
 }
