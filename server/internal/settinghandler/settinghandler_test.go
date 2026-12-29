@@ -689,3 +689,123 @@ func TestExcludedPatternsValidation(t *testing.T) {
 		})
 	}
 }
+
+// ── 지시 117 D-103 결정 6 — 공급자·모델명 조합 검증 (핸들러 단위) ────────────
+
+// TestUpdateLLMProviderModelCombos는 '바뀐 뒤의 값' 기준 조합 검사를 확인한다.
+//
+// 조합 (저장값 → 요청 본문 → 기대):
+//  1. none + "" → {provider:openai-compatible} → 400 (요청에 provider 만)
+//  2. none + "" → {model:"m"} → 200 (provider 는 none 그대로)
+//  3. none + "" → {provider:openai-compatible, model:"m"} → 200 (둘 다 있으면 그 둘로)
+//  4. ollama + "" → {provider:openai-compatible} → 400 (모델 없이 전환)
+//  5. openai-compatible + "m" → {model:""} → 400 (켜진 공급자의 모델 제거)
+//  6. openai-compatible + "m" → {model:"  "} → 400 (공백만도 빈 값)
+//
+// 시작 상태는 직저장(SQL)으로 만든다 — 검증 규칙을 우회해 '이미 그런 조합이
+// 저장된' 상황을 만들 수 있어야 하기 때문 (결정 6: GET 은 그대로 돌려준다).
+func TestUpdateLLMProviderModelCombos(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	// 원래 설정값을 읽어 두고 되돌린다 (테스트가 설정을 바꿔선 안 된다).
+	type orig struct {
+		key     string
+		val     []byte
+		existed bool
+	}
+	origins := []orig{}
+	for _, key := range []string{"llmBackendProvider", "llmBackendModel"} {
+		var v []byte
+		err := pool.QueryRow(ctx, "SELECT value FROM setting WHERE key = $1", key).Scan(&v)
+		origins = append(origins, orig{key, v, err == nil})
+	}
+	t.Cleanup(func() {
+		bg := context.Background()
+		for _, o := range origins {
+			if o.existed {
+				_, _ = pool.Exec(bg, "UPDATE setting SET value = $1 WHERE key = $2", o.val, o.key)
+			} else {
+				_, _ = pool.Exec(bg, "DELETE FROM setting WHERE key = $1", o.key)
+			}
+		}
+	})
+
+	setStored := func(provider, model string) {
+		t.Helper()
+		_, err := pool.Exec(ctx,
+			`INSERT INTO setting (key, value) VALUES ($1, $2), ($3, $4)
+			 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+			"llmBackendProvider", `"`+provider+`"`,
+			"llmBackendModel", `"`+model+`"`)
+		if err != nil {
+			t.Fatalf("시작 상태 직저장 실패: %v", err)
+		}
+	}
+
+	cases := []struct {
+		name    string
+		stored  [2]string // provider, model
+		body    string
+		wantOK  bool
+		comment string
+	}{
+		{
+			name:   "1 요청에 provider만·저장된 model 빔",
+			stored: [2]string{"none", ""},
+			body:   `{"llmBackend":{"provider":"openai-compatible"}}`,
+			wantOK: false,
+		},
+		{
+			name:   "2 요청에 model만·provider는 none",
+			stored: [2]string{"none", ""},
+			body:   `{"llmBackend":{"model":"m"}}`,
+			wantOK: true,
+		},
+		{
+			name:   "3 둘 다 있으면 그 둘로 판정",
+			stored: [2]string{"none", ""},
+			body:   `{"llmBackend":{"provider":"openai-compatible","model":"m"}}`,
+			wantOK: true,
+		},
+		{
+			name:   "4 ollama에서 모델 없이 전환",
+			stored: [2]string{"ollama", ""},
+			body:   `{"llmBackend":{"provider":"openai-compatible"}}`,
+			wantOK: false,
+		},
+		{
+			name:   "5 켜진 공급자의 모델을 지우려 함",
+			stored: [2]string{"openai-compatible", "m"},
+			body:   `{"llmBackend":{"model":""}}`,
+			wantOK: false,
+		},
+		{
+			name:   "6 공백만인 모델도 빈 값",
+			stored: [2]string{"openai-compatible", "m"},
+			body:   `{"llmBackend":{"model":"   "}}`,
+			wantOK: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setStored(tc.stored[0], tc.stored[1])
+
+			req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.Update(rec, req)
+
+			if tc.wantOK {
+				if rec.Code != http.StatusOK {
+					t.Errorf("상태 = %d, 기대 200 — 본문: %s", rec.Code, rec.Body.String())
+				}
+			} else {
+				if rec.Code != http.StatusBadRequest {
+					t.Errorf("상태 = %d, 기대 400 — 본문: %s", rec.Code, rec.Body.String())
+				}
+			}
+		})
+	}
+}

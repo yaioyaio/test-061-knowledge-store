@@ -187,13 +187,30 @@ def test_endpoint_validation_rejects_userinfo() -> None:
 
 
 def test_no_authorization_header(stub_server: Any) -> None:
-    """Authorization 헤더를 보내지 않는다 (지시 116 결정 2)."""
+    """Authorization 헤더를 보내지 않는다 (지시 116 결정 2) — ollama 경로."""
     server, base, handler = stub_server
     handler.respond_json = (
         200,
         {"response": "[]"},
     )
     client = LlmClient(provider="ollama", endpoint=base, model="m")
+    client.extract("텍스트", "s.md")
+    assert len(handler.requests) == 1
+    headers = {k.lower() for k in handler.requests[0]["headers"]}
+    assert "authorization" not in headers
+
+
+def test_no_authorization_header_openai_compatible(stub_server: Any) -> None:
+    """Authorization 헤더를 보내지 않는다 (지시 116 결정 2) — openai-compatible 경로.
+
+    키를 보낼 가능성이 있는 쪽은 이 경로다 (지시 117 보고에서 지시와 다름을
+    받아 채운 것). 인증 헤더가 하나도 실리지 않음을 스텁이 받은 헤더로 확인한다.
+    """
+    server, base, handler = stub_server
+    handler.respond_json = (200, {"choices": [{"message": {"content": "[]"}}]})
+    client = LlmClient(
+        provider="openai-compatible", endpoint=base, model="m"
+    )
     client.extract("텍스트", "s.md")
     assert len(handler.requests) == 1
     headers = {k.lower() for k in handler.requests[0]["headers"]}
