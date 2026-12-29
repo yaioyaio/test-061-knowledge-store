@@ -1,15 +1,18 @@
 'use client';
 
 /**
- * 전역 내비 셸 (지시 126 D-112) — 내비 항목 16개와 예외 판정을 한 곳에서 관리한다.
- * 목업 SCREEN-01의 좌측 220px 내비와 R-NAV-1~5를 Astryx AppShell·SideNav로 옮긴다.
+ * 전역 내비 셸 (지시 126 D-112, 지시 127 D-113) — 목업 SCREEN-01의 상단 바·내비·상태 바를
+ * Astryx AppShell·TopNav·SideNav로 옮긴다. 항목 16개와 예외 판정은 이 파일 한 곳에서 관리한다.
  */
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
-import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
-import { notifications, review } from '@/src/lib/api';
+import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
+import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
+import { Stack, Text } from '@astryxdesign/core';
+import { notifications, review, stores, workspace } from '@/src/lib/api';
 
 export interface NavItemDef {
   group: string;
@@ -53,6 +56,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
   const [reviewCount, setReviewCount] = useState<number | null>(null);
   const [notificationCount, setNotificationCount] = useState<number | null>(null);
+  const [wsName, setWsName] = useState<string>('');
+  const [integrationMode, setIntegrationMode] = useState<string>('logical');
+  const [storeCount, setStoreCount] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +68,12 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
     notifications.unreadCount()
       .then((r) => { if (!cancelled) setNotificationCount(r.count); })
       .catch(() => { /* 배지 조회 실패는 내비를 막지 않는다 */ });
+    workspace.get()
+      .then((w) => { if (!cancelled) { setWsName(w.name ?? ''); setIntegrationMode(w.integrationMode ?? 'logical'); } })
+      .catch(() => { /* 조회 실패해도 바는 그대로 보인다 */ });
+    stores.list()
+      .then((r) => { if (!cancelled) setStoreCount(r.items.length); })
+      .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
     return () => { cancelled = true; };
   }, []);
 
@@ -75,40 +87,84 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AppShell
-      height="auto"
-      contentPadding={0}
-      sideNav={
-        <SideNav
-          resizable={{ defaultWidth: 220, minWidth: 220, maxWidth: 220 }}
-          header={<SideNavHeading heading="지식 스튜디오" headingHref="/" />}
-        >
-          {groups.map((group) => (
-            <SideNavSection
-              key={group}
-              title={group}
-              isHeaderHidden={group === '알림'}
-            >
-              {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
-                const count =
-                  item.badgeKey === 'review' ? reviewCount :
-                  item.badgeKey === 'notifications' ? notificationCount : null;
-                return (
-                  <SideNavItem
-                    key={item.href}
-                    label={item.label}
-                    href={item.href}
-                    isSelected={isSelected(pathname, item.href)}
-                    endContent={count !== null && count > 0 ? <Badge variant="red" label={String(count)} /> : undefined}
-                  />
-                );
-              })}
-            </SideNavSection>
-          ))}
-        </SideNav>
-      }
-    >
-      {children}
-    </AppShell>
+    <>
+      <AppShell
+        height="auto"
+        contentPadding={4}
+        topNav={
+          <TopNav
+            style={{ background: '#111827', height: '48px', color: '#ffffff' }}
+            heading={<TopNavHeading heading="지식 스튜디오" />}
+            startContent={
+              <Stack direction="horizontal" gap={2}>
+                <Text style={{ color: '#9ca3af', fontSize: '13px' }}>
+                  워크스페이스: {wsName}
+                </Text>
+              </Stack>
+            }
+            endContent={
+              <Text style={{ background: '#1f2937', border: '1px solid #374151', borderRadius: '12px', color: '#93c5fd', fontSize: '12px', padding: '4px 12px' }}>
+                통합 모드: {integrationMode === 'logical' ? '논리적 (기본)' : integrationMode}
+              </Text>
+            }
+          />
+        }
+        sideNav={
+          <SideNav
+            style={{ background: '#ffffff', borderRight: '1px solid #d1d5db', width: '220px' }}
+            resizable={{ defaultWidth: 220, minWidth: 220, maxWidth: 220 }}
+          >
+            {groups.map((group, groupIndex) => (
+              <SideNavSection
+                key={group}
+                title={group}
+                isHeaderHidden={group === '알림'}
+                style={groupIndex > 0 ? { borderTop: '1px solid #e5e7eb' } : undefined}
+              >
+                {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
+                  const count =
+                    item.badgeKey === 'review' ? reviewCount :
+                    item.badgeKey === 'notifications' ? notificationCount : null;
+                  return (
+                    <SideNavItem
+                      key={item.href}
+                      label={item.label}
+                      href={item.href}
+                      isSelected={isSelected(pathname, item.href)}
+                      style={isSelected(pathname, item.href)
+                        ? { background: '#eff6ff', color: '#1d4ed8', borderLeft: '3px solid #2563eb', borderRadius: '6px', height: '28px', fontSize: '13px' }
+                        : { color: '#374151', height: '28px', fontSize: '13px' }}
+                      endContent={count !== null && count > 0 ? (
+                        <Badge variant="red" label={String(count)} style={{ background: '#fef2f2', color: '#b91c1c', height: '16px', borderRadius: '8px' }} />
+                      ) : undefined}
+                    />
+                  );
+                })}
+                {group === '버킷' && (
+                  <Link href="/buckets">
+                    <Text style={{ color: '#2563eb', fontSize: '12px' }}>+ 버킷 추가</Text>
+                  </Link>
+                )}
+              </SideNavSection>
+            ))}
+          </SideNav>
+        }
+      >
+        {children}
+      </AppShell>
+      <Stack
+        direction="horizontal"
+        hAlign="between"
+        style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', padding: '0 20px' }}
+      >
+        <Text style={{ color: '#6b7280', fontSize: '11px' }}>
+          {storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '스토어 확인 중 · 로컬 퍼스트'}
+        </Text>
+        <Stack direction="horizontal" gap={2}>
+          <Text style={{ color: '#10b981', fontSize: '11px' }}>●</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px' }}>연결됨</Text>
+        </Stack>
+      </Stack>
+    </>
   );
 }
