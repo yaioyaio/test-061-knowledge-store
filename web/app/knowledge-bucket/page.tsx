@@ -110,8 +110,8 @@ export default function KnowledgeBucketPage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>지식 / 문서 버킷</Heading>
-      <Text color="secondary" size="xsm">
+      <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>지식 / 문서 버킷</Heading>
+      <Text style={{ color: '#6b7280', fontSize: '13px' }}>
         반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)
       </Text>
 
@@ -148,12 +148,12 @@ export default function KnowledgeBucketPage() {
             <>
               {/* 통계 카드 3종 (목업 그대로) */}
               <Stack direction="horizontal" gap={3}>
-                <Card>
+                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                   <Stack gap={1}>
                     <Text color="secondary" size="xsm">
                       노드
                     </Text>
-                    <Text weight="bold">
+                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>
                       {stats.graph?.available ? (stats.graph.nodeCount ?? 0) : '—'}
                     </Text>
                     <Text color="secondary" size="xsm">
@@ -161,12 +161,12 @@ export default function KnowledgeBucketPage() {
                     </Text>
                   </Stack>
                 </Card>
-                <Card>
+                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                   <Stack gap={1}>
                     <Text color="secondary" size="xsm">
                       엣지
                     </Text>
-                    <Text weight="bold">
+                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>
                       {stats.graph?.available ? (stats.graph.relCount ?? 0) : '—'}
                     </Text>
                     <Text color="secondary" size="xsm">
@@ -174,12 +174,12 @@ export default function KnowledgeBucketPage() {
                     </Text>
                   </Stack>
                 </Card>
-                <Card>
+                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                   <Stack gap={1}>
                     <Text color="secondary" size="xsm">
                       최종 업로드
                     </Text>
-                    <Text weight="bold">{formatLastUpload(jobs)}</Text>
+                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>{formatLastUpload(jobs)}</Text>
                   </Stack>
                 </Card>
               </Stack>
