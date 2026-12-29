@@ -107,11 +107,23 @@ type StoreManager struct {
 	// queryHook은 테스트용 쿼리 후킹 (지시 37 — 실패 주입). nil이면 정상 실행.
 	// 반환값: (결과, 에러). 에러를 반환하면 쿼리를 실행하지 않고 에러로 처리한다.
 	queryHook func(bucketID, viewName string) ([]NodeResult, error)
+	// queryHookWithParams는 매개변수까지 받는 테스트용 훅 (지시 103 D-89).
+	// nil이면 기존 queryHook을 쓰고, 그것도 nil이면 정상 실행.
+	// 기존 SetQueryHook과 그것을 쓰는 테스트는 그대로 둔다 — 새 훅이 우선한다.
+	queryHookWithParams func(bucketID, viewName string, params map[string]any) ([]NodeResult, error)
 }
 
 // SetQueryHook은 테스트용 쿼리 후킹을 주입한다 (지시 37 — 스토어 실패 주입 테스트용).
 func (m *StoreManager) SetQueryHook(fn func(bucketID, viewName string) ([]NodeResult, error)) {
 	m.queryHook = fn
+}
+
+// SetQueryHookWithParams는 매개변수까지 받는 테스트용 쿼리 후킹을 주입한다
+// (지시 103 D-89 — 스토어 조회 창의 limit 동작 확인용). 기존 SetQueryHook과
+// 그것을 쓰는 테스트는 그대로 둔다 — 새 훅이 있으면 새 훅이 우선한다.
+// 운영 경로(훅이 nil)의 동작은 바뀌지 않는다.
+func (m *StoreManager) SetQueryHookWithParams(fn func(bucketID, viewName string, params map[string]any) ([]NodeResult, error)) {
+	m.queryHookWithParams = fn
 }
 
 // NewStoreManager는 스토어 디렉토리와 쿼리 타임아웃을 받아 생성한다.
@@ -897,6 +909,10 @@ func (m *StoreManager) QueryNodesForTagging(ctx context.Context, bucketID string
 // 짧은 창에 읽기가 들어와 '조회 실패 = 결과 없음'으로 보이는 것을 막는다.
 func (m *StoreManager) Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]NodeResult, error) {
 	// 지시 37: 테스트용 실패 주입 — 훅이 있으면 그 결과를 쓴다.
+	// 지시 103 D-89: 매개변수까지 받는 훅이 있으면 그 훅이 우선한다.
+	if m.queryHookWithParams != nil {
+		return m.queryHookWithParams(bucketID, viewName, params)
+	}
 	if m.queryHook != nil {
 		return m.queryHook(bucketID, viewName)
 	}
