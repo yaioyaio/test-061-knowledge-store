@@ -143,6 +143,8 @@ describe('노트 화면 기본 기능', () => {
   it('새 노트를 생성하면 POST /notes가 나간다', async () => {
     const { calls } = stubFetch({ state: 'queued' });
     render(<NotesPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '+ 새 노트' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '+ 새 노트' }));
     await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText('노트 제목'), { target: { value: '새 노트' } });
     const createButton = () => screen.getByText('생성').closest('button');
@@ -453,5 +455,23 @@ describe('노트 목록 행의 수정 시각과 검색', () => {
       expect(last?.url).not.toContain('q=');
       expect(last?.url).toContain('bucketId=bkt-1');
     });
+  });
+});
+
+describe('지시 169 S', () => {
+  it('버킷 고르기는 선택기 하나, 새 노트 폼은 누른 뒤에만, aria-current와 버튼 한 번씩', async () => {
+    stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+    expect(screen.queryByLabelText('노트 제목')).not.toBeInTheDocument();
+    expect(screen.getAllByText('테스트 노트').length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByText('테스트 노트'));
+    await waitFor(() => expect(screen.getByLabelText('본문 (마크다운)')).toBeInTheDocument());
+    expect(screen.getAllByText('저장').length).toBe(1);
+    expect(screen.getAllByText('재색인').length).toBe(1);
+    const row = screen.getAllByText('테스트 노트')[0];
+    expect(row.closest('button')).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '+ 새 노트' }));
+    await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
   });
 });
