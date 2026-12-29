@@ -73,6 +73,9 @@ function shellTsx(rows) {
 		"",
 		"export function GlobalShell() { return null; }",
 		"",
+		// 검사 C 용 — 선택 표시 세 색을 셸에 둔다 (기본이 엄격해졌으므로 모범 답안처럼 둔다).
+		"// 선택 배경 #eff6ff 선택 막대 #2563eb 선택 글자 #1d4ed8",
+		"",
 	].join("\n");
 }
 
@@ -298,10 +301,31 @@ test("목업 SVG 파일이 없으면 실패하고 그 경로를 대며 끝낸다
 });
 
 // ── 검사 C: 셸 색 규격 ──
+// 지시 132 B-2: 기본이 엄격하다. 느슨하게 보려면 --loose-shell 을 준다.
+// 관문 줄의 --strict-shell 은 그대로 두어도 동작한다(기본과 같음).
 
-test("기본 실행에서 셸 색이 없으면 통과하고 미충족만 적는다", () => {
+test("기본 실행에서 셸 색이 없으면 실패로 친다", () => {
 	makeRepo();
+	// 모범 답안에서 세 색 줄을 뺀다 — 기본 실행이 실패해야 하는 자리다.
+	const shell = read(join(root, "web", "src", "components", "GlobalShell.tsx"), "utf-8");
+	writeFileSync(
+		join(root, "web", "src", "components", "GlobalShell.tsx"),
+		shell.split("\n").filter((줄) => !줄.includes("#eff6ff")).join("\n"),
+	);
 	const r = run();
+	assert.equal(r.code, 1, r.out);
+	assert.match(r.out, /검사 C/);
+	assert.match(r.out, /#eff6ff/);
+});
+
+test("--loose-shell 은 셸 색이 없어도 통과하고 미충족만 적는다", () => {
+	makeRepo();
+	const shell = read(join(root, "web", "src", "components", "GlobalShell.tsx"), "utf-8");
+	writeFileSync(
+		join(root, "web", "src", "components", "GlobalShell.tsx"),
+		shell.split("\n").filter((줄) => !줄.includes("#eff6ff")).join("\n"),
+	);
+	const r = run(["--loose-shell"]);
 	assert.equal(r.code, 0, r.out);
 	assert.match(r.out, /검사 C/);
 	assert.match(r.out, /미충족/);
@@ -309,6 +333,11 @@ test("기본 실행에서 셸 색이 없으면 통과하고 미충족만 적는�
 
 test("--strict-shell 은 셸 색이 없으면 실패로 친다", () => {
 	makeRepo();
+	const shell = read(join(root, "web", "src", "components", "GlobalShell.tsx"), "utf-8");
+	writeFileSync(
+		join(root, "web", "src", "components", "GlobalShell.tsx"),
+		shell.split("\n").filter((줄) => !줄.includes("#eff6ff")).join("\n"),
+	);
 	const r = run(["--strict-shell"]);
 	assert.equal(r.code, 1, r.out);
 	assert.match(r.out, /검사 C/);

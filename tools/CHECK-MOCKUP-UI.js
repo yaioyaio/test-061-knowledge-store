@@ -8,13 +8,15 @@
 //          그대로 있는지 센다. 예시 자료(숫자·날짜 꼴)는 대상에서 빼고, 규칙으로 못 가리는
 //          예시 글자는 대응표의 화면별 제외 목록으로 뺀다. 기준선보다 반영 수가 줄면 실패한다.
 // 검사 C — 셸 색 규격(R-NAV-5): 선택 항목의 세 값이 셸 소스·전역 스타일에 있는지 본다.
-//          기본 실행에서는 미충족을 출력만 하고, --strict-shell 일 때만 실패로 친다.
+//          기본 실행에서 미충족은 실패다. 느슨하게 보려면 --loose-shell 을 준다.
 //
 // 외부 의존성 없이 node 내장만 쓴다. 종료 코드: 통과 0, 실패 1.
-// 사용: node tools/CHECK-MOCKUP-UI.js [저장소루트] [--update] [--allow-decrease] [--strict-shell]
+// 사용: node tools/CHECK-MOCKUP-UI.js [저장소루트] [--update] [--allow-decrease] [--loose-shell] [--strict-shell]
 //   --update          현재 수치를 기준선 파일에 쓴다.
 //   --allow-decrease  반영 수가 줄어든 기준선도 쓴는다 (없으면 거부).
-//   --strict-shell    검사 C 미충족을 실패로 친다.
+//   --loose-shell     검사 C 미충족을 출력만 하고 통과로 둔다.
+//   --strict-shell    검사 C 미충족을 실패로 친다 (기본과 같다 — 관문 줄이 이 인자를
+//                     쓰므로 그대로 두어도 동작하게 둔다, 지시 132).
 
 import { readFileSync, existsSync, writeFileSync } from "fs";
 import { join, dirname, resolve } from "path";
@@ -318,10 +320,10 @@ function main(argv) {
     const 없는색 = SHELL_COLORS.filter((c) => !모을.includes(c));
     if (없는색.length === 0) {
       console.log(`✅ 검사 C 통과 — 셸 색 규격 ${SHELL_COLORS.join("·")} 모두 있다`);
-    } else if (flags.has("--strict-shell")) {
-      실패.push(`검사 C — 셸 색 규격 미충족: ${없는색.join("·")} 가 ${SHELL_PATH} 또는 ${GLOBAL_CSS_PATH} 에 없다`);
+    } else if (flags.has("--loose-shell")) {
+      console.log(`⚠️  검사 C 미충족 — 셸 색 규격 중 ${없는색.join("·")} 이(가) ${SHELL_PATH} 또는 ${GLOBAL_CSS_PATH} 에 없다 (느슨한 실행 — 기본은 실패)`);
     } else {
-      console.log(`⚠️  검사 C 미충족 — 셸 색 규격 중 ${없는색.join("·")} 이(가) ${SHELL_PATH} 또는 ${GLOBAL_CSS_PATH} 에 없다 (기본 실행은 통과로 둔다, --strict-shell 로 실패)`);
+      실패.push(`검사 C — 셸 색 규격 미충족: ${없는색.join("·")} 가 ${SHELL_PATH} 또는 ${GLOBAL_CSS_PATH} 에 없다`);
     }
   }
 
