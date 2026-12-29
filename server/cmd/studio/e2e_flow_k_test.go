@@ -33,12 +33,26 @@ import (
 
 // listResponse는 목록 응답의 이 부분만 읽는다 — 기존 키는 그대로 둔다.
 type listResponse struct {
-	Items []struct {
-		ID string `json:"id"`
-	} `json:"items"`
-	Count      int     `json:"count"`
+	Items []listItem `json:"items"`
+	Count int        `json:"count"`
+	// 목록마다 식별자 칸 이름이 다르다(id·bucketId) — 두 칸을 다 읽고
+	// 있는 쪽을 쓴다 (아카이브 목록은 버킷 식별자를 bucketId로 내보낸다).
 	NextCursor *string `json:"nextCursor"`
 	HasMore    bool    `json:"hasMore"`
+}
+
+// listItem은 목록 한 행에서 읽는 부분이다.
+type listItem struct {
+	ID       string `json:"id"`
+	BucketID string `json:"bucketId"`
+}
+
+// idOf는 행의 식별자를 돌려준다 — id 칸이 비어 있으면 bucketId를 쓴다.
+func (it listItem) idOf() string {
+	if it.ID != "" {
+		return it.ID
+	}
+	return it.BucketID
 }
 
 // pagingStep은 한 연산의 쪽 나누기 검사를 돌린다.
@@ -100,7 +114,7 @@ func runPagingStep(t *testing.T, env *isoEnv, s pagingStep) {
 		decodeJSON(t, res.Body, &lr)
 		pageSizes = append(pageSizes, len(lr.Items))
 		for _, it := range lr.Items {
-			collected = append(collected, it.ID)
+			collected = append(collected, it.idOf())
 		}
 
 		if !lr.HasMore {
@@ -184,11 +198,11 @@ func checkNoRepeatAcrossInsert(t *testing.T, env *isoEnv, path string, extra fun
 
 	firstIDs := map[string]bool{}
 	for _, it := range first.Items {
-		firstIDs[it.ID] = true
+		firstIDs[it.idOf()] = true
 	}
 	for _, it := range second.Items {
-		if firstIDs[it.ID] {
-			t.Errorf("첫 쪽에 나온 행 %s 이(가) 두 번째 쪽에도 나왔다", it.ID)
+		if firstIDs[it.idOf()] {
+			t.Errorf("첫 쪽에 나온 행 %s 이(가) 두 번째 쪽에도 나왔다", it.idOf())
 		}
 	}
 }
@@ -517,7 +531,7 @@ func checkNoSkipAcrossInsert(t *testing.T, env *isoEnv, path string) {
 	// 본 식별자를 기억해 둔다.
 	seen := map[string]bool{}
 	for _, it := range first.Items {
-		seen[it.ID] = true
+		seen[it.idOf()] = true
 	}
 
 	// 두 번째 쪽을 받고, 그 사이에 뒤쪽에 행을 넣는다.
@@ -530,8 +544,8 @@ func checkNoSkipAcrossInsert(t *testing.T, env *isoEnv, path string) {
 	decodeJSON(t, res2.Body, &second)
 
 	for _, it := range second.Items {
-		if seen[it.ID] {
-			t.Errorf("첫 쪽에 나온 행 %s 이(가) 두 번째 쪽에도 나왔다", it.ID)
+		if seen[it.idOf()] {
+			t.Errorf("첫 쪽에 나온 행 %s 이(가) 두 번째 쪽에도 나왔다", it.idOf())
 		}
 	}
 }
@@ -914,3 +928,420 @@ func writeNoteFile(t *testing.T, dir, name, body string) {
 }
 
 var _ = strings.TrimSpace
+
+// 버킷 목록 쪽 나누기 (지시 97 D-83 (가)).
+//
+// 버킷 목록은 여러 화면이 쓴다 — 기본 50으로 잘리면 화면이 조용히 잘리므로
+// 끝까지 받아야 한다. 정렬은 sort_order이고 결정 키로 식별자를 덧붙인다.
+func TestE2EFlowKBucketsPaging(t *testing.T) {
+	env := newIsoEnv(t)
+	isoSetupAndLogin(t, env, "흐름K 버킷")
+
+	step := pagingStep{
+		name: "버킷",
+		path: "/api/v1/buckets",
+		seed: seedBuckets,
+		insertExtra: func(t *testing.T, env *isoEnv) {
+			// 가장 앞 순서 — 정렬에서 맨 앞에 들어간다.
+			insertBucketAt(t, env, flowBucketID(80), 0)
+		},
+	}
+	runPagingStep(t, env, step)
+	checkNoRepeatAcrossInsert(t, env, step.path, step.insertExtra)
+	foldAndCheckContract(t, env)
+}
+
+// seedBuckets는 활성 버킷 7건을 심는다 — 같은 sort_order를 가진 행을 섞는다.
+func seedBuckets(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+
+	var wsID string
+	if err := env.pool.QueryRow(context.Background(),
+		"SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Fatalf("워크스페이스 조회 실패: %v", err)
+	}
+
+	// 순서 세 종류 — 그 중 두 개는 여러 행이 같이 쓴다. 같은 순서가 있으면
+	// 정렬 키가 유일하지 않으므로 식별자 결정 키가 쪽 경계를 지킨다.
+	orders := []int{1, 1, 1, 2, 2, 3, 4}
+	ids := make([]string, 0, len(orders))
+	for i, order := range orders {
+		id := flowBucketID(i)
+		insertBucketAt(t, env, id, order)
+		ids = append(ids, id)
+	}
+	return sortBucketOrder(t, env)
+}
+
+func insertBucketAt(t *testing.T, env *isoEnv, id string, order int) {
+	t.Helper()
+	var wsID string
+	if err := env.pool.QueryRow(context.Background(),
+		"SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Fatalf("워크스페이스 조회 실패: %v", err)
+	}
+	name := "버킷-" + newSchemaSuffix(t) + itoa(order)
+	_, err := env.pool.Exec(context.Background(),
+		`INSERT INTO bucket (id, workspace_id, name, sort_order, state)
+		 VALUES ($1, $2, $3, $4, 'active')`,
+		id, wsID, name, order)
+	if err != nil {
+		t.Fatalf("버킷 심기 실패: %v", err)
+	}
+}
+
+// sortBucketOrder는 서버 정렬(sort_order ASC, id ASC)과 같은 순서를 돌려준다.
+func sortBucketOrder(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	rows, err := env.pool.Query(context.Background(),
+		`SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order ASC, id ASC`)
+	if err != nil {
+		t.Fatalf("기준 순서 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	var order []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("기준 순서 스캔 실패: %v", err)
+		}
+		order = append(order, id)
+	}
+	return order
+}
+
+// 태그 목록 쪽 나누기 (지시 97 D-83 (가)). 정렬은 태그 이름, 결정 키는 식별자다.
+func TestE2EFlowKTagsPaging(t *testing.T) {
+	env := newIsoEnv(t)
+	isoSetupAndLogin(t, env, "흐름K 태그")
+
+	step := pagingStep{
+		name: "태그",
+		path: "/api/v1/tags",
+		seed: seedTags,
+		insertExtra: func(t *testing.T, env *isoEnv) {
+			// 이름 앞 — 정렬에서 맨 앞에 들어간다.
+			insertTagAt(t, env, "0가나다"+newSchemaSuffix(t), 80)
+		},
+	}
+	runPagingStep(t, env, step)
+	checkNoRepeatAcrossInsert(t, env, step.path, step.insertExtra)
+	foldAndCheckContract(t, env)
+}
+
+func seedTags(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	// 이름 세 종류 — 그 중 두 개는 여러 행이 같이 쓴다. 해시가 같은 이름을
+	// 쓰면 식별자가 겹치므로 이름에 순서를 섞어 유일하게 만든다.
+	names := []string{
+		"나" + itoa(0) + newSchemaSuffix(t), "나" + itoa(1) + newSchemaSuffix(t),
+		"나" + itoa(2) + newSchemaSuffix(t),
+		"다" + itoa(3) + newSchemaSuffix(t), "다" + itoa(4) + newSchemaSuffix(t),
+		"라" + itoa(5) + newSchemaSuffix(t), "마" + itoa(6) + newSchemaSuffix(t),
+	}
+	for i, n := range names {
+		insertTagAt(t, env, n, i)
+	}
+	return sortTagOrder(t, env)
+}
+
+func insertTagAt(t *testing.T, env *isoEnv, name string, seq int) {
+	t.Helper()
+	_, err := env.pool.Exec(context.Background(),
+		`INSERT INTO tag (id, name) VALUES ($1, $2)`, tagIDForFlow(seq), name)
+	if err != nil {
+		t.Fatalf("태그 심기 실패: %v", err)
+	}
+}
+
+func sortTagOrder(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	rows, err := env.pool.Query(context.Background(), `SELECT id FROM tag ORDER BY name ASC, id ASC`)
+	if err != nil {
+		t.Fatalf("기준 순서 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	var order []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("기준 순서 스캔 실패: %v", err)
+		}
+		order = append(order, id)
+	}
+	return order
+}
+
+// flowBucketID는 흐름 K용 버킷 식별자를 만든다 (제약: bkt-<26자 크록포드>).
+// 순서를 마지막 두 자리에 싣는다 — 이름과 무관하게 순서만으로는 항상 다르고
+// 형식 제약도 지킨다 (버킷 이름 유일 제약이 없다).
+func flowBucketID(seq int) string {
+	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	body := make([]byte, 26)
+	for j := range body {
+		body[j] = alphabet[(j*7)%len(alphabet)]
+	}
+	body[len(body)-1] = alphabet[0]
+	body[len(body)-2] = alphabet[0]
+	n := seq
+	for i := len(body) - 1; i >= len(body)-2 && n > 0; i-- {
+		body[i] = alphabet[n%len(alphabet)]
+		n /= len(alphabet)
+	}
+	return "bkt-" + string(body)
+}
+
+// tagIDForFlow는 태그 식별자를 만든다 (제약: tag-<26자 크록포드>).
+// 순서를 그대로 크록포드 자리수에 옮긴다 — 이름과 무관하게 순서만으로는
+// 항상 다르고, 형식 제약도 지킨다.
+func tagIDForFlow(seq int) string {
+	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	body := make([]byte, 26)
+	// 마지막 두 자리에 순서를 싣는다 — 나머지 자리에는 형식을 채운다.
+	// 순서 0은 루프 조건에 걸리지 않으므로 먼저 자리를 채운다.
+	body[len(body)-1] = alphabet[0]
+	body[len(body)-2] = alphabet[0]
+	n := seq
+	for i := len(body) - 1; i >= len(body)-2 && n > 0; i-- {
+		body[i] = alphabet[n%len(alphabet)]
+		n /= len(alphabet)
+	}
+	for j := 0; j < len(body)-2; j++ {
+		body[j] = alphabet[(j*7)%len(alphabet)]
+	}
+	return "tag-" + string(body)
+}
+
+// 스토어 목록 쪽 나누기 (지시 97 D-83 (가)). 정렬은 bucket_id 오름차순이다.
+func TestE2EFlowKStoresPaging(t *testing.T) {
+	env := newIsoEnv(t)
+	isoSetupAndLogin(t, env, "흐름K 스토어")
+
+	step := pagingStep{
+		name: "스토어",
+		path: "/api/v1/stores",
+		seed: seedStores,
+		insertExtra: func(t *testing.T, env *isoEnv) {
+			// 버킷 식별자 앞 — 정렬에서 맨 앞에 들어간다.
+			ensureBucketFor(t, env, flowBucketID(90))
+			insertStoreFor(t, env, flowBucketID(90))
+		},
+	}
+	runPagingStep(t, env, step)
+	checkNoRepeatAcrossInsert(t, env, step.path, step.insertExtra)
+	foldAndCheckContract(t, env)
+}
+
+// seedStores는 스토어 7건을 심는다 — 버킷이 있으면 그 버킷에 붙이고,
+// 없는 버킷은 먼저 만든다 (스토어는 버킷을 참조한다).
+func seedStores(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	for i := 0; i < 7; i++ {
+		id := flowBucketID(i)
+		ensureBucketFor(t, env, id)
+		insertStoreFor(t, env, id)
+	}
+	return sortStoreOrder(t, env)
+}
+
+func insertStoreFor(t *testing.T, env *isoEnv, bucketID string) {
+	t.Helper()
+	_, err := env.pool.Exec(context.Background(),
+		`INSERT INTO bucket_store (bucket_id, store_path) VALUES ($1, $2)
+		 ON CONFLICT (bucket_id) DO NOTHING`,
+		bucketID, "임시-스토어-"+newSchemaSuffix(t))
+	if err != nil {
+		t.Fatalf("스토어 심기 실패: %v", err)
+	}
+}
+
+// ensureBucketFor는 버킷이 없으면 만든다 (스토어 참조 전제).
+func ensureBucketFor(t *testing.T, env *isoEnv, bucketID string) {
+	t.Helper()
+	var exists bool
+	if err := env.pool.QueryRow(context.Background(),
+		"SELECT EXISTS(SELECT 1 FROM bucket WHERE id = $1)", bucketID).Scan(&exists); err != nil {
+		t.Fatalf("버킷 확인 실패: %v", err)
+	}
+	if exists {
+		return
+	}
+	var wsID string
+	if err := env.pool.QueryRow(context.Background(),
+		"SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Fatalf("워크스페이스 조회 실패: %v", err)
+	}
+	_, err := env.pool.Exec(context.Background(),
+		`INSERT INTO bucket (id, workspace_id, name, sort_order, state)
+		 VALUES ($1, $2, $3, $4, 'active')`,
+		bucketID, wsID, "스토어용 버킷-"+newSchemaSuffix(t), 900)
+	if err != nil {
+		t.Fatalf("버킷 확인 생성 실패: %v", err)
+	}
+}
+
+func sortStoreOrder(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	rows, err := env.pool.Query(context.Background(),
+		`SELECT bucket_id FROM bucket_store ORDER BY bucket_id ASC`)
+	if err != nil {
+		t.Fatalf("기준 순서 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	var order []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("기준 순서 스캔 실패: %v", err)
+		}
+		order = append(order, id)
+	}
+	return order
+}
+
+// 스냅샷 목록 쪽 나누기 (지시 97 D-83 (가)). 예전에는 서버가 100건으로 잘랐다.
+// 정렬은 created_at 내림차순, 결정 키는 식별자다.
+func TestE2EFlowKSnapshotsPaging(t *testing.T) {
+	env := newIsoEnv(t)
+	isoSetupAndLogin(t, env, "흐름K 스냅숏")
+
+	step := pagingStep{
+		name: "스냅숏",
+		path: "/api/v1/migration/snapshots",
+		seed: seedSnapshots,
+		insertExtra: func(t *testing.T, env *isoEnv) {
+			// 가장 최신 시각 — 내림차순에서 맨 앞에 들어간다.
+			insertSnapshotAt(t, env, flowBackupID(90), "2030-01-01T10:00:00Z")
+		},
+	}
+	runPagingStep(t, env, step)
+	checkNoRepeatAcrossInsert(t, env, step.path, step.insertExtra)
+	foldAndCheckContract(t, env)
+}
+
+func seedSnapshots(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	// 시각 세 종류 — 그 중 두 개는 여러 행이 같이 쓴다.
+	times := []string{
+		"2026-12-29T10:00:00Z", "2026-12-29T10:00:00Z", "2026-12-29T10:00:00Z",
+		"2026-12-29T09:00:00Z", "2026-12-29T09:00:00Z",
+		"2026-12-28T10:00:00Z", "2026-12-27T10:00:00Z",
+	}
+	for i, ts := range times {
+		insertSnapshotAt(t, env, flowBackupID(i), ts)
+	}
+	return sortSnapshotOrder(t, env)
+}
+
+func insertSnapshotAt(t *testing.T, env *isoEnv, id, createdAt string) {
+	t.Helper()
+	_, err := env.pool.Exec(context.Background(),
+		`INSERT INTO backup (id, kind, path, state, created_at)
+		 VALUES ($1, 'pre_migration', $3, 'succeeded', $2::timestamptz)`,
+		id, createdAt, "임시-스냅숏-"+id)
+	if err != nil {
+		t.Fatalf("스냅숏 심기 실패: %v", err)
+	}
+}
+
+func sortSnapshotOrder(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	rows, err := env.pool.Query(context.Background(),
+		`SELECT id FROM backup WHERE kind = 'pre_migration'
+		 ORDER BY created_at DESC, id ASC`)
+	if err != nil {
+		t.Fatalf("기준 순서 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	var order []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("기준 순서 스캔 실패: %v", err)
+		}
+		order = append(order, id)
+	}
+	return order
+}
+
+// 아카이브 목록 쪽 나누기 (지시 97 D-83 (가)). 정렬은 archived_at 내림차순,
+// 결정 키는 식별자다. 아카이브된 버킷만 나온다.
+func TestE2EFlowKArchivesPaging(t *testing.T) {
+	env := newIsoEnv(t)
+	isoSetupAndLogin(t, env, "흐름K 아카이브")
+
+	step := pagingStep{
+		name: "아카이브",
+		path: "/api/v1/backups/archives",
+		seed: seedArchives,
+		insertExtra: func(t *testing.T, env *isoEnv) {
+			// 가장 최신 아카이브 시각 — 내림차순에서 맨 앞에 들어간다.
+			archiveBucketAt(t, env, flowBucketID(90), "2030-01-01T10:00:00Z")
+		},
+	}
+	runPagingStep(t, env, step)
+	checkNoRepeatAcrossInsert(t, env, step.path, step.insertExtra)
+	foldAndCheckContract(t, env)
+}
+
+func seedArchives(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	times := []string{
+		"2026-12-29T10:00:00Z", "2026-12-29T10:00:00Z", "2026-12-29T10:00:00Z",
+		"2026-12-29T09:00:00Z", "2026-12-29T09:00:00Z",
+		"2026-12-28T10:00:00Z", "2026-12-27T10:00:00Z",
+	}
+	for i, ts := range times {
+		id := flowBucketID(i)
+		ensureBucketFor(t, env, id)
+		archiveBucketAt(t, env, id, ts)
+	}
+	return sortArchiveOrder(t, env)
+}
+
+func archiveBucketAt(t *testing.T, env *isoEnv, bucketID, archivedAt string) {
+	t.Helper()
+	_, err := env.pool.Exec(context.Background(),
+		`UPDATE bucket SET state = 'archived', archived_at = $2::timestamptz WHERE id = $1`,
+		bucketID, archivedAt)
+	if err != nil {
+		t.Fatalf("아카이브 설정 실패: %v", err)
+	}
+}
+
+func sortArchiveOrder(t *testing.T, env *isoEnv) []string {
+	t.Helper()
+	rows, err := env.pool.Query(context.Background(),
+		`SELECT id FROM bucket WHERE state = 'archived'
+		 ORDER BY archived_at DESC, id ASC`)
+	if err != nil {
+		t.Fatalf("기준 순서 조회 실패: %v", err)
+	}
+	defer rows.Close()
+	var order []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("기준 순서 스캔 실패: %v", err)
+		}
+		order = append(order, id)
+	}
+	return order
+}
+
+// flowBackupID는 흐름 K용 백업 식별자를 만든다 (제약: bkp-<26자>).
+func flowBackupID(seq int) string {
+	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	body := make([]byte, 26)
+	for j := range body {
+		body[j] = alphabet[(j*11)%len(alphabet)]
+	}
+	body[len(body)-1] = alphabet[0]
+	body[len(body)-2] = alphabet[0]
+	n := seq
+	for i := len(body) - 1; i >= len(body)-2 && n > 0; i-- {
+		body[i] = alphabet[n%len(alphabet)]
+		n /= len(alphabet)
+	}
+	return "bkp-" + string(body)
+}

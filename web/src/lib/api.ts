@@ -245,21 +245,86 @@ export interface PagingFields {
  *
  * fetchPage는 쿼리에 limit·cursor를 붙여 한 쪽을 부르고, PagingFields를 돌려준다.
  */
-async function fetchAllPages<T>(
+/** 쪽 수 상한 — 안전장치이다. 한 쪽 200건이면 20만 건이라 실제 목록보다 크게 높다. */
+export const maxPages = 1000;
+
+/**
+ * 쪽 나누기 응답이 잘못됐을 때 던진다 (지시 97 D-83 (다)①).
+ *
+ * 반쯤 받은 목록을 성공처럼 돌려주지 않는다 — 서버가 잘렸는데 화면이 그것을
+ * 전체인 것처럼 보여 주면 빠진 줄 모른다. 화면은 기존의 오류 표시 경로를 탄다.
+ */
+export class PagingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PagingError';
+  }
+}
+
+export async function fetchAllPages<T>(
   fetchPage: (params: { limit: number; cursor?: string }) =>
     Promise<{ items: T[]; count: number } & PagingFields>,
 ): Promise<{ items: T[]; count: number } & PagingFields> {
   const out: T[] = [];
   let cursor: string | undefined;
-  for (;;) {
-    const page = await fetchPage({ limit: 200, ...(cursor ? { cursor } : {}) });
-    out.push(...page.items);
-    if (!page.hasMore || page.nextCursor === null || page.nextCursor === undefined) {
+  for (let page = 0; page < maxPages; page++) {
+    const next = await fetchPage({ limit: 200, ...(cursor ? { cursor } : {}) });
+    out.push(...next.items);
+    if (!next.hasMore) {
       // 화면이 쓰던 형태를 그대로 돌려준다 (화면 구조 불변).
-      return { ...page, items: out, count: out.length };
+      return { ...next, items: out, count: out.length };
     }
-    cursor = page.nextCursor;
+    // 더 있다고 하면서 커서가 없으면 이어받을 길이 없다. 여기서 멈추면 목록이
+    // 잘린 채로 성공처럼 나가므로 던진다.
+    if (next.nextCursor === null || next.nextCursor === undefined) {
+      throw new PagingError('목록 응답에 커서가 없습니다 — 서버 쪽 나누기를 확인한다');
+    }
+    // 같은 커서가 되돌아오면 같은 쪽을 무한히 받는다. 이미 본 행이 중복됐다는
+    // 뜻이므로 받은 만큼을 돌려주지 않고 던진다.
+    if (next.nextCursor === cursor) {
+      throw new PagingError('목록 응답의 커서가 반복됩니다 — 서버 쪽 나누기를 확인한다');
+    }
+    cursor = next.nextCursor;
   }
+  // 상한에 닿았는데도 끝내지 못한 응답이다 — 반쪽 목록을 성공처럼 내보내지 않는다.
+  throw new PagingError('목록 쪽 수 상한에 닿았다 — 서버 쪽 나누기를 확인한다');
+}
+
+/** 버킷 목록 응답 (쪽 나누기 포함). */
+export interface BucketListResponse extends PagingFields {
+  items: BucketItem[];
+  count: number;
+}
+
+/** 스토어 목록 응답 (쪽 나누기 포함). */
+export interface StoreListResponse extends PagingFields {
+  items: StoreItem[];
+  count: number;
+}
+
+/** 태그 목록 응답 (쪽 나누기 포함). */
+export interface TagListResponse extends PagingFields {
+  items: TagItem[];
+  count: number;
+}
+
+/** 아카이브 목록 응답 (쪽 나누기 포함). */
+export interface ArchiveListResponse extends PagingFields {
+  items: ArchiveItem[];
+  count: number;
+}
+
+/** 스냅샷 목록 응답 (쪽 나누기 포함). */
+export interface MigrationSnapshotListWithPaging extends PagingFields {
+  items: MigrationSnapshot[];
+  count: number;
+}
+
+/** 커뮤니티 목록 응답 (쪽 나누기 포함). */
+export interface CommunityListResponse extends PagingFields {
+  items: CommunityItem[];
+  count: number;
+  meta: { note: string };
 }
 
 /** 알림 목록 응답. */
@@ -479,11 +544,28 @@ export const graph = {
       }`,
     ),
 
-  /** 커뮤니티 목록 (GET /graph/communities — R-VIS-2). */
-  communities: (buckets?: string[]) =>
-    request<CommunitiesResponse>(
-      `/graph/communities${buckets && buckets.length > 0 ? `?buckets=${buckets.join(',')}` : ''}`,
-    ),
+  /** 커뮤니티 목록 (GET /graph/communities — R-VIS-2).
+   *  쪽 나누기가 붙어 기본 50으로 잘리므로 끝까지 받아온다 (지시 97 (다)②).
+   *  버킷 필터는 커서와 함께 쓸 수 있다. */
+  communities: async (buckets?: string[]) => {
+    // 메타(계산 방식 설명)를 살린다 — 쪽마다 오는 메타 중 마지막 것을 쓴다.
+    // 도우미는 목록만 이어 붙이므로 이 칸은 여기서 다시 붙인다.
+    let note = '';
+    const all = await fetchAllPages<CommunityItem>(async ({ limit, cursor }) => {
+      const q = new URLSearchParams({ limit: String(limit) });
+      if (buckets && buckets.length > 0) q.set('buckets', buckets.join(','));
+      if (cursor) q.set('cursor', cursor);
+      const body = await request<CommunityListResponse>(`/graph/communities?${q.toString()}`);
+      if (body.meta && body.meta.note) note = body.meta.note;
+      return {
+        items: body.items ?? [],
+        count: body.count ?? (body.items ?? []).length,
+        nextCursor: body.nextCursor ?? null,
+        hasMore: body.hasMore ?? false,
+      };
+    });
+    return { items: all.items, count: all.count, meta: { note } };
+  },
 
   /** 노드 상세 조회 (데이터 브라우저 — 화면 24). */
   getNode: (gid: string) =>
@@ -725,7 +807,20 @@ export interface TagRule {
 
 export const tags = {
   /** 태그 목록 (사용 수 포함). */
-  list: () => request<{ items: TagItem[]; count: number }>('/tags'),
+  /** 태그 목록 — 쪽 나누기가 붙어 기본 50으로 잘리므로 끝까지 받아온다
+   *  (지시 97 D-83 (다)②). */
+  list: () =>
+    fetchAllPages(async ({ cursor }) => {
+      const body = await request<TagListResponse>(
+        `/tags${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      return {
+        items: body.items ?? [],
+        count: body.count ?? (body.items ?? []).length,
+        nextCursor: body.nextCursor ?? null,
+        hasMore: body.hasMore ?? false,
+      };
+    }).then((out) => out as { items: TagItem[]; count: number }),
 
   /** 태그 정의. */
   create: (name: string, color?: string) =>
@@ -969,11 +1064,28 @@ export interface StoreItem {
 
 export const stores = {
   /** 스토어 목록 + 프로세스 상태. */
-  /** 스토어 목록 — 지시 52 정규화본. 항목 칸이 빠져도 빈 값. */
+  /** 스토어 목록 — 지시 52 정규화본. 항목 칸이 빠져도 빈 값.
+   *  쪽 나누기가 붙어 기본 50으로 잘리므로 끝까지 받아온다 (지시 97 (다)②). */
   list: () =>
-    request<unknown>('/stores').then(
-      (raw) => normalizeStoreList(raw) as { items: StoreItem[]; count: number },
-    ),
+    fetchAllPages(
+      async ({ cursor }) => {
+        const raw = await request<unknown>(
+          `/stores${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+        );
+        const body = normalizeStoreList(raw) as {
+          items: StoreItem[];
+          count: number;
+          nextCursor?: string | null;
+          hasMore?: boolean;
+        };
+        return {
+          items: body.items ?? [],
+          count: body.count ?? (body.items ?? []).length,
+          nextCursor: body.nextCursor ?? null,
+          hasMore: body.hasMore ?? false,
+        };
+      },
+    ).then((out) => out as { items: StoreItem[]; count: number }),
 
   /** 스토어 상세. */
   get: (bucketId: string) =>
@@ -1062,11 +1174,28 @@ export interface PurgeChallenge {
 }
 
 export const buckets = {
-  /** 버킷 목록 (활성, 순서 포함) — 지시 52 정규화본. 응답이 없으면 빈 목록. */
+  /** 버킷 목록 (활성, 순서 포함) — 지시 52 정규화본. 응답이 없으면 빈 목록.
+   *  쪽 나누기가 붙어 기본 50으로 잘리므로 끝까지 받아온다 (지시 97 D-83 (다)②). */
   list: () =>
-    request<unknown>('/buckets').then(
-      (raw) => normalizeBucketList(raw) as { items: BucketItem[]; count: number },
-    ),
+    fetchAllPages(
+      async ({ cursor }) => {
+        const raw = await request<unknown>(
+          `/buckets${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+        );
+        const body = normalizeBucketList(raw) as {
+          items: BucketItem[];
+          count: number;
+          nextCursor?: string | null;
+          hasMore?: boolean;
+        };
+        return {
+          items: body.items ?? [],
+          count: body.count ?? (body.items ?? []).length,
+          nextCursor: body.nextCursor ?? null,
+          hasMore: body.hasMore ?? false,
+        };
+      },
+    ).then((out) => out as { items: BucketItem[]; count: number }),
 
   /** 버킷 통계 — 지시 52 정규화본. 응답 객체가 없으면 null. */
   stats: (id: string) =>
@@ -1242,8 +1371,20 @@ export const backups = {
     request<void>(`/backups/${id}`, { method: 'DELETE' }),
 
   /** 아카이브 조회 (복원 원본). */
+  /** 아카이브 목록 — 쪽 나누기가 붙어 기본 50으로 잘리므로 끝까지 받아온다
+   *  (지시 97 D-83 (다)②). */
   archives: () =>
-    request<{ items: ArchiveItem[]; count: number }>('/backups/archives'),
+    fetchAllPages(async ({ cursor }) => {
+      const body = await request<ArchiveListResponse>(
+        `/backups/archives${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      return {
+        items: body.items ?? [],
+        count: body.count ?? (body.items ?? []).length,
+        nextCursor: body.nextCursor ?? null,
+        hasMore: body.hasMore ?? false,
+      };
+    }).then((out) => out as { items: ArchiveItem[]; count: number }),
 };
 
 // ── 설정 (API 명세 §4.10) ──────────────────────────────────────────
@@ -1433,7 +1574,18 @@ export const migration = {
       (raw) => normalizeMigrationStatus(raw) as MigrationStatusResponse,
     ),
 
-  /** 스냅샷 목록 조회 (지시 32 D-24). */
+  /** 스냅샷 목록 조회 (지시 32 D-24). 예전에는 서버가 100건으로 잘랐고
+   *  이제 쪽 나누기를 따르므로 끝까지 받아온다 (지시 97 D-83 (다)②). */
   snapshots: () =>
-    request<MigrationSnapshotListResponse>('/migration/snapshots'),
+    fetchAllPages(async ({ cursor }) => {
+      const body = await request<MigrationSnapshotListWithPaging>(
+        `/migration/snapshots${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      return {
+        items: body.items ?? [],
+        count: body.count ?? (body.items ?? []).length,
+        nextCursor: body.nextCursor ?? null,
+        hasMore: body.hasMore ?? false,
+      };
+    }).then((out) => out as MigrationSnapshotListResponse),
 };

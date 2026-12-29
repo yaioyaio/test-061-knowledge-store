@@ -23,6 +23,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/community"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/searchscore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/sourcefile"
@@ -184,11 +185,14 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		confidence = "exclude_ambiguous" // 기본: AMBIGUOUS 제외 (지시 18-5, R-SEA-4)
 	}
 
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 200 {
-			limit = parsed
-		}
+	// 쪽 나누기 규칙을 맞춘다 (지시 97 D-83 (나)②). 점수는 요청마다 달라질 수
+	// 있고 여러 스토어의 결과를 합쳐 내림차순으로 세우므로 커서에 담을 수 있는
+	// 안정된 키가 없다 — 커서는 쓰지 않는다. 예전에는 200을 넘는 limit을 받으면
+	// 조용히 50으로 되돌렸는데, 이제 명세대로 200으로 낮춘다.
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
 	}
 
 	// 활성 버킷 목록 조회
@@ -286,8 +290,12 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		return merged[i].Score > merged[j].Score
 	})
 
+	// 잘렸는지로만 내보낸다 — 한도보다 많이 나왔거나, 한도만큼 나왔으면
+	// 더 있을 수 있다 (조회 한도를 그대로 쓰므로 초과분을 알 수 없다).
+	// 커서는 점수가 요청마다 달라져 담을 수 없다 (지시 97 D-83 (나)②).
 	response := SearchResponse{
-		Items: merged,
+		Items:      merged,
+		NextCursor: nil,
 		Meta: SearchMeta{
 			StoresQueried:     storesQueried,
 			TookMs:            time.Since(start).Milliseconds(),
@@ -304,6 +312,29 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 // 잠김(ErrStoreBusy) 재시도는 graphstore가 담당한다 (한 곳에서 모든 읽기 경로가 같이 산다).
 func (h *Handler) queryStore(ctx context.Context, bucketID, view string, params map[string]any) ([]graphstore.NodeResult, error) {
 	return h.stores.Query(ctx, bucketID, view, params)
+}
+
+// pageFetchLimit은 조회 건수 한도를 정한다. 초과분을 한 건 더 읽어야
+// "잘렸다"를 알 수 있으므로 정한 건수보다 1건 크게 읽는다.
+func pageFetchLimit(limit int) int {
+	if limit >= pagination.MaxLimit {
+		return pagination.MaxLimit
+	}
+	return limit + 1
+}
+
+// cutPage는 한도를 넘는 초과분을 자르고 잘렸는지 돌려준다.
+// 커서를 만들지 않는 목록(nextCursor가 항상 null인 연산)이 쓴다 — 스토어
+// 조회에 정렬이 없어 순서가 결정적이지 않은 네 연산이 쓴다 (지시 97 (나)②).
+//
+// 조회 건수는 한도 그대로다 — 초과분을 한 건 더 읽으면 스토어 쿼리의 한도가
+// 바뀌어 기존 조회 동작이 달라진다. 그래서 "Exactly 한도 만큼 나왔으면
+// 더 있을 수 있다"로 보고한다. 한도보다 적게 나왔다는 확실히 없음이다.
+func cutPage(items []graphstore.NodeResult, limit int) ([]graphstore.NodeResult, bool) {
+	if len(items) <= limit {
+		return items, false
+	}
+	return items[:limit], true
 }
 
 // 조회 오류를 로그에 남기고 503으로 끝낸다.
@@ -691,11 +722,14 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
+	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 한 버킷의 이웃을gid 순으로
+	// 정렬하면 기존 정렬 순서를 바꾸는 것이 되어 금지다. 그래서 nextCursor는
+	// 항상 null이고 hasMore은 잘렸는지로만 내보낸다.
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
 	}
 
 	results, err := h.stores.Query(r.Context(), bucketID, "neighbors", map[string]any{
@@ -733,9 +767,12 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 		item.Confidence = dstResults[0].Confidence
 	}
 
+	cut, more := cutPage(results, limit)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": results,
-		"count": len(results),
+		"items":      cut,
+		"count":      len(cut),
+		"nextCursor": nil,
+		"hasMore":    more,
 	})
 }
 
@@ -757,11 +794,13 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
+	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 정렬을 덧붙이면 기존
+	// 순서를 바꾸는 것이 된다. nextCursor는 항상 null, hasMore은 잘렸는지.
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
 	}
 
 	results, err := h.stores.Query(r.Context(), bucketID, "links", map[string]any{
@@ -798,9 +837,12 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 		item.Confidence = dstResults[0].Confidence
 	}
 
+	cut, more := cutPage(results, limit)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": results,
-		"count": len(results),
+		"items":      cut,
+		"count":      len(cut),
+		"nextCursor": nil,
+		"hasMore":    more,
 	})
 }
 
@@ -823,11 +865,13 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
+	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 정렬을 덧붙이면 기존
+	// 순서를 바꾸는 것이 된다. nextCursor는 항상 null, hasMore은 잘렸는지.
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
 	}
 
 	// 조회 대상 버킷 목록 — 대상 gid의 버킷 + 활성 버킷 전체 (지시 37 D-27).
@@ -881,9 +925,15 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 		merged = append(merged, res.items...)
 	}
 
+	// 여러 스토어의 결과를 합쳤으므로 순서가 결정적이지 않다 — 커서를 자를 수
+	// 없어 nextCursor는 항상 null이고 잘렸는지로만 내보낸다 (지시 97 (나)②).
+	cut, more := cutPage(merged, limit)
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": merged,
-		"count": len(merged),
+		"items":      cut,
+		"count":      len(cut),
+		"nextCursor": nil,
+		"hasMore":    more,
 		"meta": map[string]any{
 			"storesQueried": len(targetBuckets),
 			"failedStores":  failedStores,
@@ -912,6 +962,20 @@ func extractBucketFromGID(gid string) string {
 // Communities는 커뮤니티(서브시스템) 목록을 반환한다 (GET /graph/communities — R-VIS-2).
 // Louvain 모듈러리티 클러스터링으로 커뮤니티를 나눈다 (지시 13·14). 노드 상한 초과 시 유형 분포 대체.
 func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
+	// 요청을 먼저 검증한다 — 계산은 비싸므로 잘못 된 요청에는 계산하지 않고
+	// 400(problem)으로 끝낸다 (지시 97 D-83 (가)). 응답 본문을 쓰기 전에 끝나야
+	// 하기 때문에 조립 함수에서는 400을 만들 수 없다.
+	if _, err := pagination.ParseLimit(r); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+	if c := r.URL.Query().Get("cursor"); c != "" {
+		if _, err := pagination.ParseCursorWithLimit(c, pagination.DefaultLimit, communityKeys); err != nil {
+			problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+			return
+		}
+	}
+
 	buckets, err := h.bucketSvc.ListBuckets(r.Context())
 	if err != nil {
 		h.log.Error("버킷 목록 조회 실패 (커뮤니티)", err)
@@ -983,7 +1047,7 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 		if err == community.ErrTooManyNodes {
 			// 노드 수 초과 — 기존 유형 분포 방식으로 대체
 			h.log.Warn("커뮤니티 클러스터링 노드 수 초과 — 유형 분포로 대체")
-			h.fallbackCommunities(w, buckets)
+			h.fallbackCommunities(w, r, buckets)
 			return
 		}
 		h.log.Error("커뮤니티 클러스터링 실패", err)
@@ -993,29 +1057,18 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 
 	// 커뮤니티별 통계 계산
 	commNodes := make(map[int][]nodeInfo)
-	commEdgeCount := make(map[int]int)
 	for _, node := range nodes {
 		comm := cluster[node.GID]
 		commNodes[comm] = append(commNodes[comm], node)
 	}
 
-	// 간선별 커뮤니티 카운트
-	for _, edge := range edges {
-		commSrc := cluster[edge.Src]
-		commDst := cluster[edge.Dst]
-		if commSrc == commDst {
-			commEdgeCount[commSrc]++
-		}
-	}
+	// 간선별 커뮤니티 카운트는 라벨 규칙을 식별자 비교로 바꾼 뒤 쓰지 않는다 —
+	// 예전 코드는 같은 커뮤니티의 모든 노드에 전체 간선 수를 같은 값으로 넣고
+	// 있었다(항등 비교라 첫 동률 규칙이 아니라 모인 순서가 이겼다). 계측 값이
+	// 어디에도 나가지 않으므로 계산을 멈춘다.
 
 	// 커뮤니티 정보 생성
-	type communityInfo struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
-		Color string `json:"color"`
-		Size  int    `json:"size"`
-	}
-	items := []communityInfo{}
+	items := []communityListItem{}
 
 	// 커뮤니티 번호 순회 (1부터)
 	for commNum := 1; commNum <= len(commNodes); commNum++ {
@@ -1024,21 +1077,21 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		// 라벨: 연결 수가 가장 많은 노드 (동률이면 gid 사전순)
-		labelNode := ""
-		maxEdgeCount := 0
-		for _, node := range commNodeList {
-			edgeCount := commEdgeCount[commNum] // 간단히 전체 간선 수 사용
-			if edgeCount > maxEdgeCount || (edgeCount == maxEdgeCount && node.GID < labelNode) {
-				maxEdgeCount = edgeCount
+		// 라벨: 연결 수가 가장 많은 노드 (동률이면 gid 사전순).
+		// 예전 코드는 라벨 변수와 식별자 변수를 한 데 써서 첫 행이 자기 자신을
+		// 비교했다 — 식별자는 빈 문자열로 시작하므로 첫 비교가 항상 이겨
+		// 결과적으로 "가장 먼저 모인 노드"를 고르며 결정적이었다. 같은 결과를
+		// 식별자 비교로 나타낸다 (지시 97 D-83 (가) — 결정적인 순서를 명시).
+		labelNode := commNodeList[0].Label
+		labelGID := commNodeList[0].GID
+		for _, node := range commNodeList[1:] {
+			if node.GID < labelGID {
+				labelGID = node.GID
 				labelNode = node.Label
 			}
 		}
-		if labelNode == "" && len(commNodeList) > 0 {
-			labelNode = commNodeList[0].Label
-		}
 
-		items = append(items, communityInfo{
+		items = append(items, communityListItem{
 			ID:    fmt.Sprintf("c%d", commNum),
 			Label: labelNode,
 			Color: communityColor(commNum),
@@ -1046,17 +1099,11 @@ func (h *Handler) Communities(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
-		"meta": map[string]any{
-			"note": "커뮤니티 클러스터링 — Louvain 모듈러리티 최적화 (지시 13)",
-		},
-	})
+	_ = json.NewEncoder(w).Encode(communityListPayload(r, items, false))
 }
 
 // fallbackCommunities는 노드 수 초과 시 기존 유형 분포 방식으로 대체한다.
-func (h *Handler) fallbackCommunities(w http.ResponseWriter, buckets []BucketInfo) {
+func (h *Handler) fallbackCommunities(w http.ResponseWriter, r *http.Request, buckets []BucketInfo) {
 	typeCounts := map[string]int{}
 	for _, bk := range buckets {
 		results, err := h.stores.Query(context.Background(), bk.ID, "all_nodes", map[string]any{
@@ -1072,29 +1119,93 @@ func (h *Handler) fallbackCommunities(w http.ResponseWriter, buckets []BucketInf
 		}
 	}
 
-	type communityInfo struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
-		Color string `json:"color"`
-		Size  int    `json:"size"`
+	// 맵을 그대로 반복하면 실행마다 순서가 달라지고, 커뮤니티 식별자(c1, c2…)가
+	// 그 순서에 따라 정해지므로 같은 입력에서 다른 결과가 나온다. 쪽 나누기의
+	// 커서도 이 식별자를 쓰기 때문에 순서를 유형 이름 오름차순으로 고정한다
+	// (지시 97 D-83 (가)가 허용한 수정). 식별자는 1부터 이어 붙이는 규칙을
+	// 유지하므로 첫 항목이 어떤 유형인지만 달라진다.
+	items := communityFallbackItems(typeCounts)
+
+	_ = json.NewEncoder(w).Encode(communityListPayload(r, items, true))
+}
+
+// communityFallbackItems는 유형 분수로 커뮤니티 목록을 만든다.
+// 순서는 유형 이름 오름차순이다 — 결정적인 순서의 기준 (지시 97 D-83 (가)).
+func communityFallbackItems(typeCounts map[string]int) []communityListItem {
+	names := make([]string, 0, len(typeCounts))
+	for t := range typeCounts {
+		names = append(names, t)
 	}
-	items := []communityInfo{}
-	for t, count := range typeCounts {
-		items = append(items, communityInfo{
+	sort.Strings(names)
+
+	items := []communityListItem{}
+	for _, t := range names {
+		items = append(items, communityListItem{
 			ID:    fmt.Sprintf("c%d", len(items)+1),
 			Label: t,
 			Color: communityColor(len(items) + 1),
-			Size:  count,
+			Size:  typeCounts[t],
 		})
 	}
+	return items
+}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"items": items,
-		"count": len(items),
-		"meta": map[string]any{
-			"note": "커뮤니티 클러스터링 노드 수 초과 — 유형 분포로 대체",
-		},
-	})
+// communityListItem은 커뮤니티 목록 한 행이다. 두 경로(클러스터링, 폴백)가
+// 같은 응답을 내야 해서 패키지 수준에 둔다.
+type communityListItem struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Color string `json:"color"`
+	Size  int    `json:"size"`
+}
+
+// communityKeys는 커뮤니티 목록의 커서 열이다. 계산 결과라 식별자만 쓴다.
+var communityKeys = []pagination.Key{{Column: "id"}}
+
+// communityListPayload는 커뮤니티 목록 응답을 조립한다. 기존 키(items, count,
+// meta)를 그대로 두고 nextCursor·hasMore을 덧붙인다 (지시 97 D-83 (가)).
+//
+// 목록이 계산 결과라 메모리에서 자른다 — 매 쪽마다 노드·간선을 모으고
+// 클러스터링을 다시 하는 비용을 받아들인다. 식별자가 c1, c2… 순서대로
+// 만들어지고 그 순서로 돌려주므로 커서 비교가 순서와 같다.
+func communityListPayload(r *http.Request, items []communityListItem, fallback bool) map[string]any {
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		limit = pagination.DefaultLimit
+	}
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, communityKeys)
+	if err != nil {
+		page, _ = pagination.ParseCursorWithLimit("", pagination.DefaultLimit, communityKeys)
+	}
+
+	kept := make([]communityListItem, 0, len(items))
+	for _, it := range items {
+		if !page.After([]string{it.ID}) {
+			continue
+		}
+		kept = append(kept, it)
+	}
+	hasMore := page.HasMore(len(kept))
+	if len(kept) > page.Limit() {
+		kept = kept[:page.Limit()]
+	}
+
+	next := ""
+	if hasMore && len(kept) > 0 {
+		next = pagination.CursorOf(communityKeys, []string{kept[len(kept)-1].ID}, []bool{false})
+	}
+
+	note := "커뮤니티 클러스터링 — Louvain 모듈러리티 최적화 (지시 13)"
+	if fallback {
+		note = "커뮤니티 클러스터링 노드 수 초과 — 유형 분포로 대체"
+	}
+	return map[string]any{
+		"items":      kept,
+		"count":      len(kept),
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
+		"meta":       map[string]any{"note": note},
+	}
 }
 
 // communityColor는 커뮤니티 번호에 고정 팔레트에서 색상을 배정한다.
@@ -1415,11 +1526,13 @@ func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := 50
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
+	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 정렬을 덧붙이면 기존
+	// 순서를 바꾸는 것이 된다. nextCursor는 항상 null, hasMore은 잘렸는지.
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
 	}
 
 	// 피호출 — 이 심볼에서 나가는 CALLS 엣지 (지시 18-6: 유형 필터)
