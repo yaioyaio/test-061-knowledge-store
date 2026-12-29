@@ -33,7 +33,10 @@ interface ConfirmState {
 }
 
 /** 모드 카드 (지시 170): 폭 484 · 최소 높이 220 · 흰 바탕 · 반지름 10 · 안쪽 여백 24.
- * 고른 카드 테두리 2px #2563eb, 고르지 않은 카드 1px #d1d5db. */
+ * 고른 카드 테두리 2px #2563eb, 고르지 않은 카드 1px #d1d5db.
+ * 지시 171: 컴포넌트의 고른 상태 링(inset 2px, 테마 악센트 #1b1b1b=검정)은
+ * --_card-ring 을 투명 값으로 덮어 없앤다 — 파란 테두리 한 겹만 남는다.
+ * 포커스 링(focus-visible)은 별개 속성·변수라 이 값의 영향받지 않는다. */
 function modeCardStyle(isPicked: boolean) {
   return {
     width: '484px',
@@ -42,6 +45,18 @@ function modeCardStyle(isPicked: boolean) {
     border: isPicked ? '2px solid #2563eb' : '1px solid #d1d5db',
     borderRadius: '10px',
     padding: '24px',
+    '--_card-ring': '0 0 transparent',
+  } as React.CSSProperties;
+}
+
+/** 모드 카드 라디오 (지시 171): 지름 18. 고른 상태 테두리·점 #2563eb,
+ * 고르지 않은 상태 테두리 #9ca3af. 점(안쪽 원)은 컴포넌트 기본(검정 CanvasText)
+ * 대신 children 로 파란 점을 준다 — 체크 상태일 때만 렌더된다. */
+function modeRadioStyle(state: string) {
+  return {
+    width: '18px',
+    height: '18px',
+    borderColor: state === 'unchecked' ? '#9ca3af' : '#2563eb',
   };
 }
 
@@ -223,7 +238,14 @@ export default function IntegrationSettingsPage() {
           value="logical"
           label="논리적 통합"
           renderIndicator={(props) => (
-            <RadioIndicator {...props} style={{ width: '18px', height: '18px' }} />
+            <RadioIndicator
+              {...props}
+              style={modeRadioStyle(props.state)}
+            >
+              {props.state !== 'unchecked' && (
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />
+              )}
+            </RadioIndicator>
           )}
           style={modeCardStyle(selected === 'logical')}
         >
@@ -261,7 +283,14 @@ export default function IntegrationSettingsPage() {
           value="physical"
           label="물리적 통합"
           renderIndicator={(props) => (
-            <RadioIndicator {...props} style={{ width: '18px', height: '18px' }} />
+            <RadioIndicator
+              {...props}
+              style={modeRadioStyle(props.state)}
+            >
+              {props.state !== 'unchecked' && (
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />
+              )}
+            </RadioIndicator>
           )}
           style={modeCardStyle(selected === 'physical')}
         >
