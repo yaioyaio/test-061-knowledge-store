@@ -458,17 +458,9 @@ func e2eCheckRequestBodies(
 	if !ok || len(content.Schema) == 0 {
 		return nil // JSON 본문을 선언하지 않은 연산 (multipart 등)은 대상이 아니다.
 	}
-	// $ref 선언만 검사한다 — 지시 108 1번에서 손으로 쓴 requestBody(컴포넌트
-	// 참조)가 이 검사의 대상이다. 기존 인라인 선언(노트·위키 등 8개)은 1번의
-	// 대상이 아니었고, 그중 노트 선언의 필드 이름(bodyMarkdown)은 구조체
-	// (body)와 달라 표로 보고한 자리다 (지시 2 — 고치지 않고 보고). 이 검사가
-	// 그 자리를 실패로 잡으면 '기존 정의를 바꾸지 않는다'와 마주 막힌다.
-	var refCheck struct {
-		Ref string `json:"$ref"`
-	}
-	if err := json.Unmarshal(content.Schema, &refCheck); err != nil || refCheck.Ref == "" {
-		return nil
-	}
+	// 지시 109 D-95: 한정을 없앤다 — application/json requestBody가 선언된
+	// 모든 연산의 2xx 요청을 검사한다 (컴포넌트 참조든 그 자리에 직접 쓴
+	// 스키마든). 실패가 나오면 선언이 틀린 것이므로 선언을 구조체대로 고친다.
 
 	pattern := e2eMatchPattern(c.Path, e2ePatterns(doc))
 	var failures []string
