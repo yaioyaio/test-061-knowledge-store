@@ -73,7 +73,7 @@ describe('리포트 화면 (10)', () => {
     });
     // 추천 질문 영역이 '데이터 없음'으로 뭉뚱그리지 않는지 확인한다.
     // (놀라운 연결이 비어 있어도 그쪽 '데이터 없음'은 따로 존재한다.)
-    const questionsHeading = screen.getByRole('heading', { name: '추천 질문' });
+    const questionsHeading = screen.getByText('추천 질문');
     const questionsSection = questionsHeading.parentElement;
     expect(questionsSection?.textContent).not.toContain('데이터 없음');
   });
@@ -89,9 +89,25 @@ describe('리포트 화면 (10)', () => {
     render(<ReportPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('질문1')).toBeInTheDocument();
+      expect(screen.getByText('· 질문1')).toBeInTheDocument();
     });
-    expect(screen.getByText('질문2')).toBeInTheDocument();
+    expect(screen.getByText('· 질문2')).toBeInTheDocument();
     expect(screen.queryByText('추천 질문은 아직 지원하지 않습니다')).not.toBeInTheDocument();
+  });
+});
+
+describe('지시 172 U', () => {
+  it('제목이 한 번씩만, 통계 카드에 값이 없으면 —, 엣지·고아 카드가 없다', async () => {
+    stubReport({ keyConcepts: ['개념'], subsystems: ['S'], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 2, nodeTotal: 4, questionsSupported: false } });
+    render(<ReportPage />); await waitFor(() => expect(screen.getByText('그래프 리포트 대시보드')).toBeInTheDocument());
+    expect(screen.getAllByText('핵심 개념').length).toBe(1);
+    expect(screen.getAllByText('서브시스템 (커뮤니티)').length).toBe(1);
+    expect(screen.getAllByText('놀라운 연결').length).toBe(1);
+    expect(screen.getAllByText('추천 질문').length).toBe(1);
+    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('엣지')).not.toBeInTheDocument();
+    expect(screen.queryByText('고아 노드')).not.toBeInTheDocument();
   });
 });

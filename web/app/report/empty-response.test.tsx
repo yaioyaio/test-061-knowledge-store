@@ -46,7 +46,7 @@ describe('리포트 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubReport({});
       render(<ReportPage />);
 
-      await waitFor(() => expect(screen.getByText('그래프 리포트')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('그래프 리포트 대시보드')).toBeInTheDocument());
       expect(screen.getByText('리포트를 불러오지 못했습니다.')).toBeInTheDocument();
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
@@ -62,7 +62,7 @@ describe('리포트 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubReport({ keyConcepts: null, subsystems: 'x', meta: {} });
       render(<ReportPage />);
 
-      await waitFor(() => expect(screen.getByText('그래프 리포트')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('그래프 리포트 대시보드')).toBeInTheDocument());
       // 죽지 않고 '데이터 없음' 영역이 보인다.
       expect(screen.getByText('추천 질문은 아직 지원하지 않습니다')).toBeInTheDocument();
       expect(screen.queryByText('리포트를 불러오지 못했습니다.')).not.toBeInTheDocument();
@@ -101,7 +101,7 @@ describe('리포트 화면 — 빈 응답도 죽지 않는다 (지시 52)', () =
       stubReport('리포트 없음');
       render(<ReportPage />);
 
-      await waitFor(() => expect(screen.getByText('그래프 리포트')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('그래프 리포트 대시보드')).toBeInTheDocument());
       expect(screen.getByText('리포트를 불러오지 못했습니다.')).toBeInTheDocument();
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));

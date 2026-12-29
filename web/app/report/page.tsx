@@ -8,7 +8,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Heading, Stack, Text } from '@astryxdesign/core';
+import { Stack, Text } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core/Card';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 import { report, ReportResponse, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 
@@ -48,83 +50,63 @@ export default function ReportPage() {
     );
   }
 
+  const stat = (label: string, value: number | undefined) => (
+    <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+      <Stack gap={1}>
+        <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{label}</Text>
+        <Text style={{ color: '#111827', fontSize: '24px', fontWeight: 700 }}>{value ?? '—'}</Text>
+      </Stack>
+    </Card>
+  );
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Heading level={1}>그래프 리포트</Heading>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
+      <ScreenHeader title="그래프 리포트 대시보드" subtitle="핵심 개념 · 서브시스템 · 놀라운 연결 · 추천 질문 (R-VIS-5) — 그래프가 실제로 무엇을 알게 됐는지 요약" />
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
       {data && (
-        <>
-          <Stack gap={2}>
-            <Heading level={2}>메타</Heading>
-            <Text color="secondary">
-              활성 버킷 {data.meta.bucketCount}개 · 위키 페이지 {data.meta.wikiCount}개
-            </Text>
-            <Text color="secondary" size="xsm">
-              {data.meta.note}
-            </Text>
+        <Stack gap={3}>
+          <Stack direction="horizontal" gap={3}>
+            {stat('노드', (data.meta as { nodeTotal?: number }).nodeTotal)}
+            {stat('활성 버킷', data.meta.bucketCount)}
+            {stat('위키 페이지', data.meta.wikiCount)}
           </Stack>
-
-          <Stack gap={2}>
-            <Heading level={2}>핵심 개념</Heading>
-            {data.keyConcepts.length === 0 ? (
-              <Text color="secondary">데이터 없음</Text>
-            ) : (
-              <Stack direction="horizontal" gap={2}>
-                {data.keyConcepts.map((concept, idx) => (
-                  <Badge key={idx} label={concept} />
-                ))}
-              </Stack>
-            )}
+          <Stack gap={3}>
+            <Stack direction="horizontal" gap={3}>
+              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+                <Stack gap={2}>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>핵심 개념</Text>
+                  {data.keyConcepts.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>데이터 없음</Text>) : (<Stack gap={2}>{data.keyConcepts.map((c, i) => (<Text key={i} style={{ color: '#111827', fontSize: '13px', lineHeight: '32px' }}>{c}</Text>))}</Stack>)}
+                </Stack>
+              </Card>
+              <Card width={376} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+                <Stack gap={2}>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>서브시스템 (커뮤니티)</Text>
+                  {data.subsystems.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>데이터 없음</Text>) : (<Stack gap={2}>{data.subsystems.map((sys, i) => (<Stack key={i} direction="horizontal" gap={2} style={{ alignItems: 'center', lineHeight: '32px' }}><Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: ['#2563eb', '#10b981', '#8b5cf6', '#f59e0b'][i % 4], flex: '0 0 10px' }} /><Text style={{ color: '#111827', fontSize: '13px' }}>{sys}</Text></Stack>))}</Stack>)}
+                </Stack>
+              </Card>
+            </Stack>
+            <Stack direction="horizontal" gap={3}>
+              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+                <Stack gap={2}>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>놀라운 연결</Text>
+                  {data.surprisingLinks.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>데이터 없음</Text>) : (<Stack gap={2}>{data.surprisingLinks.map((l, i) => (<Text key={i} style={{ color: '#111827', fontSize: '13px', lineHeight: '32px' }}>{l}</Text>))}</Stack>)}
+                </Stack>
+              </Card>
+              <Card width={376} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+                <Stack gap={2}>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>추천 질문</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>이 그래프가 답할 수 있는 질의</Text>
+                  {data.questions.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>추천 질문은 아직 지원하지 않습니다</Text>) : (<Stack gap={2}>{data.questions.map((q, i) => (<Text key={i} style={{ color: '#2563eb', fontSize: '13px' }}>· {q}</Text>))}</Stack>)}
+                </Stack>
+              </Card>
+            </Stack>
           </Stack>
-
-          <Stack gap={2}>
-            <Heading level={2}>서브시스템</Heading>
-            {data.subsystems.length === 0 ? (
-              <Text color="secondary">데이터 없음</Text>
-            ) : (
-              <Stack direction="horizontal" gap={2}>
-                {data.subsystems.map((sys, idx) => (
-                  <Badge key={idx} label={sys} />
-                ))}
-              </Stack>
-            )}
-          </Stack>
-
-          <Stack gap={2}>
-            <Heading level={2}>놀라운 연결</Heading>
-            {data.surprisingLinks.length === 0 ? (
-              <Text color="secondary">데이터 없음</Text>
-            ) : (
-              <Stack gap={1}>
-                {data.surprisingLinks.map((link, idx) => (
-                  <Text key={idx}>{link}</Text>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-
-          <Stack gap={2}>
-            <Heading level={2}>추천 질문</Heading>
-            {data.questions.length === 0 ? (
-              // 지시 38 D-30: 추천 질문은 LLM이 있어야 하므로 만들지 않았다.
-              // 서버가 미지원/plaint 플래그를 주므로 '데이터 없음'보다 정확히 알린다.
-              // 지어낸 질문·고정 문구 질문은 쓰지 않는다.
-              <Text color="secondary">추천 질문은 아직 지원하지 않습니다</Text>
-            ) : (
-              <Stack gap={1}>
-                {data.questions.map((q, idx) => (
-                  <Text key={idx}>{q}</Text>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        </>
+          <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '16px 24px' }}>
+            <Stack gap={1}>
+              <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>리포트는 그래프의 파생물입니다 — 그래프 갱신 시 자동 재생성되며 편집하지 않습니다 (P1)</Text>
+              {data.meta.note && (<Text style={{ color: '#1e40af', fontSize: '11px' }}>{data.meta.note}</Text>)}
+            </Stack>
+          </Card>
+        </Stack>
       )}
     </Stack>
   );

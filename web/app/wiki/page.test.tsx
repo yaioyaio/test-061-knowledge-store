@@ -102,3 +102,17 @@ describe('위키 화면 (지시 39 H7)', () => {
     );
   });
 });
+
+describe('지시 172 V', () => {
+  it('재생성 버튼 한 번, 고른 행 aria-current, 정책 제목', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getAllByText('위키 전체 재생성').length).toBe(1);
+    expect(screen.getByText('위키 정책')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('스토어 분할 규칙'));
+    await waitFor(() => expect(screen.getByText('페이지 본문')).toBeInTheDocument());
+    const row = screen.getAllByText('스토어 분할 규칙')[0];
+    expect(row.closest('button')).toHaveAttribute('aria-current', 'true');
+  });
+});
