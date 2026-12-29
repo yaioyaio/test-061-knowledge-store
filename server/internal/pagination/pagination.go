@@ -192,6 +192,19 @@ func (p Page) WithStart(startAt int) Page {
 // Limit은 이 쪽의 건수다.
 func (p Page) Limit() int { return p.limit }
 
+// CursorValues는 커서에 싣은 값들을 열 순서대로 돌려준다. 커서가 없으면
+// nil이다. 메모리 쪽 나누기(파일 스캔·스토어 조회)가 열 값으로 다시 쓰는
+// 자리다 — 비교 방향은 열 정의(Desc)가 정하고, 호출자는 정렬 순서대로
+// 받이라는 보증을 진다.
+func (p Page) CursorValues() []string {
+	if !p.hasCur {
+		return nil
+	}
+	out := make([]string, len(p.cursor))
+	copy(out, p.cursor)
+	return out
+}
+
 // FetchLimit은 쪽 크기를 넘었는지 판정할 때 읽는 건수다 — 한 건 더 읽는다.
 func (p Page) FetchLimit() int {
 	if p.limit+1 > MaxLimit+1 {

@@ -185,15 +185,15 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		confidence = "exclude_ambiguous" // 기본: AMBIGUOUS 제외 (지시 18-5, R-SEA-4)
 	}
 
-	// 쪽 나누기 규칙을 맞춘다 (지시 97 D-83 (나)②). 점수는 요청마다 달라질 수
-	// 있고 여러 스토어의 결과를 합쳐 내림차순으로 세우므로 커서에 담을 수 있는
-	// 안정된 키가 없다 — 커서는 쓰지 않는다. 예전에는 200을 넘는 limit을 받으면
-	// 조용히 50으로 되돌렸는데, 이제 명세대로 200으로 낮춘다.
-	limit, err := pagination.ParseLimit(r)
+	// 쪽 나누기 규칙을 맞춘다 (지시 101 D-87). 결정적 순서는 점수 내림차순·
+	// 동점이면 gid 오름차순이고, 커서는 기존 형식을 쓴다 — 점수는 문자열로
+	// 싣는다(왕복해도 값이 같으므로 동점 판정이 쪽 사이에서 흔들리지 않는다).
+	page, err := pagination.Parse(r, searchCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
 	}
+	limit := page.Limit()
 
 	// 활성 버킷 목록 조회
 	buckets, err := h.bucketSvc.ListBuckets(r.Context())
@@ -214,10 +214,13 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	results := make(chan bucketResult, len(buckets))
 	for _, bucket := range buckets {
 		go func(b BucketInfo) {
+			// 지시 101 D-87: 스토어 조회에 상한이 없어(relate --max-rows 0,
+			// 쿼리의 LIMIT $limit) 한도를 넘는 요청도 전부 받는다 — 쪽 자르기는
+			// 메모리에서 한다. 쿼리 한도는 상한으로 열어 둔다.
 			items, err := h.queryStore(r.Context(), b.ID, "search_nodes", map[string]any{
 				"q":          q,
 				"confidence": confidence,
-				"limit":      limit,
+				"limit":      pagination.MaxLimit,
 			})
 			if err != nil {
 				results <- bucketResult{bucketID: b.ID, err: err}
@@ -285,27 +288,56 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 점수 내림차순 정렬 (R-SEA-2 재정렬)
-	sort.SliceStable(merged, func(i, j int) bool {
-		return merged[i].Score > merged[j].Score
-	})
+	// 점수 내림차순 정렬 (R-SEA-2 재정렬) — 지시 101 D-87: 동점이면 gid
+	// 오름차순으로 세운다. 기존 상위 순위는 그대로다 (동점 기준만 덧붙임).
+	sortSearchItems(merged)
 
-	// 잘렸는지로만 내보낸다 — 한도보다 많이 나왔거나, 한도만큼 나왔으면
-	// 더 있을 수 있다 (조회 한도를 그대로 쓰므로 초과분을 알 수 없다).
-	// 커서는 점수가 요청마다 달라져 담을 수 없다 (지시 97 D-83 (나)②).
+	// 지시 101 D-87: 결정적 순서가 생겼으므로 커서로 쪽을 나눈다. 스토어
+	// 조회에 상한이 없어(relate --max-rows 0) 전체를 받은 뒤 메모리에서 자른다.
+	//
+	// 점수는 문자열 비교가 아니라 숫자로 비교한다 — '0.595'는 '0.47'보다 크지만
+	// 문자열 사전순으로는 작다. 그래서 검색 쪽 나누기는 pagination.After 대신
+	// searchAfter를 쓴다 (점수 내림차순·동점이면 gid 오름차순).
+	kept := make([]SearchItem, 0, len(merged))
+	cur := cursorFromPage(page)
+	for _, it := range merged {
+		if !searchAfter(it.Score, it.GID, cur) {
+			continue
+		}
+		kept = append(kept, it)
+	}
+	hasMore := len(kept) > limit
+	if hasMore {
+		kept = kept[:limit]
+	}
+	next := ""
+	if hasMore && len(kept) > 0 {
+		last := kept[len(kept)-1]
+		next = pagination.CursorOf(searchCursorKeys,
+			[]string{scoreKey(last.Score), last.GID}, []bool{false, false})
+	}
+
 	response := SearchResponse{
-		Items:      merged,
-		NextCursor: nil,
+		Items:      kept,
+		NextCursor: strPtrOrNil(next),
 		Meta: SearchMeta{
 			StoresQueried:     storesQueried,
 			TookMs:            time.Since(start).Milliseconds(),
 			ExcludedAmbiguous: excludedAmbiguous,
 			Transitioning:     h.inTransitioning(r),
 		},
-		HasMore: len(merged) >= limit,
+		HasMore: hasMore,
 	}
 
 	_ = json.NewEncoder(w).Encode(response)
+}
+
+// strPtrOrNil는 빈 문자열이면 nil 포인터를 돌려준다 (nextCursor는 문자열 또는 null).
+func strPtrOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // queryStore는 버킷 스토어를 조회한다.
@@ -323,18 +355,105 @@ func pageFetchLimit(limit int) int {
 	return limit + 1
 }
 
-// cutPage는 한도를 넘는 초과분을 자르고 잘렸는지 돌려준다.
-// 커서를 만들지 않는 목록(nextCursor가 항상 null인 연산)이 쓴다 — 스토어
-// 조회에 정렬이 없어 순서가 결정적이지 않은 네 연산이 쓴다 (지시 97 (나)②).
+// 지시 101 D-87 — 스토어 조회 넷의 결정적 순서와 메모리 쪽 나누기.
 //
-// 조회 건수는 한도 그대로다 — 초과분을 한 건 더 읽으면 스토어 쿼리의 한도가
-// 바뀌어 기존 조회 동작이 달라진다. 그래서 "Exactly 한도 만큼 나왔으면
-// 더 있을 수 있다"로 보고한다. 한도보다 적게 나왔다는 확실히 없음이다.
-func cutPage(items []graphstore.NodeResult, limit int) ([]graphstore.NodeResult, bool) {
-	if len(items) <= limit {
-		return items, false
+// 순서: 검색은 점수 내림차순·동점이면 gid 오름차순, 이웃·역링크·나가는 링크는
+// 라벨 오름차순·동점이면 gid 오름차순(라벨이 없는 행은 빈 문자열로 앞쪽에 선다).
+// gid 는 유일해서 순서가 완전히 정해진다.
+//
+// 쪽 나누기는 internal/pagination 의 커서 형식을 그대로 쓴다 — 스토어 결과를
+// 전부 받아 메모리에서 정렬하고 커서 뒤의 limit 개를 자른다(키셋). 커서 열
+// 값은 정렬 순서대로 문자열 배열로 만들고 pagination.Page.After 로 판정한다.
+// 점수는 실수라 커서에 최단 왕복 문자열('g' 형식)로 싣는다 — 파싱하면 원래
+// 값과 같은 실수가 되므로 동점 판정이 쪽 사이에서 흔들리지 않는다.
+
+// 검색 커서 열 — 점수(내림차순)·gid(오름차순). 두 개가 모두 필요해야 동점
+// 행이 쪽 경계에서 빠지거나 겹치지 않는다. 열 이름은 메모리 비교용이다 —
+// SQL 에 들어가지 않는다.
+var searchCursorKeys = []pagination.Key{
+	{Column: "score", Desc: true},
+	{Column: "gid"},
+}
+
+// 그래프 목록 커서 열 — 라벨(오름차순)·gid(오름차순). 이웃·역링크·나가는
+// 링크 셋이 같이 쓴다.
+var graphListCursorKeys = []pagination.Key{
+	{Column: "label"},
+	{Column: "gid"},
+}
+
+// scoreKey 는 점수를 커서에 싣는 문자열로 바꾼다.
+//
+// 'g' 형식은 최단 왕복 표현이다 — 파싱하면 원래 값과 같은 실수가 된다
+// (단위 테스트로 확인). 점수는 0~1 클램프 값이라 지수 형태도 짧게 나온다.
+func scoreKey(score float64) string {
+	return strconv.FormatFloat(score, 'g', -1, 64)
+}
+
+// 검색 커서 한 쌍 — 점수와 gid. 페이지에서 커서가 있으면 그 값, 없으면 없음.
+type searchCursorPair struct {
+	has   bool
+	score float64
+	gid   string
+}
+
+// cursorFromPage 는 페이지의 커서 값을 점수 쌍으로 꺼낸다. 커서가 없으면
+// has=false — 모든 행이 '뒤'이므로 첫 쪽이다.
+func cursorFromPage(page pagination.Page) searchCursorPair {
+	raw := page.CursorValues()
+	if len(raw) != 2 {
+		return searchCursorPair{}
 	}
-	return items[:limit], true
+	score, err := strconv.ParseFloat(raw[0], 64)
+	if err != nil {
+		// 커서는 서버가 만든 값이다 — 해석 실패는 프로그래밍 오류다.
+		// 페이지 생성이 이미 거렀으므로 여기서는 첫 쪽으로 둔다.
+		return searchCursorPair{}
+	}
+	return searchCursorPair{has: true, score: score, gid: raw[1]}
+}
+
+// searchAfter 는 행(점수, gid)이 커서보다 정렬 순서에서 뒤에 있는지 판정한다
+// (지시 101 D-87). 점수는 숫자로, gid는 문자열로 비교한다 — 커서가 없으면
+// 모든 행이 참이다.
+//
+// 정렬이 점수 내림차순이라 커서 뒤의 행은 더 작은 점수를 갖는다(동점이면
+// 더 큰 gid). 그래서 점수 비교는 작을 때 참이다.
+//
+// pagination.Page.After는 문자열 비교라 점수에 쓰면 안 된다 ('0.595'는
+// '0.47'보다 크지만 사전순으로는 작다). 그래서 검색만 이 함수를 쓴다.
+// 라벨·gid 목록(그래프 셋)은 문자열 비교가 맞으므로 페이지의 After를 쓴다.
+func searchAfter(score float64, gid string, cur searchCursorPair) bool {
+	if !cur.has {
+		return true
+	}
+	if score != cur.score {
+		return score < cur.score // 점수 내림차순 — 작은 점수가 뒤
+	}
+	return gid > cur.gid // 동점이면 gid 오름차순 — 큰 gid가 뒤
+}
+
+// sortSearchItems 는 검색 결과를 결정적 순서로 세운다 (점수 내림차순·gid 오름차순).
+// 예전의 정렬(sort.SliceStable — 점수 내림차순) 뒤에 동점 기준만 더했다 —
+// 기존 상위 순위는 바뀌지 않는다.
+func sortSearchItems(items []SearchItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Score != items[j].Score {
+			return items[i].Score > items[j].Score
+		}
+		return items[i].GID < items[j].GID
+	})
+}
+
+// sortNodeResults 는 이웃·역링크·나가는 링크 결과를 결정적 순서로 세운다
+// (라벨 오름차순·동점이면 gid 오름차순).
+func sortNodeResults(items []graphstore.NodeResult) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Label != items[j].Label {
+			return items[i].Label < items[j].Label
+		}
+		return items[i].GID < items[j].GID
+	})
 }
 
 // 조회 오류를 로그에 남기고 503으로 끝낸다.
@@ -722,11 +841,10 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
-	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 한 버킷의 이웃을gid 순으로
-	// 정렬하면 기존 정렬 순서를 바꾸는 것이 되어 금지다. 그래서 nextCursor는
-	// 항상 null이고 hasMore은 잘렸는지로만 내보낸다.
-	limit, err := pagination.ParseLimit(r)
+	// 쪽 나누기 (지시 101 D-87). 결정적 순서는 라벨 오름차순·동점이면 gid
+	// 오름차순이다. 스토어 조회에 상한이 없어(relate --max-rows 0) 한도를
+	// 넘는 요청도 전부 받고, 메모리에서 정렬·자른다.
+	page, err := pagination.Parse(r, graphListCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
@@ -734,7 +852,7 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 
 	results, err := h.stores.Query(r.Context(), bucketID, "neighbors", map[string]any{
 		"gid":   gid,
-		"limit": limit,
+		"limit": pagination.MaxLimit,
 	})
 	if err != nil {
 		if h.storeReadFailed(w, "인접 노드 조회 실패", err) {
@@ -767,13 +885,38 @@ func (h *Handler) GetNeighbors(w http.ResponseWriter, r *http.Request) {
 		item.Confidence = dstResults[0].Confidence
 	}
 
-	cut, more := cutPage(results, limit)
+	sortNodeResults(results)
+	cut, next, more := pageNodeResults(results, page)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"items":      cut,
 		"count":      len(cut),
-		"nextCursor": nil,
+		"nextCursor": pagination.NilIfEmpty(next),
 		"hasMore":    more,
 	})
+}
+
+// pageNodeResults 는 정렬된 이웃·역링크·나가는 링크 결과를 한 쪽으로 자른다
+// (지시 101 D-87). 입력은 정렬돼 있어야 한다 — 호출자가 sortNodeResults 를
+// 먼저 부른다. 자른 쪽의 마지막 행으로 다음 커서를 만들고, 더 없으면 빈
+// 문자열을 돌려준다.
+func pageNodeResults(items []graphstore.NodeResult, page pagination.Page) (cut []graphstore.NodeResult, next string, hasMore bool) {
+	kept := make([]graphstore.NodeResult, 0, len(items))
+	for _, it := range items {
+		if !page.After([]string{it.Label, it.GID}) {
+			continue
+		}
+		kept = append(kept, it)
+	}
+	hasMore = page.HasMore(len(kept))
+	if len(kept) > page.Limit() {
+		kept = kept[:page.Limit()]
+	}
+	if hasMore && len(kept) > 0 {
+		last := kept[len(kept)-1]
+		next = pagination.CursorOf(graphListCursorKeys,
+			[]string{last.Label, last.GID}, []bool{false, false})
+	}
+	return kept, next, hasMore
 }
 
 // GetLinks는 나가는 링크를 반환한다 (GET /nodes/{gid}/links).
@@ -794,10 +937,10 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
-	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 정렬을 덧붙이면 기존
-	// 순서를 바꾸는 것이 된다. nextCursor는 항상 null, hasMore은 잘렸는지.
-	limit, err := pagination.ParseLimit(r)
+	// 쪽 나누기 (지시 101 D-87). 결정적 순서는 라벨 오름차순·동점이면 gid
+	// 오름차순이다. 스토어 조회에 상한이 없어(relate --max-rows 0) 한도를
+	// 넘는 요청도 전부 받고, 메모리에서 정렬·자른다.
+	page, err := pagination.Parse(r, graphListCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
@@ -805,7 +948,7 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 
 	results, err := h.stores.Query(r.Context(), bucketID, "links", map[string]any{
 		"gid":   gid,
-		"limit": limit,
+		"limit": pagination.MaxLimit,
 	})
 	if err != nil {
 		if h.storeReadFailed(w, "나가는 링크 조회 실패", err) {
@@ -837,11 +980,12 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 		item.Confidence = dstResults[0].Confidence
 	}
 
-	cut, more := cutPage(results, limit)
+	sortNodeResults(results)
+	cut, next, more := pageNodeResults(results, page)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"items":      cut,
 		"count":      len(cut),
-		"nextCursor": nil,
+		"nextCursor": pagination.NilIfEmpty(next),
 		"hasMore":    more,
 	})
 }
@@ -865,10 +1009,11 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 쪽 나누기 규칙만 맞춘다 (지시 97 D-83 (나)②). 스토어 쿼리에 정렬이 없어
-	// 순서가 결정적이지 않으므로 커서로 자를 수 없다 — 정렬을 덧붙이면 기존
-	// 순서를 바꾸는 것이 된다. nextCursor는 항상 null, hasMore은 잘렸는지.
-	limit, err := pagination.ParseLimit(r)
+	// 쪽 나누기 (지시 101 D-87). 결정적 순서는 라벨 오름차순·동점이면 gid
+	// 오름차순이다. 여러 스토어의 결과를 합친 뒤 메모리에서 정렬·자른다 —
+	// 스토어 조회에 상한이 없어(relate --max-rows 0) 한도를 넘는 요청도
+	// 전부 받는다.
+	page, err := pagination.Parse(r, graphListCursorKeys)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
@@ -906,7 +1051,7 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 			defer func() { <-sem }()
 			items, err := h.stores.Query(r.Context(), bucket, "backlinks", map[string]any{
 				"gid":   gid,
-				"limit": limit,
+				"limit": pagination.MaxLimit,
 			})
 			results[idx] = storeResult{items: items, err: err}
 		}(i, b)
@@ -925,14 +1070,14 @@ func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
 		merged = append(merged, res.items...)
 	}
 
-	// 여러 스토어의 결과를 합쳤으므로 순서가 결정적이지 않다 — 커서를 자를 수
-	// 없어 nextCursor는 항상 null이고 잘렸는지로만 내보낸다 (지시 97 (나)②).
-	cut, more := cutPage(merged, limit)
+	// 지시 101 D-87: 합친 결과도 결정적 순서로 세운 뒤 쪽을 자른다.
+	sortNodeResults(merged)
+	cut, next, more := pageNodeResults(merged, page)
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"items":      cut,
 		"count":      len(cut),
-		"nextCursor": nil,
+		"nextCursor": pagination.NilIfEmpty(next),
 		"hasMore":    more,
 		"meta": map[string]any{
 			"storesQueried": len(targetBuckets),
