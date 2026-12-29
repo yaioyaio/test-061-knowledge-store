@@ -235,7 +235,7 @@ export default function TagsPage() {
           <Stack gap={2}>
             <Stack direction="horizontal" gap={2}>
               <TextInput label="태그 이름" isLabelHidden value={newName} onChange={setNewName} placeholder="예:.archived" controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
-              <Button label={creating ? '생성 중…' : '생성'} isDisabled={creating || newName.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreate} />
+              <Button label={creating ? '생성 중…' : '+ 태그 생성'} isDisabled={creating || newName.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreate} />
             </Stack>
             <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px' }}>태그</Text>
