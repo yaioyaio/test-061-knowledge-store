@@ -25,7 +25,7 @@ import {
   LlmBackendTestResult,
   ApiError,
 } from '@/src/lib/api';
-import { userMessage } from '@/src/lib/user-message';
+import { rateLimitedMessage, userMessage } from '@/src/lib/user-message';
 
 export default function SettingsPage() {
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -159,7 +159,11 @@ export default function SettingsPage() {
       setPwSuccess(true);
       setTimeout(() => router.push('/login'), 1500);
     } catch (err) {
-      if (err instanceof ApiError && err.problem.status === 401) {
+      if (err instanceof ApiError && err.problem.status === 429) {
+        // 지시 111 D-97: 비밀번호 변경의 현재 비밀번호 대조 실패도 로그인과
+        // 같은 잠금 대상이 된다 — 로그인 화면과 같은 문구(남은 초)를 쓴다.
+        setPwError(userMessage(err, rateLimitedMessage(err.problem.retryAfterSeconds)));
+      } else if (err instanceof ApiError && err.problem.status === 401) {
         setPwError('현재 비밀번호가 올바르지 않습니다.');
       } else {
         setPwError(userMessage(err, '비밀번호 변경에 실패했습니다.'));

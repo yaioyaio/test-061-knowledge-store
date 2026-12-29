@@ -17,7 +17,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 /** 설정 조회 성공 스텁 — 비밀번호 변경만 경로별로 정한다. */
-function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+function stubFetch(
+  routes: Record<string, { status: number; body: unknown; headers?: Record<string, string> }>,
+) {
   const fn = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     for (const [path, res] of Object.entries(routes)) {
@@ -25,7 +27,7 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
         if (res.status === 204) return new Response(null, { status: 204 });
         return new Response(JSON.stringify(res.body), {
           status: res.status,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...res.headers },
         });
       }
     }
@@ -139,6 +141,37 @@ describe('설정 화면 — 비밀번호 변경', () => {
     );
     // 보안: 실패해도 새 비밀번호 칸은 비운다.
     expect(pwInput('새 비밀번호 (8자 이상)').value).toBe('');
+  });
+
+  it('실패(429 잠금)하면 로그인 화면과 같은 문구(남은 초)를 보여준다', async () => {
+    // 지시 111 D-97: 비밀번호 변경의 현재 비밀번호 대조 실패도 로그인과 같은
+    // 잠금 대상이 된다 — 문구 변환(rateLimitedMessage)은 공용이다.
+    stubFetch({
+      '/auth/password': {
+        status: 429,
+        headers: { 'Retry-After': '7' },
+        body: {
+          type: 'https://knowledge-studio.dev/errors/rate-limited',
+          title: 'Rate Limited',
+          status: 429,
+          detail: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+        },
+      },
+      '/settings': { status: 200, body: testSettings },
+    });
+
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+
+    fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '틀린비밀번호1!' } });
+    fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/7초 후 다시 시도해 주세요/)).toBeInTheDocument(),
+    );
+    // 서버 detail 을 그대로 쓰지 않는다 — 초가 든 문구를 만든다.
+    expect(screen.queryByText(/로그인 시도가 너무 많습니다/)).toBeNull();
   });
 });
 

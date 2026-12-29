@@ -25,13 +25,14 @@ func TestPublicPathsPass(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
+	// 지시 111 D-97: /api/v1/auth/password 는 공개 목록에서 빠졌다 —
+	// 유효한 세션이 있어야 하는 기능이라 미들웨어가 보호한다 (접근통제 강화).
 	publicPaths := []string{
 		"/healthz",
 		"/api/v1/auth/setup",
 		"/api/v1/auth/login",
 		"/api/v1/auth/logout",
 		"/api/v1/auth/session",
-		"/api/v1/auth/password",
 	}
 
 	for _, path := range publicPaths {

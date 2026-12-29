@@ -1,6 +1,6 @@
 // Package authmw는 세션 인증 미들웨어를 제공한다.
 // 규격: 보안 가이드 — API 명세 §5 인증 세션 필요 엔드포인트는 세션 검증 후 통과.
-// 공개 경로: 헬스체크, 인증 라우트 자체, 정적 리소스만 허용.
+// 공개 경로: 헬스체크, 인증 라우트(단 비밀번호 변경 제외 — 지시 111 D-97), 정적 리소스만 허용.
 package authmw
 
 import (
@@ -46,7 +46,8 @@ func New(validator SessionValidator) func(next http.Handler) http.Handler {
 }
 
 // isPublic은 인증 없이 통과할 경로인지 판정한다.
-// 목록: /healthz, 인증 라우트 5종, OpenAPI 문서는 세션 필요 (§6.2)이므로 공개 아님.
+// 목록: /healthz, 인증 라우트 4종(비밀번호 변경 제외 — 지시 111 D-97),
+// OpenAPI 문서는 세션 필요 (§6.2)이므로 공개 아님.
 func isPublic(r *http.Request) bool {
 	path := r.URL.Path
 
@@ -55,7 +56,13 @@ func isPublic(r *http.Request) bool {
 		return true
 	}
 
-	// 인증 라우트 자체 (부트스트랩 — 로그인 전에도 접근 가능해야 함)
+	// 인증 라우트 자체 (부트스트랩 — 로그인 전에도 접근 가능해야 함).
+	// 단 POST /auth/password 는 예외다 (지시 111 D-97 4번) — 유효한 세션이
+	// 있어야 하는 기능이고, 핸들러가 세션 확인 후 대조한다. 여기서 보호해도
+	// 핸들러의 확인과 같은 결론이라 미들웨어가 먼저 401 을 낸다 (더 일찍 자른다).
+	if path == "/api/v1/auth/password" {
+		return false
+	}
 	if strings.HasPrefix(path, "/api/v1/auth/") {
 		return true
 	}
