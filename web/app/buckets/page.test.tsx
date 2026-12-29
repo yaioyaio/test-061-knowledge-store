@@ -303,10 +303,26 @@ describe('버킷 관리 — 완전 삭제 확인 절차 (지시 51 D-40)', () =>
   });
 });
 describe('화면 12 목업 (지시 135)', () => {
-  it('방식 알약이 한글 이름과 내용 폭으로 나온다', async () => {
-    stubFetch(baseRoutes([{ match: (u: string, init?: RequestInit) => u.endsWith('/buckets') && (!init || init.method === undefined || init.method === 'GET'), body: { items: [{ id: 'b1', name: '코드 / 프로젝트', ingestMode: 'semi_auto', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-12-01T00:00:00Z' }], count: 1 } }]));
+  it('방식은 한글 이름 글자로 나온다', async () => {
+    stubFetch(baseRoutes());
     render(<BucketManagePage />);
-    const pill = await screen.findByText('반자동');
-    expect(pill.style.display).toBe('inline-block'); expect(pill.style.width).toBe('fit-content');
+    await waitFor(() => expect(screen.getByText('자동 인제스트')).toBeInTheDocument());
+  });
+});
+describe('화면 12 배치 (지시 138)', () => {
+  it('+ 버킷 버튼과 표 머리 다섯 칸과 삭제 정책 상자가 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('+ 버킷')).toBeInTheDocument());
+    expect(screen.getByText('스토어')).toBeInTheDocument();
+    expect(screen.getByText('노드 / 엣지')).toBeInTheDocument();
+    expect(screen.getByText('통합 예외')).toBeInTheDocument();
+    expect(screen.getByText('버킷 삭제 정책 (Q1 확정 — 아카이브 보존)')).toBeInTheDocument();
+    expect(screen.getByText('새 버킷 추가')).toBeInTheDocument();
+  });
+  it('행의 삭제 버튼이 아카이브 동작으로 보인다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getAllByText('삭제').length).toBeGreaterThanOrEqual(1));
   });
 });

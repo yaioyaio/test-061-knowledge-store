@@ -28,7 +28,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
-import { INGEST_LABEL, ingestPillStyle } from '@/src/lib/ingest-pill';
+import { INGEST_LABEL } from '@/src/lib/ingest-pill';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
 interface PurgeConfirm {
@@ -48,6 +48,10 @@ export default function BucketManagePage() {
   const [confirm, setConfirm] = useState<PurgeConfirm | null>(null);
   const [typedName, setTypedName] = useState('');
   const [purging, setPurging] = useState(false);
+  const [ingestMode, setIngestMode] = useState('manual');
+  const [reorderMode, setReorderMode] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
 
   const router = useRouter();
 
@@ -79,7 +83,7 @@ export default function BucketManagePage() {
     setCreating(true);
     setError(null);
     try {
-      await buckets.create(newName.trim());
+      await buckets.create(newName.trim(), ingestMode);
       setNewName('');
       await load();
     } catch (err) {
@@ -181,6 +185,19 @@ export default function BucketManagePage() {
     }
   }
 
+  async function handleRename(id: string) {
+    if (!editName.trim()) return;
+    try { await buckets.update(id, { name: editName.trim() }); setEditingId(null); await load(); }
+    catch (err) { setError(userMessage(err, '이름 변경에 실패했습니다.')); }
+  }
+  async function handleMove(id: string, dir: number) {
+    const idx = items.findIndex((b) => b.id === id); const other = items[idx + dir];
+    if (!other) return;
+    try {
+      await Promise.all([buckets.update(id, { sortOrder: other.sortOrder }), buckets.update(other.id, { sortOrder: items[idx].sortOrder })]);
+      await load();
+    } catch (err) { setError(userMessage(err, '순서 변경에 실패했습니다.')); }
+  }
   /** 실행 버튼 활성 조건 — 입력이 미리보기의 버킷 이름과 정확히 같을 때만. */
   const nameMatches =
     confirm !== null && typedName === confirm.challenge.preview.bucketName;
@@ -193,61 +210,109 @@ export default function BucketManagePage() {
     );
   }
 
+  const headerCells: Array<[string, string]> = [
+    ['버킷', '224px'], ['스토어', '224px'], ['노드 / 엣지', '160px'], ['통합 예외', '140px'], ['작업', '184px'],
+  ];
+
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <Stack gap={1}>
-        <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 관리</Heading>
-        <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷은 메타데이터(레이블) — 추가·이름변경·순서는 속성 변경, 삭제는 아카이브 보존 권장 (Q1)</Text>
-      </Stack>
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
-
-      {/* 새 버킷 */}
-      <Stack gap={2} style={{ maxWidth: '24rem' }}>
-        <Text weight="semibold">새 버킷</Text>
+    <Stack gap={3} style={{ padding: 'var(--spacing-4)' }}>
+      <Stack direction="horizontal" hAlign="between" gap={3}>
+        <Stack gap={1}>
+          <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 관리</Heading>
+          <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷은 메타데이터(레이블) — 추가·이름변경·순서는 속성 변경, 삭제는 아카이브 보존 권장 (Q1)</Text>
+        </Stack>
         <Stack direction="horizontal" gap={2}>
-          <TextInput
-            label="버킷 이름"
-            value={newName}
-            onChange={setNewName}
-            placeholder="예: 리서치"
-          />
-          <Button
-            label={creating ? '생성 중…' : '생성'}
-            isDisabled={creating || newName.trim().length === 0}
-            clickAction={handleCreate}
-          />
+          <Button label="순서 변경" style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => setReorderMode((v) => !v)} />
+          <Button label="+ 버킷" style={{ width: '80px', height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }} clickAction={() => document.getElementById('new-bucket-card')?.scrollIntoView({ behavior: 'smooth' })} />
         </Stack>
       </Stack>
 
-      {/* 버킷 목록 — 활성 버킷에는 '완전 삭제'를 보이지 않는다 (지시 51). */}
+      {error && (<Text color="accent" role="alert">{error}</Text>)}
+
+      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px' }}>
+        <Stack direction="horizontal" gap={0}>
+          {headerCells.map(([label, w]) => (
+            <Text key={label} style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: w, lineHeight: '36px' }}>{label}</Text>
+          ))}
+        </Stack>
+      </Stack>
+
       {items.length === 0 ? (
         <Text color="secondary">활성 버킷이 없습니다.</Text>
       ) : (
-        <Stack gap={2}>
-          <Stack direction="horizontal" gap={3}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷</Text>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>작업</Text>
-          </Stack>
+        <Stack gap={2} style={{ width: '988px' }}>
           {items.map((item) => (
-            <Stack key={item.id} direction="horizontal" gap={3} hAlign="between" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px 16px' }}>
-              <Stack gap={1}>
-                <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{item.name}</Text>
-                <Text style={ingestPillStyle(item.ingestMode)}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
-                
-                <Text color="secondary" size="xsm">{item.id} · 순서 {item.sortOrder}</Text>
+            <Stack key={item.id} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', height: '76px' }}>
+              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+                {editingId === item.id ? (
+                  <Stack direction="horizontal" gap={2}>
+                    <TextInput label="이름" value={editName} onChange={setEditName} />
+                    <Button label="저장" clickAction={() => handleRename(item.id)} />
+                  </Stack>
+                ) : (
+                  <>
+                    <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{item.name}</Text>
+                    <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
+                  </>
+                )}
               </Stack>
-              <Button label="아카이브" clickAction={() => handleArchive(item.id)} />
+              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+                <Text style={{ color: '#374151', fontSize: '12px' }}>—</Text>
+                <Text style={{ color: '#9ca3af', fontSize: '11px' }}>—</Text>
+              </Stack>
+              <Stack style={{ width: '160px', padding: '12px 16px' }}>
+                <Text style={{ color: '#374151', fontSize: '13px' }}>—</Text>
+              </Stack>
+              <Stack style={{ width: '140px', padding: '12px 16px' }}>
+                {item.integrationException ? (
+                  <Text style={{ background: '#fffbeb', color: '#b45309', fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>별도 유지</Text>
+                ) : (
+                  <Text style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>병합 가능</Text>
+                )}
+              </Stack>
+              <Stack direction="horizontal" gap={2} style={{ width: '184px', padding: '12px 8px' }}>
+                {reorderMode ? (
+                  <>
+                    <Button label="↑" style={{ width: '26px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} clickAction={() => handleMove(item.id, -1)} />
+                    <Button label="↓" style={{ width: '26px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} clickAction={() => handleMove(item.id, 1)} />
+                  </>
+                ) : (
+                  <>
+                    <Button label="이름" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
+                    <Button label="설정" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/settings')} />
+                    <Button label="삭제" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
+                  </>
+                )}
+              </Stack>
             </Stack>
           ))}
         </Stack>
       )}
 
-      {/* 아카이브된 버킷 — 여기서만 완전 삭제한다 (지시 51). */}
+      <Stack gap={2} style={{ width: '988px', height: '88px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '24px' }}>
+        <Text style={{ color: '#b45309', fontSize: '13px', fontWeight: 700 }}>버킷 삭제 정책 (Q1 확정 — 아카이브 보존)</Text>
+        <Text style={{ color: '#92400e', fontSize: '12px' }}>삭제 시 스토어는 즉시 삭제하지 않고 읽기 전용 아카이브로 이동합니다 (물리 통합 아카이브 원칙 R-INT-3과 정합).</Text>
+        <Text style={{ color: '#92400e', fontSize: '12px' }}>아카이브는 [백업/복원] 화면(N9)에서 조회·복원할 수 있으며, 완전 삭제는 별도 확인 후 가능합니다.</Text>
+      </Stack>
+
+      <Stack id="new-bucket-card" gap={2} style={{ width: '988px', height: '120px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>새 버킷 추가</Text>
+        <Stack direction="horizontal" gap={2}>
+          <Text style={{ color: '#6b7280', fontSize: '12px' }}>이름</Text>
+          <TextInput label="이름" value={newName} onChange={setNewName} placeholder="예: 업무 / 회의록" />
+          <Text style={{ color: '#6b7280', fontSize: '12px' }}>인제스트 유형</Text>
+          <select aria-label="인제스트 유형" value={ingestMode} onChange={(e) => setIngestMode(e.target.value)} style={{ width: '200px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}>
+            <option value="manual">수동</option>
+            <option value="semi_auto">반자동</option>
+            <option value="auto">자동 인제스트</option>
+          </select>
+        </Stack>
+        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>새 버킷 = 새 스토어 = 새 프로세스 (1:1:1) · 생성 시 Relate 스토어가 초기화됩니다</Text>
+        <Stack direction="horizontal" hAlign="end">
+          <Button label={creating ? '생성 중…' : '버킷 생성'} isDisabled={creating || newName.trim().length === 0} style={{ width: '120px', height: '32px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }} clickAction={handleCreate} />
+        </Stack>
+      </Stack>
+
       {archives.length > 0 && (
         <Stack gap={3}>
           <Heading level={2}>아카이브된 버킷</Heading>
@@ -257,78 +322,31 @@ export default function BucketManagePage() {
                 <Text weight="medium">{item.name}</Text>
                 <Badge label="아카이브" />
               </Stack>
-              <Text color="secondary" size="xsm">
-                {item.bucketId} · {formatDateTime(item.archivedAt)}
-              </Text>
+              <Text color="secondary" size="xsm">{item.bucketId} · {formatDateTime(item.archivedAt)}</Text>
               <Stack direction="horizontal" gap={2}>
-                <Button
-                  label="복원"
-                  clickAction={() => handleRestore(item.bucketId)}
-                />
-                <Button
-                  label="완전 삭제"
-                  isDisabled={purging}
-                  clickAction={() => startPurge(item.bucketId)}
-                />
+                <Button label="복원" clickAction={() => handleRestore(item.bucketId)} />
+                <Button label="완전 삭제" isDisabled={purging} clickAction={() => startPurge(item.bucketId)} />
               </Stack>
             </Stack>
           ))}
         </Stack>
       )}
 
-      {/* 지시 51 D-40: 완전 삭제 확인 대화 상자 */}
       {confirm && (
         <Stack gap={3} role="dialog" aria-label="완전 삭제 확인">
           <Heading level={2}>완전 삭제 확인</Heading>
-          <Text weight="semibold">
-            {confirm.challenge.preview.bucketName}
-          </Text>
-          <Text color="secondary" size="sm">
-            노드 {confirm.challenge.preview.nodeCount}개 · 링크{' '}
-            {confirm.challenge.preview.linkCount}개
-          </Text>
-          <Text color="secondary" size="sm">
-            마크다운 원본은 보존됩니다.
-          </Text>
-          <Text color="accent" role="alert">
-            {confirm.challenge.preview.warning}
-          </Text>
-          <Text color="secondary" size="xsm">
-            실행하려면 버킷 이름을 그대로 입력하세요.
-          </Text>
-          <TextInput
-            label="버킷 이름"
-            value={typedName}
-            onChange={setTypedName}
-          />
+          <Text weight="semibold">{confirm.challenge.preview.bucketName}</Text>
+          <Text color="secondary" size="sm">노드 {confirm.challenge.preview.nodeCount}개 · 링크 {confirm.challenge.preview.linkCount}개</Text>
+          <Text color="secondary" size="sm">마크다운 원본은 보존됩니다.</Text>
+          <Text color="accent" role="alert">{confirm.challenge.preview.warning}</Text>
+          <Text color="secondary" size="xsm">실행하려면 버킷 이름을 그대로 입력하세요.</Text>
+          <TextInput label="버킷 이름" value={typedName} onChange={setTypedName} />
           <Stack direction="horizontal" gap={2}>
-            <Button
-              label={purging ? '삭제 중…' : '완전 삭제 실행'}
-              isDisabled={!nameMatches || purging}
-              clickAction={executePurge}
-            />
-            <Button
-              label="취소"
-              isDisabled={purging}
-              clickAction={() => {
-                setConfirm(null);
-                setTypedName('');
-              }}
-            />
+            <Button label={purging ? '삭제 중…' : '완전 삭제 실행'} isDisabled={!nameMatches || purging} clickAction={executePurge} />
+            <Button label="취소" isDisabled={purging} clickAction={() => { setConfirm(null); setTypedName(''); }} />
           </Stack>
         </Stack>
       )}
-
-      {/* 안내 */}
-      <Stack gap={2}>
-        <Text color="secondary" size="xsm">
-          삭제는 아카이브로 이동합니다. 마크다운 원본은 자동 삭제되지 않습니다 (Q1).
-        </Text>
-        <Text color="secondary" size="xsm">
-          완전 삭제는 아카이브된 버킷만 가능하고, 스토어 파일은 보관 폴더로
-          옮겨집니다. 보관 폴더를 비우는 작업은 직접 수행해야 합니다.
-        </Text>
-      </Stack>
     </Stack>
   );
 }
