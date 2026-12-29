@@ -10,6 +10,9 @@ import (
 
 	"context"
 	"encoding/json"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 	"net/http"
@@ -18,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
+	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
 
 const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
@@ -33,6 +37,19 @@ func setup(t *testing.T) *Handler {
 	testdb.SeedWorkspaceT(t, pool)
 
 	return New(pool, logging.New(), nil)
+}
+
+// setupWithPool은 풀을 함께 돌려준다 — 시험이 행을 만들어 넣을 때 쓴다 (지시 129).
+func setupWithPool(t *testing.T) (*Handler, *pgxpool.Pool) {
+	t.Helper()
+
+	pool, err := testdb.NewIsolatedE(t)
+	if err != nil {
+		t.Skipf("격리 스키마를 만들 수 없음 (스킵): %v", err)
+	}
+	testdb.SeedWorkspaceT(t, pool)
+
+	return New(pool, logging.New(), nil), pool
 }
 
 func problemType(t *testing.T, rec *httptest.ResponseRecorder) string {
@@ -168,6 +185,71 @@ func TestStatsOK(t *testing.T) {
 	}
 	if resp.Buckets.Total < 0 {
 		t.Errorf("버킷 총 수 = %d, 음수일 수 없음", resp.Buckets.Total)
+	}
+}
+
+// TestStatsLastIngest는 워크스페이스 통계의 최근 인제스트 완료 시각을 확인한다 (지시 129 D-115).
+// 목업 하단 상태 바의 '마지막 인제스트 <시각>' 자리다 — 전 버킷에서 가장 늦게 끝난 완료 시각이며
+// 한 번의 조회로 얻는다 (버킷마다 따로 조회하지 않는다). 완료된 잡이 없으면 그 칸을 싣지 않는다.
+func TestStatsLastIngest(t *testing.T) {
+	h, pool := setupWithPool(t)
+
+	var wsID string
+	err := pool.QueryRow(context.Background(), "SELECT id FROM workspace LIMIT 1").Scan(&wsID)
+	if err != nil {
+		t.Skipf("워크스페이스 없음: %v", err)
+	}
+	bktID := "bkt-" + ulid.New()
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO bucket (id, workspace_id, name, sort_order) VALUES ($1, $2, '최근인제스트통계시험', 994)",
+		bktID, wsID)
+	if err != nil {
+		t.Fatalf("테스트 버킷 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", bktID)
+	})
+
+	// 가장 늦게 끝난 완료 시각을 잡 하나 만든다 — 30분 전.
+	_, err = pool.Exec(context.Background(), `
+		INSERT INTO ingest_job (id, bucket_id, kind, state, queued_at, started_at, finished_at)
+		VALUES ($1, $2, 'document', 'cancelled', now() - interval '2 hours', now() - interval '2 hours', now() - interval '30 minutes')`,
+		"job-"+ulid.New(), bktID)
+	if err != nil {
+		t.Fatalf("테스트 잡 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM ingest_job WHERE bucket_id = $1", bktID)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/workspace/stats", nil)
+	rec := httptest.NewRecorder()
+	h.Stats(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Ingest struct {
+			LastFinishedAt *string `json:"lastFinishedAt"`
+		} `json:"ingest"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if resp.Ingest.LastFinishedAt == nil {
+		t.Fatalf("완료된 잡이 있는데 최근 인제스트 시각 칸이 없다")
+	}
+	got, err := time.Parse(time.RFC3339, *resp.Ingest.LastFinishedAt)
+	if err != nil {
+		t.Fatalf("시각 모양이 명세 2.6절이 아니다 — %q (%v)", *resp.Ingest.LastFinishedAt, err)
+	}
+	// 심은 시각은 30분 전이다 — 2분 여유를 두고 그 자리에 있는지 본다.
+	// (예상보다 훨씬 오래된 시각이 나오면 다른 잡의 시각을 집었다는 뜻이다.)
+	want := time.Now().Add(-30 * time.Minute)
+	if d := got.Sub(want); d > 2*time.Minute || d < -2*time.Minute {
+		t.Errorf("최근 인제스트 시각 = %s — 심은 완료 시각(약 30분 전, %s)과 아니다",
+			got.Format(time.RFC3339), want.Format(time.RFC3339))
 	}
 }
 

@@ -6607,6 +6607,7 @@
           },
           "ingest": {
             "type": "object",
+            "description": "인제스트 잡 통계 — lastFinishedAt 은 선택 칸(끝난 잡이 없으면 싣지 않음, 지시 129)",
             "properties": {
               "jobCount": {
                 "type": "integer"
@@ -6616,6 +6617,11 @@
               },
               "runningCount": {
                 "type": "integer"
+              },
+              "lastFinishedAt": {
+                "type": "string",
+                "description": "이 버킷에서 가장 늦게 끝난 잡의 완료 시각 (2.6절 모양) — 끝난 잡이 없으면 칸이 없다",
+                "example": "2026-12-30T05:12:44Z"
               }
             },
             "required": [
@@ -7101,6 +7107,17 @@
               "nodeCount",
               "edgeCount"
             ]
+          },
+          "ingest": {
+            "type": "object",
+            "description": "인제스트 통계 — 지시 129 에 더한 절. 끝난 잡이 없으면 lastFinishedAt 을 싣지 않는다",
+            "properties": {
+              "lastFinishedAt": {
+                "type": "string",
+                "description": "모든 버킷에서 가장 늦게 끝난 인제스트 잡의 완료 시각 (2.6절 모양) — 한 번의 조회로 얻는다",
+                "example": "2026-12-30T05:12:44Z"
+              }
+            }
           }
         },
         "required": [
