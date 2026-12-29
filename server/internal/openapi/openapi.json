@@ -757,6 +757,15 @@
               "default": 50,
               "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
           }
         ]
       },
@@ -1033,6 +1042,15 @@
               "default": 50,
               "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
           }
         ]
       }
@@ -1175,6 +1193,15 @@
               "default": 50,
               "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
+            }
           }
         ]
       }
@@ -1286,6 +1313,15 @@
               "maximum": 200,
               "default": 50,
               "description": "한 쪽 건수 — 기본 50, 최대 200 (명세 2.3절)"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "이전 응답의 nextCursor — 없으면 첫 쪽"
             }
           }
         ]
@@ -4925,10 +4961,12 @@
           },
           "nextCursor": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "다음 쪽 커서 — 더 없으면 null. 순서: 점수 내림차순·동점이면 gid 오름차순 (지시 101 D-87)"
           },
           "hasMore": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "다음 쪽이 있으면 참"
           },
           "meta": {
             "$ref": "#/components/schemas/SearchMeta"
@@ -5133,11 +5171,11 @@
           "nextCursor": {
             "type": "string",
             "nullable": true,
-            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 항상 null (명세 2.3절)"
+            "description": "다음 쪽 커서 — 더 없으면 null. 순서: 라벨 오름차순·동점이면 gid 오름차순 (지시 101 D-87)"
           },
           "hasMore": {
             "type": "boolean",
-            "description": "한도를 채워 더 있을 수 있는지 (순서가 결정적이지 않아 커서는 없다)"
+            "description": "다음 쪽이 있으면 참"
           }
         },
         "required": [
@@ -5183,11 +5221,11 @@
           "nextCursor": {
             "type": "string",
             "nullable": true,
-            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 항상 null (명세 2.3절)"
+            "description": "다음 쪽 커서 — 더 없으면 null. 순서: 라벨 오름차순·동점이면 gid 오름차순 (지시 101 D-87)"
           },
           "hasMore": {
             "type": "boolean",
-            "description": "한도를 채워 더 있을 수 있는지 (순서가 결정적이지 않아 커서는 없다)"
+            "description": "다음 쪽이 있으면 참"
           }
         },
         "required": [
@@ -5215,11 +5253,11 @@
           "nextCursor": {
             "type": "string",
             "nullable": true,
-            "description": "순서 정렬이 없어 쪽을 나눌 수 없다 — 항상 null (명세 2.3절)"
+            "description": "다음 쪽 커서 — 더 없으면 null. 순서: 라벨 오름차순·동점이면 gid 오름차순 (지시 101 D-87)"
           },
           "hasMore": {
             "type": "boolean",
-            "description": "한도를 채워 더 있을 수 있는지 (순서가 결정적이지 않아 커서는 없다)"
+            "description": "다음 쪽이 있으면 참"
           }
         },
         "required": [
