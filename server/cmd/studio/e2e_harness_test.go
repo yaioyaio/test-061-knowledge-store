@@ -46,14 +46,21 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/session"
+	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
 )
 
 // 기본 테스트 DB 접속 문자열 — 기존 통합 테스트들과 같은 값.
 const testDatabaseURL = "postgres://yaio@127.0.0.1:5433/knowledge_studio"
 
 // e2eEnv는 흐름 테스트가 같이 쓰는 조립 결과·DB 풀·경로다.
+//
+// 지시 99 D-85: 격리 스키마 하네스(isoEnv)와 하나로 합쳤다. 예전에는 이 구조체가
+// 개발 스키마(public)를 쓰고 흐름 G의 isoEnv가 별개로 격리 스키마를 썼다 —
+// 같은 조립 코드가 두 벌이었다. 이제 풀 하나를 만드는 코드가 한 곳(e2ePool)뿐이고
+// 그 풀은 무작위 이름의 격리 스키마에 고정된다.
 type e2eEnv struct {
 	pool    *pgxpool.Pool
+	schema  string // e2e_iso_ + 12자 (지시 99 D-85)
 	handler http.Handler
 	paths   AppPaths
 	root    string
@@ -102,7 +109,7 @@ func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
 
 	paths, root := e2eTempPaths(t)
 
-	pool := e2ePool(t)
+	pool, schema := e2eIsolatedPool(t)
 	token := e2eSession(t, pool)
 
 	app, err := buildApp(AppConfig{
@@ -119,6 +126,7 @@ func newE2EEnv(t *testing.T, runner ingesthandler.JobRunner) *e2eEnv {
 
 	env := &e2eEnv{
 		pool:    pool,
+		schema:  schema,
 		handler: app.Handler,
 		paths:   paths,
 		root:    root,
@@ -140,8 +148,20 @@ func e2eAssembleWithWorker(t *testing.T, pythonBin, workerDir string) *e2eEnv {
 
 	paths, root := e2eTempPaths(t)
 
-	pool := e2ePool(t)
+	pool, schema := e2eIsolatedPool(t)
 	token := e2eSession(t, pool)
+
+	// 지시 99 D-85 (나) — 워커는 자식 프로세스라 풀을 물려받을 수 없다.
+	// 접속 문자열을 다루지 않고 스키마 이름만 넘긴다: 값이 있으면 워커가 접속
+	// 직후 search_path를 그 스키마로 고정한다. 이 값이 워커 환경에 도달하는지가
+	// 이 테스트의 핵심이며, 도달하지 않으면 워커는 개발 스키마를 본다(= 실패).
+	t.Setenv("STUDIO_DB_SCHEMA", schema)
+
+	// 워커는 접속 문자열을 자기 환경에서 읽는다(실행기는 이 값을 통과시킨다).
+	// 호출자가 매번 설정하지 않아도 되도록 여기서 채운다 — 값은 읽거나 출력하지 않는다.
+	if os.Getenv("DATABASE_URL") == "" {
+		t.Setenv("DATABASE_URL", testDatabaseURL)
+	}
 
 	// 실행기를 직접 만들어 넘긴다 — 조립이 만들면 환경변수만 보므로 테스트가 지정할 수 없다.
 	// 정리(자식 프로세스 종료)는 이 테스트가 맡는다: 조립은 넘겨받은 실행기를 종료하지 않는다.
@@ -173,6 +193,7 @@ func e2eAssembleWithWorker(t *testing.T, pythonBin, workerDir string) *e2eEnv {
 
 	env := &e2eEnv{
 		pool:    pool,
+		schema:  schema,
 		handler: app.Handler,
 		paths:   paths,
 		root:    root,
@@ -184,27 +205,21 @@ func e2eAssembleWithWorker(t *testing.T, pythonBin, workerDir string) *e2eEnv {
 	return env
 }
 
-// e2ePool은 테스트 DB 풀을 반환한다 (연결 실패는 실패로 본다 — 건너뛰지 않는다).
-func e2ePool(t *testing.T) *pgxpool.Pool {
+// e2eIsolatedPool은 흐름 테스트가 쓸 격리 스키마 풀을 반환한다 (지시 99 D-85).
+// 스키마 이름은 무작위이고, 테스트가 끝나면 지워진다.
+//
+// 예전의 e2ePool은 개발 스키마(public)에 직접 붙었다. 그래서 테스트가 만든 행을
+// 지우는 정리를 봐도 개발 DB가 항상 같은 상태로 남지 보장이 없었다.
+// 이제 풀을 여는 코드가 이 함수 하나뿐이고, 이 함수는 testdb를 쓴다.
+// 가드(testdb/isolation_guard_test.go)가 cmd/studio의 직접 접속을 막는다.
+func e2eIsolatedPool(t *testing.T) (*pgxpool.Pool, string) {
 	t.Helper()
-
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		dbURL = testDatabaseURL
-	}
-	pool, err := pgxpool.New(context.Background(), dbURL)
-	if err != nil {
-		t.Fatalf("테스트 DB 연결 실패: %v", err)
-	}
-	t.Cleanup(func() { pool.Close() })
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := pool.Ping(ctx); err != nil {
-		t.Fatalf("테스트 DB Ping 실패: %v", err)
-	}
-	return pool
+	return testdb.NewIsolatedWithName(t)
 }
+
+// 지시 99 D-85: 여기 있던 e2ePool(개발 스키마에 직접 붙던 풀 만들기)을 지웠다.
+// 풀을 여는 코드는 e2eIsolatedPool 하나뿐이고 그건 testdb를 쓴다.
+// 접속 문자열을 읽는 코드도 함께 사라졌다 — 개발 스키마 접속은 testdb에만 남는다.
 
 // e2eSession은 테스트용 세션 토큰을 만들어 반환한다.
 //

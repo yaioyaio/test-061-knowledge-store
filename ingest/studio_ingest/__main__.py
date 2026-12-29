@@ -33,10 +33,20 @@ def main() -> int:
 
     command, job_id = args[0], args[1]
 
-    # worker는 늦게 임포트 (DATABASE_URL 확인 후)
-    from studio_ingest.worker import IngestWorker
+    # 지시 99 D-85: 선택 환경변수. 값이 있으면 워커는 그 스키마만 본다.
+    from studio_ingest.worker import IngestWorker, validate_schema_name
 
-    worker = IngestWorker(dsn)
+    schema = os.environ.get("STUDIO_DB_SCHEMA")
+    if schema:
+        try:
+            validate_schema_name(schema)
+        except ValueError:
+            print("오류: STUDIO_DB_SCHEMA 값이 잘못됨 — 시작을 거부한다",
+                  file=sys.stderr)
+            return 2
+
+    # worker는 늦게 임포트 (DATABASE_URL 확인 후)
+    worker = IngestWorker(dsn, schema)
 
     if command == "run":
         return worker.run_job(job_id)

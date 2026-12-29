@@ -178,19 +178,9 @@ func TestE2EIsolatedSchemaHarness(t *testing.T) {
 
 	t.Run("03 개발 스키마(public)의 행 수가 테스트 전후 같음", func(t *testing.T) {
 		// 다른 테스트가 동시에 바꿀 수 있는 테이블은 피한다 — setting과 app_user로 잰다.
-		// 기준 풀(e2ePool과 같은 접속)로 public 스키마를 직접 센다.
-		base := e2ePool(t)
-		count := func(table string) int {
-			var n int
-			err := base.QueryRow(context.Background(),
-				"SELECT count(*) FROM public."+table).Scan(&n)
-			if err != nil {
-				t.Fatalf("public.%s 행 수 조회 실패: %v", table, err)
-			}
-			return n
-		}
-		beforeSetting := count("setting")
-		beforeUser := count("app_user")
+		// 개발 스키마 접속은 testdb가 맡는다 (지시 99 D-85 — 이 파일은 직접 접속하지 않는다).
+		beforeSetting := testdb.PublicRowCountT(t, "setting")
+		beforeUser := testdb.PublicRowCountT(t, "app_user")
 
 		// 격리 스키마에서 행을 넣고 지운다 — 격리 풀이므로 public에 닿으면 안 된다.
 		_, err := env.pool.Exec(context.Background(),
@@ -204,10 +194,10 @@ func TestE2EIsolatedSchemaHarness(t *testing.T) {
 			t.Fatalf("격리 스키마 행 삭제 실패: %v", err)
 		}
 
-		if got := count("setting"); got != beforeSetting {
+		if got := testdb.PublicRowCountT(t, "setting"); got != beforeSetting {
 			t.Errorf("테스트 후 public.setting 행 수 = %d, 테스트 전 %d", got, beforeSetting)
 		}
-		if got := count("app_user"); got != beforeUser {
+		if got := testdb.PublicRowCountT(t, "app_user"); got != beforeUser {
 			t.Errorf("테스트 후 public.app_user 행 수 = %d, 테스트 전 %d", got, beforeUser)
 		}
 	})

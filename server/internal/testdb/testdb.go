@@ -109,6 +109,67 @@ func Leftover(ctx context.Context) ([]string, error) {
 	return left, nil
 }
 
+// PublicRowCount는 개발 스키마(public)의 테이블 행 수를 센다 (지시 99 (라)).
+// 두 번째 반환값이 false 면 테스트 DB가 없어 셀 수 없었다는 뜻이다.
+//
+// 용도는 하나다 — 흐름 테스트가 개발 스키마를 바꾸지 않았다는 증적을 남기는 것.
+// 행 수만 읽고 내용은 읽지 않으며, INSERT·UPDATE·DELETE는 하지 않는다.
+// 이 함수가 개발 스키마에 접속하는 유일한 창구이므로 호출자는 돌려받는 개수
+// 하나로만 뭘 할 수 있다(풀을 반환하지 않는다).
+//
+// 테스트 중에는 PublicRowCountT 를 쓴다(실패·건너뛰기를 스스로 처리한다).
+// 이 형태는 *testing.T 가 없는 자리(TestMain)를 위한 것이다.
+func PublicRowCount(table string) (int, bool) {
+	pool, err := newBasePool()
+	if err != nil {
+		return 0, false
+	}
+	defer pool.Close()
+
+	// 테이블 이름은 화이트리스트로만 받는다 — SQL에 문자열로 끼워 넣지 않는다.
+	if !publicTables[table] {
+		return 0, false
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var n int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM public."+table).Scan(&n); err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+// PublicRowCountT는 PublicRowCount를 테스트에 맞춘 형태다.
+// DB가 없으면 건너뛰고, 조회가 실패하면 실패로 본다.
+func PublicRowCountT(t *testing.T, table string) int {
+	t.Helper()
+
+	if !publicTables[table] {
+		t.Fatalf("세지 않은 테이블: %s", table)
+	}
+	n, ok := PublicRowCount(table)
+	if !ok {
+		t.Skip("테스트 DB가 없어 개발 스키마 행 수를 셀 수 없음")
+	}
+	return n
+}
+
+// publicTables는 행 수를 셀 수 있는 개발 스키마 테이블이다.
+// 증적 테스트가 세는 목록이고, 여기 없는 이름은 조회하지 않는다.
+var publicTables = map[string]bool{
+	"workspace":    true,
+	"bucket":       true,
+	"ingest_job":   true,
+	"backup":       true,
+	"migration":    true,
+	"notification": true,
+	"app_user":     true,
+	"app_session":  true,
+	"setting":      true,
+}
+
 // SeedWorkspace는 워크스페이스 행 하나를 심고 그 ID를 돌려준다.
 //
 // 격리 스키마는 마이그레이션 테이블만 있고 워크스페이스 행이 없다(시드는 개발
