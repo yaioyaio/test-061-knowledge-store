@@ -81,7 +81,7 @@ function CodeGraphContent() {
 
   if (!gid) {
     return (
-      <Stack gap={4} style={{ padding: '20px', background: '#eef1f5' }}>
+      <Stack gap={4} style={{ padding: '8px 4px', background: '#eef1f5' }}>
         <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
           <Stack gap={2}>
             <Heading level={1}>코드 그래프 뷰</Heading>
@@ -97,14 +97,14 @@ function CodeGraphContent() {
 
   if (loading) {
     return (
-      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      <Stack gap={4} style={{ padding: '8px 4px' }}>
         <Text color="secondary">불러오는 중…</Text>
       </Stack>
     );
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+    <Stack gap={4} style={{ padding: '8px 4px' }}>
       {/* 심볼 헤더 (목업 그대로) */}
       <Card>
         <Stack gap={1}>
@@ -242,7 +242,7 @@ export default function CodeGraphPage() {
   return (
     <Suspense
       fallback={
-        <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+        <Stack gap={4} style={{ padding: '8px 4px' }}>
           <Text color="secondary">불러오는 중…</Text>
         </Stack>
       }
