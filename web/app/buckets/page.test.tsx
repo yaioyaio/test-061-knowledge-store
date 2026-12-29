@@ -38,8 +38,9 @@ const ACTIVE = {
 /** 1차(422) 응답 본문 — 지시 51 D-40 규격. */
 function challengeBody(name = ARCHIVED.name) {
   return {
-    type: 'https://knowledge-studio.dev/errors/validation-failed',
-    title: 'Validation Failed',
+    // 지시 123 D-109: 422 자리 코드가 unprocessable 로 바뀌었다 (상태·detail 그대로).
+    type: 'https://knowledge-studio.dev/errors/unprocessable',
+    title: 'Unprocessable',
     status: 422,
     detail: '완전 삭제는 확인 절차가 필요합니다.',
     confirmToken: 'a'.repeat(64),
@@ -247,8 +248,8 @@ describe('버킷 관리 — 완전 삭제 확인 절차 (지시 51 D-40)', () =>
           match: (u: string, init?: RequestInit) =>
             u.includes('/purge') && !!init?.body && String(init.body) !== '',
           body: {
-            type: 'https://knowledge-studio.dev/errors/validation-failed',
-            title: 'Validation Failed',
+            type: 'https://knowledge-studio.dev/errors/unprocessable',
+            title: 'Unprocessable',
             status: 422,
             detail: '확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요.',
           },

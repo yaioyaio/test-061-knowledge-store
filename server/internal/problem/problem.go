@@ -101,6 +101,22 @@ const (
 	// 명세 2.5절: 대상(버킷·종류·방향)이 다르면 새 잡을 만들지 않고 충돌로 답한다.
 	// 본문 내용까지는 비교하지 않는다 — 이 한계를 명세에 적었다.
 	CodeIdempotencyKeyConflict = "idempotency-key-conflict"
+	// 지시 123 D-109 — 상태별 일반 코드 셋. 409·413·422 에서 400 전용인
+	// validation-failed 를 쓰던 자리를 상태에 맞는 코드로 바꾼다.
+	// 이름 붙은 코드가 정확히 들어맞는 자리(업로드 크기 초과, 버킷이 비어 있지 않음 등)는
+	// 그쪽을 계속 쓴다 — 억지로 끼워 맞추지 않는다 (명세 2.4절 표).
+	// 상태 코드는 바뀌지 않고 type(코드)만 바뀐다.
+	//
+	// CodeConflict는 대상을 지우거나 바꾸려는데 현재 상태가 그 행위를 막는 일반 409.
+	// 저장소 사용 중(store-busy)·버킷 비어 있지 않음(bucket-not-empty)·
+	// 마이그레이션 진행 중(migration-in-progress)처럼 이름 붙은 코드가 있는
+	// 자원은 그쪽을 쓴다.
+	CodeConflict = "conflict"
+	// CodePayloadTooLarge는 요청 본문이 한도를 넘는 일반 413.
+	// 업로드 파일 크기 초과(upload-too-large)는 그 파일을 다루는 자리이므로 그쪽을 쓴다.
+	CodePayloadTooLarge = "payload-too-large"
+	// CodeUnprocessable은 요청 형식은 맞지만 의미상 처리할 수 없는 일반 422.
+	CodeUnprocessable = "unprocessable"
 )
 
 // baseURL은 type 필드의 접두사다 (API 명세 §2.4 예시 기준).

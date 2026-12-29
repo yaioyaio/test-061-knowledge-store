@@ -400,7 +400,12 @@ func resealManifestForE2E(t *testing.T, manifestPath, tamperedFile string) {
 	if !ok || len(files) == 0 {
 		t.Fatalf("매니페스트에 파일 항목이 없음")
 	}
-	sum := sha256.Sum256(mustReadForE2E(t, tamperedFile))
+	// 파일별 해시 항목을 실제 파일에 맞춰 다시 쓴다.
+	// 지시 123: 크기(size)도 함께 갱신한다 — 변조로 바이트 수가 달라졌으면
+	// 크기 대조가 먼저 잡아 재봉이 성립하지 않으므로, 재봉의 뜻을 확인하려면
+	// 크기와 해시를 모두 실제 값으로 맞춰야 한다.
+	newData := mustReadForE2E(t, tamperedFile)
+	sum := sha256.Sum256(newData)
 	newHex := hex.EncodeToString(sum[:])
 	replaced := make([]any, len(files))
 	for i, f := range files {
@@ -412,8 +417,14 @@ func resealManifestForE2E(t *testing.T, manifestPath, tamperedFile string) {
 		for k, v := range mm {
 			cp[k] = v
 		}
-		if _, has := cp["sha256"]; has {
-			cp["sha256"] = newHex
+		// 대상 파일만 고친다 — 경로는 백업 폴더 기준이라 이름 끝으로 맞춘다.
+		if p, ok := cp["path"].(string); ok && sameBackupFile(p, tamperedFile) {
+			if _, has := cp["sha256"]; has {
+				cp["sha256"] = newHex
+			}
+			if _, has := cp["size"]; has {
+				cp["size"] = float64(len(newData))
+			}
 		}
 		replaced[i] = cp
 	}
@@ -425,6 +436,12 @@ func resealManifestForE2E(t *testing.T, manifestPath, tamperedFile string) {
 	if err := os.WriteFile(manifestPath, out, 0o644); err != nil {
 		t.Fatalf("매니페스트 재봉 실패: %v", err)
 	}
+}
+
+// sameBackupFile은 매니페스트 경로가 대상 파일과 같은지 본다.
+// 매니페스트 경로는 백업 폴더 기준이라 이름 끝으로 맞춘다.
+func sameBackupFile(manifestPath, targetFile string) bool {
+	return strings.HasSuffix(manifestPath, filepath.Base(targetFile))
 }
 
 // mustReadForE2E는 파일을 읽고 실패하면 멈춘다.

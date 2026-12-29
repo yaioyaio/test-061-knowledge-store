@@ -553,7 +553,7 @@ func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 		preview := h.buildPurgePreview(r, bucketID, name)
 		// 토큰은 버킷 ID에 묶인다 — 소스 없음, 대상만 (지시 32 조합 규칙 재사용).
 		tok := h.PurgeTokens.Issue(nil, bucketID, preview)
-		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 		p.Detail = "완전 삭제는 확인 절차가 필요합니다. 미리보드를 확인한 뒤 버킷 이름을 입력해 confirmToken과 함께 다시 요청하세요."
 		p.Extensions = map[string]any{
 			"confirmToken": tok,
@@ -567,7 +567,7 @@ func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 	// 2차 — 토큰 검증. 만료·재사용·다른 버킷 발급은 모두 422이고 아무것도 바꾸지 않는다.
 	ok, reason := h.PurgeTokens.Consume(body.ConfirmToken, nil, bucketID)
 	if !ok {
-		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 		switch reason {
 		case "expired":
 			p.Detail = "확인 토큰이 만료되었습니다. 미리보드를 다시 확인하세요."
@@ -582,7 +582,7 @@ func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 
 	// 이름 확인 — 사용자가 미리보기의 이름을 그대로 다시 입력해야 실행된다.
 	if body.BucketName != name {
-		p := problem.New(problem.CodeValidationFailed, http.StatusUnprocessableEntity)
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
 		p.Detail = "버킷 이름이 일치하지 않습니다. 미리보기의 이름과 정확히 같은지 확인하세요."
 		problem.Write(w, p)
 		return

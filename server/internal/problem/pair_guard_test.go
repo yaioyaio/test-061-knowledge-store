@@ -21,11 +21,13 @@ import (
 )
 
 // codeStatusPairs 는 명세 §2.4 표의 '코드 → 허용 상태' 사원이다.
-// 한 코드는 여러 상태에 속할 수 있다 (표처럼 — validation-failed 는
-// 400·409·413·422 에 모두 적혀 있다). 표 행 추가·변경 시 함께 갱신한다.
+// 한 코드가 여러 상태에 속할 수 있지만, 지시 123 D-109 에서 상태별 일반 코드를
+// 나누면서 각 코드는 상태 하나하고만 짝을 짓는다 (validation-failed 는 400,
+// conflict 는 409, payload-too-large 는 413, unprocessable 은 422).
+// 표 행 추가·변경 시 함께 갱신한다.
 var codeStatusPairs = map[string]map[int]bool{
 	// 400 잘못된 요청
-	"validation-failed": {400: true, 409: true, 413: true, 422: true},
+	"validation-failed": {400: true},
 	"invalid-gid":       {400: true},
 	// 401 인증 실패
 	"session-expired": {401: true},
@@ -42,10 +44,14 @@ var codeStatusPairs = map[string]map[int]bool{
 	"bucket-archived":          {409: true},
 	"migration-in-progress":    {409: true},
 	"idempotency-key-conflict": {409: true},
+	// 지시 123 D-109 — 상태별 일반 코드. 이름 붙은 코드가 없는 대상에 쓴다.
+	"conflict": {409: true},
 	// 413 페이로드 초과
-	"upload-too-large": {413: true},
+	"upload-too-large":  {413: true},
+	"payload-too-large": {413: true},
 	// 422 의미상 불가
 	"physical-integration-forbidden": {422: true},
+	"unprocessable":                  {422: true},
 	// 429 요청 한도
 	"rate-limited": {429: true},
 	// 500 서버 오류
