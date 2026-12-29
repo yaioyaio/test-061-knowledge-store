@@ -555,3 +555,92 @@ func inRequired(schema map[string]any, field string) bool {
 	}
 	return false
 }
+
+// 멱등 키 헤더 문서화 (지시 98 D-84).
+//
+// 명세 2.5절은 다섯 연산에 Idempotency-Key 헤더를 약속한다 — 종이에만 있던
+// 약속이었다가 이번 지시로 실제로 구현했다. 문서에 헤더가 다시 사라지면
+// 클라이언트가 그 헤더를 보낼 근거를 잃으므로 여기서 막는다.
+//
+// 예외 목록을 두지 않는다. 대상 연산은 새로 잡 행을 만드는 202 연산이다
+// (명세 2.5절에 열거). 새 잡을 만드는 연산이 늘어나면 이 목록에 더한다.
+func TestIdempotencyOperationsDocumentHeader(t *testing.T) {
+	doc := loadDoc(t)
+
+	// 명세 2.5절의 대상 다섯 — 새로 잡 행을 만드는 202 연산.
+	targets := []string{
+		"/buckets/{bucketId}/ingest/documents",
+		"/buckets/{bucketId}/ingest/repos",
+		"/migration/physical",
+		"/migration/restore-logical",
+		"/backups",
+	}
+
+	missing := []string{}
+	for _, path := range targets {
+		paths, ok := asMap(t, doc["paths"])
+		if !ok {
+			t.Fatal("paths가 없다")
+		}
+		node, ok := paths[path].(map[string]any)
+		if !ok {
+			missing = append(missing, path+": 연산 없음")
+			continue
+		}
+		postRaw, ok := node["post"]
+		if !ok {
+			missing = append(missing, path+": POST 연산 없음")
+			continue
+		}
+		post, ok := asMap(t, postRaw)
+		if !ok {
+			missing = append(missing, path+": POST 본문 아님")
+			continue
+		}
+		if !hasHeaderParam(post, "Idempotency-Key") {
+			missing = append(missing, path+": Idempotency-Key 헤더 매개변수 없음")
+		}
+		// 409도 함께 본다 — 헤더는 있는데 충돌 응답이 문서에 없으면 클라이언트가
+		// idempotency-key-conflict를 받을 근거를 잃는다 (명세 2.4절 표).
+		respRaw, ok := post["responses"]
+		if !ok {
+			missing = append(missing, path+": responses 없음")
+			continue
+		}
+		responses, ok := asMap(t, respRaw)
+		if !ok {
+			missing = append(missing, path+": responses 본문 아님")
+			continue
+		}
+		if _, ok := responses["409"]; !ok {
+			missing = append(missing, path+": 409 응답 없음")
+		}
+	}
+
+	if len(missing) > 0 {
+		t.Errorf("멱등 키 헤더를 문서에 적지 않은 연산 %d건:\n  %s",
+			len(missing), strings.Join(missing, "\n  "))
+	}
+}
+
+// hasHeaderParam은 헤더 매개변수가 있는지 본다.
+func hasHeaderParam(post map[string]any, name string) bool {
+	raw, ok := post["parameters"]
+	if !ok {
+		return false
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return false
+	}
+	for _, item := range list {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if m["in"] == "header" && m["name"] == name {
+			return true
+		}
+	}
+	return false
+}

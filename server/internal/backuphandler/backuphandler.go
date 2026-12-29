@@ -17,6 +17,7 @@ import (
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
+	"github.com/yaioyaio/knowledge-studio/server/internal/idempotency"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
@@ -139,6 +140,15 @@ type CreateRequest struct {
 // Create는 백업을 생성한다 (POST /backups).
 // 비동기 — 202 Accepted + 레코드 (진행은 폴링).
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	// 지시 98 D-84: 멱등 키 (명세 2.5절). 헤더가 없으면 아래가 그대로 돈다.
+	idemKey, ok := idempotency.FromRequest(r)
+	if !ok {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "Idempotency-Key 형식이 잘못되었습니다 (길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점)."
+		problem.Write(w, p)
+		return
+	}
+
 	var req CreateRequest
 	if r.Body != nil {
 		_ = json.NewDecoder(r.Body).Decode(&req) // 본문 없어도 수동 백업 가능
@@ -147,7 +157,24 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		req.Kind = "manual"
 	}
 
-	backup, err := h.store.Create(r.Context(), req.Kind, req.IncludesGraph)
+	backup, err := h.store.CreateWithKey(r.Context(), req.Kind, req.IncludesGraph, idemKey)
+	if errors.Is(err, backupstore.ErrIdempotencyKeyTaken) {
+		// 지시 98 D-84: 같은 키 재전송 — 새 백업을 만들지 않고 기존 것을 돌려준다.
+		// 실행도 건너뛴다(두 번째 백업 파일이 남지 않는다). 대상은 종류다.
+		existing, ferr := h.store.FindByKey(r.Context(), idemKey)
+		if ferr != nil {
+			h.log.Error("멱등 키 조회 실패", ferr)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if !idempotency.SameTarget([]string{existing.Kind}, []string{req.Kind}) {
+			h.writeIdempotencyConflict(w)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(toResponse(existing))
+		return
+	}
 	if err != nil {
 		h.log.Error("백업 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -179,6 +206,13 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(toResponse(updated))
+}
+
+// writeIdempotencyConflict는 같은 키가 다른 대상을 가리킬 때의 응답이다 (명세 2.5절).
+func (h *Handler) writeIdempotencyConflict(w http.ResponseWriter) {
+	p := problem.New(problem.CodeIdempotencyKeyConflict, http.StatusConflict)
+	p.Detail = "같은 멱등 키가 다른 대상에 이미 쓰였습니다."
+	problem.Write(w, p)
 }
 
 // Delete는 백업을 삭제한다 (DELETE /backups/{backupId}).

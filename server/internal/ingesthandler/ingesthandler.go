@@ -23,9 +23,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
+	"github.com/yaioyaio/knowledge-studio/server/internal/idempotency"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ntfevent"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
@@ -432,6 +434,15 @@ type repoRequest struct {
 func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
 
+	// 지시 98 D-84: 멱등 키 (명세 2.5절). 헤더가 없으면 아래가 그대로 돈다.
+	idemKey, ok := idempotency.FromRequest(r)
+	if !ok {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "Idempotency-Key 형식이 잘못되었습니다 (길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점)."
+		problem.Write(w, p)
+		return
+	}
+
 	var req repoRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -478,11 +489,40 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 98 D-84: 같은 키가 있으면 새 잡을 만들지 않고 기존 잡을 돌려준다.
+	// 대상은 (버킷, 종류)다 — 종류가 다르면 같은 키라도 다른 작업이므로 409.
+	if idemKey != "" {
+		existing, found, err := h.findJobByKey(r, idemKey)
+		if err != nil {
+			h.log.Error("멱등 키 조회 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if found {
+			if !idempotency.SameTarget(existing.target(), []string{bucketID, "repository"}) {
+				h.writeIdempotencyConflict(w)
+				return
+			}
+			h.writeJobAccepted(w, existing)
+			return
+		}
+	}
+
 	// source_ref는 검증된 저장소 경로 — 워커가 이 경로 아래 graphify-out/graph.json을 읽음.
 	if _, err := h.pool.Exec(r.Context(),
-		`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at)
-		 VALUES ($1, $2, 'repository', 'queued', $3, now())`,
-		jobID, bucketID, resolvedPath); err != nil {
+		`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at, idempotency_key)
+		 VALUES ($1, $2, 'repository', 'queued', $3, now(), $4)`,
+		jobID, bucketID, resolvedPath, nullString(idemKey)); err != nil {
+		// 지시 98 D-84: 동시 요청에서 유니크 위반이 나면 기존 행을 읽어 답한다.
+		// 500을 내지 않는다 — 같은 키로 들어온 요청은 같은 잡을 받아야 한다.
+		if existing, found, ferr := h.findJobByKey(r, idemKey); ferr == nil && found && idemKey != "" {
+			if idempotency.SameTarget(existing.target(), []string{bucketID, "repository"}) {
+				h.writeJobAccepted(w, existing)
+				return
+			}
+			h.writeIdempotencyConflict(w)
+			return
+		}
 		h.log.Error("저장소 인제스트 잡 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -493,12 +533,69 @@ func (h *Handler) ConnectRepo(w http.ResponseWriter, r *http.Request) {
 		h.runner.Start(jobID)
 	}
 
+	h.writeJobAccepted(w, jobRow{ID: jobID, State: "queued", Kind: "repository"})
+}
+
+// jobRow는 인제스트 잡의 응답에 쓰는 부분이다.
+//
+// 새 잡은 핸들러가 만든 값을 넣고, 기존 잡(멱등 재전송)은 DB에서 읽은 값을 넣는다.
+// 응답 모양은 두 경로가 같아야 한다 — 클라이언트는 둘을 구별하지 않는다.
+type jobRow struct {
+	ID       string
+	State    string
+	Kind     string
+	BucketID string
+}
+
+// target은 멱등 대상이다 (명세 2.5절) — 버킷과 종류.
+// 같은 키인데 이 두 값이 다르면 다른 작업이므로 409 로 답한다.
+func (j jobRow) target() []string { return []string{j.BucketID, j.Kind} }
+
+// writeJobAccepted는 잡 생성 성공 응답을 쓴다 (202 — 명세 2.5절의 재전송도 같은 코드).
+func (h *Handler) writeJobAccepted(w http.ResponseWriter, row jobRow) {
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"jobId":  jobID,
-		"status": "queued",
-		"kind":   "repository",
+		"jobId":  row.ID,
+		"status": row.State,
+		"kind":   row.Kind,
 	})
+}
+
+// writeIdempotencyConflict는 같은 키가 다른 대상을 가리킬 때의 응답이다 (명세 2.5절).
+func (h *Handler) writeIdempotencyConflict(w http.ResponseWriter) {
+	p := problem.New(problem.CodeIdempotencyKeyConflict, http.StatusConflict)
+	p.Detail = "같은 멱등 키가 다른 대상에 이미 쓰였습니다."
+	problem.Write(w, p)
+}
+
+// findJobByKey는 멱등 키에 이미 걸린 잡을 찾아 돌려준다.
+//
+// 반환: 행, 찾았는지, 오류. 찾지 못했으면 오류는 없다 — 그 경우는 새 잡을 만들
+// 통이다. 상태는 지금 값이다(재전송은 기존 잡의 '현재 상태'를 돌려준다 — 명세 2.5절).
+func (h *Handler) findJobByKey(r *http.Request, key string) (jobRow, bool, error) {
+	if key == "" {
+		return jobRow{}, false, nil
+	}
+	var row jobRow
+	err := h.pool.QueryRow(r.Context(),
+		`SELECT id, state::text, kind::text, bucket_id FROM ingest_job
+		 WHERE idempotency_key = $1`, key).
+		Scan(&row.ID, &row.State, &row.Kind, &row.BucketID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return jobRow{}, false, nil
+		}
+		return jobRow{}, false, err
+	}
+	return row, true, nil
+}
+
+// nullString은 빈 키를 NULL 로 보낸다 — 헤더 없는 요청은 열에 아무것도 넣지 않는다.
+func nullString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 type uploadSkip struct {
@@ -521,6 +618,16 @@ type uploadJobEntry struct {
 // 시맨틱 추출은 LLM 백엔드 필요 — 워커 소관.
 func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	bucketID := chi.URLParam(r, "bucketId")
+
+	// 지시 98 D-84: 멱등 키 (명세 2.5절). 헤더가 없으면 아래가 그대로 돈다.
+	// 파일 저장보다 먼저 본다 — 재전송이면 저장할 필요조차 없다.
+	idemKey, ok := idempotency.FromRequest(r)
+	if !ok {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "Idempotency-Key 형식이 잘못되었습니다 (길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점)."
+		problem.Write(w, p)
+		return
+	}
 
 	// 버킷 존재 확인 — 먼저 수행해 없는 버킷은 404 (업로드 파싱 전에 거부)
 	var exists bool
@@ -577,6 +684,33 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	cleanup := func() {
 		for _, d := range createdDirs {
 			_ = os.RemoveAll(d)
+		}
+	}
+
+	// 지시 98 D-84: 같은 키가 있으면 새 잡을 만들지 않고 기존 잡을 돌려준다.
+	// 파일은 저장하지 않는다 — 재전송의 두 번째 파일은 남기면 안 된다(명세 2.5절).
+	// 대상은 (버킷, 종류)다 — 종류는 이 연산에서 항상 'document' 이므로 버킷만 본다.
+	if idemKey != "" {
+		existingJobs, found, err := h.findDocumentJobsByKey(r, idemKey)
+		if err != nil {
+			h.log.Error("멱등 키 조회 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if found {
+			same := true
+			for _, j := range existingJobs {
+				if j.Kind != "document" || j.BucketID != bucketID {
+					same = false
+					break
+				}
+			}
+			if !same {
+				h.writeIdempotencyConflict(w)
+				return
+			}
+			h.writeDocumentAccepted(w, existingJobs, skipped)
+			return
 		}
 	}
 
@@ -645,9 +779,27 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 		// source_ref는 업로드 루트 기준 상대 경로 — 워커가 루트와 조인해 읽음 (지시 11-A)
 		relRef := filepath.Join(jobID, safeName)
 		if _, err := tx.Exec(r.Context(),
-			`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at)
-			 VALUES ($1, $2, 'document', 'queued', $3, now())`,
-			jobID, bucketID, relRef); err != nil {
+			`INSERT INTO ingest_job (id, bucket_id, kind, state, source_ref, queued_at, idempotency_key)
+			 VALUES ($1, $2, 'document', 'queued', $3, now(), $4)`,
+			jobID, bucketID, relRef, nullString(idemKey)); err != nil {
+			// 지시 98 D-84: 동시 요청에서 유니크 위반이 나면 기존 행을 읽어 답한다.
+			// 이번 요청이 저장한 파일은 지운다 — 잡이 없으므로 남길 이유가 없다.
+			if existingJobs, found, ferr := h.findDocumentJobsByKey(r, idemKey); ferr == nil && found && idemKey != "" {
+				cleanup()
+				same := true
+				for _, j := range existingJobs {
+					if j.Kind != "document" || j.BucketID != bucketID {
+						same = false
+						break
+					}
+				}
+				if same {
+					h.writeDocumentAccepted(w, existingJobs, skipped)
+					return
+				}
+				h.writeIdempotencyConflict(w)
+				return
+			}
 			h.log.Error("문서 업로드 잡 생성 실패", err)
 			cleanup()
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -685,15 +837,94 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	rows := make([]documentJob, 0, len(saved))
+	for _, s := range saved {
+		rows = append(rows, documentJob{ID: s.jobID, State: "queued", Kind: "document", BucketID: bucketID, Name: s.name})
+	}
+	h.writeDocumentAccepted(w, rows, skipped)
+}
+
+// documentJob은 문서 업로드 잡의 응답에 쓰는 부분이다.
+//
+// 새 잡은 핸들러가 만든 값을 넣고, 기존 잡(멱등 재전송)은 DB에서 읽은 값을 넣는다.
+// Name은 응답 jobs[].name 이라 필요하다 — 기존 잡은 source_ref 뒷부분이 안전
+// 파일명이다(저장할 때 잡 폴더 아래에 그 이름으로 넣었다).
+type documentJob struct {
+	ID       string
+	State    string
+	Kind     string
+	BucketID string
+	Name     string
+}
+
+// writeDocumentAccepted는 문서 업로드 성공 응답을 쓴다 (202 — 재전송도 같은 코드).
+//
+// 첫 잡의 식별자를 jobId 로도 내보낸다 — 기존 필드 유지 (지시 11-E).
+func (h *Handler) writeDocumentAccepted(w http.ResponseWriter, rows []documentJob, skipped []uploadSkip) {
+	jobs := make([]uploadJobEntry, 0, len(rows))
+	for _, r := range rows {
+		jobs = append(jobs, uploadJobEntry{JobID: r.ID, Name: r.Name})
+	}
+	if len(jobs) == 0 {
+		// 방어가 있다 — 부르는 쪽이 빈 목록을 넘기지 않는다.
+		jobs = append(jobs, uploadJobEntry{})
+	}
+	first := "queued"
+	if rows[0].State != "" {
+		first = rows[0].State
+	}
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"jobId":   jobs[0].JobID, // 기존 필드 유지 — 첫 잡 (지시 11-E)
-		"status":  "queued",
+		"status":  first,
 		"kind":    "document",
-		"count":   len(saved),
+		"count":   len(jobs),
 		"jobs":    jobs,
 		"skipped": skipped,
 	})
+}
+
+// findDocumentJobsByKey는 멱등 키에 걸린 문서 잡을 찾아 돌려준다.
+//
+// 한 요청이 파일을 여러 개 받으면 잡도 여러 개가 생기므로 목록으로 받는다.
+// 업로드 폴더 상대 경.SafeName을 응답 이름으로 쓴다.
+func (h *Handler) findDocumentJobsByKey(r *http.Request, key string) ([]documentJob, bool, error) {
+	if key == "" {
+		return nil, false, nil
+	}
+	rows, err := h.pool.Query(r.Context(),
+		`SELECT id, state::text, kind::text, bucket_id, source_ref
+		 FROM ingest_job WHERE idempotency_key = $1 ORDER BY queued_at, id`, key)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	var out []documentJob
+	for rows.Next() {
+		var (
+			j         documentJob
+			sourceRef *string
+		)
+		if err := rows.Scan(&j.ID, &j.State, &j.Kind, &j.BucketID, &sourceRef); err != nil {
+			return nil, false, err
+		}
+		// 저장할 때 잡 폴더 아래 안전 파일명으로 넣었다 — 뒷부분이 그 이름이다.
+		if sourceRef != nil {
+			if _, name, ok := strings.Cut(*sourceRef, "/"); ok {
+				j.Name = name
+			} else {
+				j.Name = *sourceRef
+			}
+		}
+		out = append(out, j)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	if len(out) == 0 {
+		return nil, false, nil
+	}
+	return out, true, nil
 }
 
 // errUploadTooLarge는 파일 크기가 초과할 때 반환되는 sentinel 오류다.

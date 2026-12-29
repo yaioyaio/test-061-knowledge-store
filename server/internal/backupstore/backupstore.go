@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
@@ -166,20 +167,76 @@ func (s *Store) Get(ctx context.Context, id string) (*Backup, error) {
 // Create는 백업 레코드를 생성한다 (POST /backups).
 // 레코드는 queued 상태로 생성되고, 실제 백업은 별도 실행기(Execute)가 처리.
 func (s *Store) Create(ctx context.Context, kind string, includesGraph bool) (*Backup, error) {
+	return s.CreateWithKey(ctx, kind, includesGraph, "")
+}
+
+// CreateWithKey는 멱등 키와 함께 백업 행을 만든다 (지시 98 D-84, 명세 2.5절).
+//
+// 키가 빈 문자열이면 열에 NULL 이 들어간다 — 헤더 없는 요청은 기존 동작과 같다.
+// 키가 있고 그 키가 이미 있으면 ErrIdempotencyKeyTaken 과 그 기존 백업을
+// 돌려준다. 유니크 인덱스가 동시 요청의 경쟁을 DB 에서 막으므로 두 요청이
+// 동시에 들어와도 한 행만 남고, 진 한쪽은 이 분기를 탄다 (500 을 내지 않는다).
+//
+// 백업 파일은 여기서 만들지 않는다 — 실행은 호출자(핸들러)의 몫이다. 재전송이면
+// 핸들러가 실행도 건너뛰므로 두 번째 파일이 남지 않는다.
+func (s *Store) CreateWithKey(ctx context.Context, kind string, includesGraph bool, idemKey string) (*Backup, error) {
 	id := "bkp-" + ulid.New()
 	path := fmt.Sprintf("backups/%s/", id)
 
+	var key *string
+	if idemKey != "" {
+		key = &idemKey
+	}
+
 	var b Backup
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO backup (id, kind, includes_graph, path, state)
-		 VALUES ($1, $2, $3, $4, 'queued')
+		`INSERT INTO backup (id, kind, includes_graph, path, state, idempotency_key)
+		 VALUES ($1, $2, $3, $4, 'queued', $5)
 		 RETURNING id, kind::text, includes_graph, path, state::text, created_at`,
-		id, kind, includesGraph, path,
+		id, kind, includesGraph, path, key,
 	).Scan(&b.ID, &b.Kind, &b.IncludesGraph, &b.Path, &b.State, &b.CreatedAt)
 	if err != nil {
+		// 지시 98 D-84: 유니크 위반이면 기존 행을 읽어 돌려준다.
+		if idemKey != "" && isUniqueViolation(err) {
+			if existing, ferr := s.FindByKey(ctx, idemKey); ferr == nil {
+				return existing, ErrIdempotencyKeyTaken
+			}
+		}
 		return nil, fmt.Errorf("backupstore: 백업 생성 실패: %w", err)
 	}
 	return &b, nil
+}
+
+// ErrIdempotencyKeyTaken은 그 키가 이미 다른 백업에 쓰여 있을 때다.
+// 호출자는 기존 백업을 돌려주거나 409 로 보낸다 (명세 2.5절).
+var ErrIdempotencyKeyTaken = errors.New("멱등 키가 이미 쓰임")
+
+// FindByKey는 멱등 키에 걸린 백업을 돌려준다 (지시 98 D-84).
+func (s *Store) FindByKey(ctx context.Context, idemKey string) (*Backup, error) {
+	if idemKey == "" {
+		return nil, fmt.Errorf("backupstore: 빈 키는 찾을 수 없음")
+	}
+	var b Backup
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, kind::text, includes_graph, path, state::text, created_at
+		 FROM backup WHERE idempotency_key = $1`, idemKey).
+		Scan(&b.ID, &b.Kind, &b.IncludesGraph, &b.Path, &b.State, &b.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("backupstore: 멱등 키 조회 실패: %w", err)
+	}
+	return &b, nil
+}
+
+// isUniqueViolation은 유니크 제약·인덱스 위반인지 본다.
+//
+// 코드로 본다(23505). 오류 문장은 서버 버전마다 달라질 수 있어 그쪽에 기대지
+// 않는다 — 위반 여부만 알면 충분하다.
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code == "23505"
+	}
+	return false
 }
 
 // Delete는 백업 레코드를 삭제한다 (DELETE /backups/{backupId}).

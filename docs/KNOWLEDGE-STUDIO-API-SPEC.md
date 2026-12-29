@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.66
+- 문서 버전: 0.67
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -153,7 +153,7 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 | 401 | 인증 실패 | `session-expired` |
 | 403 | 권한 없음 | `single-user-locked`, `host-not-allowed` (지시 63 D-49 — 호스트·Origin 거부, R-AUTH-4) |
 | 404 | 없음 | `bucket-not-found`, `node-not-found` |
-| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress` |
+| 409 | 충돌 | `store-busy`, `bucket-not-empty`, `bucket-archived`, `migration-in-progress`, `idempotency-key-conflict` |
 | 413 | 페이로드 초과 | `upload-too-large` |
 | 422 | 의미상 불가 | `physical-integration-forbidden` |
 | 429 | 요청 한도 | `rate-limited` |
@@ -173,7 +173,25 @@ RFC 9457 형식을 표준으로 쓴다. Go API 서버에서 수동 직렬화한�
 
 - `POST`로 잡을 생성하는 인제스트·마이그레이션·백업 API는
   `Idempotency-Key` 헤더를 선택 지원한다. 같은 키로 재전송하면 새 잡을 만들지 않고
-  기존 잡을 반환한다.
+  기존 잡을 반환한다. (지시 98 D-84 — 다섯 연산에 실제로 구현했다.)
+
+  대상 연산은 다섯이다 — 새로 잡 행을 만드는 `202` 연산:
+  `POST /buckets/{bucketId}/ingest/documents`·`POST /buckets/{bucketId}/ingest/repos`·
+  `POST /migration/physical`·`POST /migration/restore-logical`·`POST /backups`.
+
+  헤더 규칙:
+  - 없으면 헤더가 없는 요청과 완전히 같은 동작이다.
+  - 있으면 길이 1~128이고 글자는 영문 대소문자·숫자·밑줄·하이픈·마침표·쌍점만 쓴다.
+    그 밖의 것은 400(validation-failed).
+  - 키는 만료하지 않는다 — 한 번 쓴 키는 계속 같은 잡을 가리킨다.
+
+  같은 키 재전송: 새 행을 만들지 않고 처음과 같은 상태 코드(202)와 그 기존 잡의
+  현재 상태를 본문으로 돌려준다. 문서 업로드라면 두 번째 요청의 파일은 저장하지 않는다.
+
+  같은 키인데 대상이 다르면(인제스트는 다른 버킷, 또는 문서↔저장소 종류가 다름)
+  409(idempotency-key-conflict). **한계: 본문 내용이 같은지는 비교하지 않는다** —
+  대상(버킷·종류·방향)만 본다. 대상이 같은데 본문이 다르면 첫 요청의 잡을 그대로
+  돌려준다.
 - `DELETE`는 멱등한다. 이미 삭제된 리소스는 404가 아니라 204를 반환한다.
   예외: 본문을 돌려주는 삭제(버킷 아카이브)는 이미 아카이브된 대상에 200과 현재 상태를,
   없는 대상에 404를 낸다 (지시 90 D-76).
@@ -582,8 +600,8 @@ POST /api/v1/wiki/generate
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| POST | `/buckets/{bucketId}/ingest/repos` | 저장소 연결 + 자동 인제스트 | §5.3 |
-| POST | `/buckets/{bucketId}/ingest/documents` | 문서 업로드 (멀티파트) | 화면 21 |
+| POST | `/buckets/{bucketId}/ingest/repos` | 저장소 연결 + 자동 인제스트 — `Idempotency-Key` 헤더 선택(§2.5) | §5.3 |
+| POST | `/buckets/{bucketId}/ingest/documents` | 문서 업로드 (멀티파트) — `Idempotency-Key` 헤더 선택(§2.5) | 화면 21 |
 | POST | `/ingest/jobs/{jobId}/preview` | 시맨틱 추출 결과 미리보기 | 화면 21 |
 | POST | `/ingest/jobs/{jobId}/commit` | 미리보기 확정 → 적재 | R-ING-1 |
 | GET | `/ingest/jobs/{jobId}` | 잡 상태 | |
@@ -691,8 +709,8 @@ POST /api/v1/review/items/{gid}/approve
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| POST | `/migration/physical` | 논리 → 물리 (버킷 병합) | R-MIG-1 |
-| POST | `/migration/restore-logical` | 물리 → 논리 (스냅샷 복원) | R-MIG-1 |
+| POST | `/migration/physical` | 논리 → 물리 (버킷 병합) — `Idempotency-Key` 헤더 선택(§2.5) | R-MIG-1 |
+| POST | `/migration/restore-logical` | 물리 → 논리 (스냅샷 복원) — `Idempotency-Key` 헤더 선택(§2.5) | R-MIG-1 |
 | GET | `/migration/{migrationId}` | 진행 상태 | R-INT-4 |
 | GET | `/migration/snapshots` | 스냅샷 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-INT-3 |
 
@@ -970,7 +988,7 @@ POST /api/v1/notifications/rebuild
 | GET | `/settings/llm-backend` | LLM 백엔드 상태 | R-ING-2 |
 | POST | `/settings/llm-backend/test` | 연결 테스트 | R-ING-2 |
 | GET | `/backups` | 백업 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | 화면 14 |
-| POST | `/backups` | 백업 생성 | |
+| POST | `/backups` | 백업 생성 — `Idempotency-Key` 헤더 선택(§2.5) | |
 | POST | `/backups/{backupId}/restore` | 복원 | 지시 27 D-11 |
 | DELETE | `/backups/{backupId}` | 백업 삭제 | |
 | GET | `/backups/archives` | 아카이브 조회 (복원 원본) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-BKT-4 |
@@ -1631,3 +1649,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.64 | 2026-12-29 | 지시 94 (바) — 버킷 생성(`POST /buckets`) 응답의 `createdAt`이 빈 문자열로 나 갔었다. 이 필드는 필수·비널 불가인데 값을 채우지 않아 계약 검사가 잡지 못한 채로 지나갔고, 이제 생성 열의 반환값으로 채운다. 같은 응답의 통합 예외도 반환값을 쓰게 했다 |\n
 | 0.65 | 2026-12-29 | 지시 96 D-82 — 명세 §2.3(커서 기반 페이지네이션)을 1단계로 좁혔다. 공용 도우미 `internal/pagination` 한 곳이 요청 규칙을 정한다: `limit` 없으면 50, 정수가 아니거나 1 미만이면 400(validation-failed), 200을 넘으면 200으로 낮춘다(오류 아님). `cursor`는 서버가 준 불투명 문자열(정렬 키+식별자를 URL 안전 base64로 감싼 것)이고 해석할 수 없으면 400. 오프셋이 아니라 키셋이고, 정렬 순서는 예전 그대로이며 정렬 키가 유일하지 않으면 식별자를 결정 키로 덧붙인다. 초과분 대신 쪽의 마지막 행으로 커서를 만든다(초과분 행을 쓰면 그 행이 다음 쪽에서 빠진다). 적용 여섯 — `/notifications`·`/review/queue`·`/wiki/pages`·`/backups`·`/buckets/{bucketId}/ingest/status`·`/notes`. 기존 키(`items`·`count` 등)는 그대로 두고 `nextCursor`(문자열 또는 null)·`hasMore`(불리언)을 덧붙이고 두 칸을 필수로 넣었다. `count`의 뜻은 여섯 곳 모두 그대로다 — 전부 이 쪽에 담은 건수. 기존 기본값·상한을 명세에 맞춘 곳: 위키 목록은 `LIMIT 200`이 하드코딩돼 있고 파라미터가 없었고, 백업 목록은 건수 제한이 없었으며, 검수 큐와 버킷 인제스트 상태는 상한이 없었다 — 네 곳 모두 기본 50·최대 200으로 맞췄다. 노트 목록은 테이블이 없어(결정 D-43) 파일 이름이 곧 정렬 키다 — 버킷 폴더 이름과 파일 이름으로 커서를 만든다. 오픈API에 여섯 연산의 `limit`·`cursor` 파라미터와 여섯 목록 스키마의 두 필드를 넣고 `components.schemas`는 81개 그대로다. 웹은 여섯 응답 타입에 두 칸을 추가하고 목록을 끝까지 받아오는 도우미 하나를 붙였다 — 화면 구조와 '더 보기'는 없다. 검증: 도우미 단위 테스트와 격리 스키마 통합 흐름 K(`cmd/studio/e2e_flow_k_test.go`)가 여섯 연산의 쪽 크기·식별자 집합·순서·마지막 쪽·잘못된 limit·깨진 커서·끼워 넣기를 확인한다. 적용하지 않은 목록(`/buckets`·`/stores`·`/tags`·`/migration/snapshots`·`/backups/archives`·`/graph/*`·`/nodes/*`·`/search`)은 다음 단계이다. 엔드포인트·테이블·열·설정 키 추가 없음, 마이그레이션 변경 없음, 새 외부 의존성 없음. 엔드포인트 87 유지 |
 | 0.66 | 2026-12-29 | 지시 97 D-83 — 페이지네이션 2단계: 목록 연산 전부에 §2.3 규칙을 옮겼다. 작은 목록 여섯(`/buckets`·`/stores`·`/tags`·`/migration/snapshots`·`/backups/archives`·`/graph/communities`)은 앞의 여섯과 같은 규칙(기존 키 유지 + `nextCursor`·`hasMore`, `limit` 기본 50·최대 200, 불투명 커서, 키셋, 정렬 유지 + 결정 키)으로 자른다. 커뮤니티는 계산 결과를 식별자로 자르고, 폴백 경로(노드 수 초과 시 유형 분포)의 순서는 맵 반복이라 실행마다 달랐음 — 유형 이름 오름차순으로 고정했다(같은 입력에서 결정적). 주 경로의 라벨 선택도 식별자 비교로 명시했다. 스토어 조회 넷(`/search`·`/graph/neighbors`·`/nodes/{gid}/backlinks`·`/nodes/{gid}/links`)은 조회에 정렬이 없어 순서가 결정적이지 않다 — 커서로 자를 수 없으므로 `limit` 규칙(기본 50·최대 200·1 미만·비정수 400)만 맞추고 `nextCursor`는 항상 `null`, 잘렸는지로만 `hasMore`을 내보낸다. 검색의 예전 동작 중 200을 넘는 `limit`을 조용히 50으로 되돌리던 부분은 명세대로 200으로 낮춘다. 기존 기본값·상한을 맞춘 곳: 버킷·스토어·태그 목록(제한 없음), 스냅숏 목록(`LIMIT 100` 하드코딩), 아카이브 목록(제한 없음) — 다섯 곳 모두 기본 50·최대 200. 스토어 조회 넷의 예전 한도 해석(비정수·0을 조용히 무시)도 400으로 맞췄다. 오픈API에 열 연산의 `limit`·`cursor` 파라미터와 목록 스키마의 두 필드를 넣고 `components.schemas`는 81개 그대로다. 구조 검사에 영구 검사를 넣었다 — `items` 배열을 돌려주는 GET은 `limit` 파라미터와 두 필드(필수)를 가져야 한다(예외 목록 없음). 집계: 대상 16개 전부 충족. 웹은 버킷·스토어·태그·스냅숏·아카이브·커뮤니티 목록을 끝까지 받아오게 했고, 목록 쪽 나누기 도우미의 단위 테스트를 여섯 경우로 지켰다 — 한 쪽으로 끝남, 세 쪽 이어붙임, 더 있다고 하면서 커서 없음(오류), 같은 커서 반복(오류), 쪽 수 상한(오류), 중간 쪽 오류 전파. 반쯤 받은 목록을 성공처럼 내보내지 않는다. 검증: 격리 스키마 통합 흐름 K에 버킷·태그·스토어·스냅숏·아카이브 다섯 단계를 추가했다. 커뮤니티 쪽 나누기는 임시 스토어가 필요한 계산이라 단위 테스트로 지켰다(결정적 순서·쪽 자르기·`limit` 규칙). 엔드포인트·테이블·열·설정 키 추가 없음, 마이그레이션 변경 없음, 새 외부 의존성 없음. 엔드포인트 87 유지 |
+| 0.67 | 2026-12-29 | 지시 98 D-84 — §2.5의 `Idempotency-Key`를 실제로 구현했다. 종이에만 있던 약속이었다 (Go 코드와 오픈API에 그 헤더가 0건이었다). 대상은 새로 잡 행을 만드는 `202` 연산 다섯 — `POST /buckets/{bucketId}/ingest/documents`·`/ingest/repos`·`POST /migration/physical`·`/migration/restore-logical`·`POST /backups`. 헤더는 없으면 기존과 완전히 같은 동작, 있으면 길이 1~128에 영문·숫자·밑줄·하이픈·마침표·쌍점만 쓰고 어기면 400. 같은 키 재전송은 새 행을 만들지 않고 202와 기존 잡의 현재 상태를 돌려주고, 문서 업로드의 두 번째 파일은 저장하지 않는다. 같은 키인데 대상(인제스트는 버킷·종류)이 다르면 409(idempotency-key-conflict) — §2.4 표의 409 줄에 이 코드를 더했다. 한계를 적었다: 본문 내용이 같은지는 비교하지 않고, 키는 만료하지 않는다. 저장은 새 테이블 없이 세 테이블의 nullable 열과 부분 유니크 인덱스로 한다(DB 스키마 문서 0.11). `POST /backups/{backupId}/restore`와 `POST /notes/{noteId}/reindex`도 새 행을 만들지만 이번에는 손대지 않았다. 오픈API에 다섯 연산의 헤더 매개변수와 409를 넣었다. 엔드포인트·설정 키 추가 없음 |

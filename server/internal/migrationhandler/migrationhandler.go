@@ -22,6 +22,7 @@ import (
 	"github.com/yaioyaio/knowledge-studio/server/internal/apitime"
 	"github.com/yaioyaio/knowledge-studio/server/internal/backupstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
+	"github.com/yaioyaio/knowledge-studio/server/internal/idempotency"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
@@ -110,6 +111,15 @@ type physicalPreview struct {
 //	  확장 필드에 일회용 confirmToken(유효 5분, 조합 묶임)과 미리보드를 싣는다.
 //	2차(같은 본문+토큰): 실행 — 202 + 마이그레이션 ID, 백그라운드 실행기 시작.
 func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
+	// 지시 98 D-84: 멱등 키 (명세 2.5절). 헤더가 없으면 아래가 그대로 돈다.
+	idemKey, ok := idempotency.FromRequest(r)
+	if !ok {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "Idempotency-Key 형식이 잘못되었습니다 (길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점)."
+		problem.Write(w, p)
+		return
+	}
+
 	var req physicalRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -145,6 +155,31 @@ func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 		}
 		problem.Write(w, p)
 		return
+	}
+
+	// 지시 98 D-84: 같은 키가 있으면 새 마이그레이션을 만들지 않고 기존 것을
+	// 돌려준다 (명세 2.5절). 대상은 방향이다 — 본문 내용은 비교하지 않는다.
+	//
+	// 확인 토큰 검증보다 먼저 본다. 토큰은 한 번 쓰면 폐기되므로
+	// (conftoken.Store.Consume) 재전송은 토큰 검증을 못 넘긴다. 여기서 먼저
+	// 잡히지 않으면 재전송이 항상 422가 되어 멱등성이 동작하지 않는다.
+	// 미리보기(1차, 토큰 없음)는 마이그레이션 행을 만들지 않으므로
+	// 아래 토큰 발급 경로로 그냥 지나간다.
+	if idemKey != "" && req.ConfirmToken != "" {
+		existing, found, err := h.findMigrationByKey(r, idemKey)
+		if err != nil {
+			h.log.Error("멱등 키 조회 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if found {
+			if !idempotency.SameTarget(existing.target(), []string{"logical_to_physical"}) {
+				h.writeIdempotencyConflict(w)
+				return
+			}
+			h.writeMigrationAccepted(w, existing, req.SourceBuckets, derefStr(existing.TargetBucketID), physicalSteps())
+			return
+		}
 	}
 
 	// 2차: 토큰 검증 — 조합이 다르거 만료·재사용이면 422.
@@ -232,10 +267,19 @@ func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 
 	_, err = h.pool.Exec(r.Context(),
 		`INSERT INTO migration (id, direction, state, source_bucket_ids, target_bucket_id,
-		                       snapshot_backup_id, steps, requested_at)
-		 VALUES ($1, 'logical_to_physical'::migration_direction, 'pending', $2, $3, $4, $5, now())`,
-		migID, req.SourceBuckets, *targetPtr, bkpID, stepsJSON)
+		                       snapshot_backup_id, steps, requested_at, idempotency_key)
+		 VALUES ($1, 'logical_to_physical'::migration_direction, 'pending', $2, $3, $4, $5, now(), $6)`,
+		migID, req.SourceBuckets, *targetPtr, bkpID, stepsJSON, nullString(idemKey))
 	if err != nil {
+		// 지시 98 D-84: 동시 요청에서 유니크 위반이 나면 기존 행을 읽어 답한다.
+		if existing, found, ferr := h.findMigrationByKey(r, idemKey); ferr == nil && found && idemKey != "" {
+			if idempotency.SameTarget(existing.target(), []string{"logical_to_physical"}) {
+				h.writeMigrationAccepted(w, existing, req.SourceBuckets, derefStr(existing.TargetBucketID), physicalSteps())
+				return
+			}
+			h.writeIdempotencyConflict(w)
+			return
+		}
 		h.log.Error("마이그레이션 잡 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -246,15 +290,88 @@ func (h *Handler) Physical(w http.ResponseWriter, r *http.Request) {
 		h.exec.Start(migID)
 	}
 
+	h.writeMigrationAccepted(w, migrationRow{
+		ID:               migID,
+		State:            "pending",
+		Direction:        "logical_to_physical",
+		TargetBucketID:   targetPtr,
+		SnapshotBackupID: &bkpID,
+	}, req.SourceBuckets, *targetPtr, steps)
+}
+
+// migrationRow는 마이그레이션 행의 응답에 쓰는 부분이다.
+//
+// 새 잡은 핸들러가 만든 값을 넣고, 기존 잡(멱등 재전송)은 DB에서 읽은 값을 넣는다.
+type migrationRow struct {
+	ID               string
+	State            string
+	Direction        string
+	TargetBucketID   *string
+	SnapshotBackupID *string
+}
+
+// target은 멱등 대상이다 (명세 2.5절) — 방향.
+// 같은 키인데 방향이 다르면 물리 통합과 논리 복원은 다른 작업이므로 409 로 답한다.
+func (m migrationRow) target() []string { return []string{m.Direction} }
+
+// writeMigrationAccepted는 물리 통합 성공 응답을 쓴다 (202 — 재전송도 같은 코드).
+//
+// 상태는 지금 값이다 — 재전송은 기존 잡의 현재 상태를 돌려준다(명세 2.5절).
+func (h *Handler) writeMigrationAccepted(w http.ResponseWriter, row migrationRow, sources []string, target string, steps []map[string]any) {
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"migrationId":  migID,
-		"status":       "pending",
-		"snapshotId":   bkpID,
-		"sourceBucket": req.SourceBuckets,
-		"targetBucket": *targetPtr,
+		"migrationId":  row.ID,
+		"status":       row.State,
+		"snapshotId":   derefStr(row.SnapshotBackupID),
+		"sourceBucket": sources,
+		"targetBucket": target,
 		"steps":        steps,
 	})
+}
+
+// writeRestoreAccepted는 논리 복원 성공 응답을 쓴다 (202 — 재전송도 같은 코드).
+func (h *Handler) writeRestoreAccepted(w http.ResponseWriter, row migrationRow, restores, snapshotID string) {
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"migrationId": row.ID,
+		"status":      row.State,
+		"restores":    restores,
+		"snapshotId":  snapshotID,
+	})
+}
+
+// writeIdempotencyConflict는 같은 키가 다른 대상을 가리킬 때의 응답이다 (명세 2.5절).
+func (h *Handler) writeIdempotencyConflict(w http.ResponseWriter) {
+	p := problem.New(problem.CodeIdempotencyKeyConflict, http.StatusConflict)
+	p.Detail = "같은 멱등 키가 다른 대상에 이미 쓰였습니다."
+	problem.Write(w, p)
+}
+
+// findMigrationByKey는 멱등 키에 걸린 마이그레이션 행을 찾아 돌려준다.
+func (h *Handler) findMigrationByKey(r *http.Request, key string) (migrationRow, bool, error) {
+	if key == "" {
+		return migrationRow{}, false, nil
+	}
+	var row migrationRow
+	err := h.pool.QueryRow(r.Context(),
+		`SELECT id, state::text, direction::text, target_bucket_id, snapshot_backup_id
+		 FROM migration WHERE idempotency_key = $1`, key).
+		Scan(&row.ID, &row.State, &row.Direction, &row.TargetBucketID, &row.SnapshotBackupID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return migrationRow{}, false, nil
+		}
+		return migrationRow{}, false, err
+	}
+	return row, true, nil
+}
+
+// nullString은 빈 키를 NULL 로 보낸다 — 헤더 없는 요청은 열에 아무것도 넣지 않는다.
+func nullString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // StartPhysicalMigration은 물리적 통합 잡을 만들어 실행을 시작한다
@@ -455,6 +572,15 @@ type restoreRequest struct {
 // (POST /migration/restore-logical — R-MIG-1, 스냅샷 복원).
 // 지시 32 D-22: 물리 통합과 같은 확인 토큰 2단계 규칙을 쓴다.
 func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
+	// 지시 98 D-84: 멱등 키 (명세 2.5절). 헤더가 없으면 아래가 그대로 돈다.
+	idemKey, ok := idempotency.FromRequest(r)
+	if !ok {
+		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
+		p.Detail = "Idempotency-Key 형식이 잘못되었습니다 (길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점)."
+		problem.Write(w, p)
+		return
+	}
+
 	var req restoreRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
@@ -492,6 +618,30 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 98 D-84: 같은 키가 있으면 새 복원 잡을 만들지 않고 기존 것을
+	// 돌려준다 (명세 2.5절). 진행 중 차단과 확인 토큰 검증보다 먼저 본다.
+	//
+	// 순서가 필요한 두 이유: ① 첫 복원이 남긴 잡이 진행 중(pending)이므로
+	// 아래 '진행 중 차단'에 걸린다 — 재전송은 바로 그 잡을 돌려주는 경로다.
+	// ② 토큰은 일회용이라 재전송은 토큰 검증을 못 넘긴다(물리 통합과 같은 이유).
+	// 미리보기(1차, 토큰 없음)는 행을 만들지 않으므로 그냥 지나간다.
+	if idemKey != "" && req.ConfirmToken != "" {
+		existing, found, err := h.findMigrationByKey(r, idemKey)
+		if err != nil {
+			h.log.Error("멱등 키 조회 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		if found {
+			if !idempotency.SameTarget(existing.target(), []string{"physical_to_logical"}) {
+				h.writeIdempotencyConflict(w)
+				return
+			}
+			h.writeRestoreAccepted(w, existing, req.MigrationID, derefStr(snapshotID))
+			return
+		}
+	}
+
 	// 진행 중 마이그레이션이 있으면 409.
 	var busy bool
 	_ = h.pool.QueryRow(r.Context(),
@@ -522,7 +672,6 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, p)
 		return
 	}
-
 	ok, reason := h.consumeToken(req.ConfirmToken, sourceBuckets, targetBucket)
 	if !ok {
 		p := problem.New(problem.CodePhysicalIntegrationForbidden, http.StatusUnprocessableEntity)
@@ -564,10 +713,19 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 
 	_, err = h.pool.Exec(r.Context(),
 		`INSERT INTO migration (id, direction, state, source_bucket_ids, target_bucket_id,
-		                       snapshot_backup_id, steps, requested_at)
-		 VALUES ($1, 'physical_to_logical'::migration_direction, 'pending', $2, $3, $4, $5, now())`,
-		migID, sourceBuckets, targetPtr, *snapshotID, stepsJSON)
+		                       snapshot_backup_id, steps, requested_at, idempotency_key)
+		 VALUES ($1, 'physical_to_logical'::migration_direction, 'pending', $2, $3, $4, $5, now(), $6)`,
+		migID, sourceBuckets, targetPtr, *snapshotID, stepsJSON, nullString(idemKey))
 	if err != nil {
+		// 지시 98 D-84: 동시 요청에서 유니크 위반이 나면 기존 행을 읽어 답한다.
+		if existing, found, ferr := h.findMigrationByKey(r, idemKey); ferr == nil && found && idemKey != "" {
+			if idempotency.SameTarget(existing.target(), []string{"physical_to_logical"}) {
+				h.writeRestoreAccepted(w, existing, req.MigrationID, *snapshotID)
+				return
+			}
+			h.writeIdempotencyConflict(w)
+			return
+		}
 		h.log.Error("복원 잡 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 		return
@@ -577,13 +735,7 @@ func (h *Handler) RestoreLogical(w http.ResponseWriter, r *http.Request) {
 		h.exec.Start(migID)
 	}
 
-	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"migrationId": migID,
-		"status":      "pending",
-		"restores":    req.MigrationID,
-		"snapshotId":  *snapshotID,
-	})
+	h.writeRestoreAccepted(w, migrationRow{ID: migID, State: "pending"}, req.MigrationID, *snapshotID)
 }
 
 // derefStr은 포인터 문자열을 값으로 꺼낸다 (없으면 빈 문자열).

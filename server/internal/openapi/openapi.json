@@ -1453,6 +1453,16 @@
               }
             }
           },
+          "409": {
+            "description": "충돌 (idempotency-key-conflict) — 같은 멱등 키가 다른 대상에 이미 쓰임",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "400": {
             "description": "형식 불가 (validation-failed) — 허용 확장자 아님 또는 잘못된 요청",
             "content": {
@@ -1502,6 +1512,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
+            }
           }
         ]
       }
@@ -1520,6 +1542,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RepoIngestResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "충돌 (idempotency-key-conflict) — 같은 멱등 키가 다른 대상에 이미 쓰임",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1552,6 +1584,18 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
             }
           }
         ]
@@ -2215,7 +2259,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
+            }
+          }
+        ]
       }
     },
     "/migration/restore-logical": {
@@ -2295,7 +2353,21 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
+            }
+          }
+        ]
       }
     },
     "/migration/snapshots": {
@@ -3473,8 +3545,32 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "충돌 (idempotency-key-conflict) — 같은 멱등 키가 다른 대상에 이미 쓰임",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "description": "멱등 키 — 길이 1~128, 영문·숫자·밑줄·하이픈·마침표·쌍점 (명세 2.5절). 같은 키로 재전송하면 새 잡을 만들지 않고 기존 잡을 돌려준다. 키는 만료하지 않는다. 본문 내용은 비교하지 않는다"
+            }
+          }
+        ]
       }
     },
     "/backups/archives": {
