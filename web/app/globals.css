@@ -21,3 +21,10 @@
   font-size: 11px;
   font-weight: 700;
 }
+
+/* 지시 135 D-120 — TopNavHeading의 실제 글자 span에 닿는 통로 (style은 루트에만 적용됨) */
+[data-testid="top-nav-heading"] > span > span > span {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
