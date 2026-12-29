@@ -215,6 +215,11 @@ export default function BacklinksPage() {
                     }
                   />
                 )}
+                {/* 지시 157 마: 서버가 주는데 화면이 안 쓰던 상대 신뢰도 수치.
+                    표기는 노드 상세 화면(화면 17)과 같다 — 1 미만일 때만 싣는다. */}
+                {item.confidence != null && item.confidence < 1 && (
+                  <Text color="secondary" size="xsm">confidence {item.confidence}</Text>
+                )}
               </Stack>
               {item.edgeType && (
                 <Text color="secondary" size="xsm">
