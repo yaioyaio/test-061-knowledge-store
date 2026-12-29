@@ -268,10 +268,52 @@ export function normalizeIngestJobList(raw: unknown): {
 }
 
 /** 인제스트 미리보기 응답. 응답이 없으면 빈 구조. */
+/** 인제스트 미리보기 노드 한 건 (화면 21).
+ *
+ *  칸 근거: 워커가 미리보기를 저장할 때 싣는 칸이 핸들러를 통해 그대로 나간다
+ *  (노드 배열은 `[]map[string]any` 로 읽고 다시 내보낸다). 워커 생성 지점 두 곳의
+ *  공통 칸 여섯 개를 필수로 두고, 잡 종류마다 하나씩 더 오는 칸을 선택으로 둔다:
+ *  - 문서·노트 추출 `build_preview` — 여섯 칸 + `excerpt`
+ *  - 저장소 ETL `build_repo_preview` — 여섯 칸 + `sourceId`
+ *
+ *  정규화는 이 배열의 개별 칸을 정규화하지 않고 그대로 통과시킨다(기존 동작).
+ *  이 형은 그 통과 값의 모양이며 칸이 빠져도 화면이 이미 `String(…)` 로 막는다.
+ */
+export interface IngestPreviewNode {
+  gid: string;
+  label: string;
+  type: string;
+  confidenceTag: string;
+  confidence: number;
+  source: string;
+  /** 문서·노트 추출 잡에서만 있다 (저장소 ETL 잡은 대신 sourceId). */
+  excerpt?: string;
+  /** 저장소 ETL 잡에서만 있다 (문서·노트 추출 잡은 대신 excerpt). */
+  sourceId?: string;
+}
+
+/** 인제스트 미리보기 간선 한 건 (지시 42 D-34 — 저장소 ETL 잡에서만 온다).
+ *
+ *  칸 근거: 워커 `build_repo_preview` 가 싣는 여섯 칸. 문서·노트 추출 잡에는
+ *  간선이 없으므로 배열이 빈다. 정규화는 배열만 확인하고 항목은 통과시킨다.
+ */
+export interface IngestPreviewEdge {
+  srcGid: string;
+  dstGid: string;
+  edgeType: string;
+  confidenceTag: string;
+  confidence: number;
+  source: string;
+}
+
 export function normalizeIngestPreview(raw: unknown): {
   jobId: string;
   state: string;
-  preview: { nodes: Record<string, unknown>[]; skippedNodes: number };
+  preview: {
+    nodes: IngestPreviewNode[];
+    edges: IngestPreviewEdge[];
+    skippedNodes: number;
+  };
   note: string;
 } {
   const obj = asObject(raw);
@@ -280,7 +322,10 @@ export function normalizeIngestPreview(raw: unknown): {
     jobId: asText(obj.jobId),
     state: asText(obj.state),
     preview: {
-      nodes: asArray<Record<string, unknown>>(preview.nodes),
+      nodes: asArray<IngestPreviewNode>(preview.nodes),
+      // 지시 42 D-34: 저장소 ETL 미리보기는 간선도 싣는다 — 서버가 내보내므로
+      // 여기서는 그대로 넘긴다. 없거나 배열이 아니면 빈 배열 (지시 114 꼴).
+      edges: asArray<IngestPreviewEdge>(preview.edges),
       // 지시 113 D-99 4번 (a): 건너뛴 노드 수 — 없거나 숫자가 아니면 0 (지시 114 D-100 1번).
       skippedNodes: typeof preview.skippedNodes === 'number' ? preview.skippedNodes : 0,
     },

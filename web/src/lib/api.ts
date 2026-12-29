@@ -11,6 +11,8 @@
 
 import {
   asObject,
+  type IngestPreviewEdge,
+  type IngestPreviewNode,
   normalizeBucketStats,
   normalizeBucketList,
   normalizeIngestJob,
@@ -25,6 +27,10 @@ import {
   normalizeStoreList,
   normalizeWorkspaceStats,
 } from './normalize';
+
+/** 인제스트 미리보기 노드·간선 칸 형 — 정규화 모듈이 정의한다 (지시 52).
+ *  화면은 이 파일에서 가져 쓴다. */
+export type { IngestPreviewEdge, IngestPreviewNode } from './normalize';
 
 const BASE = '/api/v1';
 
@@ -88,6 +94,8 @@ export interface SearchItem {
   confidenceTag: string;
   confidence: number;
   score: number;
+  /** 커뮤니티 식별자 (선택 — 서버가 `omitempty` 라 클러스터링 결과가 없으면 안 온다). */
+  communityId?: string;
   source?: string;
   excerpt?: string;
 }
@@ -155,6 +163,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 function withRetryAfter(problem: Problem, res: Response): Problem {
   const seconds = parseRetryAfter(res.headers.get('Retry-After'));
   return seconds === undefined ? problem : { ...problem, retryAfterSeconds: seconds };
+}
+
+/** 쉼표 구분 목록 파라미터 조각 — 값이 하나도 없으면 빈 조각.
+ *
+ *  꼴 근거: 서버는 쉼표로 나눈다. 그래프 탐색 처리기는 `strings.Split(b, ",")`
+ *  로 버킷 파라미터를 자르고(`server/internal/graphhandler/graphhandler.go` 의
+ *  탐색 핸들러), 조건이 복잡한 검색(POST /search)도 `strings.Join(..., ",")` 로
+ *  쿼리를 만들어 GET 을 재사용한다. 검색과 그래프 탐색이 같은 도우미를 쓴다.
+ */
+function listParam(name: string, values?: string[]): string {
+  if (!values || values.length === 0) return '';
+  return `&${name}=${values.join(',')}`;
 }
 
 // ── 인증 (API 명세 §5) ──────────────────────────────────────────────
@@ -232,11 +252,25 @@ export const workspace = {
 
 // ── 검색 (API 명세 §4.3) ────────────────────────────────────────────
 
+/** 통합 검색 필터 (명세 §4.3 쿼리 파라미터) — 전부 선택이다.
+ *  안 주면 예전과 같은 주소가 나온다 (지시 146). */
+export interface SearchFilters {
+  /** 버킷 필터 — 쉼표 구분 한 조각으로 실린다. */
+  buckets?: string[];
+  /** 신뢰도 — 서버 기본값은 AMBIGUOUS 제외 (지시 18-5, R-SEA-4). 안 주면 싣지 않는다. */
+  confidence?: string;
+  /** 노드 유형 — 쉼표 구분 한 조각으로 실린다. */
+  types?: string[];
+}
+
 export const search = {
-  /** 통합 검색 (파사드 fan-out). */
-  query: (q: string, limit = 50) =>
+  /** 통합 검색 (파사드 fan-out). 필터는 뒤에 선택 객체로 받는다 — 기존
+   *  호출(`query(q, limit)`)은 인자를 더 안 넣으므로 글자까지 같은 주소다. */
+  query: (q: string, limit = 50, filters?: SearchFilters) =>
     request<SearchResponse>(
-      `/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+      `/search?q=${encodeURIComponent(q)}&limit=${limit}${
+        filters?.confidence ? `&confidence=${encodeURIComponent(filters.confidence)}` : ''
+      }${listParam('buckets', filters?.buckets)}${listParam('types', filters?.types)}`,
     ),
 
   /** 자동완성 제안 (GET /search/suggest — 화면 23 대상 노드 검색). */
@@ -363,6 +397,12 @@ export interface NotificationListResponse extends PagingFields {
   count: number;
 }
 
+/** 안 읽음 알림 수 (GET /notifications/unread-count — 내비 배지용).
+ *  지시 146: 인라인 `{ count: number }` 에 이름을 붙인다 — 동작 변화는 없다. */
+export interface UnreadCountResponse {
+  count: number;
+}
+
 /** 알림 재구축 결과 (지시 39 H5). 서버는 세 개 수만 돌려준다. */
 export interface NotificationRebuildResult {
   scanned: number;
@@ -381,8 +421,7 @@ export const notifications = {
     }),
 
   /** 미읽음 수 (내비 배지용). */
-  unreadCount: () =>
-    request<{ count: number }>('/notifications/unread-count'),
+  unreadCount: () => request<UnreadCountResponse>('/notifications/unread-count'),
 
   /** 읽음 처리. */
   markRead: (id: string) =>
@@ -426,11 +465,21 @@ export interface GraphNode {
   communityId?: string;
 }
 
+/** 그래프 탐색 간선 (GET /graph/explore 응답의 edges[] — 오픈API `ExploreEdge`).
+ *  네 칸 모두 필수다. 지시 150. */
+export interface GraphExploreEdge {
+  gid: string;
+  sourceGid: string;
+  targetGid: string;
+  type: string;
+}
+
 /** 그래프 탐색 응답. */
 export interface GraphExploreResponse {
   nodes: GraphNode[];
-  edges: unknown[];
-  meta: { storesQueried: number; nodeCount: number };
+  edges: GraphExploreEdge[];
+  /** 세 칸 모두 필수다 (오픈API `ExploreResult.meta` — 지시 150 으로 edgeCount 를 넣었다). */
+  meta: { storesQueried: number; nodeCount: number; edgeCount: number };
 }
 
 /** 커뮤니티 항목 (GET /graph/communities 응답의 items[]). */
@@ -566,12 +615,13 @@ export interface SymbolImpactResponse {
 }
 
 export const graph = {
-  /** 그래프 탐색 — 버킷 노드 전체. */
+  /** 그래프 탐색 — 버킷 노드 전체. 버킷 조각은 검색과 같은 도우미를 쓴다. */
   explore: (buckets?: string[], limit = 200, confidence = 'all') =>
     request<GraphExploreResponse>(
-      `/graph/explore?limit=${limit}&confidence=${confidence}${
-        buckets && buckets.length > 0 ? `&buckets=${buckets.join(',')}` : ''
-      }`,
+      `/graph/explore?limit=${limit}&confidence=${confidence}${listParam(
+        'buckets',
+        buckets,
+      )}`,
     ),
 
   /** 커뮤니티 목록 (GET /graph/communities — R-VIS-2).
@@ -1052,12 +1102,15 @@ export const ingest = {
     }),
 };
 
-/** 인제스트 미리보기 응답 (지시 39 H2). 서버가 실은 필드만 담는다. */
+/** 인제스트 미리보기 응답 (지시 39 H2). 서버가 실은 필드만 담는다.
+ *  노드·간선 칸 형은 정규화 모듈이 정의한다(지시 52 — 정규화 자리가 단언 자리). */
 export interface IngestPreviewResponse {
   jobId: string;
   state: string;
   preview: {
-    nodes: Record<string, unknown>[];
+    nodes: IngestPreviewNode[];
+    /** 저장소 ETL 잡의 간선 (지시 42 D-34) — 없거나 배열이 아니면 빈 배열 (정규화). */
+    edges: IngestPreviewEdge[];
     /** 지시 113 D-99 4번 (a): 건너뛴 노드 수 — 제외 패턴. 없으면 0 (정규화). */
     skippedNodes?: number;
   };
