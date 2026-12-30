@@ -432,3 +432,95 @@ func TestGenerateForBucketReadFailureKeepsPages(t *testing.T) {
 	}
 	t.Logf("읽기 실패 주입: 시작 페이지 %d개, 실패 후 %d개 — 그대로", count, dbCount)
 }
+
+// TestWikiPageCommunityID는 목록·상세 응답의 communityId 가
+// wiki_page.community_id 열을 그대로 싣는지 확인한다 (지시 292).
+// 커뮤니티 페이지("c2")·개념 페이지(gid 꼴)·NULL 세 가지를 넣고
+// 목록과 상세에서 각각 그 값·그 값·null 을 본다. 격리 스키마에서만 쓴다.
+func TestWikiPageCommunityID(t *testing.T) {
+	h := setup(t)
+	pool := h.pool
+	ctx := context.Background()
+
+	c2 := "c2"
+	gid := "ws-local:personal:node-0042"
+	rows := []struct {
+		id          string
+		slug        string
+		communityID *string
+		want        string // 기대 communityId 문자열 (NULL이면 빈 문자열)
+	}{
+		{"wkp-AAAAAAAAAAAAAAAAAAAAAAAAAA", "cid-c2-page", &c2, "c2"},
+		{"wkp-BBBBBBBBBBBBBBBBBBBBBBBBBB", "cid-gid-page", &gid, gid},
+		{"wkp-CCCCCCCCCCCCCCCCCCCCCCCCCC", "cid-null-page", nil, ""},
+	}
+	for _, r := range rows {
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO wiki_page (id, slug, title, body_markdown, community_id, generated_at)
+			 VALUES ($1, $2, $3, $4, $5, now())`,
+			r.id, r.slug, "커뮤니티 ID 확인 "+r.slug, "본문", r.communityID); err != nil {
+			t.Fatalf("위키 페이지 삽입 실패 (%s): %v", r.slug, err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, r := range rows {
+			_, _ = pool.Exec(ctx, "DELETE FROM wiki_page WHERE id = $1", r.id)
+		}
+	})
+
+	// 목록 — 각 항목의 communityId.
+	rec := do(t, h, "GET", "/wiki/pages", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("목록 상태 = %d, 기대 200", rec.Code)
+	}
+	var list struct {
+		Items []struct {
+			Slug        string  `json:"slug"`
+			CommunityID *string `json:"communityId"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("목록 파싱 실패: %v", err)
+	}
+	bySlug := map[string]*string{}
+	for i := range list.Items {
+		bySlug[list.Items[i].Slug] = list.Items[i].CommunityID
+	}
+	for _, r := range rows {
+		got, ok := bySlug[r.slug]
+		if !ok {
+			t.Errorf("목록에 %s 없음", r.slug)
+			continue
+		}
+		switch {
+		case r.want == "":
+			if got != nil {
+				t.Errorf("목록 %s communityId = %q, 기대 null", r.slug, *got)
+			}
+		case got == nil || *got != r.want:
+			t.Errorf("목록 %s communityId = %v, 기대 %q", r.slug, got, r.want)
+		}
+	}
+
+	// 상세 — 각 페이지의 communityId.
+	for _, r := range rows {
+		rec := do(t, h, "GET", "/wiki/pages/"+r.slug, "slug", r.slug)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("상세 %s 상태 = %d, 기대 200", r.slug, rec.Code)
+		}
+		var d struct {
+			CommunityID *string `json:"communityId"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil {
+			t.Fatalf("상세 %s 파싱 실패: %v", r.slug, err)
+		}
+		switch {
+		case r.want == "":
+			if d.CommunityID != nil {
+				t.Errorf("상세 %s communityId = %q, 기대 null", r.slug, *d.CommunityID)
+			}
+		case d.CommunityID == nil || *d.CommunityID != r.want:
+			t.Errorf("상세 %s communityId = %v, 기대 %q", r.slug, d.CommunityID, r.want)
+		}
+	}
+}
