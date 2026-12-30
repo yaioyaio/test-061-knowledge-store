@@ -244,6 +244,7 @@ export default function MigrationStatusPage() {
         style={{
           width: '988px',
           minHeight: '88px',
+          marginTop: '8px',
           boxSizing: 'border-box',
           background: '#ffffff',
           border: '1px solid #d1d5db',

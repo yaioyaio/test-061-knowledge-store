@@ -448,12 +448,12 @@ describe('지시 337 — 화면 18 보정', () => {
     await waitFor(() => expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument());
     expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('92px');
   });
-  it('모드 제목이 146px 고정 폭이다', async () => {
+  it('모드 제목이 134px 고정 폭이다', async () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getByText('논리적 통합')).toBeInTheDocument());
     const els = screen.getAllByText('논리적 통합');
-    const found = els.some((el) => { let n: HTMLElement | null = el; while (n) { if ((n.getAttribute('style') ?? '').includes('min-width: 146px')) return true; n = n.parentElement; } return false; });
+    const found = els.some((el) => { let n: HTMLElement | null = el; while (n) { if ((n.getAttribute('style') ?? '').includes('min-width: 134px')) return true; n = n.parentElement; } return false; });
     expect(found).toBe(true);
   });
 });
@@ -486,5 +486,17 @@ describe('지시 353 — 화면 18 보정', () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(document.body.textContent).toContain('버킷 예외 — 항상 별도 스토어 유지'));
+  });
+});
+
+describe('지시 357 — 화면 18 보정', () => {
+  it('선택 카드 제목 폭이 134·118px이다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(document.body.textContent).toContain('논리적 통합'));
+    const logicalEls = screen.getAllByText('논리적 통합');
+    expect(logicalEls.some((el) => (el.getAttribute('style') ?? '').includes('min-width: 134px'))).toBe(true);
+    const physicalEls = screen.getAllByText('물리적 통합');
+    expect(physicalEls.some((el) => (el.getAttribute('style') ?? '').includes('min-width: 118px'))).toBe(true);
   });
 });

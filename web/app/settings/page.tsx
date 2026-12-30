@@ -526,7 +526,7 @@ export default function SettingsPage() {
       <Stack style={{ gap: '5px' }}>
         <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '3px' }}>알림</Text>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>이력 보관 기간</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 92px' }}>이력 보관 기간</Text>
           <div style={{ width: '104px' }}>
             <TextInput
               controlClassName="ks-input-numeric" label="보관 기간"
@@ -561,7 +561,7 @@ export default function SettingsPage() {
       <Stack style={{ gap: '0px' }}>
         <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>세션 · 계정</Text>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>만료 (미활동 후)</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 108px' }}>만료 (미활동 후)</Text>
           <div style={{ width: '104px' }}>
             {/* 지시 112 D-98 1번: 범위는 서버와 같은 1~1440 — 범위 밖 저장은
                 서버가 400으로 거절하고, 저장된 이상값은 서버가 30분으로 본다. */}
@@ -589,7 +589,7 @@ export default function SettingsPage() {
           <Text style={{ color: '#374151', fontSize: '10px', flex: '0 0 auto' }}>분</Text>
         </Stack>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>비밀번호 변경</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 108px' }}>비밀번호 변경</Text>
           <Button
             label="변경하기"
             style={{ width: '104px', height: '24px', background: '#ffffff', border: '1px solid #2563eb', borderRadius: '6px', color: '#1d4ed8', fontSize: '10px', fontWeight: 600, flex: '0 0 104px' }}
@@ -622,7 +622,7 @@ export default function SettingsPage() {
           </Stack>
         )}
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>로그아웃</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 108px' }}>로그아웃</Text>
           <Button
             label="로그아웃"
             style={{ width: '104px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', flex: '0 0 104px' }}

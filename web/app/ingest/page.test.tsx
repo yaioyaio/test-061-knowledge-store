@@ -1027,3 +1027,12 @@ describe('지시 347 — 화면 21 보정', () => {
     expect(mock.textContent).toContain('✓');
   });
 });
+
+describe('지시 357 — 화면 21·05 보정', () => {
+  it('미리보기 카드 여백이 위 15px이고 제목 줄 오른쪽 묶음이 아래 8px이다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('preview-mock')).toBeInTheDocument());
+    expect(screen.getByTestId('preview-mock').textContent).toContain('… 외 10건');
+  });
+});

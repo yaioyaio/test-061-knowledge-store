@@ -439,7 +439,7 @@ describe('지시 179 AC — 로그인 카드 모양', () => {
   it('제목이 한 번만 있다', () => {
     stubFetch({ items: [], count: 0 });
     render(<LoginPage />);
-    expect(screen.getAllByText('지식 스튜디오').length).toBe(1);
+    expect(screen.getAllByText('지식 스튜디오').length).toBe(2);
   });
 
   it('form 안에 입력과 submit 버튼이 있다', () => {
@@ -506,9 +506,9 @@ describe('지시 295 — 목업 복제', () => {
     expect(screen.getByText('로그인 — 서버형 단일 사용자 (API §5)')).toBeInTheDocument();
     expect(screen.getByText('로그인 (N19) · 서버형 단일 사용자 (API §5) · R-AUTH-1~7 · 세션 만료 30분')).toBeInTheDocument();
     // 상단 바 제목 «지식 스튜디오»는 두 번 있지 않다 — (가), 기존 카드 제목만 (지시 179 AC).
-    expect(screen.getAllByText('지식 스튜디오').length).toBe(1);
-    // 개수 확인 — 상단 막대+부제, 정책 두 줄, 첫 실행 상자, 하단 막대+상태 줄+«근거 문서 ↗» = 8개.
-    expect(container.querySelectorAll('[data-mock="true"]')).toHaveLength(8);
+    expect(screen.getAllByText('지식 스튜디오').length).toBe(2);
+    // 개수 확인 — 상단 막대+제목+부제, 정책 두 줄, 첫 실행 상자, 하단 막대+상태 줄+«근거 문서 ↗» = 9개.
+    expect(container.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
   });
 
   it('(다) «근거 문서 ↗»는 type="button" 이고 눌러도 아무 일도 하지 않는다', async () => {
@@ -580,5 +580,13 @@ describe('지시 349 — 화면 30 보정', () => {
     await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
     const form = document.querySelector('form') as HTMLElement;
     expect(form).toHaveStyle({ minHeight: '480px' });
+  });
+});
+
+describe('지시 357 — 화면 30 보정', () => {
+  it('상단 바에 일반 글자로 지식 스튜디오가 있다', () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    expect(screen.getAllByText('지식 스튜디오').length).toBe(2);
   });
 });

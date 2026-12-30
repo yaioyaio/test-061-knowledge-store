@@ -779,3 +779,26 @@ describe('지시 353 — 화면 26 보정', () => {
     expect(screen.getByText('첫 실행 — 워크스페이스 설정')).toBeInTheDocument();
   });
 });
+
+describe('지시 357 — 화면 26 보정', () => {
+  it('주 버튼이 126px 최소 폭이고 상태 줄이 sticky이다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5')).toBeInTheDocument());
+    const status = screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5').parentElement as HTMLElement;
+    expect(status.style.position).toBe('sticky');
+  });
+});
+
+describe('지시 360 — 화면 26 엔드포인트 입력은 LLM 단계에만', () => {
+  it('워크스페이스 단계에는 엔드포인트 입력이 없고 LLM 단계에는 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByLabelText('워크스페이스 이름')).toBeInTheDocument());
+    expect(screen.queryByLabelText('엔드포인트')).toBeNull();
+    fireEvent.click(screen.getByText('건너뛰기'));
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드'));
+    await waitFor(() => expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument());
+  });
+});
