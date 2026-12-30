@@ -4,10 +4,12 @@
  * 코드 그래프 뷰 화면 (화면 28) — 심볼 · 호출 · 영향 범위.
  * 규격: 목업 SCREEN-28-CODE-GRAPH, API 명세 §4.4.
  * 지시 36 (B): 대응 API — GET /code/symbols/{gid}/calls (호출자·피호출),
- * GET /code/symbols/{gid}/impact (영향 범위). 목업 요소 중 크로스레포 계약·테스트·
- * 경로 뷰·소스 보기·해소 방식 메타는 API가 없어 비활성+보고.
+ * GET /code/symbols/{gid}/impact (영향 범위).
  * 진입: 쿼리 파라미터 ?gid= 로 심볼을 지정한다 — 노드 상세의 '코드 그래프 보기'
  * 버튼이 그 경로로 보낸다 (지시 38 G6). 유형 판정 기준은 없어 유형 조건 없이 링크한다.
+ * 지시 331: 배치 보정 — gid 없으면 목업 화면 전체를 목 자료로 그린다(서버 요청
+ * 없음), 머리 카드는 목업 배치(왼쪽 이름·메타, 가운데 알약·건수, 오른쪽 단추),
+ * 탭은 알약 단추 여섯, 본문은 호출자·영향 범위 두 카드 나란히, 경로 뷰 폭 통일.
  */
 
 import { Suspense, useEffect, useState } from 'react';
@@ -16,7 +18,6 @@ import {
   Badge,
   Button,
   Card,
-  Heading,
   Stack,
   Tab,
   TabList,
@@ -43,6 +44,8 @@ import {
   SCREEN28_MOCK_PATH_TITLE,
   SCREEN28_MOCK_PATH_GRAPH,
   SCREEN28_MOCK_PATH_SUMMARY,
+  SCREEN28_MOCK_HEADER,
+  SCREEN28_MOCK_TABS,
 } from '@/src/lib/mock/screen-28';
 
 type TabKey = 'callers' | 'callees' | 'impact' | 'path' | 'tests' | 'contracts';
@@ -54,6 +57,14 @@ const TAB_LABELS: Record<TabKey, string> = {
   path: '경로',
   tests: '테스트',
   contracts: '계약',
+};
+
+/** 본문 카드 공통 (목업: 흰 바탕 · 테두리 #d1d5db · 반지름 10). */
+const PANEL_STYLE = {
+  background: '#ffffff',
+  border: '1px solid #d1d5db',
+  borderRadius: '10px',
+  padding: '24px',
 };
 
 function CodeGraphContent() {
@@ -93,18 +104,155 @@ function CodeGraphContent() {
     };
   }, [gid]);
 
+  // 지시 331 1: gid 가 없으면 목업 화면 전체를 목 자료로 그린다 — 서버 요청 없음.
   if (!gid) {
     return (
       <Stack gap={4} style={{ padding: '8px 4px', background: '#eef1f5' }}>
-        <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-          <Stack gap={2}>
-            <Heading level={1}>코드 그래프 뷰</Heading>
-            <Text color="secondary">
-              심볼이 지정되지 않았습니다. 검색 결과에서 코드 심볼을 선택하면 이 화면으로
-              이동합니다.
-            </Text>
-          </Stack>
-        </Card>
+        {/* 머리 카드 (목업 :10-20 — 흰 카드 1240×76 rx10). */}
+        <div data-mock="true" style={{ ...PANEL_STYLE, display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+              <span style={{ color: '#111827', fontSize: '17px', fontWeight: 700, fontFamily: 'var(--font-mono, monospace)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {SCREEN28_MOCK_HEADER.symbolName}
+              </span>
+              <span style={{ color: '#6b7280', fontSize: '12px', flexShrink: 0 }}>{SCREEN28_MOCK_HEADER.symbolKindBucket}</span>
+            </div>
+            <span style={{ color: '#6b7280', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>{SCREEN28_MOCK_SOURCE_META}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minWidth: '86px',
+                height: '20px',
+                borderRadius: '10px',
+                background: SCREEN28_MOCK_CONFIDENCE.fill,
+                color: SCREEN28_MOCK_CONFIDENCE.color,
+                fontSize: '10px',
+              }}
+            >
+              {SCREEN28_MOCK_CONFIDENCE.label}
+            </span>
+            <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_HEADER.countLine}</span>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto', flexShrink: 0 }}>
+            <button type="button" style={{ width: '100px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}>소스 보기</button>
+            <button type="button" style={{ width: '92px', height: '30px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '12px', cursor: 'pointer' }}>영향 분석</button>
+          </div>
+        </div>
+        {/* 탭 줄 (목업 :22-34 — 흰 카드 안 알약 단추 여섯, 고른 것 #111827 흰 글자). */}
+        <div data-mock="true" style={{ ...PANEL_STYLE, padding: '8px 12px', display: 'flex', gap: '8px' }}>
+          {SCREEN28_MOCK_TABS.map((t, i) => (
+            <button
+              key={t.label}
+              type="button"
+              style={{
+                minWidth: t.width,
+                height: '24px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                cursor: 'pointer',
+                background: i === 0 ? '#111827' : '#f9fafb',
+                border: i === 0 ? 'none' : '1px solid #d1d5db',
+                color: i === 0 ? '#ffffff' : '#374151',
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {/* 본문 두 카드 (목업 :36-72 — 왼쪽 호출자 600, 오른쪽 영향 범위 620). */}
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
+          <div data-mock="true" style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>호출자 — 이 심볼을 사용하는 곳</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {SCREEN28_MOCK_CALLER_ROWS.map((row) => (
+                <div
+                  key={row.name}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: '#f9fafb',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    padding: '8px 12px',
+                  }}
+                >
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span style={{ color: '#111827', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>{row.name}</span>
+                    <span style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'var(--font-mono, monospace)' }}>{row.meta}</span>
+                  </span>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minWidth: '80px',
+                      height: '18px',
+                      borderRadius: '9px',
+                      background: row.confidence.fill,
+                      color: row.confidence.color,
+                      fontSize: '9px',
+                    }}
+                  >
+                    {row.confidence.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <span style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
+            <span style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
+          </div>
+          <div data-mock="true" style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              {SCREEN28_MOCK_STATS.map((s) => (
+                <div
+                  key={s.label}
+                  style={{
+                    flex: '1 1 0',
+                    background: s.fill,
+                    border: `1px solid ${s.border}`,
+                    borderRadius: '8px',
+                    padding: '12px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{s.value}</span>
+                  <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
+                  <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
+                </div>
+              ))}
+            </div>
+            <div
+              style={{
+                background: '#f9fafb',
+                border: '1px solid #e5e7eb',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px',
+              }}
+            >
+              <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
+              <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
+              {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
+                <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+        {/* 경로 뷰 카드 (지시 331 6 — 폭은 위 카드들과 맞추고 내용은 목업 그대로). */}
+        <PathViewCard />
       </Stack>
     );
   }
@@ -117,28 +265,35 @@ function CodeGraphContent() {
     );
   }
 
+  // 머리 카드의 심볼 이름 — 실제 라벨이 있는 호출 응답은 없고 gid 뿐이라
+  // (지시 331 2) 라벨을 못 얻으면 gid 의 마지막 마디를 쓴다. 긴 gid 는 카드 폭을
+  // 넘기지 않게 생략 부호로 자른다.
+  const headerName = gid.split(':').pop() || gid;
+
   return (
     <Stack gap={4} style={{ padding: '8px 4px' }}>
-      {/* 심볼 헤더 (목업 그대로) */}
-      <Card>
-        <Stack gap={1}>
-          <Stack direction="horizontal" gap={2} hAlign="end">
-            <Text weight="bold" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-              {calls?.gid ?? gid}
-            </Text>
-            <Text color="secondary" size="xsm">
-              Symbol · 코드 / 프로젝트 버킷
-            </Text>
+      {/* 심볼 헤더 (지시 331 2 — 목업 :10-20 배치: 왼쪽 이름·메타, 가운데 알약·건수,
+          오른쪽 단추 둘 세로 가운데). */}
+      <Card style={PANEL_STYLE}>
+        <Stack direction="horizontal" gap={3} style={{ alignItems: 'center' }}>
+          <Stack gap={1} style={{ minWidth: 0 }}>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+              <Text
+                style={{ color: '#111827', fontSize: '17px', fontWeight: 700, fontFamily: 'var(--font-mono, monospace)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {headerName}
+              </Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', flexShrink: 0 }}>
+                Symbol · 코드 / 프로젝트 버킷
+              </Text>
+            </Stack>
+            {/* 지시 298 (다): 목업 소스 메타줄 — 파일 위치·인덱스·갱신 시각은 API에 없다. */}
+            <span data-mock="true" style={{ color: '#6b7280', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
+              {SCREEN28_MOCK_SOURCE_META}
+            </span>
           </Stack>
-          {/* 지시 298 (다): 목업 소스 메타줄 — 파일 위치·인덱스·갱신 시각은 API에 없다. */}
-          <span data-mock="true" style={{ color: '#6b7280', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
-            {SCREEN28_MOCK_SOURCE_META}
-          </span>
-          <Stack direction="horizontal" gap={2} hAlign="end">
-            <Text color="secondary" size="xsm">
-              호출자 {calls?.callers.length ?? 0} · 피호출 {calls?.callees.length ?? 0}
-            </Text>
-            {/* 지시 298 (다): 목업 신뢰도 알약 + 크로스레포 계약 수 — 심볼 응답에 없다. */}
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0 }}>
+            {/* 지시 298 (다): 목업 신뢰도 알약 — 심볼 응답에 없다. */}
             <span
               data-mock="true"
               style={{
@@ -155,11 +310,15 @@ function CodeGraphContent() {
             >
               {SCREEN28_MOCK_CONFIDENCE.label}
             </span>
-            <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', flexShrink: 0 }}>
+              호출자 {calls?.callers.length ?? 0} · 피호출 {calls?.callees.length ?? 0}
+            </Text>
+            {/* 지시 298 (다): 목업 «· 크로스레포 계약 1» — 계약 수 API 없음. */}
+            <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', flexShrink: 0 }}>
               {SCREEN28_MOCK_CONTRACT_COUNT}
             </span>
           </Stack>
-          <Stack direction="horizontal" gap={2} hAlign="end">
+          <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto', flexShrink: 0 }}>
             {/* 소스 보기 — 소스 코드 조회 API가 없어 비활성 (목업 요소, API 없음). */}
             <Button label="소스 보기" isDisabled />
             {/* 지시 298 (나): «영향 분석» — 영향 범위 API가 이미 있어 영향 범위 탭으로
@@ -179,258 +338,339 @@ function CodeGraphContent() {
         </Text>
       )}
 
-      {/* 탭 (목업 그대로) — 경로·테스트·계약은 API가 없어 비활성.
-          Tab의 비활성 판정은 aria-disabled 속성 기반이므로 속성으로 전달한다. */}
-      <TabList value={tab} onChange={(v) => setTab(v as TabKey)}>
+      {/* 탭 (지시 331 3 — 목업 :22-34 알약 단추 모양). 고르기·비활성 판정·aria 는
+          기존 그대로, 모양과 글자 꼴(괄호 안 수)만 목업대로. 실제 값이 있는 탭은
+          실제 수, 없는 탭(경로·테스트·계약)은 목업 수 (data-mock). */}
+      <TabList
+        value={tab}
+        onChange={(v) => setTab(v as TabKey)}
+        style={{ ...PANEL_STYLE, padding: '8px 12px', gap: '8px' }}
+      >
         {(Object.keys(TAB_LABELS) as TabKey[]).map((key) => {
           const disabled = key === 'path' || key === 'tests' || key === 'contracts';
+          const count = countFor(key, calls, impact);
+          const mockCount = count === null;
+          const label = count === null
+            ? SCREEN28_MOCK_TABS.find((t) => t.key === key)?.label ?? TAB_LABELS[key]
+            : `${TAB_LABELS[key]} (${count})`;
           return (
             <Tab
               key={key}
               value={key}
-              label={`${TAB_LABELS[key]} ${countFor(tab, key, calls, impact)}`}
-                            aria-disabled={disabled || undefined}
+              label={label}
+              aria-disabled={disabled || undefined}
+              data-mock={mockCount ? 'true' : undefined}
+              style={
+                tab === key
+                  ? { background: '#111827', color: '#ffffff', borderRadius: '6px', border: 'none', fontSize: '11px' }
+                  : { background: '#f9fafb', color: '#374151', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '11px' }
+              }
             />
           );
         })}
       </TabList>
 
-      {/* 본문 — 탭별 내용. */}
-      {tab === 'callers' && (
-        <Stack gap={2}>
-          <Heading level={2}>호출자 — 이 심볼을 사용하는 곳</Heading>
-          {(calls?.callers.length ?? 0) === 0 ? (
-            <Text color="secondary">호출자가 없습니다.</Text>
-          ) : (
-            <Stack gap={2}>
-              {calls?.callers.map((c) => (
-                <Stack key={c.gid} gap={1}>
-                  <Stack direction="horizontal" gap={2} hAlign="end">
-                    <Text weight="medium" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                      {formatNodeLabel(c.label)}
-                    </Text>
-                    <Badge label={c.confidenceTag ?? '—'} />
+      {/* 본문 — 지시 331 4: 호출자 탭(처음 상태)은 왼쪽 «호출자» 카드(600)와 오른쪽
+          «영향 범위» 카드(620)가 나란히. 다른 탭은 기존 동작 유지 + 같은 왼쪽
+          카드 자리에 그린다. */}
+      {tab === 'callers' ? (
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
+          {/* 왼쪽: 호출자 카드 (목업 :36-54). */}
+          <div style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>호출자 — 이 심볼을 사용하는 곳</span>
+            {/* 지시 331 5: 예시 행을 그릴 때는 «호출자가 없습니다.» 를 그리지 않는다. */}
+            {(calls?.callers.length ?? 0) > 0 && (
+              <Stack gap={2}>
+                {calls?.callers.map((c) => (
+                  <Stack key={c.gid} gap={1}>
+                    <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+                      <Text weight="medium" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
+                        {formatNodeLabel(c.label)}
+                      </Text>
+                      <Badge label={c.confidenceTag ?? '—'} />
+                    </Stack>
+                    {/* 해소 방식(tree-sitter/LSP/계약 매칭) 메타는 서버에 없음 — 비활성+보고. */}
                   </Stack>
-                  {/* 해소 방식(tree-sitter/LSP/계약 매칭) 메타는 서버에 없음 — 비활성+보고. */}
-                </Stack>
-              ))}
-            </Stack>
-          )}
-          {/* 지시 296·298 규칙 6: 목업 예시 행은 실제 목록이 한 건도 없을 때만 (빈 상태). */}
-          {(calls?.callers.length ?? 0) === 0 && (
-            <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
-              {SCREEN28_MOCK_CALLER_ROWS.map((row) => (
-                <div
-                  key={row.name}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: '#f9fafb',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    padding: 'var(--spacing-2) var(--spacing-3)',
-                  }}
-                >
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <span style={{ color: '#111827', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>{row.name}</span>
-                    <span style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'var(--font-mono, monospace)' }}>{row.meta}</span>
-                  </span>
-                  <span
-                    data-mock="true"
+                ))}
+              </Stack>
+            )}
+            {/* 지시 296·298·331 규칙 6: 목업 예시 행은 실제 목록이 한 건도 없을 때만
+                (빈 상태) — 그땐 위 «호출자가 없습니다.» 도 그리지 않는다. */}
+            {(calls?.callers.length ?? 0) === 0 && (
+              <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {SCREEN28_MOCK_CALLER_ROWS.map((row) => (
+                  <div
+                    key={row.name}
                     style={{
-                      display: 'inline-flex',
+                      display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: '80px',
-                      height: '18px',
-                      borderRadius: '9px',
-                      background: row.confidence.fill,
-                      color: row.confidence.color,
-                      fontSize: '9px',
+                      justifyContent: 'space-between',
+                      background: '#f9fafb',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      padding: '8px 12px',
                     }}
                   >
-                    {row.confidence.label}
-                  </span>
-                </div>
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ color: '#111827', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>{row.name}</span>
+                      <span style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'var(--font-mono, monospace)' }}>{row.meta}</span>
+                    </span>
+                    <span
+                      data-mock="true"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minWidth: '80px',
+                        height: '18px',
+                        borderRadius: '9px',
+                        background: row.confidence.fill,
+                        color: row.confidence.color,
+                        fontSize: '9px',
+                      }}
+                    >
+                      {row.confidence.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {/* 지시 298 (다): 목업 목록 아래 주석 2줄 — 해소 방식 메타가 서버에 없어 항상 목업 그대로. */}
+            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
+            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
+          </div>
+          {/* 오른쪽: 영향 범위 카드 (목업 :56-72) — 수치는 영향 범위 응답이 있으면
+              실제, 없으면 목업 값 (data-mock). */}
+          <div style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              {SCREEN28_MOCK_STATS.map((s, i) => {
+                // 깨지는 호출자 = 영향 범위 응답의 impacted 수, 영향받는 테스트 = 0인
+                // 응답 필드가 없어 목업 값 유지 (지시 331 4).
+                const realValue = i === 0 && impact ? String(impact.count) : null;
+                return (
+                  <div
+                    key={s.label}
+                    data-mock={realValue === null ? 'true' : undefined}
+                    style={{
+                      flex: '1 1 0',
+                      background: s.fill,
+                      border: `1px solid ${s.border}`,
+                      borderRadius: '8px',
+                      padding: '12px 16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                    }}
+                  >
+                    <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{realValue ?? s.value}</span>
+                    <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
+                    <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
+                  </div>
+                );
+              })}
+            </div>
+            {/* 지시 298 (다): 목업 크로스레포 계약 줄 — 계약 매칭 API가 없어 목업 그대로. */}
+            <div
+              data-mock="true"
+              style={{
+                background: '#f9fafb',
+                border: '1px solid #e5e7eb',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px',
+              }}
+            >
+              <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
+              <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
+            </div>
+            {/* 지시 298 (다): 목업 «변경 Previews (디스크 미변경)» 블록. */}
+            <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
+              {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
+                <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
               ))}
             </div>
-          )}
-          {/* 지시 298 (다): 목업 목록 아래 주석 2줄 — 해소 방식 메타가 서버에 없어 항상 목업 그대로. */}
-          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
-          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
-        </Stack>
-      )}
-
-      {tab === 'callees' && (
-        <Stack gap={2}>
-          <Heading level={2}>피호출 — 이 심볼이 부르는 곳</Heading>
-          {(calls?.callees.length ?? 0) === 0 ? (
-            <Text color="secondary">피호출이 없습니다.</Text>
-          ) : (
-            <Stack gap={2}>
-              {calls?.callees.map((c) => (
-                <Stack key={c.gid} gap={1}>
-                  <Stack direction="horizontal" gap={2} hAlign="end">
-                    <Text weight="medium" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                      {formatNodeLabel(c.label)}
-                    </Text>
-                    <Badge label={c.confidenceTag ?? '—'} />
-                  </Stack>
+          </div>
+        </div>
+      ) : (
+        /* 다른 탭 — 기존 동작 유지, 같은 왼쪽 카드 자리(600)에 그린다. */
+        <div style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {tab === 'callees' && (
+            <>
+              <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>피호출 — 이 심볼이 부르는 곳</span>
+              {(calls?.callees.length ?? 0) === 0 ? (
+                <Text color="secondary">피호출이 없습니다.</Text>
+              ) : (
+                <Stack gap={2}>
+                  {calls?.callees.map((c) => (
+                    <Stack key={c.gid} gap={1}>
+                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+                        <Text weight="medium" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
+                          {formatNodeLabel(c.label)}
+                        </Text>
+                        <Badge label={c.confidenceTag ?? '—'} />
+                      </Stack>
+                    </Stack>
+                  ))}
                 </Stack>
-              ))}
-            </Stack>
+              )}
+            </>
           )}
-        </Stack>
-      )}
-
-      {tab === 'impact' && (
-        <Stack gap={2}>
-          <Heading level={2}>영향 범위 (Blast Radius) — 시그니처 변경 시</Heading>
-          {/* 지시 298 (다): 목업 통계 카드 2개 — 깨지는 호출자·영향받는 테스트 수는
-              응답에 없어 목업 그대로 (목록 행이 아닌 추가 구조라 평시 표시). */}
-          <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
-            {SCREEN28_MOCK_STATS.map((s) => (
+          {tab === 'impact' && (
+            <>
+              <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
+              <div style={{ display: 'flex', gap: '16px' }}>
+                {SCREEN28_MOCK_STATS.map((s, i) => {
+                  const realValue = i === 0 && impact ? String(impact.count) : null;
+                  return (
+                    <div
+                      key={s.label}
+                      data-mock={realValue === null ? 'true' : undefined}
+                      style={{
+                        flex: '1 1 0',
+                        background: s.fill,
+                        border: `1px solid ${s.border}`,
+                        borderRadius: '8px',
+                        padding: '12px 16px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                      }}
+                    >
+                      <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{realValue ?? s.value}</span>
+                      <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
+                      <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {(impact?.impacted.length ?? 0) === 0 ? (
+                <Text color="secondary">영향받는 심볼이 없습니다.</Text>
+              ) : (
+                <Stack gap={2}>
+                  {impact?.impacted.map((i) => (
+                    <Stack key={i.gid} gap={1}>
+                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+                        <Text weight="medium" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
+                          {formatNodeLabel(i.label)}
+                        </Text>
+                        <Badge label={`깊이 ${i.depth}`} />
+                      </Stack>
+                    </Stack>
+                  ))}
+                </Stack>
+              )}
               <div
-                key={s.label}
                 data-mock="true"
                 style={{
-                  flex: '1 1 0',
-                  background: s.fill,
-                  border: `1px solid ${s.border}`,
+                  background: '#f9fafb',
+                  border: '1px solid #e5e7eb',
                   borderRadius: '8px',
-                  padding: 'var(--spacing-3)',
+                  padding: '8px 12px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '2px',
                 }}
               >
-                <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{s.value}</span>
-                <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
-                <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
+                <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
+                <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
               </div>
-            ))}
-          </div>
-          {(impact?.impacted.length ?? 0) === 0 ? (
-            <Text color="secondary">영향받는 심볼이 없습니다.</Text>
-          ) : (
-            <Stack gap={2}>
-              {impact?.impacted.map((i) => (
-                <Stack key={i.gid} gap={1}>
-                  <Stack direction="horizontal" gap={2} hAlign="end">
-                    <Text weight="medium" style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                      {formatNodeLabel(i.label)}
-                    </Text>
-                    <Badge label={`깊이 ${i.depth}`} />
-                  </Stack>
-                </Stack>
-              ))}
-            </Stack>
+              <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
+                {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
+                  <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
+                ))}
+              </div>
+            </>
           )}
-          {/* 지시 298 (다): 목업 크로스레포 계약 줄 — 계약 매칭 API가 없어 목업 그대로. */}
-          <div
-            data-mock="true"
-            style={{
-              background: '#f9fafb',
-              border: '1px solid #e5e7eb',
-              borderRadius: '8px',
-              padding: 'var(--spacing-2) var(--spacing-3)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '2px',
-            }}
-          >
-            <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
-            <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
-          </div>
-          {/* 지시 298 (다): 목업 «변경 Previews (디스크 미변경)» 블록. */}
-          <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
-            {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
-              <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
-            ))}
-          </div>
-        </Stack>
+          {/* 경로·테스트·계약 탭은 선택 불가 — 선택해도 본문 안내만 표시. */}
+          {(tab === 'path' || tab === 'tests' || tab === 'contracts') && (
+            <Text color="secondary">
+              이 탭은 아직 API가 없어 사용할 수 없습니다 (경로 뷰·테스트·계약 매칭은 후속).
+            </Text>
+          )}
+        </div>
       )}
 
-      {/* 경로·테스트·계약 탭은 선택 불가 — 선택해도 본문 안내만 표시. */}
-      {(tab === 'path' || tab === 'tests' || tab === 'contracts') && (
-        <Text color="secondary">
-          이 탭은 아직 API가 없어 사용할 수 없습니다 (경로 뷰·테스트·계약 매칭은 후속).
-        </Text>
-      )}
-
-      {/* 지시 298 (다): 목업 하단 «경로 뷰» 카드 — 경로 API가 없어 항상 목업 그대로.
-          그래프 그림은 화면에 없어 목업의 원·선을 같은 viewBox 의 svg 한 개로 옮긴다
-          (좌표는 목업 값에서 카드 배경 rect 의 x·y(20, 566) 를 뺀 값 — screen-28.ts). */}
-      <Card data-testid="path-view-card">
-        <Stack gap={2}>
-          <span data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN28_MOCK_PATH_TITLE}</span>
-          <div style={{ display: 'flex', gap: 'var(--spacing-3)', alignItems: 'center' }}>
-            <svg
-              data-mock="true"
-              viewBox={SCREEN28_MOCK_PATH_GRAPH.viewBox}
-              style={{ flex: '1 1 auto', width: '100%', maxHeight: '176px' }}
-              aria-label="경로 뷰 그래프 (목 자료)"
-              role="img"
-            >
-              {SCREEN28_MOCK_PATH_GRAPH.edges.map((e) => (
-                <g key={`${e.x1}-${e.label}`}>
-                  <line
-                    x1={e.x1}
-                    y1={e.y}
-                    x2={e.x2}
-                    y2={e.y}
-                    stroke={e.stroke}
-                    strokeWidth={2}
-                    strokeDasharray={e.dash}
-                  />
-                  <text x={(e.x1 + e.x2) / 2} y={e.y - 10} fill={e.labelColor} fontSize={9} textAnchor="middle">{e.label}</text>
-                </g>
-              ))}
-              {SCREEN28_MOCK_PATH_GRAPH.nodes.map((n) => (
-                <g key={n.cx}>
-                  <circle cx={n.cx} cy={n.cy} r={n.r} fill={n.fill} />
-                  {n.lines.map((line, i) => (
-                    <text key={line} x={n.cx} y={n.cy - 4 + i * 10} fill="#ffffff" fontSize={n.fontSize} textAnchor="middle">{line}</text>
-                  ))}
-                  <text x={n.cx} y={n.cy + 38} fill="#6b7280" fontSize={10} textAnchor="middle">{n.label}</text>
-                </g>
-              ))}
-            </svg>
-            <div data-mock="true" style={{ flex: '0 0 300px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              {SCREEN28_MOCK_PATH_SUMMARY.map((line, i) => (
-                <span
-                  key={line}
-                  style={{
-                    color: i === 0 ? '#111827' : i === 3 ? '#9ca3af' : '#6b7280',
-                    fontSize: i === 0 ? '12px' : i === 3 ? '10px' : '11px',
-                    fontWeight: i === 0 ? 600 : 400,
-                  }}
-                >
-                  {line}
-                </span>
-              ))}
-            </div>
-          </div>
-        </Stack>
-      </Card>
+      {/* 지시 298 (다)·331 6: 목업 하단 «경로 뷰» 카드 — 폭은 위 카드들과 Same. */}
+      <PathViewCard />
     </Stack>
   );
 }
 
-/** 탭 라벨의 건수 — 호출자·피호출·영향 범위는 응답에서, 나머지는 0. */
+/** 탭 라벨의 건수 — 호출자·피호출·영향 범위는 응답에서, 없는 탭은 null(목업 수). */
 function countFor(
-  tab: TabKey,
   key: TabKey,
   calls: SymbolCallsResponse | null,
   impact: SymbolImpactResponse | null,
-): string {
-  void tab;
+): string | null {
   if (key === 'callers') return String(calls?.callers.length ?? 0);
   if (key === 'callees') return String(calls?.callees.length ?? 0);
   if (key === 'impact') return String(impact?.count ?? 0);
-  return '0';
+  return null;
+}
+
+/** 하단 «경로 뷰» 카드 (지시 298 (다) — 경로 API가 없어 항상 목업 그대로).
+ * 그래프 그림은 화면에 없어 목업의 원·선을 같은 viewBox 의 svg 한 개로 옮긴다
+ * (좌표는 목업 값에서 카드 배경 rect 의 x·y(20, 566) 를 뺀 값 — screen-28.ts). */
+function PathViewCard() {
+  return (
+    <Card data-testid="path-view-card" style={PANEL_STYLE}>
+      <Stack gap={2}>
+        <span data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN28_MOCK_PATH_TITLE}</span>
+        <div style={{ display: 'flex', gap: 'var(--spacing-3)', alignItems: 'center' }}>
+          <svg
+            data-mock="true"
+            viewBox={SCREEN28_MOCK_PATH_GRAPH.viewBox}
+            style={{ flex: '1 1 auto', width: '100%', maxHeight: '176px' }}
+            aria-label="경로 뷰 그래프 (목 자료)"
+            role="img"
+          >
+            {SCREEN28_MOCK_PATH_GRAPH.edges.map((e) => (
+              <g key={`${e.x1}-${e.label}`}>
+                <line
+                  x1={e.x1}
+                  y1={e.y}
+                  x2={e.x2}
+                  y2={e.y}
+                  stroke={e.stroke}
+                  strokeWidth={2}
+                  strokeDasharray={e.dash}
+                />
+                <text x={(e.x1 + e.x2) / 2} y={e.y - 10} fill={e.labelColor} fontSize={9} textAnchor="middle">{e.label}</text>
+              </g>
+            ))}
+            {SCREEN28_MOCK_PATH_GRAPH.nodes.map((n) => (
+              <g key={n.cx}>
+                <circle cx={n.cx} cy={n.cy} r={n.r} fill={n.fill} />
+                {n.lines.map((line, i) => (
+                  <text key={line} x={n.cx} y={n.cy - 4 + i * 10} fill="#ffffff" fontSize={n.fontSize} textAnchor="middle">{line}</text>
+                ))}
+                <text x={n.cx} y={n.cy + 38} fill="#6b7280" fontSize={10} textAnchor="middle">{n.label}</text>
+              </g>
+            ))}
+          </svg>
+          <div data-mock="true" style={{ flex: '0 0 300px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {SCREEN28_MOCK_PATH_SUMMARY.map((line, i) => (
+              <span
+                key={line}
+                style={{
+                  color: i === 0 ? '#111827' : i === 3 ? '#9ca3af' : '#6b7280',
+                  fontSize: i === 0 ? '12px' : i === 3 ? '10px' : '11px',
+                  fontWeight: i === 0 ? 600 : 400,
+                }}
+              >
+                {line}
+              </span>
+            ))}
+          </div>
+        </div>
+      </Stack>
+    </Card>
+  );
 }
 
 export default function CodeGraphPage() {
