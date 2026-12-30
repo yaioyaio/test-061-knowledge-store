@@ -91,3 +91,14 @@ describe('지시 205 BB — 필터 셋', () => {
     await waitFor(() => expect(screen.getByText(/결과 0건/)).toBeInTheDocument());
   });
 });
+
+describe('지시 286 — 전환 띠 링크', () => {
+  it('transitioning true·transitionMigrationId mig-1이면 링크가 보인다', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('진행 상황 보기 →')).toBeInTheDocument());
+    expect(screen.getByText('진행 상황 보기 →').closest('a')?.getAttribute('href')).toBe('/migration/mig-1');
+  });
+});
