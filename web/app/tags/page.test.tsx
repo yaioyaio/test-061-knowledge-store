@@ -239,13 +239,17 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     render(<TagsPage />);
     // 지시 335 항목 8: 일괄 칸은 «일괄 부여 · 해제» 단추를 누르면 펼쳐진다.
     await waitFor(() => expect(screen.getByRole('button', { name: '일괄 부여 · 해제' })).toBeInTheDocument());
-    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
+    // 지시 344: 전체 시험 실행에서 간헐 실패(«일괄 태그 ID» 못 찾음)가 재현됐다 —
+    // 펼침 결과를 waitFor로 기다린 뒤 입력한다.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
+    await waitFor(() => expect(screen.getByLabelText('일괄 태그 ID')).toBeInTheDocument());
 
     // 태그 ID 와 대상 gid 입력 — 일괄 구역은 라벨이 '일괄 태그 ID' 로 구분된다.
-    await userEvent.setup().type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
-    await userEvent.setup().type(screen.getByLabelText('대상 gid'), 'g1, g2');
+    await user.type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
+    await user.type(screen.getByLabelText('대상 gid'), 'g1, g2');
 
-    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 부여' }));
+    await user.click(screen.getByRole('button', { name: '일괄 부여' }));
 
     await waitFor(() => {
       const bulk = calls.find(
@@ -273,12 +277,16 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     render(<TagsPage />);
     // 지시 335 항목 8: 일괄 칸은 «일괄 부여 · 해제» 단추를 누르면 펼쳐진다.
     await waitFor(() => expect(screen.getByRole('button', { name: '일괄 부여 · 해제' })).toBeInTheDocument());
-    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
+    // 지시 344: 전체 시험 실행에서 간헐 실패가 재현됐다 — 펼침 결과를 waitFor로
+    // 기다린 뒤 입력한다 (위 «일괄 부여» 시험과 같은 방식).
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
+    await waitFor(() => expect(screen.getByLabelText('일괄 태그 ID')).toBeInTheDocument());
 
-    await userEvent.setup().type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
-    await userEvent.setup().type(screen.getByLabelText('대상 gid'), 'g1');
+    await user.type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
+    await user.type(screen.getByLabelText('대상 gid'), 'g1');
 
-    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 해제' }));
+    await user.click(screen.getByRole('button', { name: '일괄 해제' }));
 
     // dryRun 확인 대화는 뜨지만 실제 실행 확인에서 취소됐으므로 본 호출은 없다.
     const realBulk = calls.filter(
@@ -301,8 +309,11 @@ describe('지시 159 N', () => {
     expect(screen.getByTestId('tag-row')).toHaveTextContent('보류');
     expect(screen.getByText('총 1개 태그')).toBeInTheDocument();
     const user = userEvent.setup();
+    // 지시 344: 전체 시험 실행에서 간헐 실패가 재현됐다 — 클릭 전에 단추 존재를
+    // 기다리고(다른 «규칙 편집» 시험들과 같은 방식), 펼침 결과도 waitFor로 확인한다.
+    await waitFor(() => expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: '규칙 편집 열기' }));
-    expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument());
     expect(screen.getByText('규칙 재계산')).toBeInTheDocument();
   });
 });

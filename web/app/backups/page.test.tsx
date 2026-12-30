@@ -249,12 +249,15 @@ describe('지시 231 — 백업 목록 50건씩', () => {
   it('한 번 더 누르면 120건이고 단추가 없다', async () => {
     stubMany(120);
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 5000 });
+    // 지시 344: 전체 시험 실행에서 이 시험만 간헐 5초 타임아웃이 났다(단독·전체
+    // 격리 실행에서는 통과) — 같은 파일의 위 두 시험과 같은 waitFor 패턴이라
+    // 시험 로직은 그대로 두지 않고, 로더가 무겁될 수 있는 첫 대기를 넉넉히 둔다.
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 15000 });
     fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 70건)' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument(), { timeout: 15000 });
     fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 20건)' }));
-    await waitFor(() => expect(restoreCount()).toBe(120), { timeout: 5000 });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(restoreCount()).toBe(120), { timeout: 15000 });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull(), { timeout: 15000 });
   });
   it('50건 이하면 단추가 없다', async () => {
     stubMany(50);
