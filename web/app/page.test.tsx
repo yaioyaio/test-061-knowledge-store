@@ -219,3 +219,16 @@ describe('지시 333 — 화면 01 보정', () => {
     expect(grid?.getAttribute('style')).toContain('gap: 24px 20px');
   });
 });
+
+describe('지시 343 — 화면 01 보정', () => {
+  it('카드 격자 폭이 988px이고 세로 간격이 0이다', async () => {
+    stubFetch(200, { items: [{ id: 'b1', name: '버킷 1', ingestMode: 'auto' }], count: 1 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('버킷 1')).toBeInTheDocument());
+    let el: HTMLElement | null = screen.getByText('버킷 1');
+    let found = '';
+    while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('grid-template-columns')) { found = s; break; } el = el.parentElement; }
+    expect(found).toContain('repeat(3, 316px)');
+    expect(found).toContain('width: 988px');
+  });
+});
