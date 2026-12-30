@@ -324,11 +324,13 @@ describe('지시 309 — 목업 복제', () => {
     expect(screen.getByText('전체 1').getAttribute('data-mock')).toBeNull();
   });
 
-  it('전체 목 요소 개수 — «승인률 91%» 1개', async () => {
+  it('전체 목 요소 개수 — «승인률 91%» + 행마다 스토어 이름 1개 + «일괄 승인» 단추', async () => {
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+    // 지시 334 3·4: 행마다 출처 둘째 줄 «knowledge.rl» 1개 + 목록 아래 «일괄 승인» 1개가
+    // 더해져 «승인률 91%»와 함께 총 3개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(3);
   });
 
   it('목록이 있어도 목업 예시 행(통합 모드 파사드 등)은 섞지 않는다', async () => {
@@ -339,6 +341,58 @@ describe('지시 309 — 목업 복제', () => {
     expect(screen.queryByText('통합 모드 파사드 → 스토어 분할 규칙')).toBeNull();
     expect(screen.queryByText('RelateStoreRule → 아키텍처 결정록')).toBeNull();
     expect(screen.queryByText('멀티유저 보류 → 스토어 분할 규칙')).toBeNull();
-    expect(screen.queryByText('일괄 승인')).toBeNull();
+    // 지시 334 4: «일괄 승인»은 예시 행이 아니라 무동작 목 단추로 그린다 —
+    // 행이 아니라 목록 아래의 data-mock 단추다.
+    const bulk = screen.getByText('일괄 승인');
+    expect(bulk.getAttribute('data-mock')).toBe('true');
+    expect(bulk.closest('button')?.getAttribute('type')).toBe('button');
+  });
+});
+
+describe('지시 334 — 화면 06 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('1: 행 칸 폭이 목업에 가깝다 (노드 364 · 신뢰도 120 · 출처 230)', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    const target = screen.getByTestId('review-col-target');
+    expect(target.style.width).toBe('364px');
+    expect(target.style.paddingRight).toBe('16px');
+    expect(screen.getByTestId('review-col-confidence').style.width).toBe('120px');
+    expect(screen.getByTestId('review-col-source').style.width).toBe('230px');
+  });
+
+  it('3: 출처 칸에 둘째 줄 «스토어 이름»이 목 자료로 보인다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } }, '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '개인 노트' }], count: 1 } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    const store = screen.getByText('knowledge.rl');
+    expect(store.getAttribute('data-mock')).toBe('true');
+    // 버킷명(첫째 줄)과 행 안에 같이 있다.
+    const source = screen.getByTestId('review-col-source');
+    expect(source).toContainElement(store);
+    expect(source.textContent).toContain('개인 노트');
+  });
+
+  it('4: «일괄 승인» 무동작 목 단추가 목록 아래에 있다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    const bulk = screen.getByText('일괄 승인');
+    expect(bulk.getAttribute('data-mock')).toBe('true');
+    expect(bulk.closest('button')?.getAttribute('type')).toBe('button');
+    // 목록의 첫 행 카드 바깥이다.
+    const firstCard = screen.getByTestId('review-col-target').closest('div[style*="988px"]');
+    expect(firstCard).not.toContainElement(bulk.closest('button') as HTMLElement);
+  });
+
+  it('5: 칩은 고정 폭(minWidth)·가운데 글자로 목업 폭을 유지한다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    expect(screen.getByText(/전체 1\b/).style.minWidth).toBe('80px');
+    expect(screen.getByTestId('chip-ambiguous').style.minWidth).toBe('120px');
+    expect(screen.getByTestId('chip-inferred').style.minWidth).toBe('110px');
   });
 });
