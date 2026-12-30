@@ -14,6 +14,7 @@ import { ScreenHeader } from '@/src/components/bucket-screen';
 import { report, ReportResponse, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { buildReportMarkdown } from '@/src/lib/report-md';
+import { formatCount } from '@/src/lib/bucket-graph-counts';
 
 export default function ReportPage() {
   const [data, setData] = useState<ReportResponse | null>(null);
@@ -51,11 +52,12 @@ export default function ReportPage() {
     );
   }
 
-  const stat = (label: string, value: number | undefined) => (
-    <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+  const stat = (label: string, value: number | null | undefined, opts?: { note?: string; warn?: boolean }) => (
+    <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '14px 20px' }}>
       <Stack gap={1}>
         <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{label}</Text>
-        <Text style={{ color: '#111827', fontSize: '24px', fontWeight: 700 }}>{value ?? '—'}</Text>
+        <Text style={{ color: opts?.warn && typeof value === 'number' && value > 0 ? '#b45309' : '#111827', fontSize: '24px', fontWeight: 700 }}>{typeof value === 'number' ? formatCount(value) : '—'}</Text>
+        {opts?.note && (<Text style={{ color: '#9ca3af', fontSize: '10px' }}>{opts.note}</Text>)}
       </Stack>
     </Card>
   );
@@ -67,10 +69,12 @@ export default function ReportPage() {
       {data && (
         <Stack gap={3}>
           <Stack direction="horizontal" gap={3}>
-            {stat('노드', (data.meta as { nodeTotal?: number }).nodeTotal)}
-            {stat('활성 버킷', data.meta.bucketCount)}
-            {stat('위키 페이지', data.meta.wikiCount)}
+            {stat('노드', data.meta.nodeTotal)}
+            {stat('엣지', data.meta.edgeTotal)}
+            {stat('커뮤니티 (서브시스템)', data.meta.communityCount, { note: '자동 클러스터링 결과' })}
+            {stat('고아 노드', data.meta.orphanCount, { warn: true })}
           </Stack>
+          <Text data-testid="report-sub-stats" style={{ color: '#6b7280', fontSize: '12px' }}>활성 버킷 {data.meta.bucketCount} · 위키 페이지 {data.meta.wikiCount}</Text>
           <Stack gap={3}>
             <Stack direction="horizontal" gap={3}>
               <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>

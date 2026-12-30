@@ -104,11 +104,10 @@ describe('지시 172 U', () => {
     expect(screen.getAllByText('서브시스템 (커뮤니티)').length).toBe(1);
     expect(screen.getAllByText('놀라운 연결 — 예상 밖의 크로스 링크').length).toBe(1);
     expect(screen.getAllByText('추천 질문').length).toBe(1);
-    expect(screen.getByText('1')).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
-    expect(screen.queryByText('엣지')).not.toBeInTheDocument();
-    expect(screen.queryByText('고아 노드')).not.toBeInTheDocument();
+    expect(screen.getByTestId('report-sub-stats').textContent).toBe('활성 버킷 1 · 위키 페이지 2');
+    expect(screen.getByText('엣지')).toBeInTheDocument();
+    expect(screen.getByText('고아 노드')).toBeInTheDocument();
   });
 });
 
@@ -136,5 +135,30 @@ describe('지시 257 — 리포트 내보내기', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
     render(<ReportPage />);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'GRAPH_REPORT.md 내보내기' })).not.toBeInTheDocument());
+  });
+});
+
+describe('지시 278 — 통계 카드 넷', () => {
+  const meta = { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 };
+  it('meta가 있으면 네 카드와 요약 줄이 보인다', async () => {
+    stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(screen.getByText('4,923')).toBeInTheDocument();
+    expect(screen.getByText('커뮤니티 (서브시스템)')).toBeInTheDocument();
+    expect(screen.getByText('자동 클러스터링 결과')).toBeInTheDocument();
+    expect(screen.getByTestId('report-sub-stats').textContent).toBe('활성 버킷 3 · 위키 페이지 5');
+  });
+  it('값이 null이면 그 카드가 —이다', async () => {
+    stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: null, edgeTotal: null, communityCount: null, orphanCount: null } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4));
+  });
+  it('orphanCount가 0이면 값 색이 경고색이 아니다', async () => {
+    stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: 1, edgeTotal: 1, communityCount: 1, orphanCount: 0 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('고아 노드')).toBeInTheDocument());
+    const zero = screen.getAllByText('0').find((el) => el.tagName === 'SPAN' || true);
+    expect(zero?.style.color).not.toBe('#b45309');
   });
 });

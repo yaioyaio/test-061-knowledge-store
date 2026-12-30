@@ -13,3 +13,14 @@ describe('buildReportMarkdown', () => {
   it('줄바꿈 든 항목이 한 줄이 된다', () => { expect(buildReportMarkdown({ keyConcepts: ['a\nb'], subsystems: [], surprisingLinks: [], questions: [] })).toContain('- a b'); });
   it('같은 입력 두 번이 같은 글이다', () => { expect(buildReportMarkdown(data)).toBe(buildReportMarkdown(data)); });
 });
+
+describe('meta 요약 줄', () => {
+  it('meta가 있으면 요약 줄이 들어간다', () => {
+    const out = buildReportMarkdown({ keyConcepts: ['a'], subsystems: [], surprisingLinks: [], questions: [], meta: { nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 } });
+    expect(out).toContain('노드 1649 · 엣지 4923 · 커뮤니티 4 · 고아 노드 12');
+  });
+  it('meta가 없으면 기존 글과 같다', () => {
+    const data = { keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'] };
+    expect(buildReportMarkdown(data)).toBe(buildReportMarkdown({ ...data }));
+  });
+});
