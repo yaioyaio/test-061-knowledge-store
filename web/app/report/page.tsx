@@ -53,11 +53,11 @@ export default function ReportPage() {
   }
 
   const stat = (label: string, value: number | null | undefined, opts?: { note?: string; warn?: boolean }) => (
-    <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '14px 20px' }}>
-      <Stack gap={1}>
-        <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{label}</Text>
-        <Text style={{ color: opts?.warn && typeof value === 'number' && value > 0 ? '#b45309' : '#111827', fontSize: '24px', fontWeight: 700 }}>{typeof value === 'number' ? formatCount(value) : '—'}</Text>
-        {opts?.note && (<Text style={{ color: '#9ca3af', fontSize: '10px' }}>{opts.note}</Text>)}
+    <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 20px' }}>
+      <Stack gap={0}>
+        <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, lineHeight: '16px' }}>{label}</Text>
+        <Text style={{ color: opts?.warn && typeof value === 'number' && value > 0 ? '#b45309' : '#111827', fontSize: '24px', fontWeight: 700, lineHeight: '28px' }}>{typeof value === 'number' ? formatCount(value) : '—'}</Text>
+        {opts?.note && (<Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '14px' }}>{opts.note}</Text>)}
       </Stack>
     </Card>
   );
