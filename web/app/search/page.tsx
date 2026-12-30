@@ -19,6 +19,7 @@ import {
 import type { SelectorRenderTriggerProps } from '@astryxdesign/core';
 import { search, buckets, ApiError, SearchFilters } from '@/src/lib/api';
 import { SCREEN07_MOCK_CARDS, SCREEN07_MOCK_CONFIDENCE_PILL, SCREEN07_MOCK_META } from '@/src/lib/mock/screen-07';
+import { SCREEN25_MOCK_PARTIAL_LINE, SCREEN25_MOCK_MERGING_CARD_TITLE, SCREEN25_MOCK_MERGING_CARD_DESC, SCREEN25_MOCK_AFTER_TITLE, SCREEN25_MOCK_AFTER_BODY } from '@/src/lib/mock/screen-25';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
@@ -175,6 +176,7 @@ export default function SearchPage() {
             검색 진행 중만으로 둔다 (검색어 비면 doSearch 가 이미 막는다). */}
         <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
       </Stack>
+      {meta?.transitioning && (<Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN25_MOCK_PARTIAL_LINE}</Text>)}
       {/* 지시 334 5: 칩 간격 10px (목업 :56-61). */}
       <Stack direction="horizontal" hAlign="between" style={{ width: '988px' }}>
         <Stack direction="horizontal" style={{ gap: '10px' }}>
@@ -220,6 +222,26 @@ export default function SearchPage() {
               ))}
             </Stack>
           )}
+        {meta?.transitioning && (
+          <Stack gap={3}>
+            <div data-mock="true"><Card width={988} padding={6} style={{ background: '#ffffff', border: '1px dashed #e5e7eb', borderRadius: '10px', padding: '13px 24px 11px', minHeight: '88px' }}>
+              <Stack style={{ gap: '6px' }}>
+                <Stack direction="horizontal" hAlign="between">
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '15px', fontWeight: 600 }}>{SCREEN25_MOCK_MERGING_CARD_TITLE}</Text>
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '14px', fontWeight: 700 }}>?</Text>
+                </Stack>
+                <Stack direction="horizontal" gap={2}>
+                  <Text data-mock="true" style={{ background: '#fef3c7', color: '#92400e', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>병합 중 — 부분</Text>
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '20px' }}>{SCREEN25_MOCK_MERGING_CARD_DESC}</Text>
+                </Stack>
+              </Stack>
+            </Card></div>
+            <div data-mock="true" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '12px 24px' }}>
+              <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{SCREEN25_MOCK_AFTER_TITLE}</Text>
+              <Text data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{SCREEN25_MOCK_AFTER_BODY}</Text>
+            </div>
+          </Stack>
+        )}
           {/* 지시 334 8: «결과 N건 · AMBIGUOUS N건 제외» 글은 목업에 없다 — 제외된
               AMBIGUOUS 는 목업처럼 점선 카드로 보여 주는 것이 원칙이지만 실제
               검색 응답은 AMBIGUOUS 행을 보내지 않아 그릴 자료가 없다 (API 명세
