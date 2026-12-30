@@ -16,3 +16,19 @@ export async function loadBucketGraphCounts(ids: string[], fetchStats: (id: stri
   await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()));
   return out;
 }
+export async function loadBucketReviewCounts(ids: string[], fetchStats: (id: string) => Promise<{ review?: { pendingCount?: number } } | null>, concurrency = 4): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  let idx = 0;
+  async function worker() {
+    while (idx < ids.length) {
+      const id = ids[idx++];
+      try {
+        const res = await fetchStats(id);
+        const p = res?.review?.pendingCount;
+        if (typeof p === 'number' && p > 0) out[id] = p;
+      } catch { /* skip */ }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()));
+  return out;
+}
