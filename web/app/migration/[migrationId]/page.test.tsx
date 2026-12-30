@@ -677,7 +677,11 @@ describe('지시 378 — 화면 19 보정', () => {
     stubFetch([{ status: 200, body: RUNNING }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
-    expect(getShellTransitioning()).toBe(false);
+    // 지시 391: «단계 진행» 커밋(DOM)과 화면의 이펙트 cleanup(page.tsx —
+    // clearShellTransitioning)의 플러시는 별단계라, 전체 실행의 부하에서
+    // 이펙트 플러시가 늦으면 한 번만 읽은 값이 아직 true로 갈렸다. 기대값은
+    // 그대로 false — 실제 조건(이펙트 완료)을 기다린다 (느슨화 아님).
+    await waitFor(() => expect(getShellTransitioning()).toBe(false));
   });
 
   it('화면을 떠나면 «전환 중»이 꺼진다 (언마운트 되돌림)', async () => {
@@ -726,7 +730,9 @@ describe('지시 388 — 화면 19 보정', () => {
     stubFetch([{ status: 200, body: RUNNING }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
-    expect(getShellTransitioning()).toBe(false);
-    expect(getShellStatusText()).toBeNull();
+    // 지시 391: 위 지시 378 블록 «켜지 않는다» 시험과 같은 경쟁 — 커밋과
+    // 이펙트 cleanup 플러시가 별단계라 실제 조건으로 기다린다 (값은 그대로).
+    await waitFor(() => expect(getShellTransitioning()).toBe(false));
+    await waitFor(() => expect(getShellStatusText()).toBeNull());
   });
 });
