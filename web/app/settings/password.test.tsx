@@ -76,6 +76,9 @@ describe('설정 화면 — 비밀번호 변경', () => {
 
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // 지시 339 항목 2: 비밀번호 입력 2칸은 «변경하기»를 눌러야 카드 아래 펼친다.
+    fireEvent.click(screen.getByRole('button', { name: '변경하기' }));
+    await waitFor(() => expect(screen.queryByTestId('pw-form')).toBeInTheDocument());
 
     fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '현재비밀번호1!' } });
     fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
@@ -102,6 +105,9 @@ describe('설정 화면 — 비밀번호 변경', () => {
 
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // 지시 339 항목 2: 비밀번호 입력 2칸은 «변경하기»를 눌러야 카드 아래 펼친다.
+    fireEvent.click(screen.getByRole('button', { name: '변경하기' }));
+    await waitFor(() => expect(screen.queryByTestId('pw-form')).toBeInTheDocument());
 
     fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '현재비밀번호1!' } });
     fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
@@ -131,6 +137,9 @@ describe('설정 화면 — 비밀번호 변경', () => {
 
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // 지시 339 항목 2: «변경하기»로 비밀번호 입력 펼침.
+    fireEvent.click(screen.getByRole('button', { name: '변경하기' }));
+    await waitFor(() => expect(screen.queryByTestId('pw-form')).toBeInTheDocument());
 
     fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '틀린비밀번호1!' } });
     fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
@@ -162,6 +171,9 @@ describe('설정 화면 — 비밀번호 변경', () => {
 
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // 지시 339 항목 2: «변경하기»로 비밀번호 입력 펼침.
+    fireEvent.click(screen.getByRole('button', { name: '변경하기' }));
+    await waitFor(() => expect(screen.queryByTestId('pw-form')).toBeInTheDocument());
 
     fireEvent.change(pwInput('현재 비밀번호'), { target: { value: '틀린비밀번호1!' } });
     fireEvent.change(pwInput('새 비밀번호 (8자 이상)'), { target: { value: '새비밀번호123!' } });
@@ -197,9 +209,10 @@ describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
     });
 
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
+    // 지시 339 항목 1: 단추 글자를 목업대로 «연결 테스트»로 바꿨다.
+    await waitFor(() => expect(screen.getByText('연결 테스트')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText('연결 확인'));
+    fireEvent.click(screen.getByText('연결 테스트'));
 
     await waitFor(() => {
       const post = fn.mock.calls
@@ -227,9 +240,9 @@ describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
     });
 
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('연결 테스트')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText('연결 확인'));
+    fireEvent.click(screen.getByText('연결 테스트'));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('백엔드에 도달하지 못했습니다.'),
@@ -257,9 +270,9 @@ describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
     });
 
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('연결 테스트')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText('연결 확인'));
+    fireEvent.click(screen.getByText('연결 테스트'));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -278,8 +291,10 @@ describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
     });
 
     render(<SettingsPage />);
+    // 지시 339 항목 1: «상태: 미설정 · 도달 불가» 글은 고른 공급자 옆 상태
+    // 알약(연결됨/도달 불가 — llmStatus.reachable)으로 옮겼다.
     await waitFor(() =>
-      expect(screen.getByText(/상태: 미설정/)).toBeInTheDocument(),
+      expect(screen.getByTestId('llm-status-pill')).toHaveTextContent('도달 불가'),
     );
   });
 });
@@ -291,7 +306,8 @@ describe('지시 195 AR — 계정 카드 로그아웃', () => {
       '/settings': { status: 200, body: testSettings },
     });
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText('계정')).toBeInTheDocument());
+    // 지시 339 항목 2: «계정» 카드는 «세션 · 계정» 카드로 합쳐졌다.
+    await waitFor(() => expect(screen.getByText('세션 · 계정')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/login'));
   });
