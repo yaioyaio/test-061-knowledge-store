@@ -2,11 +2,11 @@
 export type LayoutMode = 'force' | 'radial';
 
 export const LAYOUT_MARGIN = 40;
-export const FORCE_ITERATIONS = 150;
-export const REPULSION_STRENGTH = 120;
-export const ATTRACTION_STRENGTH = 0.02;
-export const CENTER_STRENGTH = 0.01;
-export const MAX_STEP = 10;
+export const FORCE_ITERATIONS = 200;
+export const FORCE_SPREAD = 0.75;
+export const CENTER_STRENGTH = 0.02;
+export const FORCE_SEPARATION = 0.6;
+export const FORCE_SEPARATION_ROUNDS = 50;
 export const MIN_DISTANCE = 0.001;
 export const RADIAL_MAX_PER_RING = 12;
 
@@ -58,43 +58,74 @@ export function layoutGraph(
     return out;
   }
 
-  // force: 초기 원 위에 놓고 150회 반복
-  const pos: Record<string, { x: number; y: number }> = {};
+  // force: Fruchterman–Reingold 식(k²/d 밀기, d²/k 당기기), 이동량 먼저 전부 계산 후 한꺼번에 이동
+  const n = nodeIds.length;
+  const area = (width - 2 * LAYOUT_MARGIN) * (height - 2 * LAYOUT_MARGIN);
+  const k = FORCE_SPREAD * Math.sqrt(area / n);
   const initRadius = Math.min(width, height) / 2 - LAYOUT_MARGIN;
+  const pos: Record<string, { x: number; y: number }> = {};
   nodeIds.forEach((id, i) => {
-    const angle = (i / nodeIds.length) * Math.PI * 2;
+    const angle = (i / n) * Math.PI * 2;
     pos[id] = { x: cx + initRadius * Math.cos(angle), y: cy + initRadius * Math.sin(angle) };
   });
+  const edgeSet = new Set<string>();
+  for (const e of validEdges) edgeSet.add(e.source < e.target ? `${e.source}|${e.target}` : `${e.target}|${e.source}`);
   for (let iter = 0; iter < FORCE_ITERATIONS; iter++) {
-    const maxStep = MAX_STEP * (1 - iter / FORCE_ITERATIONS) + MAX_STEP * 0.1;
-    for (const id of nodeIds) {
-      let dx = 0; let dy = 0;
-      for (const other of nodeIds) {
-        if (other === id) continue;
-        const p = pos[id]; const q = pos[other];
-        let ddx = p.x - q.x; let ddy = p.y - q.y;
-        let dist = Math.hypot(ddx, ddy);
-        if (dist < MIN_DISTANCE) { ddx = MIN_DISTANCE; ddy = 0; dist = MIN_DISTANCE; }
-        const repulse = REPULSION_STRENGTH / (dist * dist);
-        dx += (ddx / dist) * repulse;
-        dy += (ddy / dist) * repulse;
-      }
-      for (const e of validEdges) {
-        if (e.source === id || e.target === id) {
-          const otherId = e.source === id ? e.target : e.source;
-          dx += (pos[otherId].x - pos[id].x) * ATTRACTION_STRENGTH;
-          dy += (pos[otherId].y - pos[id].y) * ATTRACTION_STRENGTH;
+    // 온도: 처음 min(width,height)/8에서 고르게 줄여 마지막에 1
+    const t = (Math.min(width, height) / 8) + (1 - Math.min(width, height) / 8) * (iter / (FORCE_ITERATIONS - 1));
+    const disp: Record<string, { x: number; y: number }> = {};
+    for (const id of nodeIds) disp[id] = { x: 0, y: 0 };
+    for (let i = 0; i < nodeIds.length; i++) {
+      for (let j = i + 1; j < nodeIds.length; j++) {
+        const a = nodeIds[i]; const b = nodeIds[j];
+        let dx = pos[a].x - pos[b].x; let dy = pos[a].y - pos[b].y;
+        let d = Math.hypot(dx, dy);
+        if (d < MIN_DISTANCE) { const ang = (((i * 31 + j * 17) % 360) * Math.PI) / 180; dx = Math.cos(ang) * MIN_DISTANCE; dy = Math.sin(ang) * MIN_DISTANCE; d = MIN_DISTANCE; }
+        const ux = dx / d; const uy = dy / d;
+        const repulse = (k * k) / d;
+        disp[a].x += ux * repulse; disp[a].y += uy * repulse;
+        disp[b].x -= ux * repulse; disp[b].y -= uy * repulse;
+        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        if (edgeSet.has(key)) {
+          const attract = (d * d) / k;
+          disp[a].x -= ux * attract; disp[a].y -= uy * attract;
+          disp[b].x += ux * attract; disp[b].y += uy * attract;
         }
       }
-      dx += (cx - pos[id].x) * CENTER_STRENGTH;
-      dy += (cy - pos[id].y) * CENTER_STRENGTH;
-      const stepLen = Math.hypot(dx, dy);
-      if (stepLen > maxStep && stepLen > 0) { dx = (dx / stepLen) * maxStep; dy = (dy / stepLen) * maxStep; }
+      disp[nodeIds[i]].x += (cx - pos[nodeIds[i]].x) * CENTER_STRENGTH * k;
+      disp[nodeIds[i]].y += (cy - pos[nodeIds[i]].y) * CENTER_STRENGTH * k;
+    }
+    for (const id of nodeIds) {
+      const len = Math.hypot(disp[id].x, disp[id].y);
+      if (len > t && len > 0) { disp[id].x = (disp[id].x / len) * t; disp[id].y = (disp[id].y / len) * t; }
       pos[id] = {
-        x: clamp(pos[id].x + dx, LAYOUT_MARGIN, width - LAYOUT_MARGIN),
-        y: clamp(pos[id].y + dy, LAYOUT_MARGIN, height - LAYOUT_MARGIN),
+        x: clamp(pos[id].x + disp[id].x, LAYOUT_MARGIN, width - LAYOUT_MARGIN),
+        y: clamp(pos[id].y + disp[id].y, LAYOUT_MARGIN, height - LAYOUT_MARGIN),
       };
     }
+  }
+  const minSep = FORCE_SEPARATION * k;
+  for (let round = 0; round < FORCE_SEPARATION_ROUNDS; round++) {
+    let moved = false;
+    for (let i = 0; i < nodeIds.length; i++) {
+      for (let j = i + 1; j < nodeIds.length; j++) {
+        let dx = pos[nodeIds[i]].x - pos[nodeIds[j]].x;
+        let dy = pos[nodeIds[i]].y - pos[nodeIds[j]].y;
+        let d = Math.hypot(dx, dy);
+        if (d < MIN_DISTANCE) { const ang = (((i * 31 + j * 17) % 360) * Math.PI) / 180; dx = Math.cos(ang) * MIN_DISTANCE; dy = Math.sin(ang) * MIN_DISTANCE; d = MIN_DISTANCE; }
+        if (d < minSep) {
+          const push = (minSep - d) / 2;
+          const ux = dx / d; const uy = dy / d;
+          pos[nodeIds[i]].x += ux * push; pos[nodeIds[i]].y += uy * push;
+          pos[nodeIds[j]].x -= ux * push; pos[nodeIds[j]].y -= uy * push;
+          moved = true;
+        }
+      }
+    }
+    for (const id of nodeIds) {
+      pos[id] = { x: clamp(pos[id].x, LAYOUT_MARGIN, width - LAYOUT_MARGIN), y: clamp(pos[id].y, LAYOUT_MARGIN, height - LAYOUT_MARGIN) };
+    }
+    if (!moved) break;
   }
   return pos;
 }
