@@ -19,3 +19,6 @@
  *  구조»라 평시 항상 그림. */
 export const SCREEN26_MOCK_ACCOUNT_NOTE =
   '1단계 계정: 비밀번호는 로그인 화면에서 설정되고 여기서는 확인·표시 이름만 남깁니다 (R-AUTH-5).';
+
+export const SCREEN26_MOCK_STATUS = '온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5';
+export const SCREEN26_MOCK_DOC_LINK = '근거 문서 ↗';

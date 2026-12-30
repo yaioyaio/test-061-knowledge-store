@@ -738,11 +738,11 @@ describe('지시 321 — 목업 복제', () => {
     ).toBe(true);
   });
 
-  it('전체 목 요소 개수 = 1개 (화면 26 새 목 자료)', async () => {
+  it('전체 목 요소 개수 = 7개 (화면 26 새 목 자료)', async () => {
     stubFetch(baseRoutes());
     render(<OnboardingWizardPage />);
     await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
   });
 });
 
@@ -768,5 +768,14 @@ describe('지시 343 — 화면 26 보정', () => {
     let found = '';
     while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('flex: 0 0 280px')) { found = s; break; } el = el.parentElement; }
     expect(found).toContain('flex: 0 0 280px');
+  });
+});
+
+describe('지시 353 — 화면 26 보정', () => {
+  it('상단 바와 상태 줄이 목 자료로 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5')).toBeInTheDocument());
+    expect(screen.getByText('첫 실행 — 워크스페이스 설정')).toBeInTheDocument();
   });
 });

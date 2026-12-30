@@ -108,3 +108,14 @@ describe('지시 348 — 화면 15 보정', () => {
     expect(screen.getByRole('button', { name: '통합 모드 설정' })).toHaveStyle({ width: '110px', padding: '0px' });
   });
 });
+
+describe('지시 353 — 화면 15 보정', () => {
+  it('엔드포인트·모델 입력에 ks-input 클래스가 있다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument());
+    expect(document.querySelector('.ks-input-mono')).not.toBeNull();
+    expect(document.querySelector('.ks-input-model')).not.toBeNull();
+    expect(document.querySelector('.ks-input-numeric')).not.toBeNull();
+  });
+});

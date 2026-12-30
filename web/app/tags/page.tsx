@@ -39,9 +39,9 @@ function OriginBadge({ item, testId }: { item: TagItem; testId?: string }) {
   const kind = tagOriginKind(item.manualCount, item.autoCount);
   const label = tagOriginLabel(kind, item.manualCount, item.autoCount);
   if (kind === 'none') {
-    return <Text data-mock="true" data-testid={testId} data-origin="manual" style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto', minWidth: '60px', background: '#ecfdf5', color: '#047857' }}>수동</Text>;
+    return <Text data-mock="true" data-testid={testId} data-origin="manual" style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0', width: '60px', flex: '0 0 auto', minWidth: '60px', background: '#ecfdf5', color: '#047857' }}>수동</Text>;
   }
-  const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto', minWidth: '60px' };
+  const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0', width: '60px', flex: '0 0 auto', minWidth: '60px', alignSelf: 'flex-start' };
   const extra: Record<string, string> = kind === 'manual' ? { background: '#ecfdf5', color: '#047857' } : kind === 'auto' ? { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' } : { background: '#f3f4f6', color: '#374151' };
   return <Text data-testid={testId} data-origin={kind} style={{ ...base, ...extra }}>{label}</Text>;
 }
@@ -311,7 +311,7 @@ export default function TagsPage() {
         <Card width={612} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
           <Stack gap={2}>
             {/* 지시 335 항목 2: 검색 칸이 카드 첫 줄로 올라온다 (생성 줄이 헤더로 이동). */}
-            <TextInput label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px', paddingLeft: '14px' }} />
+            <TextInput controlClassName="ks-search-control" label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px', paddingLeft: '14px' }} />
             {/* 지시 335 항목 3: 표 머리 칸 폭 288/106/106/나머지, 네 칸 모두 줄바꿈 금지. */}
             <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px', flex: '0 0 auto', whiteSpace: 'nowrap' }}>태그</Text>
@@ -331,7 +331,7 @@ export default function TagsPage() {
                       <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{row.desc}</Text>
                     </Stack>
                     <Text style={{ color: '#374151', fontSize: '13px', flex: '0 0 106px' }}>{row.usage}</Text>
-                    <Stack style={{ flex: '0 0 106px' }}>
+                    <Stack style={{ flex: '0 0 106px', alignItems: 'flex-start' }}>
                       <Text style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', minWidth: '60px', flex: '0 0 auto', alignSelf: 'flex-start', ...(row.origin === 'manual' ? { background: '#ecfdf5', color: '#047857' } : { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' }) }}>{row.origin === 'manual' ? '수동' : '자동'}</Text>
                     </Stack>
                     {/* 목업 행의 «편집» 조작부 — 목 자료라 무동작 단추로 그린다. */}
@@ -363,7 +363,7 @@ export default function TagsPage() {
                         {item.description && (<Text data-ellipsis style={{ color: isSelected ? '#1d4ed8' : '#9ca3af', fontSize: '10px' }}>{item.description}</Text>)}
                       </Stack>
                       <Text style={{ color: isSelected ? '#111827' : '#374151', fontSize: '13px', flex: '0 0 106px' }}>{item.usageCount}</Text>
-                      <Stack style={{ flex: '0 0 106px' }}>
+                      <Stack style={{ flex: '0 0 106px', alignItems: 'flex-start' }}>
                         <OriginBadge item={item} testId="tag-origin" />
                       </Stack>
                       <Stack direction="horizontal" gap={1} style={{ flex: '0 0 auto' }}>
