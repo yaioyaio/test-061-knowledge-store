@@ -28,6 +28,7 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
+import { loadBucketGraphCounts, formatCount, GraphCounts } from '@/src/lib/bucket-graph-counts';
 import { formatDateTime } from '@/src/lib/datetime';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { ScreenHeader } from '@/src/components/bucket-screen';
@@ -41,6 +42,7 @@ export default function OverviewPage() {
   const [checking, setChecking] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
   // 지시 38 G5 — 버킷 목록은 GET /buckets 로 붙인다.
+  const [countsByBucket, setCountsByBucket] = useState<Record<string, GraphCounts>>({});
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
   const [bucketError, setBucketError] = useState<string | null>(null);
   const [bucketsLoaded, setBucketsLoaded] = useState(false);
@@ -115,6 +117,7 @@ export default function OverviewPage() {
         if (cancelled) return;
         setBucketList(res.items);
         setBucketsLoaded(true);
+        loadBucketGraphCounts(res.items.map((b) => b.id), buckets.stats).then((m) => { if (!cancelled) setCountsByBucket(m); }).catch(() => {});
       })
       .catch((err) => {
         if (cancelled) return;
@@ -178,6 +181,7 @@ export default function OverviewPage() {
             <Stack gap={2}>
               <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>{b.name}</Text>
               <Text style={ingestPillStyle(b.ingestMode)}>{INGEST_LABEL[b.ingestMode] ?? b.ingestMode}</Text>
+              {countsByBucket[b.id] && (<Text data-testid="overview-bucket-counts" style={{ color: '#374151', fontSize: '12px' }}>노드 {formatCount(countsByBucket[b.id].nodeCount)} · 엣지 {formatCount(countsByBucket[b.id].relCount)}</Text>)}
               
               <Link href="/dashboard">
                 <Text style={{ color: '#2563eb', fontSize: '12px' }}>버킷 대시보드 →</Text>
