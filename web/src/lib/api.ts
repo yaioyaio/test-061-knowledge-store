@@ -1424,6 +1424,8 @@ export interface BackupItem {
   path: string;
   state: string;
   createdAt: string;
+  /** 백업 폴더 크기 바이트 — 잴 수 없으면 null (지시 213). */
+  sizeBytes: number | null;
 }
 
 /** 아카이브된 버킷 항목 (GET /backups/archives 응답). */
