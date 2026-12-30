@@ -146,16 +146,16 @@ export default function KnowledgeBucketPage() {
                 </Card>
               </Stack>
 
-              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                <Stack gap={2}>
-                  <Text data-mock={docJobs.length === 0 ? 'true' : undefined} style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{docJobs.length === 0 ? '최근 문서 (3)' : `최근 문서 (${docJobs.length})`}</Text>
+              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 0 0' }}>
+                <Stack style={{ gap: '6px' }}>
+                  <Text data-mock={docJobs.length === 0 ? 'true' : undefined} style={{ color: '#111827', fontSize: '15px', fontWeight: 700, paddingLeft: '24px' }}>{docJobs.length === 0 ? '최근 문서 (3)' : `최근 문서 (${docJobs.length})`}</Text>
                   {docJobs.length === 0 ? (
                     <>
                       {/* 지시 323 (다): 빈 상태에서만 목업 «최근 문서» 예시 행 2개를
                           목 자료로 그린다 (SCREEN-03 :66-77, 지시 6 — 실제 목록 행이
                           있는 자리에는 섞지 않는다). 행 모양은 SourceRow 와 같다. */}
                       {SCREEN03_MOCK_DOC_ROWS.map((row) => (
-                        <Stack key={row.name} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+                        <Stack key={row.name} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 24px', alignItems: 'center' }}>
                           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{row.prefix}</Text>
                           <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
                             <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</Text>
@@ -173,7 +173,7 @@ export default function KnowledgeBucketPage() {
 
               <NoticeBox title="선별적 시맨틱 추출 (R-ING-1)" body="문서는 선별 업로드 · 추출 결과는 적재 전 미리보기로 검수 · AMBIGUOUS는 검수 큐로 (R-SEA-4)" />
 
-              <Stack style={{ gap: '16px' }}>
+              <Stack style={{ gap: '8px' }}>
                 <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>이 버킷에서 자주 가는 곳</Text>
                 <Stack direction="horizontal" gap={2} style={{ gap: '16px' }}>
                   <QuickLink href="/notes" label="노트 편집기 (개인 노트와 동일 규격)" />

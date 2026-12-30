@@ -19,7 +19,7 @@ export function StatCard({ label, value, caption, captionColor }: { label: strin
 /** 소스/문서 행 (목업 02·03 공통): 높이 52, 상태 알약 100x24. */
 export function SourceRow({ prefix, name, caption, stateLabel, stateBg }: { prefix: string; name: string; caption: string; stateLabel: string; stateBg: string }) {
   return (
-    <Stack direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+    <Stack direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 24px', alignItems: 'center' }}>
       <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{prefix}</Text>
       <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
         <Text style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Text>
@@ -59,7 +59,7 @@ export function NoticeBox({ title, body, tone }: { title: string; body: string; 
 export function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link href={href}>
-      <Card width={240} height={44} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', paddingLeft: '24px', display: 'flex', alignItems: 'center' }}>
+      <Card width={240} height={44} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', boxSizing: 'border-box', padding: '0 0 0 24px', display: 'flex', alignItems: 'center' }}>
         <Text style={{ color: '#374151', fontSize: '13px' }}>{label}</Text>
       </Card>
     </Link>
