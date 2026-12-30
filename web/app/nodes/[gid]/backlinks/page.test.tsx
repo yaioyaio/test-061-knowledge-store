@@ -416,3 +416,28 @@ describe('지시 343 — 화면 27 보정', () => {
     expect(input.style.fontSize).toBe('12px');
   });
 });
+
+// 지시 356 — 화면 27 보정: 묶음 머리글 위 6 아래 4 (둘째 묶음 위 2).
+describe('지시 356 — 화면 27 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('실제 목록 묶음 머리글 — 위 6px 아래 4px, 둘째 묶음은 위 2px', async () => {
+    stubFetch({ items: ITEMS, count: 2 });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText(/bkt-1 버킷 \(1\)/)).toBeInTheDocument());
+    const first = screen.getByText(/bkt-1 버킷 \(1\)/);
+    expect(first).toHaveStyle({ marginTop: '6px', marginBottom: '4px' });
+    const second = screen.getByText(/bkt-2 버킷 \(1\)/);
+    expect(second).toHaveStyle({ marginTop: '2px', marginBottom: '4px' });
+  });
+
+  it('목 자료 묶음 머리글도 같은 값 — 위 6px, 둘째 묶음 위 2px', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    const heads = Array.from(document.querySelectorAll('[data-mock="true"] span')).filter((el) => /버킷 \(\d\)/.test(el.textContent ?? ''));
+    expect(heads.length).toBeGreaterThanOrEqual(2);
+    expect(heads[0]).toHaveStyle({ marginTop: '6px', marginBottom: '4px' });
+    expect(heads[1]).toHaveStyle({ marginTop: '2px', marginBottom: '4px' });
+  });
+});
