@@ -75,10 +75,10 @@ export function BucketSelector({ items, selected, onChange }: { items: Array<{ i
   );
 }
 
-/** 화면 머리 (지시 139): 제목·부제 왼쪽, 오른쪽 요소 한 줄. */
+/** 화면 머리 (지시 139): 제목·부제 왼쪽, 오른쪽 요소 한 줄. 지시 346: 본문 8px 오프셋 보정. */
 export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle: string; right?: React.ReactNode }) {
   return (
-    <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px' }}>
+    <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px', marginTop: '-8px' }}>
       <Stack gap={1}>
         <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{title}</Text>
         <Text style={{ color: '#6b7280', fontSize: '13px' }}>{subtitle}</Text>

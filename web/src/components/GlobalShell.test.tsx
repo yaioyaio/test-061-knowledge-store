@@ -57,7 +57,9 @@ describe('전역 내비 렌더', () => {
     render(<GlobalShell><p>본문</p></GlobalShell>);
     const links = navLinks();
     expect(links).toHaveLength(16);
-    expect(links.map((a) => a.textContent?.trim())).toEqual(EXPECTED.map((pair) => pair[1]));
+    // 지시 346: 버킷 줄의 수 배지는 링크 텍스트가 아니다 — 첫 라벨 span 만 비교한다.
+    const linkText = (a: HTMLElement) => a.querySelector('span')?.textContent?.trim() ?? '';
+    expect(links.map(linkText)).toEqual(EXPECTED.map((pair) => pair[1]));
     expect(links.map((a) => a.getAttribute('href'))).toEqual(EXPECTED_HREFS);
   });
   it('현재 경로의 항목에만 aria-current=page 가 붙는다', () => {
@@ -211,5 +213,51 @@ describe('지시 329 — 화면별 글자', () => {
     pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(await screen.findByTestId('status-doc-link')).toHaveTextContent('근거 문서 ↗');
+  });
+});
+
+describe('지시 346 — 공통 틀 보정', () => {
+  it('버킷 세 줄에 목 자료 수(코드 1,204 · 지식 356 · 노트 89)가 data-mock 으로 붙는다', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const codeCount = await screen.findByTestId('nav-count-/code-bucket');
+    expect(codeCount.textContent).toBe('1,204');
+    expect(codeCount.getAttribute('data-mock')).toBe('true');
+    const knowledgeCount = screen.getByTestId('nav-count-/knowledge-bucket');
+    expect(knowledgeCount.textContent).toBe('356');
+    const notesCount = screen.getByTestId('nav-count-/notes');
+    expect(notesCount.textContent).toBe('89');
+  });
+  it('하위 경로도 사이드바에서 속한 항목이 고른다 (문서 C-6)', async () => {
+    pathnameRef.value = '/browser';
+    const { unmount } = render(<GlobalShell><p>본문</p></GlobalShell>);
+    const graphLink = navLinks().find((a) => a.getAttribute('href') === '/graph');
+    expect(graphLink?.getAttribute('aria-current')).toBe('page');
+    unmount();
+    pathnameRef.value = '/nodes/g-1/context';
+    const contextRender = render(<GlobalShell><p>본문</p></GlobalShell>);
+    const reviewLink = navLinks().find((a) => a.getAttribute('href') === '/review');
+    expect(reviewLink?.getAttribute('aria-current')).toBe('page');
+    contextRender.unmount();
+    pathnameRef.value = '/';
+    cleanup();
+  });
+  it('상태 줄에 근거 문서 링크가 파랗고, 연결됨 글자 다음에 점이 온다', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const docLink = await screen.findByTestId('status-doc-link');
+    expect(docLink).toHaveStyle({ color: '#1d4ed8', marginRight: '21px' });
+    const statusBar = screen.getByTestId('status-bar');
+    const texts = Array.from(statusBar.querySelectorAll('*')).map((n) => n.textContent?.trim()).filter(Boolean);
+    const connIdx = texts.findIndex((t) => t === '연결됨');
+    const dotIdx = texts.findIndex((t) => t === '●');
+    expect(connIdx).toBeGreaterThanOrEqual(0);
+    expect(dotIdx).toBeGreaterThan(connIdx);
+  });
+  it('상단 바 알약이 목업 규격(최소 폭 172, 높이 24, 가운데 정렬)이다', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const pill = await screen.findByText(/통합 모드:/);
+    expect(pill).toHaveStyle({ minWidth: '172px', height: '24px', textAlign: 'center' });
   });
 });

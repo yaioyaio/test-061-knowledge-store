@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shellTitle, shellStatus } from './shell';
+import { shellTitle, shellStatus, BUCKET_SIDEBAR_COUNTS } from './shell';
 
 describe('지시 329 — 목업 글자 표', () => {
   it('/code-bucket', () => { expect(shellTitle('/code-bucket')).toBe('코드 / 프로젝트 버킷'); expect(shellStatus('/code-bucket')).toBe('코드 / 프로젝트 버킷 (N22) · 스토어: ws-local/code.rl · 자동 인제스트'); });
@@ -30,4 +30,13 @@ describe('지시 329 — 목업 글자 표', () => {
   it('/nodes/ws-1%3Abkt-1%3ADecision-1', () => { expect(shellTitle('/nodes/ws-1%3Abkt-1%3ADecision-1')).toBe(null); expect(shellStatus('/nodes/ws-1%3Abkt-1%3ADecision-1')).toBe('노드 ws-local:personal:node-0042 · 스토어 3개 조회 완료'); });
   it('/migration/mig-1', () => { expect(shellTitle('/migration/mig-1')).toBe(null); expect(shellStatus('/migration/mig-1')).toBe('전환 진행 중 — 완료까지 약 1분 · 완료 시 통합 모드가 "물리적"으로 전환됩니다'); });
   it('표에 없는 경로와 / 는 둘 다 null이다', () => { expect(shellTitle('/unknown')).toBeNull(); expect(shellStatus('/unknown')).toBeNull(); expect(shellTitle('/')).toBeNull(); expect(shellStatus('/')).toBeNull(); });
+});
+
+describe('지시 346 — 버킷 줄 수 (목 자료)', () => {
+  it('코드 1,204 · 지식 356 · 노트 89 세 값만 있다', () => {
+    expect(BUCKET_SIDEBAR_COUNTS['/code-bucket']).toBe('1,204');
+    expect(BUCKET_SIDEBAR_COUNTS['/knowledge-bucket']).toBe('356');
+    expect(BUCKET_SIDEBAR_COUNTS['/notes']).toBe('89');
+    expect(Object.keys(BUCKET_SIDEBAR_COUNTS)).toHaveLength(3);
+  });
 });
