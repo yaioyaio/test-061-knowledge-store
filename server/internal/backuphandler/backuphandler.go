@@ -66,9 +66,12 @@ type backupResponse struct {
 	Path          string `json:"path"`
 	State         string `json:"state"`
 	CreatedAt     string `json:"createdAt"`
+	// SizeBytes는 백업 폴더의 크기 (지시 213 — 화면 14 「크기」 열).
+	// 잴 수 없으면 null — 요청은 실패시키지 않는다.
+	SizeBytes *int64 `json:"sizeBytes"`
 }
 
-func toResponse(b *backupstore.Backup) backupResponse {
+func toResponse(b *backupstore.Backup, sizeBytes *int64) backupResponse {
 	return backupResponse{
 		ID:            b.ID,
 		Kind:          b.Kind,
@@ -76,7 +79,17 @@ func toResponse(b *backupstore.Backup) backupResponse {
 		Path:          b.Path,
 		State:         b.State,
 		CreatedAt:     apitime.Format(b.CreatedAt),
+		SizeBytes:     sizeBytes,
 	}
+}
+
+// sizeOrNil은 백업 경로를 재어 포인터로 돌려준다 (지시 213).
+// 잴 수 없으면 nil — 호출자는 null 로 싣고 요청은 실패시키지 않는다.
+func (h *Handler) sizeOrNil(backupPath string) *int64 {
+	if n, ok := h.store.PathSize(backupPath); ok {
+		return &n
+	}
+	return nil
 }
 
 // List는 백업 목록을 반환한다 (GET /backups).
@@ -106,7 +119,9 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	resps := make([]backupResponse, 0, len(items))
 	for i := range items {
-		resps = append(resps, toResponse(&items[i]))
+		// 지시 213 — 이 쪽에 실린 항목만 재는다 (전체가 아니다). 잴 수 없으면
+		// null 이고 요청은 실패시키지 않는다.
+		resps = append(resps, toResponse(&items[i], h.sizeOrNil(items[i].Path)))
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -172,7 +187,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusAccepted)
-		_ = json.NewEncoder(w).Encode(toResponse(existing))
+		_ = json.NewEncoder(w).Encode(toResponse(existing, h.sizeOrNil(existing.Path)))
 		return
 	}
 	if err != nil {
@@ -198,7 +213,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 			updated = backup
 		}
 		w.WriteHeader(http.StatusAccepted)
-		_ = json.NewEncoder(w).Encode(toResponse(updated))
+		_ = json.NewEncoder(w).Encode(toResponse(updated, h.sizeOrNil(updated.Path)))
 		return
 	}
 
@@ -212,7 +227,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(toResponse(updated))
+	_ = json.NewEncoder(w).Encode(toResponse(updated, h.sizeOrNil(updated.Path)))
 }
 
 // writeIdempotencyConflict는 같은 키가 다른 대상을 가리킬 때의 응답이다 (명세 2.5절).

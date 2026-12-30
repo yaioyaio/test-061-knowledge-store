@@ -5549,6 +5549,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
@@ -5557,7 +5561,8 @@
           "includesGraph",
           "path",
           "state",
-          "createdAt"
+          "createdAt",
+          "sizeBytes"
         ]
       },
       "Notification": {
