@@ -31,6 +31,14 @@ import {
   ApiError,
 } from '@/src/lib/api';
 import { knownUserMessage, rateLimitedMessage, userMessage } from '@/src/lib/user-message';
+import {
+  SCREEN15_MOCK_ACCOUNT_NOTES,
+  SCREEN15_MOCK_DISPLAY_CARD,
+  SCREEN15_MOCK_LLM_API_KEY_NOTE,
+  SCREEN15_MOCK_MCP_CARD,
+  SCREEN15_MOCK_NOTIFICATION_NOTES,
+  SCREEN15_MOCK_STORAGE_CARD,
+} from '@/src/lib/mock/screen-15';
 
 /** 인제스트 제외 패턴 한도 (지시 114 D-100 2번) — 서버 검증(지시 113 D-99 5번)
  *  과 같은 숫자. 한 곳의 상수로 둔다: 화면도 같은 한도로 막고 같은 문구를 낸다. */
@@ -398,8 +406,43 @@ export default function SettingsPage() {
             {llmError}
           </Text>
         )}
+        {/* 지시 314 (다): 목업 LLM 카드 아래 각주 (SCREEN-15 :71) — 정적 경고 문구. */}
+        <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_LLM_API_KEY_NOTE}</Text>
         </Stack>
       </Card>
+      {/* 지시 314 (다): 목업 «저장소 / 데이터 위치»·«에이전트 연동 (MCP)» 행 (SCREEN-15 :73-87) —
+          스토어 루트·MCP 엔드포인트는 주는 API 가 없어 목업 글자·모양 그대로. «복사» 단추는 무동작. */}
+      <Stack direction="horizontal" gap={5}>
+        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Stack gap={2}>
+            <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_STORAGE_CARD.title}</Text>
+            <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_STORAGE_CARD.rootLabel}</Text>
+            <span style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '7px 14px', width: '340px' }}>
+              <Text data-mock="true" style={{ color: '#111827', fontSize: '12px', fontFamily: 'monospace' }}>{SCREEN15_MOCK_STORAGE_CARD.rootValue}</Text>
+            </span>
+            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_STORAGE_CARD.note}</Text>
+          </Stack>
+        </Card>
+        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Stack gap={2}>
+            <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_MCP_CARD.title}</Text>
+            <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_MCP_CARD.endpointLabel}</Text>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              <span style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '7px 14px', width: '340px' }}>
+                <Text data-mock="true" style={{ color: '#111827', fontSize: '12px', fontFamily: 'monospace' }}>{SCREEN15_MOCK_MCP_CARD.endpointValue}</Text>
+              </span>
+              <button
+                type="button"
+                data-mock="true"
+                style={{ width: '60px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 60px' }}
+              >
+                {SCREEN15_MOCK_MCP_CARD.copyButton}
+              </button>
+            </Stack>
+            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_MCP_CARD.note}</Text>
+          </Stack>
+        </Card>
+      </Stack>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {saved && <Text color="secondary">저장했습니다.</Text>}
       <Stack direction="horizontal" gap={5}>
@@ -425,10 +468,43 @@ export default function SettingsPage() {
             }
           }}
         />
+        {/* 지시 314 (다): 목업 알림 카드 각주 2줄 (SCREEN-15 :103-104) — 정적 문구. */}
+        {SCREEN15_MOCK_NOTIFICATION_NOTES.map((note) => (
+          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
+        ))}
       </Stack>
       </Card>
       </Stack>
       <Stack direction="horizontal" gap={5}>
+      {/* 지시 314 (다): 목업 «표시» 카드 (SCREEN-15 :89-97) — 테마·검색 정렬은 주는 API 가
+          없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
+          목업 순서는 표시→알림→세션이지만 화면 알림 카드가 위 행 있어 표시를 세션 만료 행 앞에 둔다. */}
+      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      <Stack gap={2}>
+        <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '82px' }}>{SCREEN15_MOCK_DISPLAY_CARD.themeLabel}</Text>
+          <button
+            type="button"
+            data-mock="true"
+            style={{ width: '104px', height: '24px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', cursor: 'pointer', flex: '0 0 104px' }}
+          >
+            {SCREEN15_MOCK_DISPLAY_CARD.themeValue}
+          </button>
+        </Stack>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '82px' }}>{SCREEN15_MOCK_DISPLAY_CARD.sortLabel}</Text>
+          <button
+            type="button"
+            data-mock="true"
+            style={{ width: '104px', height: '24px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', cursor: 'pointer', flex: '0 0 104px' }}
+          >
+            {SCREEN15_MOCK_DISPLAY_CARD.sortValue}
+          </button>
+        </Stack>
+        <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{SCREEN15_MOCK_DISPLAY_CARD.note}</Text>
+      </Stack>
+      </Card>
       <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
       <Stack gap={3}>
         <Text weight="semibold">세션 만료 (분)</Text>
@@ -531,6 +607,10 @@ export default function SettingsPage() {
             }}
           />
         </Stack>
+        {/* 지시 314 (다): 목업 세션·계정 카드 각주 2줄 (SCREEN-15 :116-117) — 정적 문구. */}
+        {SCREEN15_MOCK_ACCOUNT_NOTES.map((note) => (
+          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
+        ))}
       </Stack>
       </Card>
       </Stack>
