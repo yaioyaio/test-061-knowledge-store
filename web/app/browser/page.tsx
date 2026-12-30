@@ -1,17 +1,20 @@
 'use client';
 
 /**
- * 데이터 브라우저 화면 (화면 24) — 노드 상세 조회.
- * 규격: 목업 SCREEN-24-DATA-BROWSER, API 명세 §4.4.
- * 노드 입력 → 상세 조회 (source·excerpt 포함). Cypher 콘솔은 별도 (화이트리스트 뷰 권장).
+ * 데이터 브라우저 화면 (화면 24) — 노드·엣지 테이블 + 쪽 이동 + CSV 내보내기 + 노드 상세 조회.
+ * 규격: 목업 SCREEN-24-DATA-BROWSER, API 명세 §4.4 GET /graph/explore(커서).
+ * 지시 247: 탭·테이블·CSV를 더하고, 기존 GID 조회 카드와 노드 상세 카드는 그대로 둔다.
+ * GraphNode에는 source 칸이 없어 출처 열은 그리지 않는다.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Stack, Text, TextInput } from '@astryxdesign/core';
 import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader } from '@/src/components/bucket-screen';
-import { graph, NodeDetail, ApiError } from '@/src/lib/api';
+import { graph, NodeDetail, ApiError, GraphExploreResponse } from '@/src/lib/api';
+import { nodePath } from '@/src/lib/gid';
+import { toCsv } from '@/src/lib/csv';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
@@ -24,6 +27,37 @@ export default function DataBrowserPage() {
   // 버킷 이름 매핑 — 노드 상세 화면과 같은 방식 (목록 조회 실패해도 노드 표시는 계속).
   const bucketNames = useBucketNames();
   const router = useRouter();
+  const [tab, setTab] = useState<'node' | 'edge'>('node');
+  const [pageSize, setPageSize] = useState(100);
+  const [explore, setExplore] = useState<GraphExploreResponse | null>(null);
+  const [tableLoading, setTableLoading] = useState(false);
+  const [tableError, setTableError] = useState<string | null>(null);
+  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+
+  async function loadExplore(cursor: string | undefined, size: number) {
+    setTableLoading(true); setTableError(null);
+    try { setExplore(await graph.explore(undefined, size, 'all', cursor)); }
+    catch (err) {
+      if (err instanceof ApiError && err.problem.status === 401) setTableError('세션이 만료되었습니다.');
+      else setTableError(userMessage(err, '목록 조회에 실패했습니다.'));
+      setExplore(null);
+    } finally { setTableLoading(false); }
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { let active = true; (async () => { try { const res = await graph.explore(undefined, pageSize, 'all', undefined); if (active) setExplore(res); } catch (err) { if (active) setTableError(err instanceof ApiError && err.problem.status === 401 ? '세션이 만료되었습니다.' : userMessage(err, '목록 조회에 실패했습니다.')); } })(); return () => { active = false; }; }, []);
+  const pageNum = cursors.length;
+  const totalPages = explore ? Math.max(1, Math.ceil(explore.meta.totalNodes / pageSize)) : 1;
+  function goNext() { if (!explore?.hasMore || tableLoading) return; const next = explore.nextCursor ?? undefined; setCursors((c) => [...c, next]); loadExplore(next, pageSize); }
+  function goPrev() { if (cursors.length <= 1 || tableLoading) return; const prev = cursors[cursors.length - 2]; setCursors((c) => c.slice(0, -1)); loadExplore(prev, pageSize); }
+  function changeSize(v: number) { setPageSize(v); setCursors([undefined]); loadExplore(undefined, v); }
+  function handleCsv() {
+    if (!explore) return;
+    let headers: string[]; let rows: string[][]; let name: string;
+    if (tab === 'node') { headers = ['gid','label','type','bucket','confidenceTag','confidence']; rows = explore.nodes.map((n) => [n.gid, formatNodeLabel(n.label), n.type, n.bucketName || n.bucketId, n.confidenceTag, String(n.confidence)]); name = 'nodes.csv'; }
+    else { headers = ['gid','source','type','target']; rows = explore.edges.map((e) => [e.gid, e.sourceGid, e.type, e.targetGid]); name = 'edges.csv'; }
+    const url = URL.createObjectURL(new Blob([toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
 
   async function handleLookup() {
     if (!gid.trim()) return;
@@ -53,6 +87,67 @@ export default function DataBrowserPage() {
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="데이터 브라우저" subtitle="노드 / 엣지 원자 데이터 열람" />
+
+      {/* 지시 247: 탭 + 테이블 + 쪽 이동 */}
+      <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={3}>
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', height: '40px', padding: '0 8px' }}>
+            <Button label="노드" aria-pressed={tab === 'node'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'node' ? '#111827' : '#f9fafb', border: tab === 'node' ? 'none' : '1px solid #d1d5db', color: tab === 'node' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('node')} />
+            <Button label="엣지" aria-pressed={tab === 'edge'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'edge' ? '#111827' : '#f9fafb', border: tab === 'edge' ? 'none' : '1px solid #d1d5db', color: tab === 'edge' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('edge')} />
+            <span style={{ flex: 1 }} />
+            <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={handleCsv} />
+          </Stack>
+          {tableLoading && <Text style={{ color: '#6b7280', fontSize: '11px' }}>불러오는 중…</Text>}
+          {tableError && <Text role="alert" color="accent">{tableError}</Text>}
+          {explore && tab === 'node' && (explore.nodes.length === 0 ? <Text style={{ color: '#6b7280', fontSize: '11px' }}>노드가 없습니다.</Text> : (
+            <table aria-label="노드 목록" style={{ borderCollapse: 'collapse', width: '100%' }}>
+              <thead><tr style={{ background: '#f3f4f6' }}>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>gid</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>라벨</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>유형</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>버킷</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>신뢰도</th>
+              </tr></thead>
+              <tbody>{explore.nodes.map((n, i) => (
+                <tr key={n.gid} style={{ height: '36px', background: i % 2 === 0 ? '#ffffff' : '#f9fafb', border: '1px solid #e5e7eb' }}>
+                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '8px', maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis' }}><button title={n.gid} style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', background: 'none', border: 'none', cursor: 'pointer', padding: 0, maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis' }} onClick={() => router.push(nodePath(n.gid))}>{n.gid}</button></td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '8px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatNodeLabel(n.label)}</td>
+                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{n.type}</td>
+                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.bucketName || n.bucketId}</td>
+                  <td style={{ padding: '8px' }}><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: n.confidenceTag === 'EXTRACTED' ? '#ecfdf5' : n.confidenceTag === 'INFERRED' ? '#fffbeb' : n.confidenceTag === 'AMBIGUOUS' ? '#fef2f2' : '#f3f4f6', color: n.confidenceTag === 'EXTRACTED' ? '#047857' : n.confidenceTag === 'INFERRED' ? '#b45309' : n.confidenceTag === 'AMBIGUOUS' ? '#b91c1c' : '#6b7280' }}>{n.confidenceTag}</span></td>
+                </tr>))}
+              </tbody>
+            </table>))}
+          {explore && tab === 'edge' && (<>
+            <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{explore.edges.length === 0 ? '이 쪽의 노드 사이에 엣지가 없습니다.' : `이 쪽의 노드들 사이 엣지만 표시합니다 (${explore.edges.length}건)`}</Text>
+            {explore.edges.length > 0 && <table aria-label="엣지 목록" style={{ borderCollapse: 'collapse', width: '100%' }}>
+              <thead><tr style={{ background: '#f3f4f6' }}>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>gid</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>시작</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>관계</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>대상</th>
+              </tr></thead>
+              <tbody>{explore.edges.map((e) => { const byGid = new Map(explore.nodes.map((n) => [n.gid, n])); return (
+                <tr key={e.gid} style={{ height: '36px', background: '#ffffff', border: '1px solid #e5e7eb' }}>
+                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '8px' }}>{e.gid}</td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '8px' }}>{byGid.has(e.sourceGid) ? formatNodeLabel(byGid.get(e.sourceGid)!.label) : e.sourceGid}</td>
+                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{e.type}</td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '8px' }}>{byGid.has(e.targetGid) ? formatNodeLabel(byGid.get(e.targetGid)!.label) : e.targetGid}</td>
+                </tr>); })}
+              </tbody>
+            </table>}
+          </>)}
+          {explore && <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+            <Text style={{ color: '#6b7280', fontSize: '11px' }}>총 {String(explore.meta.totalNodes).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}노드 · 페이지 {pageNum} / {totalPages}</Text>
+            <Button label="‹ 이전" isDisabled={cursors.length <= 1 || tableLoading} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={goPrev} />
+            <Button label="다음 ›" isDisabled={!explore.hasMore || tableLoading} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={goNext} />
+            <span style={{ flex: 1 }} />
+            <select aria-label="쪽 크기" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>
+              <option value={50}>열 50행</option><option value={100}>열 100행</option><option value={200}>열 200행</option>
+            </select>
+          </Stack>}
+        </Stack>
+      </Card>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={2}>
           <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>노드 GID</Text>
