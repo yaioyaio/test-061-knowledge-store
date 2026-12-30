@@ -255,7 +255,7 @@ export default function GraphExplorerPage() {
                 return (
                   // 지시 341 항목 7: 선택 카드 — 캔버스 카드 안 왼쪽 아래에 떠 있다
                   // (300폭, 테두리 2px #2563eb, 반지름 10, 패딩 20).
-                  <Card width={300} padding={6} style={{ position: 'absolute', left: '24px', bottom: '24px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '20px' }}>
+                  <Card width={300} padding={6} style={{ position: 'absolute', left: '24px', bottom: '22px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '12px 20px 20px' }}>
                     <Stack gap={2}>
                       <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>선택: {sel.type} — {formatNodeLabel(sel.label)}</Text>
                       <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{sel.gid}</Text>
@@ -278,7 +278,7 @@ export default function GraphExplorerPage() {
                   목업 예시 선택 카드를 목 자료로 그린다 (노드를 고르면 위 실제
                   카드가 그린다). 단추 2개는 무동작 목 조작부. */}
               {!selectedGid && (
-                <Card width={300} padding={6} data-mock="true" style={{ position: 'absolute', left: '24px', bottom: '24px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '20px' }}>
+                <Card width={300} padding={6} data-mock="true" style={{ position: 'absolute', left: '24px', bottom: '22px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '12px 20px 20px' }}>
                   <Stack gap={2} data-mock="true">
                     <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{MOCK_SCREEN_08_SELECTED.title}</Text>
                     <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{MOCK_SCREEN_08_SELECTED.gid}</Text>

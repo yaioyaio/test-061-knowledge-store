@@ -405,7 +405,9 @@ export default function NodeContextPage() {
             {/* 지시 340 항목 9: 체크 줄 12px #374151. */}
             <Text style={{ fontSize: '12px', color: '#374151' }}>두 개념이 실제로 관련 있는가?</Text>
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* 지시 356 화면 22 항목 1: 둘째·셋째 체크 줄 위 여백 3px — 체크 줄 간격
+              25 → 28 (목업 간격). */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
             <button
               type="button"
               data-mock="true"
@@ -418,7 +420,7 @@ export default function NodeContextPage() {
             </button>
             <Text style={{ fontSize: '12px', color: '#374151' }}>관계 방향이 맞는가? (A→B vs B→A)</Text>
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
             <button
               type="button"
               data-mock="true"
@@ -427,14 +429,17 @@ export default function NodeContextPage() {
             />
             <Text style={{ fontSize: '12px', color: '#374151' }}>관계 타입이 적절한가? (REFERENCES 외)</Text>
           </span>
-          {/* 지시 340 항목 8: 체크리스트와 판정 결과 사이 가로줄. */}
-          <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '4px 0' }} />
+          {/* 지시 340 항목 8: 체크리스트와 판정 결과 사이 가로줄. 지시 356 항목 1:
+              위 12px 아래 8px (목업 체크 줄 485 → 가로줄 512 → «판정 결과» 535). */}
+          <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0 8px' }} />
           {/* 지시 340 항목 9: «판정 결과» 11px 700 #6b7280, 승인 줄 #047857, 거부 줄 #b91c1c. */}
           <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>판정 결과</Text>
           <Text style={{ fontSize: '12px', color: '#047857' }}>승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)</Text>
-          <Text style={{ fontSize: '12px', color: '#b91c1c' }}>거부 → 큐 제외, 원본 데이터는 보존 (F6)</Text>
-          {/* 지시 303 (다): 목업 카드 아래 주석 2줄. */}
-          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
+          {/* 지시 356 항목 1: 거부 줄 위 여백 -6px — 승인·거부 간격 26 → 20. */}
+          <Text style={{ marginTop: '-6px', fontSize: '12px', color: '#b91c1c' }}>거부 → 큐 제외, 원본 데이터는 보존 (F6)</Text>
+          {/* 지시 303 (다): 목업 카드 아래 주석 2줄. 지시 356 항목 1: 첫 주석 위
+              여백 8px (목업 주석 611). */}
+          <span data-mock="true" style={{ marginTop: '8px', color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
           <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_AGENT_NOTE}</span>
         </Stack>
       </Stack>

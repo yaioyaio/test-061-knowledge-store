@@ -194,9 +194,12 @@ export default function BacklinksPage() {
 
 
       {/* 버킷 그룹별 목록 */}
-      {groups.map(([bucketKey, bucketItems]) => (
+      {groups.map(([bucketKey, bucketItems], groupIndex) => (
         <Stack key={bucketKey} gap={2}>
-          <Text style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280' }}>
+          {/* 지시 356 화면 27: 묶음 머리글 위 6px 아래 4px — 첫 묶음 카드가 목업
+              y=248 로 내려온다. 둘째 묶음은 위 2px (지시문 계산값: 둘째 머리글
+              454, 둘째 카드 478). */}
+          <Text style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280', marginTop: '6px', marginBottom: '4px', ...(groupIndex > 0 ? { marginTop: '2px' } : {}) }}>
             {bucketNames[bucketKey] ?? bucketKey} 버킷 ({bucketItems.length})
           </Text>
           {bucketItems.map((item) => (
@@ -251,7 +254,10 @@ export default function BacklinksPage() {
         <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
           {SCREEN27_MOCK_GROUPS.map((group) => (
             <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)', ...(SCREEN27_MOCK_GROUPS.indexOf(group) > 0 ? { marginTop: '12px' } : {}) }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280' }}>{group.heading}</span>
+              {/* 지시 356 화면 27: 묶음 머리글 위 6px 아래 4px — 첫 묶음 카드가
+                  목업 y=248 로 내려온다. 둘째 묶음은 위 2px 로 줄인다 (지시문
+                  계산값: 둘째 머리글 454, 둘째 카드 478). */}
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280', marginTop: SCREEN27_MOCK_GROUPS.indexOf(group) > 0 ? '2px' : '6px', marginBottom: '4px' }}>{group.heading}</span>
               {group.cards.map((card) => (
                 <div
                   key={card.title}

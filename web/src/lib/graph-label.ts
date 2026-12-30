@@ -1,8 +1,9 @@
 export function splitNodeLabel(label: string, radius: number): { lines: string[]; fontSize: number } {
-  const fontSize = radius >= 26 ? 10 : radius >= 17 ? 9 : 8;
-  const perLine = Math.max(2, Math.floor((2 * radius - 6) / fontSize));
+  // 지시 356 화면 08 항목 1: 작은 노드도 두 줄 나누기를 탄다 (목업 — 반지름 약
+  // 15 에도 4자×2줄). 글자 크기는 목업에 맞춰 4단계로 나눈다.
+  const fontSize = radius >= 26 ? 10 : radius >= 20 ? 9 : radius >= 17 ? 8 : 7;
+  const perLine = Math.max(2, Math.floor((2 * radius - 2) / fontSize));
   if (label.length <= perLine) return { lines: [label], fontSize };
-  if (radius < 17) return { lines: [label.slice(0, perLine - 1) + '…'], fontSize };
   const head = label.slice(0, perLine);
   let lastSpace = -1;
   for (let i = 0; i <= perLine && i < label.length; i++) {
