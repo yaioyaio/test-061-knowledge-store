@@ -508,8 +508,8 @@ POST /api/v1/buckets
 | GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-VIS-1 |
 | GET | `/graph/report` | 그래프 리포트 데이터 — meta에 `edgeTotal`(계산에 쓴 간선 수·정수)·`communityCount`(계산된 커뮤니티 수·정수)·`orphanCount`(간선이 하나도 닿지 않는 노드 수·정수)가 있다. 셋 다 리포트가 읽은 범위 안에서 센 값이다 (리포트는 버킷당 노드를 최대 200개까지만 읽는다 — 간선은 상한 없이 모은다) | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-2 |
-| GET | `/wiki/pages` | 위키 페이지 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-3 |
-| GET | `/wiki/pages/{slug}` | 위키 페이지 본문 | R-VIS-3 |
+| GET | `/wiki/pages` | 위키 페이지 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) — 항목에 `communityId` 가 있다: 페이지가 만들어진 근거 — 커뮤니티 페이지는 "c" + 번호(예: c3), 개념 페이지는 대표 노드의 gid, 값이 없으면 null | R-VIS-3 |
+| GET | `/wiki/pages/{slug}` | 위키 페이지 본문 — `communityId` 를 싣는다(목록과 같은 뜻 — 페이지가 만들어진 근거, 값이 없으면 null) | R-VIS-3 |
 | POST | `/wiki/generate` | 위키 생성 파이프라인 실행 (F9) | R-VIS-3 |
 | GET | `/code/symbols/{gid}/calls` | 호출 체인 | R-VIS-4 |
 | GET | `/code/symbols/{gid}/impact` | blast radius | R-VIS-4 |
