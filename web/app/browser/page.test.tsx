@@ -557,8 +557,10 @@ describe('지시 356 — 화면 24 보정', () => {
     const notice = await screen.findByText('이 쪽의 노드들 사이 엣지만 표시합니다 (1건)');
     // 글자 크기·색은 쪽 줄과 같은 자리 규격 (10px #9ca3af).
     expect(notice).toHaveStyle({ fontSize: '10px', color: 'rgb(156, 163, 175)' });
-    // 쪽 줄 («총 1노드 · 페이지 …») 와 같은 묶음의 형제.
-    const countLine = screen.getByText(/총 1노드 · 페이지/);
+    // 쪽 줄 («총 1엣지 · 페이지 …») 와 같은 묶음의 형제. 지시 388 화면 24:
+    // 엣지 탭에서는 건수가 실제 엣지 건수 «총 N엣지»로 (이전 «총 N노드»에서
+    // 정확한 갱신 — 지시 356 당시 값 1노드는 노드 탭 기준이었다).
+    const countLine = screen.getByText(/총 1엣지 · 페이지/);
     expect(notice.parentElement).toBe(countLine.parentElement);
     // 엣지 표 위에는 이 글자가 없다 — 표 스크롤 칸의 형제가 아니다.
     const table = screen.getByLabelText('엣지 목록');
@@ -657,5 +659,41 @@ describe('지시 383 — 화면 24 보정', () => {
     expect(btn.style.paddingRight).toBe('4px');
     expect(btn.style.whiteSpace).toBe('nowrap');
     expect(btn.style.width).toBe('104px');
+  });
+});
+
+// 지시 388 — 화면 24 보정: 엣지 탭일 때 쪽 줄의 건수 글이 «총 N노드»가 아니라
+// 실제 엣지 건수 «총 N엣지»로 나온다 (메타 edgeCount). 노드 탭 글은 그대로.
+describe('지시 388 — 화면 24 보정', () => {
+  // 지시 383 블록이 cleanup 없이 렌더를 남겨 두어(그 블록의 afterEach 부재)
+  // 전체 실행에서 «엣지» 단추가 중복 잡히는 일이 있어 내 시험 전에 정리한다.
+  beforeEach(() => { cleanup(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('엣지 탭에서는 «총 N엣지»로 나온다 — 실제 엣지 건수', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 14, totalNodes: 1649 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('총 1,649노드 · 페이지 1 / 17')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '엣지' }));
+    // 엣지 탭 — 건수는 메타 edgeCount(14), 글은 «총 14엣지» (지시 356 시험과
+    // 같은 findBy 대기 — 탭 전환 뒤 쪽 줄 다시 그리기는 비동기로 반영된다).
+    await screen.findByText(/총 14엣지 · 페이지/);
+    expect(screen.queryByText(/총 1,649노드/)).toBeNull();
+  });
+
+  it('노드 탭 글은 그대로다 — «총 N노드»', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 14, totalNodes: 1649 } } }));
+    render(<DataBrowserPage />);
+    // 노드 탭(기본) — 총 노드 건수 그대로. explore는 비동기 로드라 대기한다.
+    await waitFor(() => expect(screen.getByText('총 1,649노드 · 페이지 1 / 17')).toBeInTheDocument());
+    expect(screen.queryByText(/총 14엣지/)).toBeNull();
+  });
+
+  it('엣지 탭에서 엣지가 0건이면 «총 0엣지»로 나온다', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [exploreNode], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 5 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('총 5노드 · 페이지 1 / 1')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '엣지' }));
+    await screen.findByText(/총 0엣지 · 페이지/);
   });
 });
