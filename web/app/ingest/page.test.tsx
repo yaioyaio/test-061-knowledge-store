@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 /** 경로 매칭: 구체적 경로 우선 — 버킷 인제스트 상태는 '/buckets/…/ingest/status'. */
 function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const order = ['/ingest/status', '/preview', '/commit', '/ingest/documents'];
+  const order = ['/ingest/status', '/preview', '/commit', '/ingest/documents', '/stats'];
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
@@ -748,5 +748,28 @@ describe('지시 263 — 업로드 끌어 놓기', () => {
     expect(screen.getByText('허용되지 않는 형식 1개를 뺐습니다 (.md · .markdown · .txt 만)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '업로드' }).getAttribute('aria-disabled')).not.toBe('true');
     expect(calls.some((c) => c.url.includes('/ingest/documents'))).toBe(false);
+  });
+});
+
+describe('지시 276 — 검수 대기 줄', () => {
+  function statsBody(pending: number) { return { bucketId: 'bkt-1', name: '지식 / 문서', state: 'active', ingest: { jobCount: 1, queuedCount: 0, runningCount: 0 }, review: { pendingCount: pending }, graph: { available: false }, meta: { note: '' } }; }
+  it('pendingCount 8이면 검수 대기 8건과 /review 링크가 보인다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 200, body: statsBody(8) } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 8건')).toBeInTheDocument());
+    expect(screen.getByText('검수 →').closest('a')?.getAttribute('href')).toBe('/review');
+  });
+  it('pendingCount가 0이면 둘 다 없다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 200, body: statsBody(0) } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    expect(screen.queryByTestId('ingest-review-pending')).toBeNull();
+    expect(screen.queryByText('검수 →')).toBeNull();
+  });
+  it('통계 조회가 실패해도 버킷 카드가 보이고 role="alert"가 없다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 500, body: { detail: 'x' } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('지식 / 문서')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

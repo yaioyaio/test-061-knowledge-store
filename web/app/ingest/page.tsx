@@ -18,6 +18,7 @@
 import { Card } from '@astryxdesign/core/Card';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Button,
   Stack,
@@ -38,6 +39,7 @@ import { ScreenHeader, ProgressBar, BucketSelector } from '@/src/components/buck
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { splitUploadFiles } from '@/src/lib/upload-filter';
+import { loadBucketReviewCounts } from '@/src/lib/bucket-graph-counts';
 import { lastPathSegment } from '@/src/lib/path-leaf';
 
 const STATE_LABEL: Record<string, string> = {
@@ -51,6 +53,7 @@ const STATE_LABEL: Record<string, string> = {
 
 export default function IngestPage() {
   const router = useRouter();
+  const [reviewByBucket, setReviewByBucket] = useState<Record<string, number>>({});
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
   const [selectedBucket, setSelectedBucket] = useState<string>('');
   const [jobs, setJobs] = useState<IngestJob[]>([]);
@@ -83,6 +86,7 @@ export default function IngestPage() {
       .list()
       .then((res) => {
         setBucketList(res.items);
+        loadBucketReviewCounts(res.items.map((b) => b.id), buckets.stats).then(setReviewByBucket).catch(() => setReviewByBucket({}));
         if (res.items.length > 0) {
           setSelectedBucket(res.items[0].id);
         }
@@ -304,6 +308,8 @@ export default function IngestPage() {
                   <Stack direction="horizontal" gap={2}>
                     <ProgressBar pct={m.pct} color={m.color} />
                     <Text style={{ color: m.labelColor, fontSize: '12px', fontWeight: 600 }}>{m.label}</Text>
+                    {reviewByBucket[bucket.id] && (<Text data-testid="ingest-review-pending" style={{ color: '#b45309', fontSize: '12px' }}>검수 대기 {reviewByBucket[bucket.id]}건</Text>)}
+                    {reviewByBucket[bucket.id] && (<Link href="/review"><Text style={{ color: '#2563eb', fontSize: '12px' }}>검수 →</Text></Link>)}
                   </Stack>
                 </Stack>
               </Card>
