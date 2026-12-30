@@ -85,6 +85,21 @@ func (h *Handler) HasInProgress(ctx context.Context) bool {
 	return busy
 }
 
+// InProgressID는 진행 중(pending/running) 마이그레이션의 id를 반환한다
+// (지시 284 — 검색 응답 meta.transitionMigrationId). 여럿이면 가장 먼저
+// 만든 것(requested_at 오름차순, 동률이면 id 오름차순). 오류·행 없음은 ("", false).
+// 열 이름은 db/migrations 000001의 migration 테이블 원본(requested_at TIMESTAMPTZ)에서 따왔다.
+func (h *Handler) InProgressID(ctx context.Context) (string, bool) {
+	var id string
+	err := h.pool.QueryRow(ctx,
+		`SELECT id FROM migration WHERE state IN ('pending','running')
+		 ORDER BY requested_at ASC, id ASC LIMIT 1`).Scan(&id)
+	if err != nil {
+		return "", false
+	}
+	return id, true
+}
+
 type physicalRequest struct {
 	SourceBuckets []string `json:"sourceBuckets"`
 	TargetBucket  string   `json:"targetBucket"`

@@ -67,6 +67,8 @@ type SourceFileReader interface {
 type MigrationStatus interface {
 	// HasInProgress는 진행 중(pending/running) 마이그레이션이 있으면 true.
 	HasInProgress(ctx context.Context) bool
+	// InProgressID는 진행 중 마이그레이션의 id를 반환한다 (지시 284 — 행 없으면 "", false).
+	InProgressID(ctx context.Context) (string, bool)
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
@@ -180,6 +182,9 @@ type SearchMeta struct {
 	ExcludedAmbiguous int   `json:"excludedAmbiguous"`
 	// Transitioning은 진행 중 마이그레이션이 있으면 true (지시 32 D-26, 명세 338행).
 	Transitioning bool `json:"transitioning"`
+	// TransitionMigrationID는 진행 중 마이그레이션의 id다 (지시 284) —
+	// 있으면 문자열, 없으면 null이 되게 포인터로 둔다. transitioning과 같은 판정에서 나온다.
+	TransitionMigrationID *string `json:"transitionMigrationId"`
 }
 
 // Search는 통합 검색을 처리한다 (GET /search).
@@ -337,14 +342,16 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 			[]string{scoreKey(last.Score), last.GID}, []bool{false, false})
 	}
 
+	transitioning, transitionMigrationID := h.inTransitioning(r)
 	response := SearchResponse{
 		Items:      kept,
 		NextCursor: strPtrOrNil(next),
 		Meta: SearchMeta{
-			StoresQueried:     storesQueried,
-			TookMs:            time.Since(start).Milliseconds(),
-			ExcludedAmbiguous: excludedAmbiguous,
-			Transitioning:     h.inTransitioning(r),
+			StoresQueried:         storesQueried,
+			TookMs:                time.Since(start).Milliseconds(),
+			ExcludedAmbiguous:     excludedAmbiguous,
+			Transitioning:         transitioning,
+			TransitionMigrationID: transitionMigrationID,
 		},
 		HasMore: hasMore,
 	}
@@ -497,12 +504,16 @@ func (h *Handler) storeReadFailed(w http.ResponseWriter, what string, err error)
 	return true
 }
 
-// inTransitioning은 진행 중 마이그레이션이 있는지 확인한다 (지시 32 D-26).
-func (h *Handler) inTransitioning(r *http.Request) bool {
+// inTransitioning은 진행 중 마이그레이션이 있는지와 그 id를 반환한다 (지시 32 D-26·284).
+// id가 있으면 transitioning은 true, 없으면 false — 두 값은 한 판정에서 나온다.
+func (h *Handler) inTransitioning(r *http.Request) (bool, *string) {
 	if h.migStatus == nil {
-		return false
+		return false, nil
 	}
-	return h.migStatus.HasInProgress(r.Context())
+	if id, ok := h.migStatus.InProgressID(r.Context()); ok {
+		return true, &id
+	}
+	return false, nil
 }
 
 // Suggest는 검색 자동완성을 반환한다 (GET /search/suggest).
@@ -637,6 +648,7 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 	fetched := []SearchItem{}
 	storesQueried := 0
 	totalNodes := int64(0)
+	truncated := false
 	for _, bk := range buckets {
 		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
 			"confidence": confidence,
@@ -652,6 +664,8 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 		// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
 		if len(results) >= h.storeWindow {
 			h.log.Warn("스토어 조회 창 초과 가능: 그래프 탐색, 버킷 " + bk.ID + ", 창 " + strconv.Itoa(h.storeWindow))
+			// 지시 283 — 잘렸을 수 있음을 응답으로 알린다 (화면이 알 방법은 응답뿐).
+			truncated = true
 		}
 		// 전체 노드 수 — 노드 목록과 같은 조건 (지시 245). 오류는 로그만 (부분 결과 정책과 동일).
 		if cnt, err := h.stores.QueryCount(r.Context(), bk.ID, "all_nodes_count", map[string]any{
@@ -759,6 +773,8 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 			"edgeCount":     len(exploreEdges),
 			// 지시 245 — 같은 조건(buckets·confidence·외부 참조 제외)의 전체 노드 수.
 			"totalNodes": totalNodes,
+			// 지시 283 — 조회한 스토어 중 하나라도 창에 닿았으면 true (뒤쪽 노드 유실 가능성).
+			"truncated": truncated,
 		},
 	})
 }

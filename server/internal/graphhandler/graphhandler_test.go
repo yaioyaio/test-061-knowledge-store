@@ -533,14 +533,25 @@ func withGID(req *http.Request, gid string) *http.Request {
 // 더미 마이그레이션 상태 — 지시 32 D-26 검색 meta.transitioning 테스트용.
 type dummyMigrationStatus struct {
 	inProgress bool
+	// 진행 중일 때 돌려주는 id (지시 284) — 빈 문자열이면 행 없음으로 본다.
+	id string
 }
 
 func (d *dummyMigrationStatus) HasInProgress(_ context.Context) bool {
 	return d.inProgress
 }
 
+func (d *dummyMigrationStatus) InProgressID(_ context.Context) (string, bool) {
+	if !d.inProgress || d.id == "" {
+		return "", false
+	}
+	return d.id, true
+}
+
 // TestSearchTransitioning은 진행 중 마이그레이션이 있을 때 검색 응답
 // meta.transitioning이 true이고, 없으면 false인지 확인한다 (지시 32 D-26).
+// 지시 284 — 같은 판정에서 나오는 meta.transitionMigrationId도 함께 검사한다:
+// 진행 중이 없으면 null, 있으면 그 id.
 func TestSearchTransitioning(t *testing.T) {
 	dir := t.TempDir()
 	stores := graphstore.NewStoreManager(dir, 0)
@@ -548,7 +559,7 @@ func TestSearchTransitioning(t *testing.T) {
 		{ID: "bkt-transition-test", Name: "전환 테스트"},
 	}}
 
-	// 진행 중 없음 → transitioning false
+	// 진행 중 없음 → transitioning false · transitionMigrationId null
 	h := New(stores, logging.New(), svc, nil)
 	h.SetMigrationStatus(&dummyMigrationStatus{inProgress: false})
 	req := httptest.NewRequest(http.MethodGet, "/search?q=test", nil)
@@ -559,7 +570,8 @@ func TestSearchTransitioning(t *testing.T) {
 	}
 	var resp struct {
 		Meta struct {
-			Transitioning bool `json:"transitioning"`
+			Transitioning         bool    `json:"transitioning"`
+			TransitionMigrationID *string `json:"transitionMigrationId"`
 		} `json:"meta"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
@@ -568,20 +580,30 @@ func TestSearchTransitioning(t *testing.T) {
 	if resp.Meta.Transitioning {
 		t.Errorf("진행 중 없는데 transitioning = true")
 	}
+	if resp.Meta.TransitionMigrationID != nil {
+		t.Errorf("진행 중 없는데 transitionMigrationId = %q", *resp.Meta.TransitionMigrationID)
+	}
 
-	// 진행 중 있음 → transitioning true
-	h.SetMigrationStatus(&dummyMigrationStatus{inProgress: true})
+	// 진행 중 있음 → transitioning true · transitionMigrationId 그 id
+	h.SetMigrationStatus(&dummyMigrationStatus{inProgress: true, id: "mig-TEST0000000000000001"})
 	rec = httptest.NewRecorder()
 	h.Search(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("상태 = %d, 기대 200", rec.Code)
 	}
 	resp.Meta.Transitioning = false
+	resp.Meta.TransitionMigrationID = nil
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("본문 파싱 실패: %v", err)
 	}
 	if !resp.Meta.Transitioning {
 		t.Errorf("진행 중 있는데 transitioning = false")
+	}
+	if resp.Meta.TransitionMigrationID == nil {
+		t.Fatalf("진행 중 있는데 transitionMigrationId = null")
+	}
+	if *resp.Meta.TransitionMigrationID != "mig-TEST0000000000000001" {
+		t.Errorf("transitionMigrationId = %q, 기대 mig-TEST0000000000000001", *resp.Meta.TransitionMigrationID)
 	}
 }
 
