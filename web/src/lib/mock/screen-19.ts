@@ -14,6 +14,11 @@
  *  «단계 진행» 카드에 실제 값으로 그려진다 — 별개). */
 export const SCREEN19_MOCK_PROGRESS_LABEL = '92%';
 
+/** 지시 388 화면 19: 예시 상태일 때 공통 틀 상태 줄 왼쪽 글 (목업
+ *  SCREEN-19 :105 — «전환 진행 중 — 완료까지 약 1분 · 완료 시 통합 모드가
+ *  "물리적"으로 전환됩니다»). shell-state.ts 통로로 GlobalShell 에 넘긴다. */
+export const SCREEN19_MOCK_TRANSITION_STATUS = '전환 진행 중 — 완료까지 약 1분 · 완료 시 통합 모드가 "물리적"으로 전환됩니다';
+
 /** «병합 완료 후 구조» 섹션 전체 (목업 :85-95) — 완료 후 스토어 구조를 주는
  *  API 가 없어 목업 글자·모양 그대로. 카드 두 장(활성·아카이브)의 제목·설명·알약. */
 export const SCREEN19_MOCK_AFTER_STRUCTURE = {

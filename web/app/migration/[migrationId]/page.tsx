@@ -25,6 +25,7 @@ import {
   SCREEN19_MOCK_PROGRESS_LABEL,
   SCREEN19_MOCK_STEPS,
   SCREEN19_MOCK_PROGRESS_LINES,
+  SCREEN19_MOCK_TRANSITION_STATUS,
 } from '@/src/lib/mock/screen-19';
 
 // 이 화면은 마이그레이션 ID를 라우트 파라미터로 받고 실시간 폴링한다 — 정적 프리렌더 금지.
@@ -139,7 +140,9 @@ export default function MigrationStatusPage() {
   useEffect(() => {
     const example = !(status && statusBadge(status.status));
     if (!example) return;
-    setShellTransitioning();
+    // 지시 388 화면 19: 상태 줄 왼쪽 글도 목업 19 문구로 (목업 SCREEN-19 :105)
+    // — shell-state 통로의 선택 값. 화면을 떠나면(clear) 같이 되돌아간다.
+    setShellTransitioning(SCREEN19_MOCK_TRANSITION_STATUS);
     return () => { clearShellTransitioning(); };
   }, [status]);
 
