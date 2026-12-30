@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { graph, GraphNode, GraphExploreEdge, CommunityItem, ApiError } from '@/src/lib/api';
 import GraphCanvas from '@/src/components/GraphCanvas';
 import { LayoutMode } from '@/src/lib/graph-layout';
@@ -16,6 +17,7 @@ import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
+import { twoHopEdgeIds } from '@/src/lib/graph-path';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체' },
@@ -37,6 +39,9 @@ export default function GraphExplorerPage() {
   const [selectedGid, setSelectedGid] = useState<string | null>(null);
   const [neighborCount, setNeighborCount] = useState<{ gid: string; count: number } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hideOrphans, setHideOrphans] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
+  const [pathMode, setPathMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
@@ -79,6 +84,14 @@ export default function GraphExplorerPage() {
     return () => { cancelled = true; };
   }, [selectedGid, router]);
 
+  const connectedGids = new Set<string>();
+  for (const e of edges) {
+    if (e.sourceGid !== e.targetGid) { connectedGids.add(e.sourceGid); connectedGids.add(e.targetGid); }
+  }
+  const visibleNodes = hideOrphans ? nodes.filter((n) => connectedGids.has(n.gid)) : nodes;
+  const visibleEdges = hideOrphans ? edges.filter((e) => visibleNodes.some((n) => n.gid === e.sourceGid) && visibleNodes.some((n) => n.gid === e.targetGid)) : edges;
+  const highlightEdgeIds = pathMode && selectedGid ? twoHopEdgeIds(selectedGid, edges) : new Set<string>();
+
   return (
     <Stack direction="horizontal" gap={5} style={{ padding: '8px 4px', alignItems: 'stretch' }}>
       <Card padding={5} style={{ width: '200px', display: 'flex', flexDirection: 'column', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
@@ -118,6 +131,13 @@ export default function GraphExplorerPage() {
               </Stack>
             )}
           </Stack>
+          <Stack gap={2} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>표시 옵션</Text>
+            <CheckboxInput label="고아 노드 숨김" size="sm" value={hideOrphans} onChange={(v) => setHideOrphans(v)} />
+            <CheckboxInput label="레이블 표시" size="sm" value={showLabels} onChange={(v) => setShowLabels(v)} />
+          </Stack>
+          <Text style={{ color: '#9ca3af', fontSize: '10px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
+          <Text style={{ color: '#9ca3af', fontSize: '10px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
           {!loading && meta && (
             <Text style={{ color: '#9ca3af', fontSize: '10px', marginTop: 'auto' }}>
               노드 {meta.nodeCount}개
@@ -138,6 +158,7 @@ export default function GraphExplorerPage() {
               <Button label="−" isDisabled={zoom <= 40} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
               <Text style={{ color: '#374151', fontSize: '11px' }}>{zoom}%</Text>
               <Button label="+" isDisabled={zoom >= 200} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
+              <Button label={pathMode ? '경로 모드: 켜기' : '경로 모드: 끄기'} aria-pressed={pathMode} style={{ height: '24px', borderRadius: '6px', background: pathMode ? '#eff6ff' : '#f9fafb', border: pathMode ? '1px solid #2563eb' : '1px solid #d1d5db', color: pathMode ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setPathMode((v) => !v)} />
             </Stack>
             <Stack direction="horizontal" gap={2}>
               <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
@@ -161,7 +182,7 @@ export default function GraphExplorerPage() {
             </Stack>
           ) : (
             <Stack gap={2}>
-              <GraphCanvas nodes={nodes} edges={edges} communities={communities} selectedGid={selectedGid} onSelect={(gid) => setSelectedGid((v) => (v === gid ? null : gid))} onOpen={(gid) => router.push(nodePath(gid))} mode={layoutMode} zoom={zoom} />
+              <GraphCanvas nodes={visibleNodes} edges={visibleEdges} showLabels={showLabels} highlightEdgeIds={highlightEdgeIds} communities={communities} selectedGid={selectedGid} onSelect={(gid) => setSelectedGid((v) => (v === gid ? null : gid))} onOpen={(gid) => router.push(nodePath(gid))} mode={layoutMode} zoom={zoom} />
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                 <span style={{ display: 'inline-block', width: '16px', height: '0', borderTop: '1.5px solid #374151' }} />
                 <Text style={{ color: '#6b7280', fontSize: '10px' }}>EXTRACTED 엣지</Text>
@@ -169,9 +190,12 @@ export default function GraphExplorerPage() {
                 <Text style={{ color: '#6b7280', fontSize: '10px' }}>INFERRED</Text>
                 <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', border: '1px dashed #9ca3af', background: '#ffffff' }} />
                 <Text style={{ color: '#6b7280', fontSize: '10px' }}>검수 대기</Text>
+                <span style={{ display: 'inline-block', width: '24px', height: '0', borderTop: '3px solid #f97316' }} />
+                <Text style={{ color: '#6b7280', fontSize: '10px' }}>경로 하이라이트</Text>
                 <Text style={{ color: '#6b7280', fontSize: '10px' }}>노드 클릭=선택 · 더블클릭=상세</Text>
+                {pathMode && !selectedGid && (<Text style={{ color: '#6b7280', fontSize: '10px' }}>노드를 선택하면 2홉 경로를 표시합니다</Text>)}
               </Stack>
-              {nodes.map((node) => (
+              {visibleNodes.map((node) => (
                 <Card key={node.gid} role="button" aria-pressed={selectedGid === node.gid} tabIndex={0} onClick={() => setSelectedGid((v) => (v === node.gid ? null : node.gid))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGid((v) => (v === node.gid ? null : node.gid)); } }} style={{ background: selectedGid === node.gid ? '#eff6ff' : '#ffffff', border: selectedGid === node.gid ? '2px solid #2563eb' : '1px solid #e5e7eb', borderRadius: '6px', padding: '12px', cursor: 'pointer' }}>
                   <Stack gap={1}>
                     <Stack direction="horizontal" gap={2} hAlign="end">
@@ -200,6 +224,9 @@ export default function GraphExplorerPage() {
                         <Text style={confidencePillStyle(sel.confidenceTag)}>{sel.confidenceTag}</Text>
                         {neighborCount !== null && neighborCount.gid === selectedGid ? (<Text style={{ color: '#6b7280', fontSize: '10px' }}>{neighborCount.count >= 201 ? '연결 200+' : `연결 ${neighborCount.count}`}{comm ? ` · 커뮤니티: ${formatNodeLabel(comm.label)}` : ''}</Text>) : comm && (<Text style={{ color: '#6b7280', fontSize: '10px' }}>커뮤니티: {formatNodeLabel(comm.label)}</Text>)}
                       </Stack>
+                      {pathMode && (
+                        <Text style={{ color: '#f97316', fontSize: '11px', fontWeight: 600 }}>경로 모드: 이 노드에서 2홉 경로 표시 중</Text>
+                      )}
                       <Stack direction="horizontal" gap={2}>
                         <Button label="상세 보기" style={{ width: '120px', height: '28px', background: '#2563eb', color: '#ffffff', fontSize: '11px', borderRadius: '6px' }} clickAction={() => router.push(nodePath(sel.gid))} />
                         <Button label="맥락 보기" style={{ width: '120px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', borderRadius: '6px' }} clickAction={() => router.push(nodePath(sel.gid, 'context'))} />

@@ -51,3 +51,17 @@ describe('GraphCanvas', () => {
     expect(screen.getAllByTestId('graph-node')[0].getAttribute('fill')).toBe('#2563eb');
   });
 });
+
+describe('지시 238 — 표시 옵션·경로 하이라이트', () => {
+  it('showLabels=false면 text가 없다', () => {
+    const { container } = render(<GraphCanvas nodes={nodes} edges={edges} communities={communities} selectedGid={null} onSelect={vi.fn()} onOpen={vi.fn()} mode="force" zoom={100} showLabels={false} />);
+    expect(container.querySelectorAll('text')).toHaveLength(0);
+  });
+  it('highlightEdgeIds에 든 엣지만 data-highlight와 주황 stroke', () => {
+    render(<GraphCanvas nodes={nodes} edges={edges} communities={communities} selectedGid="a" onSelect={vi.fn()} onOpen={vi.fn()} mode="force" zoom={100} highlightEdgeIds={new Set(['e1'])} />);
+    const els = screen.getAllByTestId('graph-edge');
+    expect(els[0].getAttribute('data-highlight')).toBe('true');
+    expect(els[0].getAttribute('stroke')).toBe('#f97316');
+    expect(els[1].getAttribute('data-highlight')).toBeNull();
+  });
+});
