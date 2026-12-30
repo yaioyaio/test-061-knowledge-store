@@ -30,7 +30,7 @@ export function TransitionBanner({ migrationId }: { migrationId?: string | null 
           예상 시간을 주는 값이 없어 목업 글자 그대로 목 자료로 그린다. 목업 알약은
           단추 아닌 상태 표시라 무동작 글자다. 실제 «진행 상황 보기 →» 링크(지시
           286)는 별도 실제 요소라 그대로 둔다 — 링크 없으면 알약이 오른쪽 정렬. */}
-      <Text data-mock="true" style={{ marginLeft: migrationId ? '8px' : 'auto', flex: '0 0 auto', height: '26px', lineHeight: '24px', padding: '0 14px', borderRadius: '13px', background: '#ffffff', border: '1px solid #f59e0b', color: '#b45309', fontSize: '11px', textAlign: 'center' }}>{SCREEN25_MOCK_PROGRESS_PILL}</Text>
+      <Text data-mock="true" style={{ marginLeft: migrationId ? '8px' : 'auto', flex: '0 0 auto', height: '26px', lineHeight: '24px', padding: '0 14px', borderRadius: '13px', background: '#ffffff', border: '1px solid #f59e0b', color: '#b45309', fontSize: '11px', textAlign: 'center', minWidth: '120px' }}>{SCREEN25_MOCK_PROGRESS_PILL}</Text>
     </Stack>
   );
 }

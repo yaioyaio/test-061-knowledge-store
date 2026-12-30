@@ -288,3 +288,17 @@ describe('지시 368 — 화면 25 보정', () => {
     expect(screen.getByText('병합 중 — 부분').style.width).toBe('110px');
   });
 });
+
+describe('지시 383 — 화면 25 보정', () => {
+  it('전환 중 첫 결과 카드의 유형 알약은 최소 64px이고 진행 알약은 최소 120px이다', async () => {
+    stub({ items: [{ gid: 'g1', label: '노드', type: 'Note', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, source: 's', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getAllByText('Note').length).toBeGreaterThanOrEqual(1));
+    const notePill = screen.getAllByText('Note').find((el) => el.style.minWidth === '64px');
+    expect(notePill).toBeTruthy();
+    expect(notePill!.style.textAlign).toBe('center');
+    expect(screen.getByText(/진행 92%/).style.minWidth).toBe('120px');
+  });
+});
