@@ -79,7 +79,8 @@ describe('전환 중 배너 (25)', () => {
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
 
     await waitFor(() => {
-      expect(screen.getByText(/결과 0건/)).toBeInTheDocument();
+      // 지시 334 8: «결과 0건» 글은 내렸다 — 검색 완료를 실제 스토어 문구로 확인한다.
+      expect(screen.getByText('스토어 1개 쿼리 · 5ms')).toBeInTheDocument();
     });
     expect(
       screen.queryByText(/통합 모드 전환 진행 중/),

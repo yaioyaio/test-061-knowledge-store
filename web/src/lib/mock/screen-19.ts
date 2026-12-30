@@ -29,3 +29,21 @@ export const SCREEN19_MOCK_AFTER_STRUCTURE = {
     pill: '읽기 전용',
   },
 };
+
+/** 지시 336 항목 1: 조회 실패·빈 상태(오류)에서 그리는 목업 예시 단계 4개
+ *  (목업 SCREEN-19 :52-70 — 대상 선택·스냅샷 생성·병합 진행 중·검증).
+ *  서버 단계(6개)가 아닌 목업 글자 그대로이며 실제 단계 카드와 섞지 않는다. */
+export const SCREEN19_MOCK_STEPS: Array<{ name: string; desc: string; state: 'done' | 'running' | 'todo' }> = [
+  { name: '대상 선택', desc: '코드 + 지식', state: 'done' },
+  { name: '스냅샷 생성', desc: '원본 2개 스토어 보존', state: 'done' },
+  { name: '병합 진행 중', desc: '노드 1,432 / 1,560', state: 'running' },
+  { name: '검증', desc: 'gid 무결성 확인', state: 'todo' },
+];
+
+/** 지시 336 항목 1: 목업 예시 «병합 진행 상태» 설명 3줄 (목업 :80-82) — 대상
+ *  스토어·병합 대상·아카이브 값을 주는 API 가 없는 오류 상태에서 목업 글자 그대로. */
+export const SCREEN19_MOCK_PROGRESS_LINES = [
+  '대상 스토어: ws-local/merged.rl (신규 생성)',
+  '병합 대상: 코드 (1,204노드) + 지식 (356노드) → gid 보존, 관계 재바인딩',
+  '아카이브: ws-local/code.rl, ws-local/knowledge.rl → 읽기 전용 보존 (R-INT-3)',
+];

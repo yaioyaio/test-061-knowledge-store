@@ -57,3 +57,20 @@ export const SCREEN22_MOCK_BULK_NOTE = '일괄 승인 시 체크리스트 생략
 
 /** «에이전트 지침…» 줄 (목업 font-size 11 · #9ca3af). */
 export const SCREEN22_MOCK_AGENT_NOTE = '에이전트 지침: 낮은 신뢰도 노드는 근거 먼저 제시 (R-SEA-4)';
+
+/**
+ * 지시 340 항목 4: 머리 상자의 목업 점수 줄 (목업 :55 — font-size 11 · #6b7280).
+ * 실제 점수·출처 API가 없어 목업 글자 그대로 data-mock 으로 그린다.
+ */
+export const SCREEN22_MOCK_SCORE_LINE = 'score 0.55 (추정) · 출처: 시맨틱 추출 · 지식 버킷';
+
+/**
+ * 지시 340 항목 6: 원문 카드 인용 상자 (목업 :65-68 — 512×88, 바탕 #f9fafb,
+ * 반지름 6, 글자 12px #374151 세 줄). «파사드»·«재정렬»은 파랑 굵게(tspan).
+ * 원문을 읽지 못할(contextAvailable 거짓) 때 이 아래에 목 자료로 그린다.
+ */
+export const SCREEN22_MOCK_QUOTE_LINES: Array<Array<{ text: string; strong?: boolean }>> = [
+  [{ text: '"…통합 모드는 사용자가 선택하며, 기본값은 논리적 통합이다.' }],
+  [{ text: '검색 ' }, { text: '파사드', strong: true }, { text: '가 워크스페이스 수준에서 각 버킷 스토어를' }],
+  [{ text: '순차/병렬 쿼리하고 결과를 ' }, { text: '재정렬', strong: true }, { text: '하여 전달한다…"' }],
+];

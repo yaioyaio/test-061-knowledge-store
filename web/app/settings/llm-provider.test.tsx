@@ -148,6 +148,7 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
   });
 
   it('공급자별 안내 문구가 보인다', async () => {
+    // 지시 339 항목 1: 안내 문구는 모델 입력의 placeholder 로 옮겨졌다.
     // Ollama — 기본 모델 안내.
     const ollama = stubDefault({
       provider: 'ollama',
@@ -156,7 +157,7 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
     });
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
-    expect(screen.getByText('비워 두면 백엔드 기본 모델을 씁니다.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('비워 두면 백엔드 기본 모델을 씁니다.')).toBeInTheDocument();
     cleanup();
     vi.unstubAllGlobals();
 
@@ -169,7 +170,9 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
     expect(
-      screen.getByText('모델명을 반드시 입력하세요. API 키가 필요한 서비스는 지원하지 않습니다'),
+      screen.getByPlaceholderText(
+        '모델명을 반드시 입력하세요. API 키가 필요한 서비스는 지원하지 않습니다',
+      ),
     ).toBeInTheDocument();
     cleanup();
     vi.unstubAllGlobals();
@@ -180,24 +183,25 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
     expect(
-      screen.getByText('LLM 추출을 쓰지 않습니다 — 문서는 추출 없이 올라갑니다'),
+      screen.getByPlaceholderText('LLM 추출을 쓰지 않습니다 — 문서는 추출 없이 올라갑니다'),
     ).toBeInTheDocument();
     void ollama;
   });
 
-  it('사용 안 함이면 연결 확인 버튼이 비활성이다', async () => {
+  it('사용 안 함이면 연결 테스트 버튼이 비활성이다', async () => {
     stubDefault({ provider: 'none', endpoint: '', model: '' });
 
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
 
+    // 지시 339 항목 1: 단추 글자를 목업대로 «연결 테스트»로 바꿨다.
     // Astryx 버튼은 네이티브 disabled 대신 aria-disabled 로 알린다
     // (키보드 포커스는 유지하되 작동은 막는다 — 컴포넌트 문서 기준).
-    const testBtn = screen.getByRole('button', { name: '연결 확인' });
+    const testBtn = screen.getByRole('button', { name: '연결 테스트' });
     expect(testBtn.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('공급자가 켜져 있으면 연결 확인 버튼이 활성이다', async () => {
+  it('공급자가 켜져 있으면 연결 테스트 버튼이 활성이다', async () => {
     stubDefault({
       provider: 'ollama',
       endpoint: 'http://127.0.0.1:11434',
@@ -207,7 +211,7 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
 
-    const testBtn = screen.getByRole('button', { name: '연결 확인' });
+    const testBtn = screen.getByRole('button', { name: '연결 테스트' });
     expect(testBtn.getAttribute('aria-disabled')).not.toBe('true');
   });
 
@@ -274,27 +278,83 @@ describe('지시 159 O', () => {
 });
 
 describe('지시 183 AF — 공급자 선택지 색', () => {
-  function pickedCard() {
-    return [...document.querySelectorAll('*')].find((el) => el.getAttribute('style')?.includes('border: 2px solid rgb(37, 99, 235)'));
-  }
+  // 지시 339 항목 1: 고른 카드의 파란 테두리는 없어졌다(카드는 투명) — 고른
+  // 강조는 라디오(지름 16, 흰 바탕·파란 테두리 2px·안쪽 점 8) 색으로만 한다.
   function pickedRadio() {
     return [...document.querySelectorAll('*')].find((el) => el.getAttribute('style')?.includes('border-color: rgb(37, 99, 235)') && el.getAttribute('style')?.includes('background-color: rgb(255, 255, 255)'));
   }
-  it('고른 카드 테두리 파란색, 고른 라디오 흰 바탕·파란 테두리', async () => {
+  it('고른 라디오 흰 바탕·파란 테두리, 안쪽 점 파란색', async () => {
     stubDefault({ provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' });
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
-    expect(pickedCard()).toBeTruthy();
     expect(pickedRadio()).toBeTruthy();
     expect(pickedRadio()?.querySelector('span')?.getAttribute('style')?.includes('background: rgb(37, 99, 235)')).toBe(true);
   });
-  it('공급자를 바꾸면 고른 카드가 바뀐다', async () => {
+  it('공급자를 바꾸면 고른 라디오가 바뀐다', async () => {
     stubDefault({ provider: 'none', endpoint: '', model: '' });
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
-    const before = pickedCard();
+    const before = pickedRadio();
     fireEvent.click(screen.getByLabelText('Ollama'));
-    await waitFor(() => expect(pickedCard()).not.toBe(before));
-    expect(pickedCard()?.querySelector('input[type="radio"]')?.getAttribute('value')).toBe('ollama');
+    await waitFor(() => expect(pickedRadio()).not.toBe(before));
+    // 고른 라디오의 값 확인 — 파란 테두리 SPAN(라디오)에서 올라가며 카드 안의
+    // 숨김 라디오 input을 찾는다 (라디오 SPAN에는 형제가 없다).
+    let el: HTMLElement | null = pickedRadio() as HTMLElement;
+    let input: HTMLInputElement | null = null;
+    for (let i = 0; i < 6 && el && !input; i++) {
+      input = el.querySelector('input[type="radio"]');
+      el = el.parentElement;
+    }
+    expect(input?.getAttribute('value')).toBe('ollama');
+  });
+});
+
+// 지시 339 — 화면 15 보정: 목업 구성(한 줄 라디오·«연결 테스트»·«고급» 구역).
+describe('지시 339 — 화면 15 보정', () => {
+  it('LLM 카드가 한 줄 구성이다 — «연결 테스트» 단추와 상태 알약이 있다 (항목 1)', async () => {
+    stubDefault({ provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // 단추 글자를 목업대로 «연결 테스트».
+    expect(screen.getByRole('button', { name: '연결 테스트' })).toBeInTheDocument();
+    // 고른 공급자 옆 상태 알약 — «상태: …» 글 대신 60×18 알약.
+    expect(screen.getByTestId('llm-status-pill')).toHaveTextContent('도달 불가');
+    // 안내 문구는 모델 입력의 placeholder 로 (줄 없음).
+    expect(screen.getByPlaceholderText('비워 두면 백엔드 기본 모델을 씁니다.')).toBeInTheDocument();
+  });
+
+  it('«통합 모드» 카드가 없고 «세션 · 계정» 카드가 있다 (항목 2)', async () => {
+    stubDefault({ provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // 영어 원문 값 카드는 지워졌다 — «통합 모드 설정» 단추는 그대로 있다.
+    expect(screen.queryByText('통합 모드')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '통합 모드 설정' })).toBeInTheDocument();
+    // «세션 만료 (분)»·«계정» 카드는 «세션 · 계정» 하나로 합쳐졌다.
+    expect(screen.getByText('세션 · 계정')).toBeInTheDocument();
+    expect(screen.queryByText('세션 만료 (분)')).not.toBeInTheDocument();
+    expect(screen.queryByText('계정')).not.toBeInTheDocument();
+  });
+
+  it('«저장» 단추가 3열 카드 줄 아래 우하단에 있다 (항목 3·7)', async () => {
+    stubDefault({ provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    const saveRow = screen.getByTestId('save-row');
+    expect(saveRow).toBeInTheDocument();
+    // 저장 단추가 알림 글 줄의 오른쪽에 있다.
+    expect(saveRow.querySelector('button')).toBeTruthy();
+    expect(saveRow).toHaveTextContent('저장');
+  });
+
+  it('목업에 없는 실제 기능 카드는 «고급» 구역 아래로 내려갔다', async () => {
+    stubDefault({ provider: 'ollama', endpoint: 'http://127.0.0.1:11434', model: '' });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
+    // «고급» 제목과 그 아래 실제 기능 카드 3개.
+    expect(screen.getByText('고급')).toBeInTheDocument();
+    expect(screen.getByText('인제스트 제외 패턴')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: '모호(AMBIGUOUS) 노드 검색 제외' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '온보딩 다시 보기' })).toBeInTheDocument();
   });
 });

@@ -44,6 +44,13 @@ import {
   SCREEN21_MOCK_COMMIT_NOTE,
   SCREEN21_MOCK_EXCLUDE_LABEL,
   SCREEN21_MOCK_SEMANTIC_RUN_LABEL,
+  SCREEN21_MOCK_FILE_ROWS,
+  SCREEN21_MOCK_PREVIEW_EDGES,
+  SCREEN21_MOCK_PREVIEW_MORE,
+  SCREEN21_MOCK_PREVIEW_NODES,
+  SCREEN21_MOCK_PREVIEW_NOTE,
+  SCREEN21_MOCK_PREVIEW_TARGET,
+  SCREEN21_MOCK_PREVIEW_TITLE,
 } from '@/src/lib/mock/screen-21';
 import {
   SCREEN05_MOCK_LOG_LINES,
@@ -365,7 +372,7 @@ export default function IngestPage() {
               <Text style={{ color: '#6b7280', fontSize: '13px' }}>문서 버킷 반자동 인제스트 (R-ING) · 추출 결과는 적재 전 미리보기로 검수 가능</Text>
             </Stack>
             {llmStatus && (
-              <Text style={{ height: '30px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', padding: '0 16px', lineHeight: '30px' }}>
+              <Text style={{ height: '30px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', padding: '0 16px', lineHeight: '30px', minWidth: '240px', textAlign: 'center', boxSizing: 'border-box' }}>
                 백엔드: {llmStatus.provider === 'none' ? '사용 안 함' : llmStatus.provider}{llmStatus.model ? ` · 모델 ${llmStatus.model}` : ''} · {llmStatus.configured ? '설정됨' : '미설정'}{llmStatus.reachable ? ' · 연결됨' : ''}
               </Text>
             )}
@@ -381,7 +388,12 @@ export default function IngestPage() {
               <input id="doc-upload-files" type="file" multiple accept=".md,.markdown,.txt" aria-label="파일 선택" onChange={handleFileSelect} style={{ position: 'absolute', width: '0', height: '0', opacity: 0 }} />
               {uploadFiles.length > 0 && (<Text color="secondary" size="sm">선택된 파일: {uploadFiles.length}개</Text>)}
               {dropNotice && (<Text role="status" style={{ color: '#b45309', fontSize: '11px' }}>{dropNotice}</Text>)}
-              <Button label={uploading ? '업로드 중…' : '업로드'} isDisabled={uploading || uploadFiles.length === 0} style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleUpload} />
+              {/* 지시 335 항목 6: «업로드» 단추는 목업에 없는 추가 요소지만 실제 업로드
+                  동작의 유일한 진입로라 유지하되, 파일 선택(또는 끌어 놓기) 후에만 보여 준다
+                  — 목업은 파일 선택 전 화면에 «업로드 파일 (3)» 제목이 바로 온다. */}
+              {uploadFiles.length > 0 && (
+                <Button label={uploading ? '업로드 중…' : '업로드'} isDisabled={uploading} style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleUpload} />
+              )}
               {uploadError && (<Text color="accent" role="alert">{uploadError}</Text>)}
               {uploadResult && (
                 <Stack gap={1}>
@@ -397,16 +409,43 @@ export default function IngestPage() {
                 </Stack>
               )}
               <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>업로드 파일 ({jobs.length})</Text>
-              {jobs.length === 0 ? (<Text color="secondary">이 버킷에 잡이 없습니다.</Text>) : (
-                <Stack gap={2}>
-                  {jobs.map((job) => (
-                    <Card key={job.id} width={440} height={76} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '0 20px' }}>
+              {jobs.length === 0 ? (
+                /* 지시 335 항목 7: 파일 목록 0건 — 목업 예시 행 3장(아키텍처-결정서.pdf
+                    «추출 완료»·릴리즈-가이드.docx «추출 중 62%»·조직도.png «대기»)을 목 자료로
+                    그린다. «이 버킷에 잡이 없습니다.» 빈 상태 글은 쓰지 않는다. */
+                <Stack gap={2} data-testid="file-mock-list" data-mock="true">
+                  {SCREEN21_MOCK_FILE_ROWS.map((row) => (
+                    <Card key={row.name} width={440} height={76} padding={6} data-testid="file-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '14px 20px', boxSizing: 'border-box' }}>
                       <Stack gap={1}>
                         <Stack direction="horizontal" gap={2} hAlign="between">
-                          <span title={job.sourceRef ?? job.id} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 0' }}><Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{job.sourceRef ? lastPathSegment(job.sourceRef) : job.id}</Text></span>
-                          <Text style={{ ...ingestPillStyle(job.state === 'preview_ready' || job.state === 'committed' ? 'auto' : job.state === 'queued' || job.state === 'running' ? 'semi_auto' : 'manual'), height: '20px', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', whiteSpace: 'nowrap', flexShrink: 0 }}>{STATE_LABEL[job.state] ?? job.state}</Text>
+                          <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{row.name}</Text>
+                          {row.selected && (<Text data-mock="true" style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', width: '60px', height: '24px', borderRadius: '6px', textAlign: 'center', lineHeight: '24px', flexShrink: 0 }}>선택됨</Text>)}
                         </Stack>
-                        <Stack direction="horizontal" gap={2}>
+                        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                          <Text style={{ background: row.stateBg, color: row.stateColor, fontSize: '10px', width: row.stateWidth, height: '20px', borderRadius: '10px', textAlign: 'center', lineHeight: '20px', whiteSpace: 'nowrap', flexShrink: 0 }}>{row.state}</Text>
+                          {row.desc && (<Text style={{ color: row.name === '조직도.png' ? '#9ca3af' : '#6b7280', fontSize: '11px' }}>{row.desc}</Text>)}
+                        </Stack>
+                        {row.progress !== undefined && (
+                          <Stack style={{ width: '300px', height: '6px', borderRadius: '3px', background: '#e5e7eb' }}>
+                            <Stack style={{ width: `${Math.round(row.progress * 100)}%`, height: '6px', borderRadius: '3px', background: '#2563eb' }} />
+                          </Stack>
+                        )}
+                      </Stack>
+                    </Card>
+                  ))}
+                </Stack>
+              ) : (
+                <Stack gap={2}>
+                  {jobs.map((job) => (
+                    <Card key={job.id} width={440} height={76} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '14px 20px', boxSizing: 'border-box' }}>
+                      <Stack gap={1}>
+                        {/* 지시 335 항목 5: 첫 줄 파일 이름 + 오른쪽 «선택됨», 둘째 줄 상태 알약 + 설명. */}
+                        <Stack direction="horizontal" gap={2} hAlign="between">
+                          <span title={job.sourceRef ?? job.id} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 0' }}><Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{job.sourceRef ? lastPathSegment(job.sourceRef) : job.id}</Text></span>
+                          {preview?.jobId === job.id && (<Text style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', width: '60px', height: '24px', borderRadius: '6px', textAlign: 'center', lineHeight: '24px', flexShrink: 0 }}>선택됨</Text>)}
+                        </Stack>
+                        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                          <Text style={{ ...ingestPillStyle(job.state === 'preview_ready' || job.state === 'committed' ? 'auto' : job.state === 'queued' || job.state === 'running' ? 'semi_auto' : 'manual'), height: '20px', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', whiteSpace: 'nowrap', flexShrink: 0 }}>{STATE_LABEL[job.state] ?? job.state}</Text>
                           {preview?.jobId === job.id && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>노드 {preview.preview.nodes.length}</Text>)}
                           {job.state === 'queued' && (<Button label="취소" clickAction={() => handleCancel(job.id)} />)}
                           {job.state === 'preview_ready' && (
@@ -415,7 +454,6 @@ export default function IngestPage() {
                               <Button label={committing === job.id ? '적재 중…' : '적재'} isDisabled={committing === job.id} clickAction={() => handleCommit(job.id)} />
                             </Stack>
                           )}
-                          {preview?.jobId === job.id && (<Text style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', width: '60px', height: '24px', borderRadius: '6px', textAlign: 'center', lineHeight: '24px' }}>선택됨</Text>)}
                         </Stack>
                         {job.errorDetail && (<Text color="accent" size="xsm">{job.errorDetail}</Text>)}
                       </Stack>
@@ -444,16 +482,16 @@ export default function IngestPage() {
                     const pill = tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : tag === 'INFERRED' ? { bg: '#fffbeb', color: '#b45309' } : tag === 'AMBIGUOUS' ? { bg: '#fef2f2', color: '#b91c1c' } : null;
                     return (
                       <Stack key={idx} gap={1}>
-                        <Stack direction="horizontal" gap={2} hAlign="between">
+                        {/* 지시 335 항목 4: 알약·점수는 카드 안쪽 왼쪽 264px·364px 고정 칸 —
+                            이름 칸 264px(넘치면 말줄임), 알약 칸 100px. */}
                         <Stack direction="horizontal" gap={1}>
-                          <input type="checkbox" checked={!excludedGids.includes(gid)} onChange={() => toggleExclude(gid)} aria-label={String(node.label ?? gid ?? `(노드 ${idx + 1})`)} style={{ width: '14px', height: '14px' }} />
-                          <Text style={{ color: '#111827', fontSize: '13px' }}>{String(node.label ?? node.gid ?? '(이름 없음)')}</Text>
-                        </Stack>
-                        <Stack direction="horizontal" gap={1}>
-                          {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px' }}>{tag}</Text>)}
+                          <input type="checkbox" checked={!excludedGids.includes(gid)} onChange={() => toggleExclude(gid)} aria-label={String(node.label ?? gid ?? `(노드 ${idx + 1})`)} style={{ width: '14px', height: '14px', flex: '0 0 14px' }} />
+                          <Text style={{ color: '#111827', fontSize: '13px', flex: '0 0 248px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(node.label ?? node.gid ?? '(이름 없음)')}</Text>
+                          <Stack direction="horizontal" gap={1} style={{ flex: '0 0 100px' }}>
+                            {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px', whiteSpace: 'nowrap' }}>{tag}</Text>)}
+                          </Stack>
                           {conf !== null && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{conf}</Text>)}
                         </Stack>
-                      </Stack>
                         {tag === 'AMBIGUOUS' && (
                           <Text style={{ color: '#9ca3af', fontSize: '10px', paddingLeft: '26px' }}>→ 검수 큐로 이동 (기본 적재 제외)</Text>
                         )}
@@ -467,13 +505,16 @@ export default function IngestPage() {
                       const labelFor = (gid: string) => String(preview.preview.nodes.find((n) => String(n.gid ?? '') === gid)?.label ?? gid);
                       const tag = typeof edge.confidenceTag === 'string' ? edge.confidenceTag : '';
                       const pill = tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : tag === 'INFERRED' ? { bg: '#fffbeb', color: '#b45309' } : tag === 'AMBIGUOUS' ? { bg: '#fef2f2', color: '#b91c1c' } : null;
+                      // 지시 335 항목 3: 목업은 엣지 행에도 14×14 체크 상자가 있다 — 체크 상태는
+                      // 노드 제외(excludedGids)와 같은 축인 엣지 gid 미지원이라 무동작 체크로 그린다.
                       return (
-                        <Stack key={idx} direction="horizontal" gap={2} hAlign="between">
-                          <Text style={{ color: '#111827', fontSize: '13px' }}>{labelFor(String(edge.srcGid ?? ''))} —{String(edge.edgeType ?? '')}→ {labelFor(String(edge.dstGid ?? ''))}</Text>
-                          <Stack direction="horizontal" gap={1}>
-                            {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px' }}>{tag}</Text>)}
-                            {tag !== 'EXTRACTED' && typeof edge.confidence === 'number' && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{edge.confidence.toFixed(2)}</Text>)}
+                        <Stack key={idx} direction="horizontal" gap={1}>
+                          <input type="checkbox" checked data-mock="true" aria-label={`엣지 ${idx + 1}`} style={{ width: '14px', height: '14px', flex: '0 0 14px' }} />
+                          <Text style={{ color: '#111827', fontSize: '13px', flex: '0 0 248px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{labelFor(String(edge.srcGid ?? ''))} —{String(edge.edgeType ?? '')}→ {labelFor(String(edge.dstGid ?? ''))}</Text>
+                          <Stack direction="horizontal" gap={1} style={{ flex: '0 0 100px' }}>
+                            {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px', whiteSpace: 'nowrap' }}>{tag}</Text>)}
                           </Stack>
+                          {tag !== 'EXTRACTED' && typeof edge.confidence === 'number' && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{edge.confidence.toFixed(2)}</Text>)}
                         </Stack>
                       );
                     })}
@@ -483,21 +524,72 @@ export default function IngestPage() {
                   {/* 지시 308 (나): 목업 «적재 대상: 노드 N · 엣지 M · 검수 큐 2» (:119) —
                       엣지 수는 미리보기 응답에 있어 실제 계산으로 붙인다. 검수 큐 수는
                       계산 근거가 없어 붙이지 않음 (보고 ⑤). */}
-                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>적재 대상: 노드 {preview.preview.nodes.length - excludedGids.length} · 엣지 {(preview.preview.edges ?? []).length}</Text>
-                  <Stack direction="horizontal" gap={2}>
+                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>적재 대상: 노드 {preview.preview.nodes.length - excludedGids.length} · 엣지 {(preview.preview.edges ?? []).length} · 검수 큐 {preview.preview.nodes.filter((n) => n.confidenceTag === 'AMBIGUOUS').length}</Text>
+                  {/* 지시 335 항목 2: 단추 순서·크기 — «제외» 150×34 → «전체 적재» 150×34(흰)
+                      → «선택 항목 적재» 156×34(파랑), 사이 12px. */}
+                  <Stack direction="horizontal" gap={1} style={{ gap: '12px' }}>
                     {/* 지시 308 (다): 목업 «제외» 단추 (SCREEN-21 :121 — 적재 단추 줄 첫
                         자리). 체크 상자로 제외를 이미 하고 있어 별도 «제외» 동작은 없어
                         목업 모양 그대로 무동작 단추로 그린다. */}
-                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default' }}>{SCREEN21_MOCK_EXCLUDE_LABEL}</button>
-                    <Button label={committing === preview.jobId ? '적재 중…' : `선택 항목 적재 (${preview.preview.nodes.length - excludedGids.length})`} isDisabled={committing === preview.jobId} style={{ height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }} clickAction={() => handleCommit(preview.jobId, excludedGids)} />
-                    <Button label={committing === preview.jobId ? '적재 중…' : '전체 적재'} isDisabled={committing === preview.jobId} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => handleCommit(preview.jobId, [])} />
+                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>{SCREEN21_MOCK_EXCLUDE_LABEL}</button>
+                    <Button label={committing === preview.jobId ? '적재 중…' : '전체 적재'} isDisabled={committing === preview.jobId} style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', flex: '0 0 150px' }} clickAction={() => handleCommit(preview.jobId, [])} />
+                    <Button label={committing === preview.jobId ? '적재 중…' : `선택 항목 적재 (${preview.preview.nodes.length - excludedGids.length})`} isDisabled={committing === preview.jobId} style={{ width: '156px', height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px', flex: '0 0 156px' }} clickAction={() => handleCommit(preview.jobId, excludedGids)} />
                   </Stack>
                   {/* 지시 308 (다): 목업 미리보기 하단 각주 (SCREEN-21 :126) — 정적 안내
                       문구라 API 가 없어 목업 글자 그대로 목 자료로 그린다. */}
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN21_MOCK_COMMIT_NOTE}</Text>
                 </Stack>
               ) : (
-                <Text style={{ color: '#6b7280', fontSize: '13px' }}>파일을 올리면 추출 결과가 여기에 보입니다.</Text>
+                /* 지시 335 항목 1: 미리보기가 없으면 목업 카드 내용을 목 자료로 그린다 —
+                    제목·각주·가로선·노드 예시 행 3개·엣지 예시 행 2개·«… 외 10건»·
+                    «적재 대상» 줄·단추 3개(무동작)·하단 각주 (SCREEN-21 :172-580). */
+                <Stack gap={2} data-testid="preview-mock" data-mock="true">
+                  <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN21_MOCK_PREVIEW_TITLE}</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN21_MOCK_PREVIEW_NOTE}</Text>
+                  <Stack style={{ height: '1px', background: '#e5e7eb' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 (9)</Text>
+                  {SCREEN21_MOCK_PREVIEW_NODES.map((n) => {
+                    const pill = n.tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : n.tag === 'INFERRED' ? { bg: '#fffbeb', color: '#b45309' } : { bg: '#fef2f2', color: '#b91c1c' };
+                    return (
+                      <Stack key={n.label} gap={1}>
+                        <Stack direction="horizontal" gap={1}>
+                          <span data-mock="true" style={{ width: '14px', height: '14px', borderRadius: '3px', flex: '0 0 14px', background: n.checked ? '#2563eb' : '#ffffff', border: n.checked ? 'none' : '1px solid #9ca3af' }} />
+                          <Text style={{ color: n.checked ? '#111827' : '#9ca3af', fontSize: '13px', flex: '0 0 248px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.label}</Text>
+                          <Stack direction="horizontal" gap={1} style={{ flex: '0 0 100px' }}>
+                            <Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px', whiteSpace: 'nowrap' }}>{n.tag}</Text>
+                          </Stack>
+                          <Text style={{ color: n.checked ? '#6b7280' : '#9ca3af', fontSize: '11px' }}>{n.score}</Text>
+                        </Stack>
+                        {n.tag === 'AMBIGUOUS' && (
+                          <Text style={{ color: '#9ca3af', fontSize: '10px', paddingLeft: '26px' }}>→ 검수 큐로 이동 (기본 적재 제외)</Text>
+                        )}
+                      </Stack>
+                    );
+                  })}
+                  <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>엣지 (14)</Text>
+                  {SCREEN21_MOCK_PREVIEW_EDGES.map((e) => {
+                    const pill = e.tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : { bg: '#fffbeb', color: '#b45309' };
+                    return (
+                      <Stack key={e.label} direction="horizontal" gap={1}>
+                        <span data-mock="true" style={{ width: '14px', height: '14px', borderRadius: '3px', flex: '0 0 14px', background: '#2563eb' }} />
+                        <Text style={{ color: '#111827', fontSize: '13px', flex: '0 0 248px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.label}</Text>
+                        <Stack direction="horizontal" gap={1} style={{ flex: '0 0 100px' }}>
+                          <Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px', whiteSpace: 'nowrap' }}>{e.tag}</Text>
+                        </Stack>
+                        {e.score !== null && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{e.score}</Text>)}
+                      </Stack>
+                    );
+                  })}
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN21_MOCK_PREVIEW_MORE}</Text>
+                  <Stack style={{ height: '1px', background: '#e5e7eb' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN21_MOCK_PREVIEW_TARGET}</Text>
+                  <Stack direction="horizontal" gap={1} style={{ gap: '12px' }}>
+                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>{SCREEN21_MOCK_EXCLUDE_LABEL}</button>
+                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>전체 적재</button>
+                    <button type="button" data-mock="true" style={{ width: '156px', height: '34px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '13px', cursor: 'default', flex: '0 0 156px' }}>선택 항목 적재</button>
+                  </Stack>
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN21_MOCK_COMMIT_NOTE}</Text>
+                </Stack>
               )}
               {previewError && (<Text color="accent" size="xsm" role="alert">{previewError}</Text>)}
             </Card>

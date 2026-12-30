@@ -26,7 +26,7 @@ import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatDateTime } from '@/src/lib/datetime';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
-import { SCREEN06_MOCK_APPROVAL_RATE } from '@/src/lib/mock/screen-06';
+import { SCREEN06_MOCK_APPROVAL_RATE, SCREEN06_MOCK_STORE_NAME, SCREEN06_MOCK_BULK_APPROVE } from '@/src/lib/mock/screen-06';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
 interface EditDraft {
@@ -162,12 +162,13 @@ export default function ReviewQueuePage() {
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {/* 지시 309: 목업 필터 칩 줄 (SCREEN-06 :51-57) — «전체» 칩은 기존 그대로,
           «AMBIGUOUS»·«INFERRED» 칩은 실제 카운트(promotedTag)로 붙인다 (지시 309 (나)).
-          오른쪽 «승인률 91%»는 주는 API 가 없어 목업 글자 그대로 목 자료다 (지시 309 (다)). */}
+          오른쪽 «승인률 91%»는 주는 API 가 없어 목업 글자 그대로 목 자료다 (지시 309 (다)).
+          지시 334 5: 칩 폭은 목업대로 고정(80·120·110)·가운데 글자·간격 10px. */}
       <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text style={{ background: '#111827', color: '#ffffff', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '28px' }}>전체 {items.length}</Text>
-          <Text data-testid="chip-ambiguous" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b91c1c', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px' }}>AMBIGUOUS {items.filter((item) => item.promotedTag === 'AMBIGUOUS').length}</Text>
-          <Text data-testid="chip-inferred" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b45309', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px' }}>INFERRED {items.filter((item) => item.promotedTag === 'INFERRED').length}</Text>
+        <Stack direction="horizontal" style={{ gap: '10px', alignItems: 'center' }}>
+          <Text style={{ background: '#111827', color: '#ffffff', fontSize: '12px', minWidth: '80px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '28px', textAlign: 'center' }}>전체 {items.length}</Text>
+          <Text data-testid="chip-ambiguous" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b91c1c', fontSize: '12px', minWidth: '120px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px', textAlign: 'center' }}>AMBIGUOUS {items.filter((item) => item.promotedTag === 'AMBIGUOUS').length}</Text>
+          <Text data-testid="chip-inferred" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b45309', fontSize: '12px', minWidth: '110px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px', textAlign: 'center' }}>INFERRED {items.filter((item) => item.promotedTag === 'INFERRED').length}</Text>
         </Stack>
         <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
           <Text style={{ color: '#9ca3af', fontSize: '11px' }}>검수 대기 {items.length}건</Text>
@@ -180,22 +181,30 @@ export default function ReviewQueuePage() {
         </Card>
       ) : (
         <Stack gap={2}>
-          <TableHeaderBand cols={[{ label: '노드 / 관계', width: 340 }, { label: '신뢰도', width: 110 }, { label: '출처', width: 230 }, { label: '작업', width: 230 }]} />
+          {/* 지시 334 1: 칸 시작은 목업대로 (노드 276 · 신뢰도 640 · 출처 760 · 작업
+              1080). 목업은 작업 칸 136 이지만 «고쳐서 승인» 단추(지시 39 H1 — 실제
+              기능, 그대로 둠)가 들어가므로 COMPARE 2번의 대안대로 출처 230 · 작업
+              226 으로 둔다 (64+8+64+8+약 81 = 225 ≤ 226). 지시 334 1: 행 칸 간격은
+              0 — 칸 폭에 여백을 포함시킨다. */}
+          <TableHeaderBand cols={[{ label: '노드 / 관계', width: 364 }, { label: '신뢰도', width: 120 }, { label: '출처', width: 230 }, { label: '작업', width: 226 }]} />
           {items.map((item) => (
             <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '16px 24px' }}>
-              <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
-                <Stack data-testid="review-col-target" gap={1} style={colStyle(340)}>
+              <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
+                <Stack data-testid="review-col-target" gap={1} style={{ ...colStyle(364), paddingRight: '16px' }}>
                   <Link aria-label={item.targetGid} onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
                     <Text data-ellipsis aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.targetGid}</Text>
                   </Link>
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
-                <Stack data-testid="review-col-confidence" gap={1} style={colStyle(110)}>
+                <Stack data-testid="review-col-confidence" gap={1} style={colStyle(120)}>
                   <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start' }}>{item.promotedTag}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
                 </Stack>
                 <Stack data-testid="review-col-source" gap={1} style={colStyle(230)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
+                  {/* 지시 334 3: 목업 둘째 줄 «스토어 이름» (SCREEN-06 :74 «knowledge.rl»)
+                      — 검수 큐 응답에 스토어 이름 칸이 없어 목 자료로 그린다. */}
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN06_MOCK_STORE_NAME}</Text>
                 </Stack>
                 <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
                   <Button label="승인" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleApprove(item.targetGid)} />
@@ -218,6 +227,13 @@ export default function ReviewQueuePage() {
               )}
             </Card>
           ))}
+          {/* 지시 334 4: 목업 마지막 행의 «일괄 승인» 단추 (SCREEN-06 :112 — 파랑
+              #2563eb 112×26). 일괄 승인 API 가 없어(명세 §4.6 에 없음) 눌러도 아무
+              일도 하지 않는 무동작 목 단추로 그린다. 실제 행 작업 칸 폭을 해치지
+              않도록 목록 아래에 둔다 (COMPARE 4번의 «목록 아래» 안). */}
+          <Stack direction="horizontal" style={{ justifyContent: 'flex-end', paddingRight: '24px' }}>
+            <button type="button" data-mock="true" style={{ width: '112px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', cursor: 'default' }}>{SCREEN06_MOCK_BULK_APPROVE}</button>
+          </Stack>
         </Stack>
       )}
       <NoticeBox tone="yellow" title="검수 정책" body="AMBIGUOUS는 기본 검색·기본 그래프에서 제외됩니다. 승인 시 EXTRACTED로 승격되고, 거부 시 검수 큐에서 제거됩니다(원본 데이터는 보존)." />

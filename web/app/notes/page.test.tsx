@@ -156,7 +156,7 @@ describe('노트 화면 기본 기능', () => {
     expect(post).toBeTruthy();
   });
 
-  it('빈 목록(버킷·노트 없음)에서도 죽지 않고 안내 문구를 보인다', async () => {
+  it('빈 목록(버킷·노트 없음)에서도 죽지 않고 목업 예시 행과 목 편집 영역을 보인다', async () => {
     stubFetch({ state: 'queued' });
     vi.stubGlobal(
       'fetch',
@@ -169,7 +169,9 @@ describe('노트 화면 기본 기능', () => {
     );
     const watch = watchUnhandledErrors();
     render(<NotesPage />);
-    await waitFor(() => expect(screen.getByText('이 버킷에 노트가 없습니다.')).toBeInTheDocument());
+    // 지시 334 3: «이 버킷에 노트가 없습니다.» 글은 목업에 없어 그리지 않는다 —
+    // 대신 목업 예시 행(지시 317)이 보인다.
+    await waitFor(() => expect(screen.getByText('릴리즈 체크리스트')).toBeInTheDocument());
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
@@ -490,7 +492,7 @@ describe('지시 317 — 목업 복제', () => {
       ),
     );
     render(<NotesPage />);
-    await waitFor(() => expect(screen.getByText('이 버킷에 노트가 없습니다.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
     expect(screen.getByText('아키텍처 결정록').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('2026-12-25 · 12개 노트').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('릴리즈 체크리스트').getAttribute('data-mock')).toBe('true');
@@ -503,7 +505,7 @@ describe('지시 317 — 목업 복제', () => {
     expect(row?.getAttribute('type')).toBe('button');
   });
 
-  it('빈 상태 목 요소 개수 — 예시 행 4개 × (버튼 1 + 제목 1 + 날짜 1) = 12개', async () => {
+  it('빈 상태 목 요소 개수 — 예시 행 4개 × (버튼 1 + 제목 1 + 날짜 1) + 목 편집 영역 12개 = 24개', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
@@ -514,8 +516,10 @@ describe('지시 317 — 목업 복제', () => {
       ),
     );
     render(<NotesPage />);
-    await waitFor(() => expect(screen.getByText('이 버킷에 노트가 없습니다.')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(12);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    // 지시 334 1: 편집 영역 목 자료(파일 이름 1 + 단추 2 + 본문 줄 6 + 관련 줄 2 + 상자 1)가
+    // 합쳐져 행 12개에 12개가 더해진다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(24);
   });
 
   it('노트가 1개 이상이면 예시 행을 섞지 않는다 (규칙 6)', async () => {
@@ -526,5 +530,72 @@ describe('지시 317 — 목업 복제', () => {
     expect(screen.queryByText('릴리즈 체크리스트')).toBeNull();
     expect(screen.queryByText('2026-12-25 · 12개 노트')).toBeNull();
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+  });
+});
+
+describe('지시 334 — 화면 04 보정', () => {
+  /** 노트 목록이 비어 있게 하는 fetch 스텁 — 빈 상태 시험용. */
+  function stubEmpty() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ items: [], count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('1: 노트 0건일 때 오른쪽 편집 영역도 목업대로 목 자료로 그린다', async () => {
+    stubEmpty();
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록.md')).toBeInTheDocument());
+    // 머리 띠 파일 이름 + 본문 줄 + «관련» 줄 + 아래 상자.
+    expect(screen.getByText('# 아키텍처 결정록').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('## 2026-12-25 통합 모드 결정').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('## 참고').getAttribute('data-mock')).toBe('true');
+    // «관련» 줄은 라벨+링크 한 줄 — 링크 부분은 색만 다른 같은 줄의 자식이다.
+    const relatedLink = screen.getByText('[[용어 정의 (지식 스튜디오)]]');
+    expect(relatedLink.closest('[data-mock="true"]')).toBeTruthy();
+    expect(screen.getByText('마크다운이 원본 · 그래프는 파생물 (P1)').getAttribute('data-mock')).toBe('true');
+    // «저장»·«재색인» 단추는 목업 모양의 무동작 단추.
+    const save = screen.getByText('저장');
+    const reindex = screen.getByText('재색인');
+    expect(save.closest('button')?.getAttribute('type')).toBe('button');
+    expect(save.getAttribute('data-mock')).toBe('true');
+    expect(reindex.closest('button')?.getAttribute('type')).toBe('button');
+    expect(reindex.getAttribute('data-mock')).toBe('true');
+    // 눌러도 아무 일도 하지 않는다 — 단추를 눌러도 죽지 않는다.
+    fireEvent.click(save);
+    fireEvent.click(reindex);
+    expect(screen.getByText('아키텍처 결정록.md')).toBeInTheDocument();
+  });
+
+  it('3: «이 버킷에 노트가 없습니다.» 글은 그리지 않는다', async () => {
+    stubEmpty();
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('릴리즈 체크리스트')).toBeInTheDocument());
+    expect(screen.queryByText('이 버킷에 노트가 없습니다.')).not.toBeInTheDocument();
+  });
+
+  it('4·5: 목 행은 패널 폭에 맞게 넓고, 첫 행 아래만 4px 간격이다', async () => {
+    stubEmpty();
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('릴리즈 체크리스트')).toBeInTheDocument());
+    const first = screen.getByText('아키텍처 결정록').closest('button');
+    const second = screen.getByText('릴리즈 체크리스트').closest('button');
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    // 목업 행 폭 264 (패널 안쪽 8px) — 음수 좌우 마진 + 넓힌 폭.
+    expect(first).toHaveStyle({ width: 'calc(100% + 16px)', marginLeft: '-8px', marginRight: '-8px' });
+    // 목업 행 간격 — 첫 행(64px) 아래 4px, 그 뒤는 간격 0.
+    expect(first).toHaveStyle({ marginBottom: '4px' });
+    expect(second).toHaveStyle({ marginBottom: '0px' });
   });
 });

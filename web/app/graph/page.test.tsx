@@ -70,8 +70,10 @@ describe('그래프 탐색기 화면', () => {
     });
     const watch = watchUnhandledErrors();
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 목록 + 그림 <title>
-    expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 그림 <title>
+    // 지시 341 항목 9: 카드 맨 아래 «노드 N개…» 메타줄은 지웠다 — 필터 카드의
+    // «노드 N · 엣지 N» 줄이 남는다.
+    expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument();
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
@@ -147,24 +149,31 @@ describe('그래프 탐색기 화면', () => {
   });
 
   // ── 지시 157 가: 메타줄에 간선 수를 싣는다 (대조표 화면 08 의 B 줄) ──────────
+  // 지시 341 항목 9: 카드 맨 아래 «노드 N개 · 간선 N개 · 스토어 N개 조회» 메타줄은
+  // 지웠다 — 위 두 줄(«노드 N · 엣지 N» «표시 중 N (줌 N%)»)만 남는다. 간선 수는
+  // «노드 N · 엣지 N» 줄의 엣지 수로 확인한다.
 
-  it('간선 수가 있으면 메타줄에 보인다', async () => {
+  it('간선 수가 있으면 노드·엣지 줄에 보인다', async () => {
     stubFetch({
       '/graph/explore': {
         status: 200,
         body: {
           nodes: [node],
+          edges: [{ gid: 'e1', sourceGid: 'ws1:bkt-1:n1', targetGid: 'ws1:bkt-1:n1', type: 'rel' }],
           meta: { storesQueried: 1, nodeCount: 1, edgeCount: 42 },
         },
       },
       '/graph/communities': { status: 200, body: { items: [], count: 0 } },
     });
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 목록 + 그림 <title>
-    expect(screen.getByText(/간선 42개/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 그림 <title>
+    expect(screen.getByText('노드 1 · 엣지 1')).toBeInTheDocument();
+    // 지워진 메타줄의 글자(«간선 42개» «스토어 1개 조회»)는 다시 없다.
+    expect(screen.queryByText(/간선 42개/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/스토어 1개 조회/)).not.toBeInTheDocument();
   });
 
-  it('간선 수가 없으면 그 자리를 그리지 않는다', async () => {
+  it('간선 수가 없으면 엣지 0으로 보인다', async () => {
     stubFetch({
       '/graph/explore': {
         status: 200,
@@ -176,10 +185,10 @@ describe('그래프 탐색기 화면', () => {
       '/graph/communities': { status: 200, body: { items: [], count: 0 } },
     });
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 목록 + 그림 <title>
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 그림 <title>
     expect(screen.queryByText(/간선 /)).not.toBeInTheDocument();
     // 노드 수 자리만큼은 그대로 남는다.
-    expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
+    expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument();
   });
 });
 
@@ -235,11 +244,13 @@ describe('지시 211 CD — 선택 노드 카드', () => {
   it('노드 줄을 누르면 선택 카드가 보인다', async () => {
     stubGraph([node]);
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
-    fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
+    // 지시 341 항목 6: 노드 목록 카드는 지웠다 — 선택은 캔버스의 노드(g)로 한다.
+    await waitFor(() => expect(screen.getAllByTestId('graph-node').length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByTestId('graph-node')[0].closest('[role="button"]') as HTMLElement);
     await waitFor(() => expect(screen.getAllByText(/선택: Concept — 스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
     expect(screen.getAllByText('ws1:bkt-1:n1').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('EXTRACTED').length).toBeGreaterThanOrEqual(2);
+    // 지시 341 항목 6: 목록 카드의 Badge가 없어 EXTRACTED는 선택 카드 알약 1개뿐.
+    expect(screen.getAllByText('EXTRACTED')).toHaveLength(1);
   });
   it('상세·맥락 보기 단추가 맞는 경로로 간다', async () => {
     stubGraph([node]);
@@ -466,7 +477,8 @@ describe('지시 286 — 잘림 알림', () => {
   it('meta.truncated가 false이면 없다', async () => {
     stubFetch({ '/graph/explore': { status: 200, body: { nodes: [node], meta: { storesQueried: 1, nodeCount: 1, truncated: false } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } });
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByText(/노드 1개/)).toBeInTheDocument());
+    // 지시 341 항목 9: «노드 N개…» 메타줄은 지웠다 — «표시 중» 줄로 대기한다.
+    await waitFor(() => expect(screen.getByText(/표시 중 1/)).toBeInTheDocument());
     expect(screen.queryByTestId('graph-truncated')).toBeNull();
   });
 });
@@ -517,5 +529,71 @@ describe('지시 302 — 화면 보정', () => {
     expect(label.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(label);
     expect(label.getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+// 지시 341 — 화면 08 보정: 숨김 제목·도구 줄 단추·범례 상자·필터 카드 높이.
+describe('지시 341 — 화면 08 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  function stubOne() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+  it('제목 «그래프 탐색기»는 화면 밖 숨김, «포스 레이아웃 ▾» 단추가 보인다 (항목 1·2)', async () => {
+    stubOne();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // 숨김 제목 — clip 스타일이 있다.
+    const heading = screen.getByText('그래프 탐색기');
+    expect(heading.getAttribute('style')).toContain('clip: rect(0px 0px 0px 0px)');
+    // 포스 레이아웃 — «▾» 포함, 선택 강조(파란 테두리) 없이 #f9fafb 바탕.
+    const force = screen.getByRole('button', { name: '포스 레이아웃 ▾' });
+    expect(force.getAttribute('style')).toContain('background: rgb(249, 250, 251)');
+    expect(force.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('줌 −·+ 단추는 테두리 없는 글자 모양 (항목 2)', async () => {
+    stubOne();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // Button 컴포넌트는 border:none을 «border: medium»으로 그린다 — 테두리 두께
+    // 없이 글자 모양이 된다. 배경은 투명, 색은 #6b7280.
+    const minus = screen.getByRole('button', { name: '−' });
+    expect(minus.getAttribute('style')).toContain('background: none');
+    expect(minus.getAttribute('style')).toContain('color: rgb(107, 114, 128)');
+    expect(minus.getAttribute('style')).toContain('font-size: 12px');
+    const plus = screen.getByRole('button', { name: '+' });
+    expect(plus.getAttribute('style')).toContain('background: none');
+  });
+
+  it('범례는 캔버스 카드 안 오른쪽 아래 흰 상자, 순서 EXTRACTED→INFERRED→경로→검수 (항목 5)', async () => {
+    stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByTestId('graph-node').length).toBeGreaterThanOrEqual(1));
+    // 범례 상자 — absolute, 흰 바탕, 260폭.
+    const legend = screen.getByText('EXTRACTED 엣지').closest('div[style*="position: absolute"]') as HTMLElement;
+    expect(legend.getAttribute('style')).toContain('width: 260px');
+    expect(legend.getAttribute('style')).toContain('background: rgb(255, 255, 255)');
+    // «노드 클릭=선택 · 더블클릭=상세» 글자는 목업 본문에 없어 지웠다.
+    expect(screen.queryByText(/노드 클릭=선택/)).not.toBeInTheDocument();
+    // 순서 — 격자 안에서 EXTRACTED 다음 INFERRED.
+    const texts = [...legend.querySelectorAll('p, span')].map((e) => e.textContent ?? '');
+    expect(texts.indexOf('EXTRACTED 엣지')).toBeLessThan(texts.indexOf('INFERRED'));
+  });
+
+  it('필터 카드 높이는 672px, 노드 목록 카드는 없다 (항목 6·8)', async () => {
+    stubOne();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // 필터 카드 — 높이 672px.
+    const filter = screen.getByText('필터').closest('div[style*="height: 672px"]');
+    expect(filter).toBeTruthy();
+    // 노드 목록 카드(노드마다 Card)는 지웠다 — gid 텍스트가 목록 줄에 없다.
+    expect(screen.queryByText('ws1:bkt-1:n1')).not.toBeInTheDocument();
   });
 });

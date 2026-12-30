@@ -16,3 +16,17 @@
  * 주는 API 가 없어 (ReviewStats 에 없음) 목업 글자 그대로 목 자료로 그린다.
  */
 export const SCREEN06_MOCK_APPROVAL_RATE = '승인률 91%';
+
+/**
+ * 지시 334 3: 출처 칸 둘째 줄 «스토어 이름» (목업 :74 «knowledge.rl» 등).
+ * 검수 큐 응답(ReviewItem)에 스토어 이름 칸이 없고 새 요청도 못 만들어
+ * (지시 334 금지) 목업 예시 값으로 목 자료로 그린다.
+ */
+export const SCREEN06_MOCK_STORE_NAME = 'knowledge.rl';
+
+/**
+ * 지시 334 4: 목업 마지막 행의 «일괄 승인» 단추 (목업 :112 — 파랑 #2563eb
+ * 112×26). 일괄 승인 API 가 없어 (API 명세 §4.6 에 없음) 눌러도 아무 일도
+ * 하지 않는 무동작 목 단추로 그린다.
+ */
+export const SCREEN06_MOCK_BULK_APPROVE = '일괄 승인';
