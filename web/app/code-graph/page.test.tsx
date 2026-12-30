@@ -448,7 +448,7 @@ describe('지시 352 — 화면 28 보정', () => {
     expect(outer).toHaveStyle({ gap: '18px' });
   });
 
-  it('호출자 행 «13px 20px», 계약 상자 «14px 20px», 주석 위 여백 4px (항목 2)', async () => {
+  it('호출자 행 «13px 20px», 계약 상자 «14px 20px», 주석 위 여백 (지시 352 항목 2 → 지시 361 항목 2)', async () => {
     stubFetch([]);
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
@@ -462,8 +462,9 @@ describe('지시 352 — 화면 28 보정', () => {
     let box: HTMLElement | null = contract;
     while (box && !(box.getAttribute('style') ?? '').includes('padding: 14px 20px')) box = box.parentElement;
     expect(box).not.toBeNull();
-    // 주석 두 줄 — 위 여백 4px.
-    expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '4px' });
+    // 주석 두 줄 — 지시 352 에서 둘 다 위 여백 4px 였으나 지시 361 화면 28 항목 2:
+    // 첫 주석만 12px (목업 «호출 체인» y=504), 둘째는 그대로 4px.
+    expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '12px' });
     expect(screen.getByText(/해소 방식\(tree-sitter/)).toHaveStyle({ marginTop: '4px' });
     // 두 카드가 같은 높이로 (stretch).
     const pair = screen.getByText('호출자 — 이 심볼을 사용하는 곳').closest('div[style*="display: flex"]')?.parentElement as HTMLElement;
@@ -536,5 +537,46 @@ describe('지시 356 — 화면 28 보정', () => {
     expect(blacks).toHaveLength(1);
     // 비활성 탭 3개는 그대로 비활성.
     expect(screen.getByRole('tab', { name: /^경로/ })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+// 지시 361 — 화면 28 보정: 오른쪽 «영향 범위» 카드 패딩 «16px 24px 12px», 수치
+// 상자 «4px 16px 12px», 주석 위 4px, Previews 묶음 간격 4+위 8, 첫 주석 위 12.
+describe('지시 361 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('오른쪽 카드 패딩 «16px 24px 12px», 수치 상자 «4px 16px 12px», 주석 위 4px (항목 1)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시')).toBeInTheDocument());
+    // 오른쪽 카드 — PANEL_STYLE(24) 대신 «16px 24px 12px».
+    let card: HTMLElement | null = screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시').parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px 12px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    // 수치 상자 두 개 — «4px 16px 12px».
+    const stat = screen.getByText('깨지는 호출자').closest('div[style]') as HTMLElement;
+    expect(stat).toHaveStyle({ padding: '4px 16px 12px' });
+    // 상자 안 주석 줄 — 위 여백 4px.
+    expect(screen.getByText(/매개변수 타입 변경 기준/)).toHaveStyle({ marginTop: '4px' });
+  });
+
+  it('변경 Previews 묶음 — 간격 4px, 위 여백 8px (항목 1)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('변경 Previews (디스크 미변경)')).toBeInTheDocument());
+    const title = screen.getByText('변경 Previews (디스크 미변경)');
+    expect(title.parentElement).toHaveStyle({ gap: '4px', marginTop: '8px' });
+  });
+
+  it('왼쪽 카드 첫 주석 위 여백 12px, 둘째는 4px (항목 2)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText(/호출 체인: IngestPipeline/)).toBeInTheDocument());
+    expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '12px' });
+    expect(screen.getByText(/해소 방식\(tree-sitter/)).toHaveStyle({ marginTop: '4px' });
   });
 });
