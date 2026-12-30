@@ -17,8 +17,8 @@ func TestCookieOptionsMatchSecurityGuide(t *testing.T) {
 	if CookieOptions.SameSite != http.SameSiteStrictMode {
 		t.Errorf("SameSite=%v, 기대 Strict — 보안 가이드 M-3 위반", CookieOptions.SameSite)
 	}
-	if CookieOptions.MaxAge != int(IdleTimeout.Seconds()) {
-		t.Errorf("MaxAge=%d, 기대 %d — 미활동 30분과 불일치", CookieOptions.MaxAge, int(IdleTimeout.Seconds()))
+	if CookieOptions.MaxAge != int(AbsoluteTimeout.Seconds()) {
+		t.Errorf("MaxAge=%d, 기대 %d — 절대 만료(24시간)와 불일치", CookieOptions.MaxAge, int(AbsoluteTimeout.Seconds()))
 	}
 }
 
@@ -46,8 +46,19 @@ func TestBuildCookieSetsAllAttributes(t *testing.T) {
 	if c.SameSite != http.SameSiteStrictMode {
 		t.Errorf("SameSite=%v", c.SameSite)
 	}
-	if c.MaxAge != int(IdleTimeout.Seconds()) {
+	if c.MaxAge != int(AbsoluteTimeout.Seconds()) {
 		t.Errorf("MaxAge=%d", c.MaxAge)
+	}
+}
+
+// TestCookieMaxAgeLongerThanIdleIsAbsolute는 쿠키 MaxAge가 미활동 한도(IdleTimeout)보다
+// 길고 절대 만료(AbsoluteTimeout)와 같은지 검증한다 (지시 203 — 미활동 만료는 서버가 판정).
+func TestCookieMaxAgeLongerThanIdleIsAbsolute(t *testing.T) {
+	if CookieOptions.MaxAge <= int(IdleTimeout.Seconds()) {
+		t.Errorf("MaxAge=%d, 미활동 한도 %d초 이하 — 절대 만료에 맞춰야 함", CookieOptions.MaxAge, int(IdleTimeout.Seconds()))
+	}
+	if CookieOptions.MaxAge != int(AbsoluteTimeout.Seconds()) {
+		t.Errorf("MaxAge=%d, 기대 절대 만료 %d초", CookieOptions.MaxAge, int(AbsoluteTimeout.Seconds()))
 	}
 }
 
