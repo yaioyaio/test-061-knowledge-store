@@ -17,7 +17,7 @@ import { buckets } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
-import { SCREEN13_MOCK_CONSTRAINT, SCREEN13_MOCK_MEMORY_HEADER, SCREEN13_MOCK_MEMORY_EMPTY } from '@/src/lib/mock/screen-13';
+import { SCREEN13_MOCK_CONSTRAINT, SCREEN13_MOCK_MEMORY_HEADER, SCREEN13_MOCK_MEMORY_EMPTY, SCREEN13_MOCK_EMPTY_ROWS, SCREEN13_MOCK_PLANNED_ROW } from '@/src/lib/mock/screen-13';
 
 const STATE_LABEL: Record<string, string> = {
   running: '실행 중',
@@ -119,25 +119,76 @@ export default function StoreManagePage() {
       <ScreenHeader title="스토어 관리" subtitle="버킷당 Relate 프로세스 1개 (F5 오케스트레이션) · 단일 프로세스 제약 — 동시 쓰기는 충돌 처리됨" />
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {items.length === 0 ? (
-        <Text color="secondary">등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.</Text>
+        /* 지시 336 항목 7: 스토어 0건 — 표 머리 + 목업 예시 행 3개(code.rl ·
+           knowledge.rl · personal.rl, 목업 SCREEN-13 :58-109)를 목 자료로 그린다.
+           «등록된 스토어가 없습니다…» 빈 상태 글은 쓰지 않는다 (지시 규칙).
+           예시 행의 단추(중지·재시작·열기)는 동작 없는 목 단추. */
+        <Stack gap={2} data-testid="store-mock-list" data-mock="true">
+          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 284 }, { label: '프로세스', width: 160 }, { label: SCREEN13_MOCK_MEMORY_HEADER, width: 120 }, { label: '마지막 체크포인트', width: 180 }, { label: '작업', width: 196 }]} />
+          {SCREEN13_MOCK_EMPTY_ROWS.map((row) => (
+            <Card key={row.name} width={988} padding={6} data-testid="store-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px', boxSizing: 'border-box' }}>
+              <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
+                <Stack gap={1} style={colStyle(284)}>
+                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981', flex: '0 0 10px' }} />
+                    <Stack gap={1}>
+                      <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text>
+                      <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.sub}</Text>
+                    </Stack>
+                  </Stack>
+                </Stack>
+                <Stack gap={1} style={colStyle(160)}>
+                  <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{row.pid}</Text>
+                  <Text data-mock="true" style={{ background: '#ecfdf5', color: '#047857', fontSize: '10px', width: '72px', height: '20px', borderRadius: '10px', padding: 0, lineHeight: '20px', textAlign: 'center', display: 'inline-block', alignSelf: 'flex-start' }}>실행 중</Text>
+                </Stack>
+                <Stack gap={1} style={colStyle(120)}>
+                  <Text data-mock="true" style={{ color: '#374151', fontSize: '13px' }}>{row.memory}</Text>
+                </Stack>
+                <Stack gap={1} style={colStyle(180)}>
+                  <Text data-mock="true" style={{ color: '#374151', fontSize: '12px' }}>{row.checkpoint}</Text>
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.checkpointSub}</Text>
+                </Stack>
+                <Stack direction="horizontal" gap={2} style={{ flex: '0 0 208px', width: '208px', gap: '8px', flexWrap: 'wrap', rowGap: '4px' }}>
+                  {['중지', '재시작', '열기'].map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      data-mock="true"
+                      style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </Stack>
+              </Stack>
+            </Card>
+          ))}
+        </Stack>
       ) : (
         <Stack gap={2}>
-          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 270 }, { label: '프로세스', width: 200 }, { label: SCREEN13_MOCK_MEMORY_HEADER, width: 120 }, { label: '마지막 확인', width: 150 }, { label: '작업', width: 240 }]} />
+          {/* 지시 336 항목 2·3: 머리 칸 폭을 행과 똑같이(284/160/120/180/196), 넷째 칸은
+              목업대로 «마지막 체크포인트». */}
+          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 284 }, { label: '프로세스', width: 160 }, { label: SCREEN13_MOCK_MEMORY_HEADER, width: 120 }, { label: '마지막 체크포인트', width: 180 }, { label: '작업', width: 196 }]} />
           {items.map((item) => (
             <Card key={item.bucketId} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px' }}>
-              <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
-                <Stack data-testid="store-col-target" gap={1} style={colStyle(270)}>
+              {/* 지시 336 항목 1(가): 행 칸 간격 0 + 목업 열 폭(284/160/120/180) — 단추
+                  묶음이 카드 밖으로 넘치지 않게 한다. */}
+              <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
+                <Stack data-testid="store-col-target" gap={1} style={colStyle(284)}>
                   <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.state === 'running' ? '#10b981' : item.state === 'error' ? '#ef4444' : '#9ca3af', flex: '0 0 10px' }} />
                     <Stack gap={1}>
                       <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
-                      <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.bucketId}</Text>
+                      {/* 지시 336 항목 5: 둘째 줄은 목업대로 사람이 읽는 글 — 버킷 이름이
+                          있으면 «… 버킷», 없으면 ID 원문. */}
+                      <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{bucketMap[item.bucketId] ? `${bucketMap[item.bucketId]} 버킷` : item.bucketId}</Text>
                     </Stack>
                   </Stack>
                 </Stack>
-                <Stack data-testid="store-col-process" gap={1} style={colStyle(200)}>
-                  <Text style={{ color: '#374151', fontSize: '12px' }}>{item.pid != null ? `PID ${item.pid}` : '상주 프로세스 없음'}</Text>
-                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block', alignSelf: 'flex-start' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
+                {/* 지시 336 항목 6: PID는 monospace, 알약은 목업 72×20 고정폭. */}
+                <Stack data-testid="store-col-process" gap={1} style={colStyle(160)}>
+                  <Text style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{item.pid != null ? `PID ${item.pid}` : '상주 프로세스 없음'}</Text>
+                  <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', width: '72px', height: '20px', borderRadius: '10px', padding: 0, lineHeight: '20px', textAlign: 'center', display: 'inline-block', alignSelf: 'flex-start' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
                 </Stack>
                 {/* 지시 305 (다): 메모리 열 — 메모리 API 가 없어 목업 열 머리 «메모리» 와
                     행 빈 값 «—» 를 목 자료로 그린다 (목업 행 값 412/186/64 MB 는 예시 행 값이라
@@ -145,20 +196,54 @@ export default function StoreManagePage() {
                 <Stack data-testid="store-col-memory" gap={1} style={colStyle(120)}>
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>{SCREEN13_MOCK_MEMORY_EMPTY}</Text>
                 </Stack>
-                <Stack data-testid="store-col-seen" gap={1} style={colStyle(150)}>
+                <Stack data-testid="store-col-seen" gap={1} style={colStyle(180)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.lastSeenAt ? formatDateTime(item.lastSeenAt) : '—'}</Text>
                   {item.startedAt && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>기동 {formatDateTime(item.startedAt)}</Text>)}
                   {item.errorDetail && (<Text aria-label={item.errorDetail} style={{ color: '#b91c1c', fontSize: '11px' }}>{item.errorDetail}</Text>)}
                 </Stack>
-                <Stack data-testid="store-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
-                  <Button label="기동" isDisabled={busy === item.bucketId || item.state === 'running'} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'start')} />
-                  <Button label="중지" isDisabled={busy === item.bucketId || item.state !== 'running'} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'stop')} />
-                  <Button label="재시작" isDisabled={busy === item.bucketId} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'restart')} />
-                  <Button label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'} isDisabled={rebuildBusy === item.bucketId} style={{ minWidth: '64px', padding: '0 12px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRebuild(item.bucketId)} />
+                {/* 지시 336 항목 1(나): 단추 3개만 — 기동/중지는 상태에 따라 하나, 재시작,
+                    셋째 자리는 재구축 (목업 «열기» 는 동작 API 가 없어 실제 기능인 재구축이
+                    그 자리를 쓴다 — 지휘자 판단 항목, 예외로 기록). 묶음 폭 208, 줄바꿈 허용. */}
+                <Stack data-testid="store-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 208px', width: '208px', gap: '8px', flexWrap: 'wrap', rowGap: '4px', overflow: 'visible', minWidth: 0 }}>
+                  {item.state === 'running' ? (
+                    <Button label="중지" isDisabled={busy === item.bucketId} style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'stop')} />
+                  ) : (
+                    <Button label="기동" isDisabled={busy === item.bucketId} style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'start')} />
+                  )}
+                  <Button label="재시작" isDisabled={busy === item.bucketId} style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => act(item.bucketId, 'restart')} />
+                  <Button label={rebuildBusy === item.bucketId ? '재구축 중…' : '재구축'} isDisabled={rebuildBusy === item.bucketId} style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRebuild(item.bucketId)} />
                 </Stack>
               </Stack>
             </Card>
           ))}
+          {/* 지시 336 항목 4: «merged.rl (예정)» 행 — 예시 행이 아니라 «예정 스토어» 안내
+              행이라 목록 끝에 항상 그린다 (목업 :111-120). */}
+          <Card data-testid="store-planned-row" data-mock="true" width={988} padding={6} style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px', boxSizing: 'border-box' }}>
+            <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
+              <Stack gap={1} style={colStyle(284)}>
+                <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                  <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#9ca3af', flex: '0 0 10px' }} />
+                  <Stack gap={1}>
+                    <Text data-mock="true" style={{ color: '#6b7280', fontSize: '14px', fontWeight: 600 }}>{SCREEN13_MOCK_PLANNED_ROW.name}</Text>
+                    <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN13_MOCK_PLANNED_ROW.sub}</Text>
+                  </Stack>
+                </Stack>
+              </Stack>
+              <Stack gap={1} style={colStyle(160)}>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontFamily: 'monospace' }}>—</Text>
+                <Text data-mock="true" style={{ background: '#f3f4f6', color: '#6b7280', fontSize: '10px', width: '72px', height: '20px', borderRadius: '10px', padding: 0, lineHeight: '20px', textAlign: 'center', display: 'inline-block', alignSelf: 'flex-start' }}>{SCREEN13_MOCK_PLANNED_ROW.pill}</Text>
+              </Stack>
+              <Stack gap={1} style={colStyle(120)}>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>—</Text>
+              </Stack>
+              <Stack gap={1} style={colStyle(180)}>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px' }}>—</Text>
+              </Stack>
+              <Stack style={{ flex: '0 0 208px', width: '208px' }}>
+                <Text data-mock="true" style={{ width: '208px', height: '26px', lineHeight: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#9ca3af', fontSize: '12px', textAlign: 'center', boxSizing: 'border-box' }}>{SCREEN13_MOCK_PLANNED_ROW.action}</Text>
+              </Stack>
+            </Stack>
+          </Card>
         </Stack>
       )}
       {/* 지시 305 (다): «단일 프로세스 제약» 안내 카드 — 목업에 있고 화면에 없던 정적 안내.

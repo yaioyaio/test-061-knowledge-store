@@ -238,17 +238,22 @@ describe('지시 218 HA — 저장소 해제 단추', () => {
       { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
     ]);
   }
-  it('running 행에만 해제가 있다', async () => {
+  it('모든 행에 해제가 있고 끝난 작업은 비활성이다 (지시 336 항목 4)', async () => {
     stubMixed(json(200, { disconnected: true, cancelledJobs: 1 }));
     render(<RepoIngestPage />);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(3));
+    // 지시 336 항목 4: «해제»는 모든 행에 그리고 끝난 작업(committed·failed)에서는 비활성.
+    const buttons = screen.getAllByRole('button', { name: '해제' });
+    expect(buttons[0]).not.toHaveAttribute('aria-disabled', 'true'); // running
+    expect(buttons[1]).toHaveAttribute('aria-disabled', 'true'); // committed
+    expect(buttons[2]).toHaveAttribute('aria-disabled', 'true'); // failed
   });
   it('확인하면 POST가 { bucketId, path }로 나가고 건수 글자가 보인다', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { fn, calls } = stubMixed(json(200, { disconnected: true, cancelledJobs: 2 }));
     render(<RepoIngestPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(3)); // 지시 336 항목 4: 모든 행에 해제 — 활성은 running 것
+    fireEvent.click(screen.getAllByRole('button', { name: '해제' })[0]);
     await waitFor(() => expect(screen.getByText(/대기·실행 중인 인제스트 2건을 취소했습니다/)).toBeInTheDocument());
     const post = fn.mock.calls.find((c) => String(c[0]).includes('/ingest/repositories'));
     expect(JSON.parse(((post as unknown as [string, RequestInit])[1]?.body as string))).toEqual({ bucketId: 'bkt-1', path: 'repo/running' });
@@ -258,16 +263,16 @@ describe('지시 218 HA — 저장소 해제 단추', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { calls } = stubMixed(json(200, { disconnected: true, cancelledJobs: 1 }));
     render(<RepoIngestPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(3)); // 지시 336 항목 4
+    fireEvent.click(screen.getAllByRole('button', { name: '해제' })[0]);
     expect(calls.filter((u) => u.includes('/ingest/repositories'))).toHaveLength(0);
   });
   it('422면 서버 detail이 보인다', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     stubMixed(json(422, { type: 'about:blank', title: '검증 실패', status: 422, detail: '경로가 어긋납니다' }));
     render(<RepoIngestPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(3)); // 지시 336 항목 4
+    fireEvent.click(screen.getAllByRole('button', { name: '해제' })[0]);
     await waitFor(() => expect(screen.getByText('경로가 어긋납니다')).toBeInTheDocument());
   });
 });
@@ -324,15 +329,17 @@ describe('지시 319 — 목업 복제', () => {
     expect(detail.getAttribute('type')).toBe('button');
   });
 
-  it('행 설명 아래 목업 각주(«Graphify 스냅샷 · 노드 …»)가 목 자료로 보인다', async () => {
+  it('실제 행에는 목업 각주 문구가 없고 실제 값 설명 줄이 있다 (지시 336 항목 2)', async () => {
     stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
     render(<RepoIngestPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
-    const note = screen.getByText('Graphify 스냅샷 · 노드 8,412 · 엣지 21,330 · 마지막 인제스트 2026-12-24 22:10');
-    expect(note.getAttribute('data-mock')).toBe('true');
+    // 지시 336 항목 2: 실제 «완료» 행에 목업 저장소 2 값(«노드 8,412 · 엣지 21,330 ·
+    // 마지막 인제스트 2026-12-24 22:10»)이 섞이지 않는다 — 실제 생성 시각 설명만 있다.
+    expect(screen.queryByText('Graphify 스냅샷 · 노드 8,412 · 엣지 21,330 · 마지막 인제스트 2026-12-24 22:10')).not.toBeInTheDocument();
+    expect(screen.getByText(/^Graphify 스냅샷 · 마지막 인제스트 /)).toBeInTheDocument();
   });
 
-  it('진행 중 행은 «인제스트 중 62%» 각주가 목 자료로 보인다', async () => {
+  it('실제 진행 중 행에 «인제스트 중 62%» 각주가 없다 — 실제 알약 «인제스트 중»만 (지시 336 항목 2)', async () => {
     const runningJobs = {
       items: [
         { id: 'job-r', bucketId: 'bkt-1', kind: 'repository', state: 'running', sourceRef: 'repo/running', createdAt: '2026-12-28T10:00:00Z' },
@@ -342,16 +349,97 @@ describe('지시 319 — 목업 복제', () => {
     stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, runningJobs) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
     render(<RepoIngestPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
-    const note = screen.getByText('인제스트 중 62%');
-    expect(note.getAttribute('data-mock')).toBe('true');
+    // 지시 336 항목 2: 진행 중 행의 목업 각주 «인제스트 중 62%» 는 실제 행에서 그리지 않는다.
+    // «인제스트 중 62%» 글자는 저장소 0건일 때의 목업 예시 행에서만 보인다 (아래 새 시험).
+    expect(screen.queryByText('인제스트 중 62%')).not.toBeInTheDocument();
+    expect(screen.getByText('인제스트 중')).toBeInTheDocument();
   });
 
-  it('전체 목 요소 개수 — 백엔드 레이블 1 + 라디오 버튼 2(각 안 텍스트 1) + 행 «상세» 1 + 행 각주 1 = 7개 (저장소 행 1개 상황)', async () => {
+  it('전체 목 요소 개수 — 백엔드 레이블 1 + 라디오 버튼 2(각 안 텍스트 1) + 행 «상세» 1 = 6개 (저장소 행 1개 상황, 지시 336 항목 2 — 행 각주 제거)', async () => {
     stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
     render(<RepoIngestPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
     // «백엔드 선택» 레이블 1 + 라디오 버튼 2개(버튼과 안의 텍스트 각각 data-mock — 중첩
-    // 이라 버튼마다 2개씩) + «상세» 1 + 행 각주 1 = 7.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
+    // 이라 버튼마다 2개씩) + «상세» 1 = 6. 지시 336 항목 2로 실제 행 각주는 제거됐다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
+  });
+});
+
+// 지시 336 — 화면 20 보정: 실제 행 실제 값만, 빈 상태 목업 예시 행, 행 단추 배치.
+describe('지시 336 — 화면 20 보정', () => {
+  it('저장소 0건이면 목업 예시 행 2개가 목 자료로 그려진다 — «연결된 저장소가 없습니다» 글 없음 (항목 1·2)', async () => {
+    stubFetch([
+      { match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByTestId('repo-mock-list')).toBeInTheDocument());
+    expect(screen.queryByText('연결된 저장소가 없습니다.')).not.toBeInTheDocument();
+    const rows = screen.getAllByTestId('repo-mock-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('knowledge-studio (로컬)');
+    expect(rows[0]).toHaveTextContent('인제스트 중 62%');
+    expect(rows[0]).toHaveTextContent('Gortex 실시간 감시 · 파일 변경 시 자동 갱신 · 크로스레포 계약 매칭 대기');
+    expect(rows[1]).toHaveTextContent('relate (GitHub)');
+    expect(rows[1]).toHaveTextContent('완료');
+    expect(rows[1]).toHaveTextContent('Graphify 스냅샷 · 노드 8,412 · 엣지 21,330 · 마지막 인제스트 2026-12-24 22:10');
+    // 행 전체가 목 자료다.
+    expect(rows[0].getAttribute('data-mock')).toBe('true');
+  });
+
+  it('실제 «완료» 행 설명 줄은 실제 값만 — 목업 저장소 2 값(노드 8,412…)이 섞이지 않는다 (항목 2)', async () => {
+    stubFetch([
+      { match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByText('연결된 저장소 (1)')).toBeInTheDocument());
+    // 지시 336 항목 2: 실제 행에는 실제 생성 시각 설명만 — 목업 예시 값 글자가 없다.
+    expect(screen.queryByText('Graphify 스냅샷 · 노드 8,412 · 엣지 21,330 · 마지막 인제스트 2026-12-24 22:10')).not.toBeInTheDocument();
+    expect(screen.getByText('backend')).toBeInTheDocument();
+    expect(screen.getByText('완료')).toBeInTheDocument();
+    expect(screen.queryByText('저장소 인제스트 ·')).not.toBeInTheDocument();
+  });
+
+  it('행 오른쪽에 «상세»·«해제» 세로 2개가 모든 행에 있고 «해제»는 끝난 작업 비활성 (항목 4)', async () => {
+    const mixedJobs = {
+      items: [
+        { id: 'job-r', bucketId: 'bkt-1', kind: 'repository', state: 'running', sourceRef: 'repo/running', createdAt: '2026-12-28T10:00:00Z' },
+        { id: 'job-c', bucketId: 'bkt-1', kind: 'repository', state: 'committed', sourceRef: 'repo/done', createdAt: '2026-12-28T09:00:00Z' },
+      ],
+      count: 2,
+    };
+    stubFetch([
+      { match: (u: string) => u.includes('/ingest/status'), response: json(200, mixedJobs) },
+      { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(2));
+    // 모든 행에 «상세»·«해제» — 저장소 행 2개라 «상세» 2개.
+    expect(screen.getAllByRole('button', { name: '상세' })).toHaveLength(2);
+    // «해제»는 끝난 작업에서 비활성 — 첫 번째(running)만 활성.
+    expect(screen.getAllByRole('button', { name: '해제' })[0]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getAllByRole('button', { name: '해제' })[1]).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('«백엔드 선택» 라디오 2개가 입력줄 같은 줄에 있다 (항목 3)', async () => {
+    stubFetch([
+      { match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByLabelText('저장소 경로')).toBeInTheDocument());
+    // 지시 336 항목 3: 입력·«백엔드 선택»·라디오가 한 줄 — 입력 폭 620 컨테이너와 라벨이
+    // 같은 가로 줄의 형제다. 라벨의 조상에서 입력 컨테이너를 같은 줄에서 찾는다.
+    const label = screen.getByText('백엔드 선택');
+    let row: HTMLElement | null = label.parentElement;
+    while (row && !row.querySelector('input[aria-label="저장소 경로"]')) row = row.parentElement;
+    expect(row).not.toBeNull();
+    expect(row).toContainElement(screen.getByLabelText('저장소 경로'));
+    expect(row).toContainElement(label);
+    // «저장소 연결» 단추 줄에는 라디오가 없다 — 다음 줄에 단추와 각주만.
+    const connectButton = screen.getByRole('button', { name: '저장소 연결' });
+    const buttonRow = connectButton.parentElement;
+    expect(buttonRow).not.toContainElement(label);
   });
 });

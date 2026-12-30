@@ -252,11 +252,13 @@ describe('지시 303 — 목업 복제', () => {
     expect(screen.getByText('에이전트 지침: 낮은 신뢰도 노드는 근거 먼저 제시 (R-SEA-4)')).toBeInTheDocument();
   });
 
-  it('전체 목 요소 개수 — 원문 5 + 루브릭 5 + 체크 3 + 주석 2 = 15개', async () => {
+  it('전체 목 요소 개수 — 원문 5 + 루브릭 5 + 체크 3 + 주석 2 + 점수 줄 1 + 신뢰도 알약 1 = 17개', async () => {
+    // 지시 340 항목 4: 머리 상자의 점수 줄(data-mock)과 신뢰도 알약(태그를 못
+    // 읽으면 목업 예시 «AMBIGUOUS», data-mock)이 추가돼 15 → 17이 됐다.
     stubFetch(CONTEXT);
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(15);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(17);
   });
 });
 
@@ -285,7 +287,9 @@ describe('지시 229 — 판정 단추 조건', () => {
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
     expect(screen.getByRole('button', { name: '거부' })).toBeInTheDocument();
-    expect(screen.getByText('검수 대상 노드')).toBeInTheDocument();
+    // 지시 340 항목 4: 머리 상자의 «검수 대상 노드» 라벨은 «노드: {gid}» 한 줄로
+    // 바뀌었다 (목업 첫 줄 «엣지: …» 자리 — 검수 큐 항목 컨텍스트가 없어 노드 기준).
+    expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
   });
   it('EXTRACTED면 두 단추가 없고 안내가 보인다', async () => {
     stubByUrl({
@@ -296,7 +300,8 @@ describe('지시 229 — 판정 단추 조건', () => {
     await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
     expect(screen.queryByRole('button', { name: '거부' })).toBeNull();
-    expect(screen.getByText('노드')).toBeInTheDocument();
+    // 지시 340 항목 4: «노드» 단독 라벨은 «노드: {gid}» 한 줄로 바뀌었다.
+    expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
   });
   it('노드 읽기 실패면 단추와 맥락이 보인다', async () => {
     stubByUrl({
@@ -317,5 +322,76 @@ describe('지시 229 — 판정 단추 조건', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '승인' }));
     await waitFor(() => expect(screen.getByText('검수 큐에 없는 노드입니다.')).toBeInTheDocument());
+  });
+});
+
+// 지시 340 — 화면 22 보정: 붉은 머리 상자 + 두 카드 좌우 배치 + 인용 상자.
+describe('지시 340 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('머리 상자는 붉은 바탕이고 «노드: {gid}»·신뢰도 알약·점수 줄이 있다 (항목 3·4)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    // 붉은 머리 상자 — 알약에서 올라가며 배경이 붉은 조상을 찾는다.
+    // (인라인 스타일은 렌더에서 rgb 로 변환된다.)
+    let el: HTMLElement | null = screen.getByTestId('confidence-pill');
+    let header: HTMLElement | null = null;
+    while (el && !header) {
+      if ((el.getAttribute('style') ?? '').includes('background: rgb(254, 242, 242)')) header = el;
+      el = el.parentElement;
+    }
+    expect(header).toBeTruthy();
+    // 첫 줄 «노드: {gid}» (15px 700) — 노드 기준 표시 유지 (지시 35).
+    expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
+    // 신뢰도 알약 — 태그를 못 읽으면 목업 예시 «AMBIGUOUS» (data-mock).
+    const pill = screen.getByTestId('confidence-pill');
+    expect(pill).toHaveTextContent('AMBIGUOUS');
+    expect(pill.getAttribute('data-mock')).toBe('true');
+    // 점수 줄 — 목업 글자 그대로 (data-mock).
+    expect(screen.getByText('score 0.55 (추정) · 출처: 시맨틱 추출 · 지식 버킷')).toBeInTheDocument();
+  });
+
+  it('두 카드(원문 맥락·추정 근거)가 좌우로 나란히 배치된다 (항목 1·2)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const left = screen.getByText('원문 맥락 (출처 문서)').closest('div[class]') as HTMLElement;
+    const right = screen.getByText('추정 근거 (왜 INFERRED인가)').closest('div[class]') as HTMLElement;
+    // 같은 행(형제)에 있다 — 세로 쌓기가 아니라 좌우 배치.
+    expect(left.parentElement).toBe(right.parentElement);
+    // 흰 바탕 — 카드 각각에 배경이 지정돼 있다.
+    expect(left.getAttribute('style')).toContain('background: rgb(255, 255, 255)');
+    expect(right.getAttribute('style')).toContain('background: rgb(255, 255, 255)');
+    // 목업 치수 — 왼쪽 560, 오른쪽 408.
+    expect(left.getAttribute('style')).toContain('width: 560px');
+    expect(right.getAttribute('style')).toContain('width: 408px');
+  });
+
+  it('원문을 읽지 못하면 목업 인용 상자(«파사드»·«재정렬» 파랑 굵게)가 보인다 (항목 6)', async () => {
+    stubFetch({ ...CONTEXT, contextAvailable: false, reason: '원본에서 발췌 위치를 찾지 못함', before: '', after: '' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    expect(screen.getByText('원본에서 발췌 위치를 찾지 못함')).toBeInTheDocument();
+    // 인용 상자 — 배경이 회색(#f9fafb → 렌더에서 rgb)인 목 자료 div.
+    const quote = document.querySelector('div[data-mock="true"][style*="rgb(249, 250, 251)"]') as HTMLElement;
+    expect(quote).toBeTruthy();
+    expect(screen.getByText('파사드')).toBeInTheDocument();
+    expect(screen.getByText('재정렬')).toBeInTheDocument();
+  });
+
+  it('«검수 체크리스트»·«판정 결과»는 11px 700 회색, 승인 줄 초록·거부 줄 붉은색 (항목 9)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const checklist = screen.getByText('검수 체크리스트');
+    expect(checklist.getAttribute('style')).toContain('font-size: 11px');
+    expect(checklist.getAttribute('style')).toContain('font-weight: 700');
+    expect(checklist.getAttribute('style')).toContain('color: rgb(107, 114, 128)');
+    const approve = screen.getByText('승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)');
+    expect(approve.getAttribute('style')).toContain('color: rgb(4, 120, 87)');
+    const reject = screen.getByText('거부 → 큐 제외, 원본 데이터는 보존 (F6)');
+    expect(reject.getAttribute('style')).toContain('color: rgb(185, 28, 28)');
   });
 });

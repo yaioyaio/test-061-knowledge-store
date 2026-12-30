@@ -26,9 +26,23 @@ import {
   SCREEN11_MOCK_BUCKET_RELATION_LINES,
   SCREEN11_MOCK_POLICY_LINES,
   SCREEN11_MOCK_POLICY_TITLE,
+  SCREEN11_MOCK_POLICY_WARN,
+  SCREEN11_MOCK_RULE_LINES,
+  SCREEN11_MOCK_RULE_NOTE,
+  SCREEN11_MOCK_TAG_ROWS,
 } from '@/src/lib/mock/screen-11';
 
 function tagDotColor(color?: string): string { return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#2563eb'; }
+
+/** 수동/자동 부여 배지 (지시 312 (나)) — 행에서는 testId="tag-origin", 상세 머리에서는 testid 없이 그린다. */
+function OriginBadge({ item, testId }: { item: TagItem; testId?: string }) {
+  const kind = tagOriginKind(item.manualCount, item.autoCount);
+  const label = tagOriginLabel(kind, item.manualCount, item.autoCount);
+  if (kind === 'none') return null;
+  const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto', minWidth: '60px' };
+  const extra: Record<string, string> = kind === 'manual' ? { background: '#ecfdf5', color: '#047857' } : kind === 'auto' ? { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' } : { background: '#f3f4f6', color: '#374151' };
+  return <Text data-testid={testId} data-origin={kind} style={{ ...base, ...extra }}>{label}</Text>;
+}
 
 export default function TagsPage() {
   const [items, setItems] = useState<TagItem[]>([]);
@@ -41,6 +55,11 @@ export default function TagsPage() {
   const [editName, setEditName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 지시 335: 행 선택(상세 카드), «+ 태그 생성» 펼침, «규칙 편집» 펼침, 일괄 부여·해제 펼침.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [ruleEditOpen, setRuleEditOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   // 규칙 폼 상태 (지시 30).
   const [ruleName, setRuleName] = useState('');
   const [ruleExpression, setRuleExpression] = useState('');
@@ -260,134 +279,225 @@ export default function TagsPage() {
     );
   }
 
+  // 지시 335 항목 6·7: 선택 태그 상세 — 선택 행이 없으면 첫 태그.
+  const selected = selectedId ? items.find((t) => t.id === selectedId) ?? items[0] : items[0];
+  const selectedRules = selected ? rules.filter((r) => r.tagId === selected.id) : [];
+
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="태그 관리" subtitle="태그는 버킷과 별개인 분류 축 — 버킷은 격리 단위(스토어), 태그는 조회·그룹 단위 (N12)" />
+      {/* 지시 335 항목 1: «+ 태그 생성» 단추를 제목 줄 오른쪽(160×34)으로. 이름 입력은 누르면 펼쳐진다. */}
+      <ScreenHeader
+        title="태그 관리"
+        subtitle="태그는 버킷과 별개인 분류 축 — 버킷은 격리 단위(스토어), 태그는 조회·그룹 단위 (N12)"
+        right={
+          showCreate ? undefined : (
+            <Button label="+ 태그 생성" style={{ width: '160px', height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => setShowCreate(true)} />
+          )
+        }
+      />
+      {showCreate && (
+        <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #2563eb', borderRadius: '10px', padding: '12px 20px' }}>
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+            <TextInput label="새 태그 이름" isLabelHidden value={newName} onChange={setNewName} placeholder="예:.archived" controlStyle={{ width: '320px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
+            <Button label={creating ? '생성 중…' : '만들기'} isDisabled={creating || newName.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreate} />
+            <Button label="취소" style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => { setShowCreate(false); setNewName(''); }} />
+          </Stack>
+        </Card>
+      )}
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       <Stack direction="horizontal" gap={5}>
         <Card width={612} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
           <Stack gap={2}>
-            <Stack direction="horizontal" gap={2}>
-              <TextInput label="태그 이름" isLabelHidden value={newName} onChange={setNewName} placeholder="예:.archived" controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
-              <Button label={creating ? '생성 중…' : '+ 태그 생성'} isDisabled={creating || newName.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreate} />
-            </Stack>
+            {/* 지시 335 항목 2: 검색 칸이 카드 첫 줄로 올라온다 (생성 줄이 헤더로 이동). */}
             <TextInput label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
+            {/* 지시 335 항목 3: 표 머리 칸 폭 288/106/106/나머지, 네 칸 모두 줄바꿈 금지. */}
             <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
-              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px' }}>태그</Text>
-              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '212px' }}>적용 노드</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px', flex: '0 0 auto', whiteSpace: 'nowrap' }}>태그</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '106px', flex: '0 0 auto', whiteSpace: 'nowrap' }}>적용 노드</Text>
               {/* 지시 312 (나): 목업 «부여» 열 머리글 (SCREEN-11 :58) — 열 값은 기존 수동/자동 배지(실제 값). */}
-              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '60px' }}>부여</Text>
-              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>작업</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '106px', flex: '0 0 auto', whiteSpace: 'nowrap' }}>부여</Text>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, flex: '0 0 auto', whiteSpace: 'nowrap' }}>작업</Text>
             </Stack>
-            {items.length === 0 ? (<Text color="secondary">정의된 태그가 없습니다.</Text>) : (() => { const q = tagQuery.trim().toLowerCase(); const shown = q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items; return shown.length === 0 ? (<Text color="secondary">일치하는 태그가 없습니다</Text>) : (
+            {items.length === 0 ? (
+              /* 지시 335: 태그 0건 빈 상태 — 목업 예시 행 5개를 목 자료로 그린다 (빈 상태 «…없습니다» 글은 쓰지 않는다). */
               <Stack gap={1}>
-                {shown.map((item) => (
-                  <Stack key={item.id} direction="horizontal" gap={2} style={{ width: '572px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0 12px', alignItems: 'center' }}>
-                    <Stack data-testid="tag-dot" style={{ width: '10px', height: '10px', borderRadius: '50%', background: tagDotColor(item.color), flex: '0 0 10px' }} />
-                    {editingId === item.id ? (
-                      <TextInput label="태그 이름" isLabelHidden value={editName} onChange={(v) => setEditName(v)} containerStyle={{ width: '200px' }} />
-                    ) : (
-                      <Text data-ellipsis style={{ color: '#111827', fontSize: '13px', fontWeight: 600, width: '200px' }}>{item.name}</Text>
-                    )}
-                    {item.description && (<Text color="secondary" size="xsm">{item.description}</Text>)}
-                    <Text style={{ color: '#374151', fontSize: '13px' }}>사용 {item.usageCount}건</Text>
-                    {(() => { const kind = tagOriginKind(item.manualCount, item.autoCount); const label = tagOriginLabel(kind, item.manualCount, item.autoCount); if (kind === 'none') return null; const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto' }; const extra: Record<string, string> = kind === 'manual' ? { background: '#ecfdf5', color: '#047857', minWidth: '60px' } : kind === 'auto' ? { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8', minWidth: '60px' } : { background: '#f3f4f6', color: '#374151' }; return <Text data-testid="tag-origin" data-origin={kind} style={{ ...base, ...extra }}>{label}</Text>; })()}
-                    {editingId === item.id ? (
-                      <>
-                        <Button label={saving ? '저장 중…' : '저장'} isDisabled={saving} style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleSave(item.id)} />
-                        <Button label="취소" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => setEditingId(null)} />
-                      </>
-                    ) : (
-                      <>
-                        <Button label="편집" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
-                        <Button label="삭제" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleDelete(item.id)} />
-                      </>
-                    )}
+                {SCREEN11_MOCK_TAG_ROWS.map((row) => (
+                  <Stack key={row.name} data-mock="true" data-testid="tag-mock-row" direction="horizontal" gap={0} style={{ width: '572px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0 16px', alignItems: 'center' }}>
+                    <Stack style={{ width: '14px', height: '14px', borderRadius: '50%', background: row.color, flex: '0 0 14px', marginRight: '13px' }} />
+                    <Stack style={{ flex: '0 0 244px', minWidth: 0 }}>
+                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{row.name}</Text>
+                      <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{row.desc}</Text>
+                    </Stack>
+                    <Text style={{ color: '#374151', fontSize: '13px', flex: '0 0 106px' }}>{row.usage}</Text>
+                    <Stack style={{ flex: '0 0 106px' }}>
+                      <Text style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', minWidth: '60px', flex: '0 0 auto', alignSelf: 'flex-start', ...(row.origin === 'manual' ? { background: '#ecfdf5', color: '#047857' } : { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' }) }}>{row.origin === 'manual' ? '수동' : '자동'}</Text>
+                    </Stack>
+                    {/* 목업 행의 «편집» 조작부 — 목 자료라 무동작 단추로 그린다. */}
+                    <button type="button" data-mock="true" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }}>편집</button>
                   </Stack>
                 ))}
+              </Stack>
+            ) : (() => { const q = tagQuery.trim().toLowerCase(); const shown = q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items; return shown.length === 0 ? (<Text color="secondary">일치하는 태그가 없습니다</Text>) : (
+              <Stack gap={1}>
+                {shown.map((item) => {
+                  const isSelected = selected?.id === item.id;
+                  return (
+                    /* 지시 335 항목 4·5·7: 행 칸 재배치(점 14+13, 이름·설명 세로 묶음 244, 숫자만 106, 알약 칸 106, 편집만) + 행 선택 상태. */
+                    <Stack
+                      key={item.id}
+                      data-testid="tag-row"
+                      direction="horizontal"
+                      gap={0}
+                      style={{ width: '572px', height: '52px', background: isSelected ? '#eff6ff' : '#ffffff', border: isSelected ? '2px solid #2563eb' : '1px solid #e5e7eb', borderRadius: '6px', padding: '0 16px', alignItems: 'center', boxShadow: isSelected ? 'inset 3px 0 0 #2563eb' : 'none', cursor: 'pointer' }}
+                      onClick={() => setSelectedId(item.id)}
+                    >
+                      <Stack data-testid="tag-dot" style={{ width: '14px', height: '14px', borderRadius: '50%', background: tagDotColor(item.color), flex: '0 0 14px', marginRight: '13px' }} />
+                      <Stack style={{ flex: '0 0 244px', minWidth: 0 }}>
+                        {editingId === item.id ? (
+                          <TextInput label="태그 이름" isLabelHidden value={editName} onChange={(v) => setEditName(v)} containerStyle={{ width: '200px' }} />
+                        ) : (
+                          <Text data-ellipsis style={{ color: isSelected ? '#1d4ed8' : '#111827', fontSize: '13px', fontWeight: 600 }}>{item.name}</Text>
+                        )}
+                        {item.description && (<Text data-ellipsis style={{ color: isSelected ? '#1d4ed8' : '#9ca3af', fontSize: '10px' }}>{item.description}</Text>)}
+                      </Stack>
+                      <Text style={{ color: isSelected ? '#111827' : '#374151', fontSize: '13px', flex: '0 0 106px' }}>{item.usageCount}</Text>
+                      <Stack style={{ flex: '0 0 106px' }}>
+                        <OriginBadge item={item} testId="tag-origin" />
+                      </Stack>
+                      <Stack direction="horizontal" gap={1} style={{ flex: '0 0 auto' }}>
+                        {editingId === item.id ? (
+                          <>
+                            <Button label={saving ? '저장 중…' : '저장'} isDisabled={saving} style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleSave(item.id)} />
+                            <Button label="취소" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => setEditingId(null)} />
+                          </>
+                        ) : (
+                          <Button label="편집" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
+                        )}
+                      </Stack>
+                    </Stack>
+                  );
+                })}
               </Stack>
             ); })()}
             {/* 지시 312: 목업 요약 줄 «총 12개 태그 · 수동 7 / 자동 5 · 목록 중 5개 표시» (SCREEN-11 :112).
                 «총 …개 태그(중 …개)»는 기존 형식 그대로 (가), «수동 N / 자동 M»은 실제 배지 개수(나) —
-                혼합 배지는 수동·자동 어디에도 세지 않는다. «목록 중 …개 표시»는 검색 시 기존 «중 …개»가 같은 정보. */}
+                혼합 배지는 수동·자동 어디에도 세지 않는다. 지시 335 항목 11: «· 목록 중 N개 표시» 추가. */}
             <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
               <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{tagQuery.trim() ? `총 ${items.length}개 태그 중 ${(() => { const q = tagQuery.trim().toLowerCase(); return q ? items.filter((t) => t.name.toLowerCase().includes(q)).length : items.length; })()}개` : `총 ${items.length}개 태그`}</Text>
               <Text style={{ color: '#9ca3af', fontSize: '11px' }}>· 수동 {items.filter((t) => tagOriginKind(t.manualCount, t.autoCount) === 'manual').length} / 자동 {items.filter((t) => tagOriginKind(t.manualCount, t.autoCount) === 'auto').length}</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>· 목록 중 {(() => { const q = tagQuery.trim().toLowerCase(); return q ? items.filter((t) => t.name.toLowerCase().includes(q)).length : items.length; })()}개 표시</Text>
             </Stack>
           </Stack>
         </Card>
+        {/* 지시 335 항목 6·7: 오른쪽 카드 = «선택한 태그 상세» (목업 SCREEN-11 :118-137).
+            선택 태그 머리 → 규칙 상자 → 적용 대상 버킷 → 버킷과의 관계 → «태그 삭제»·«일괄 부여 · 해제» 단추.
+            규칙 추가 입력·«규칙 재계산»·켜기/끄기는 목업에 없어 «규칙 편집» 펼침 안에 숨긴다 (지시 30·39 실제 기능). */}
         <Card width={356} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
           <Stack gap={3}>
-            <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>자동 부여 규칙</Text>
-            <Text color="secondary" size="xsm">자동 태그는 규칙이 바뀌면 재계산됩니다. 규칙 변경은 다음 인제스트부터 적용됩니다.</Text>
-            <Button label={recalcBusy ? '재계산 중…' : '규칙 재계산'} isDisabled={recalcBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={handleRecalculate} />
-            {recalcResult && (<Text color="secondary" size="xsm">{recalcResult}</Text>)}
-            {recalcError && (<Text color="accent" role="alert">{recalcError}</Text>)}
-            {ruleError && (<Text color="accent" role="alert">{ruleError}</Text>)}
-            {rules.length === 0 ? (<Text color="secondary">정의된 규칙이 없습니다.</Text>) : (
-              <Stack gap={3}>
-                {rules.map((rule) => (
-                  <Stack key={rule.id} gap={2}>
-                    <Stack direction="horizontal" gap={2} hAlign="between">
-                      <Text weight="medium">{rule.name}</Text>
-                      <Text style={{ color: '#374151', fontSize: '12px' }}>{rule.enabled ? '켜짐' : '꺼짐'}</Text>
-                    </Stack>
-                    <Text size="xsm">{rule.expression}</Text>
-                    <Text color="secondary" size="xsm">태그: {rule.tagId}</Text>
+            {selected ? (
+              <>
+                <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                  <Stack data-testid="tag-detail-dot" style={{ width: '18px', height: '18px', borderRadius: '50%', background: tagDotColor(selected.color), flex: '0 0 18px' }} />
+                  <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>{selected.name}</Text>
+                  <OriginBadge item={selected} />
+                </Stack>
+                <Text style={{ color: '#9ca3af', fontSize: '11px', fontFamily: 'monospace' }}>tag: {selected.name} · 적용 노드 {selected.usageCount}</Text>
+                <Stack style={{ borderBottom: '1px solid #e5e7eb' }} />
+                <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>자동 부여 규칙</Text>
+                {/* 규칙 상자 316×88 — 선택 태그의 규칙이 있으면 그 표현식, 없으면 목업 예시 3줄(목 자료). */}
+                <Stack data-testid="tag-rule-box" style={{ width: '316px', maxWidth: '100%', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px 16px', gap: 1 }}>
+                  {selectedRules.length > 0 ? (
+                    selectedRules.map((rule) => (
+                      <Text key={rule.id} style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{rule.expression}</Text>
+                    ))
+                  ) : (
+                    SCREEN11_MOCK_RULE_LINES.map((line) => (
+                      <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{line}</Text>
+                    ))
+                  )}
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN11_MOCK_RULE_NOTE}</Text>
+                </Stack>
+                {/* 지시 312 (다): 목업 «적용 대상 버킷»·«버킷과의 관계» 섹션 (SCREEN-11 :127-133) —
+                    버킷별 적용 수는 주는 API 가 없어 목업 글자·모양 그대로 목 자료로 그린다. 지시 335: 칩 140×24 중앙 글자. */}
+                <Stack gap={2}>
+                  <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_APPLY_TARGET_HEADER}</Text>
+                  <Stack direction="horizontal">
+                    <Text data-mock="true" style={{ minWidth: '140px', textAlign: 'center', background: '#111827', color: '#ffffff', fontSize: '11px', height: '24px', borderRadius: '12px', lineHeight: '24px' }}>{SCREEN11_MOCK_ALL_BUCKETS_CHIP}</Text>
+                  </Stack>
+                  <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_BUCKET_RELATION_HEADER}</Text>
+                  {SCREEN11_MOCK_BUCKET_RELATION_LINES.map((line) => (
+                    <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '11px' }}>{line}</Text>
+                  ))}
+                </Stack>
+                {/* 지시 335 항목 5·8: «태그 삭제»는 상세 카드 아래(150×30), «일괄 부여 · 해제»는 누르면 펼쳐진다(156×30). */}
+                <Stack direction="horizontal" gap={2}>
+                  <Button label="태그 삭제" isDisabled={saving} style={{ width: '150px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => handleDelete(selected.id)} />
+                  <Button label="일괄 부여 · 해제" style={{ width: '156px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => setBulkOpen((v) => !v)} />
+                </Stack>
+                {bulkOpen && (
+                  <Stack data-testid="bulk-panel" gap={2} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px' }}>
+                    {bulkError && (<Text color="accent" role="alert">{bulkError}</Text>)}
+                    {bulkResult && (<Text color="secondary" size="xsm">{bulkResult}</Text>)}
+                    <TextInput label="일괄 태그 ID" value={bulkTagId} onChange={setBulkTagId} placeholder="부여·해제할 태그의 ID" />
+                    <TextInput label="대상 gid" value={bulkGids} onChange={setBulkGids} placeholder="여러 개는 쉼표 또는 줄바꿈으로" />
                     <Stack direction="horizontal" gap={2}>
-                      <Button label={rule.enabled ? '끄기' : '켜기'} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleToggleRule(rule)} />
-                      <Button label="삭제" style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleDeleteRule(rule)} />
+                      <Button label={bulkBusy ? '처리 중…' : '일괄 부여'} isDisabled={bulkBusy} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('assign')} />
+                      <Button label={bulkBusy ? '처리 중…' : '일괄 해제'} isDisabled={bulkBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('unassign')} />
                     </Stack>
                   </Stack>
-                ))}
-              </Stack>
+                )}
+                {/* 지시 335 항목 6: 규칙 추가 입력·«규칙 재계산»·켜기/끄기는 목업에 없어 «규칙 편집» 펼침 안에 숨긴다.
+                    기본은 접힘 — 목업 상세 카드에는 규칙 상자만 있고 편집 양식이 없다 (지시 30·39 실제 기능 유지). */}
+                <Stack data-testid="rule-edit-panel" gap={2} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px' }}>
+                  <Button label={ruleEditOpen ? '규칙 편집 닫기' : '규칙 편집 열기'} style={{ height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => setRuleEditOpen((v) => !v)} />
+                  {ruleEditOpen && (
+                    <>
+                      <TextInput label="규칙 이름" value={ruleName} onChange={setRuleName} placeholder="예:.archived 자동" />
+                      <TextInput label="표현식" value={ruleExpression} onChange={setRuleExpression} placeholder="예:.archived=true" />
+                      <TextInput label="태그 ID" value={ruleTagId} onChange={setRuleTagId} placeholder="부여할 태그의 ID" />
+                      {ruleError && (<Text color="accent" role="alert">{ruleError}</Text>)}
+                      <Stack direction="horizontal" gap={2}>
+                        <Button label="규칙 추가" isDisabled={ruleName.trim().length === 0 || ruleExpression.trim().length === 0 || ruleTagId.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreateRule} />
+                        <Button label={recalcBusy ? '재계산 중…' : '규칙 재계산'} isDisabled={recalcBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={handleRecalculate} />
+                      </Stack>
+                      {recalcError && (<Text color="accent" role="alert">{recalcError}</Text>)}
+                      {recalcResult && (<Text color="secondary" size="xsm">{recalcResult}</Text>)}
+                      {rules.length > 0 && (
+                        <Stack gap={1}>
+                          {rules.map((rule) => (
+                            <Stack key={rule.id} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                              <Text style={{ color: '#374151', fontSize: '11px', fontFamily: 'monospace', flex: '1 0 auto', minWidth: 0 }}>{rule.name}</Text>
+                              <Button label={rule.enabled ? '끄기' : '켜기'} style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleToggleRule(rule)} />
+                              <Button label="삭제" style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleDeleteRule(rule)} />
+                            </Stack>
+                          ))}
+                        </Stack>
+                      )}
+                    </>
+                  )}
+                </Stack>
+              </>
+            ) : (
+              <Text color="secondary">선택한 태그가 없습니다</Text>
             )}
-            <Stack gap={2}>
-              <TextInput label="규칙 이름" value={ruleName} onChange={setRuleName} placeholder="예:.archived 자동" />
-              <TextInput label="표현식" value={ruleExpression} onChange={setRuleExpression} placeholder="예:.archived=true" />
-              <TextInput label="태그 ID" value={ruleTagId} onChange={setRuleTagId} placeholder="부여할 태그의 ID" />
-              <Button label="규칙 추가" isDisabled={ruleName.trim().length === 0 || ruleExpression.trim().length === 0 || ruleTagId.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreateRule} />
-            </Stack>
-            {/* 지시 312 (다): 목업 «적용 대상 버킷»·«버킷과의 관계» 섹션 (SCREEN-11 :127-133) —
-                버킷별 적용 수는 주는 API 가 없어 목업 글자·모양 그대로 목 자료로 그린다. */}
-            <Stack gap={2}>
-              <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_APPLY_TARGET_HEADER}</Text>
-              <Stack direction="horizontal">
-                <Text data-mock="true" style={{ background: '#111827', color: '#ffffff', fontSize: '11px', height: '24px', borderRadius: '12px', padding: '0 16px', lineHeight: '24px' }}>{SCREEN11_MOCK_ALL_BUCKETS_CHIP}</Text>
-              </Stack>
-              <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_BUCKET_RELATION_HEADER}</Text>
-              {SCREEN11_MOCK_BUCKET_RELATION_LINES.map((line) => (
-                <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '11px' }}>{line}</Text>
-              ))}
-            </Stack>
           </Stack>
         </Card>
       </Stack>
-      <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
-        <Stack gap={2}>
-          <Text weight="semibold">일괄 부여 · 해제</Text>
-          <Text color="secondary" size="xsm">대상 노드 gid를 줄바꿈 또는 쉼표로 구분해 넣습니다. 실행 전 대상 수를 확인합니다.</Text>
-          {bulkError && (<Text color="accent" role="alert">{bulkError}</Text>)}
-          {bulkResult && (<Text color="secondary" size="xsm">{bulkResult}</Text>)}
-          <TextInput label="일괄 태그 ID" value={bulkTagId} onChange={setBulkTagId} placeholder="부여·해제할 태그의 ID" />
-          <TextInput label="대상 gid" value={bulkGids} onChange={setBulkGids} placeholder="여러 개는 쉼표 또는 줄바꿈으로" />
-          <Stack direction="horizontal" gap={2}>
-            <Button label={bulkBusy ? '처리 중…' : '일괄 부여'} isDisabled={bulkBusy} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('assign')} />
-            <Button label={bulkBusy ? '처리 중…' : '일괄 해제'} isDisabled={bulkBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('unassign')} />
-          </Stack>
-        </Stack>
-      </Card>
-      {/* 지시 312 (다): 목업 «태그 정책 (N12 반영)» 안내 카드 (SCREEN-11 :139-145) — 값·동작 없는
-          정적 정책 문구, 목업 모양(파랑 안내 카드) 그대로. 본문 아래 전체 폭 자리. */}
+      {/* 지시 335 항목 8: 하단 «일괄 부여 · 해제» 전체 폭 카드는 제거 — «일괄 부여 · 해제» 단추를 누르면
+          상세 카드 아래에서 펼쳐진다 (목업에 독립 카드는 없었다). */}
+      {/* 지시 312 (다): 목업 «태그 정책 (N12 반영)» 안내 카드 (SCREEN-11 :140-145) — 값·동작 없는
+          정적 정책 문구, 목업 모양(파랑 안내 카드) 그대로. 본문 아래 전체 폭 자리.
+          지시 335 항목 9: «주의:» 줄(목업 :145)을 본문 넷째 줄과 24px 간격으로 분리. */}
       <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px' }}>
         <Stack gap={2}>
           <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{SCREEN11_MOCK_POLICY_TITLE}</Text>
           {SCREEN11_MOCK_POLICY_LINES.map((line) => (
             <Text key={line} data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{line}</Text>
           ))}
+          <Text data-mock="true" style={{ marginTop: '16px', color: '#1e40af', fontSize: '11px' }}>{SCREEN11_MOCK_POLICY_WARN}</Text>
         </Stack>
       </Card>
-      <Text color="secondary" size="xsm">태그 정의는 버킷 아카이브와 무관하게 보존됩니다 (R-TAG-3). 삭제 시 노드 부여는 해제됩니다.</Text>
+      {/* 지시 335 항목 10: 맨 아래 R-TAG-3 글 제거 — 목업 SCREEN-11 에 없는 글이었다. */}
     </Stack>
   );
 }

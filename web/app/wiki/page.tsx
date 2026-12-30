@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Button, Stack, Text, TextInput } from '@astryxdesign/core';
 import { extractToc, filterPages } from '@/src/lib/wiki-toc';
 import { Card } from '@astryxdesign/core/Card';
 import {
@@ -31,6 +31,50 @@ import {
   SCREEN09_MOCK_OPEN_NOTE,
   SCREEN09_MOCK_VIEW_GRAPH,
 } from '@/src/lib/mock/screen-09';
+
+/** 지시 340 항목 6: 본문 인라인 — «**…**»는 굵게, 백틱은 벗기고 고정폭 12px. */
+function renderInline(line: string): React.ReactNode[] {
+  return line
+    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+    .filter((t) => t !== '')
+    .map((token, i) => {
+      if (token.startsWith('**') && token.endsWith('**')) {
+        return <span key={i} style={{ fontWeight: 700 }}>{token.slice(2, -2)}</span>;
+      }
+      if (token.startsWith('`') && token.endsWith('`')) {
+        return <span key={i} style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '12px' }}>{token.slice(1, -1)}</span>;
+      }
+      return <span key={i}>{token}</span>;
+    });
+}
+
+/** 지시 340 항목 6: 본문 줄 단위 그리기 — 마크다운 원문 대신 목업 모양.
+ *  «# » 첫 줄은 버린다(카드 제목과 겹침), «## »는 15px 700, «- »는 «· »로
+ *  바꾼 13px 줄, «> »는 11px #6b7280, 나머지는 13px #374151 (줄간격 22px).
+ *  글꼴은 보통 글꼴, 긴 gid 는 break-all. */
+function renderBodyLines(bodyMarkdown: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  let key = 0;
+  for (const raw of bodyMarkdown.split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    if (line.startsWith('# ')) continue;
+    if (line.startsWith('## ')) {
+      out.push(<Text key={key++} style={{ fontSize: '15px', fontWeight: 700, color: '#111827', wordBreak: 'break-all' }}>{renderInline(line.slice(3))}</Text>);
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      out.push(<Text key={key++} style={{ fontSize: '13px', color: '#374151', lineHeight: '22px', wordBreak: 'break-all' }}>{['· ', ...renderInline(line.slice(2))]}</Text>);
+      continue;
+    }
+    if (line.startsWith('> ')) {
+      out.push(<Text key={key++} style={{ fontSize: '11px', color: '#6b7280', lineHeight: '22px', wordBreak: 'break-all' }}>{renderInline(line.slice(2))}</Text>);
+      continue;
+    }
+    if (line.trim() === '') continue;
+    out.push(<Text key={key++} style={{ fontSize: '13px', color: '#374151', lineHeight: '22px', wordBreak: 'break-all' }}>{renderInline(line)}</Text>);
+  }
+  return out;
+}
 
 export default function WikiPage() {
   const [items, setItems] = useState<WikiPageListItem[]>([]);
@@ -104,23 +148,47 @@ export default function WikiPage() {
 
   if (loading) {
     return (
-      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      // 지시 340 항목 1: 본문은 y=72 시작 — 최상위 세로 패딩 8px.
+      <Stack gap={4} style={{ padding: '8px 4px' }}>
         <Text color="secondary">불러오는 중…</Text>
       </Stack>
     );
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+    // 지시 340 항목 1: 세 칸(왼쪽 240 · 가운데 500 · 오른쪽 240)이 목업
+    // x=240~1260 에 놓이도록 가로 여백 4px, 세로 8px.
+    <Stack gap={4} style={{ padding: '8px 4px' }}>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
-        <Card data-testid="wiki-page-list" width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', flex: '0 0 240px', width: '240px' }}>
-          <Stack gap={2}>
-            <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>위키 페이지</Text>
-            <TextInput label="페이지 검색" isLabelHidden placeholder="페이지 검색…" value={query} onChange={(v) => setQuery(v)} controlStyle={{ height: '28px', fontSize: '12px' }} />
+        {/* 지시 340 항목 4: 왼쪽 카드 높이 672px 고정 — 목록만 스크롤되고 아래
+            두 줄(페이지 수 · 생성 안내)은 카드 바닥에 붙는다. */}
+        <Card data-testid="wiki-page-list" width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', flex: '0 0 240px', width: '240px', height: '672px' }}>
+          <Stack gap={2} style={{ height: '100%' }}>
+            <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>위키 페이지</Text>
+            {/* 지시 340 항목 2: 검색 칸 — 216×26, 바탕 #f3f4f6, 테두리 없음,
+                반지름 6, 안내 글자 11px. */}
+            <TextInput label="페이지 검색" isLabelHidden placeholder="페이지 검색…" value={query} onChange={(v) => setQuery(v)} controlStyle={{ height: '26px', fontSize: '11px', background: '#f3f4f6', border: 'none', borderRadius: '6px' }} />
             {items.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>위키 페이지가 없습니다. 그래프 커뮤니티에서 생성됩니다.</Text>) : filterPages(items, query).length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>일치하는 페이지가 없습니다</Text>) : (
-              <Stack gap={1}>
-                {filterPages(items, query).map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '26px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '12px', fontWeight: selected?.slug === item.slug ? 600 : 400, justifyContent: 'flex-start', textAlign: 'left', width: '100%' }} clickAction={() => openPage(item.slug)} />))}
+              // 지시 340 항목 3: 커뮤니티별 묶음 — 묶음 머리글(11px 700 #6b7280)
+              // 아래 페이지 줄(들여쓰기). 라벨이 목록 응답에 없어 묶음 이름은
+              // communityId 를 쓴다 (문서 «확인 못 함» — 코드 확인 결과 라벨
+              // 필드 없음, 지시 292 필드만 있음). 목록만 스크롤 (항목 4).
+              <Stack gap={0} style={{ flex: '1 1 auto', overflowY: 'auto', minHeight: 0 }}>
+                {(() => {
+                  const groups = new Map<string, WikiPageListItem[]>();
+                  for (const item of filterPages(items, query)) {
+                    const key = item.communityId ?? '기타';
+                    const list = groups.get(key);
+                    if (list) list.push(item); else groups.set(key, [item]);
+                  }
+                  return [...groups.entries()].map(([communityId, pages]) => (
+                    <div key={communityId} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginTop: '8px' }}>{communityId} ({pages.length})</span>
+                      {pages.map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '24px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '11px', fontWeight: selected?.slug === item.slug ? 600 : 400, justifyContent: 'flex-start', textAlign: 'left', marginLeft: '12px', width: 'calc(100% - 12px)' }} clickAction={() => openPage(item.slug)} />))}
+                    </div>
+                  ));
+                })()}
               </Stack>
             )}
             {/* 지시 296 (다): 목업 예시 트리 — 실제 페이지 목록이 화면에 없을 때만
@@ -141,22 +209,27 @@ export default function WikiPage() {
               </div>
             )}
             {/* 지시 296 (나): 목업 «페이지 12 · 커뮤니티 4개» — 페이지 수는 기존 글,
-                커뮤니티 수는 목록 응답의 communityId (지시 292) 로 세는 실제 값. */}
+                커뮤니티 수는 목록 응답의 communityId (지시 292) 로 세는 실제 값.
+                지시 340 항목 4: 글자 10px (목업). */}
             <div style={{ display: 'flex', gap: '4px', alignItems: 'baseline' }}>
-              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{query.trim() ? `페이지 ${filterPages(items, query).length} / ${items.length}` : `페이지 ${items.length}`}</Text>
-              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>· 커뮤니티 {communityCount}개</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{query.trim() ? `페이지 ${filterPages(items, query).length} / ${items.length}` : `페이지 ${items.length}`}</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>· 커뮤니티 {communityCount}개</Text>
             </div>
             {/* 지시 296 (다): 목업 «생성: 그래프 → 위키 변환» — 고정 안내 문구, 평시. */}
             <span data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN09_MOCK_GENERATED_NOTE}</span>
           </Stack>
         </Card>
-        <Card padding={5} style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+        {/* 지시 340 항목 8: 가운데 카드 — 여백 24px 28px (글자 시작 x=528),
+            높이 672px. */}
+        <Card padding={5} style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px 28px', minHeight: '672px' }}>
           {bodyLoading ? (<Text color="secondary">본문 불러오는 중…</Text>) : !selected ? (<Text style={{ color: '#9ca3af', fontSize: '13px' }}>왼쪽에서 페이지를 고르세요.</Text>) : (
             <Stack gap={2}>
               {/* 지시 296 (다): 목업 브레드크럼 — 실제 그룹 값이 없어 목업 그대로. */}
               <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN09_MOCK_BREADCRUMB}</span>
               <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{selected.title}</Text>
-              <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
+              {/* 지시 340 항목 5: 식별자 알약(slug Badge) 제거 — 목업에 없다.
+                  한 줄(알약 + 안내 글자), 줄바꿈 없음. */}
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                 {/* 지시 296 (다): 목업 신뢰도 알약 — 위키 페이지에 신뢰도 태그 값이
                     없어 목업 그대로 (86×20 rx10 · #ecfdf5/#047857). */}
                 <span
@@ -165,11 +238,13 @@ export default function WikiPage() {
                 >
                   {SCREEN09_MOCK_CONFIDENCE.label}
                 </span>
-                <Badge label={selected.slug} style={{ background: '#f3f4f6', color: '#6b7280', fontSize: '11px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} />
                 <Text style={{ color: '#6b7280', fontSize: '11px', whiteSpace: 'nowrap' }}>위키 생성: 그래프 변환 · 편집은 원본 노트에서</Text>
               </Stack>
               <Stack style={{ borderTop: '1px solid #e5e7eb' }} />
-              <Text style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono, monospace)', fontSize: '13px', lineHeight: '1.7', color: '#374151' }}>{selected.bodyMarkdown}</Text>
+              {/* 지시 340 항목 6: 본문은 마크다운 원문 대신 줄 단위 그리기. */}
+              {renderBodyLines(selected.bodyMarkdown)}
+              {/* 지시 340 항목 7: «갱신: …» 줄 — 목업에 없으나 실제 값(수정 시각)
+                  표시라 지우지 않고 그대로 둔다 (지휘자 판단 — 보고 ⑤). */}
               <Text style={{ color: '#9ca3af', fontSize: '11px' }}>갱신: {formatDateTime(selected.updatedAt)}</Text>
               {/* 지시 296 (다): 목업 «관련 개념»·«이 페이지를 만든 결정» — 서버 본문
                   빌더에 없는 블록, 실제 값도 없어 목업 그대로 (본문 아래 추가 구조). */}
@@ -215,28 +290,55 @@ export default function WikiPage() {
           )}
         </Card>
         <Stack gap={5} style={{ width: '240px', flex: '0 0 240px' }}>
-          <Card padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+          {/* 지시 340 항목 9: «목차»와 «위키 작업»을 카드 한 장으로 합친다 —
+              사이에 가로줄, 높이 300. */}
+          <Card padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', minHeight: '300px' }}>
             <Stack gap={2}>
               <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>목차</Text>
-              {!selected ? <Text style={{ color: '#9ca3af', fontSize: '11px' }}>페이지를 고르면 목차가 나옵니다</Text> : extractToc(selected.bodyMarkdown).length === 0 ? <Text style={{ color: '#9ca3af', fontSize: '11px' }}>제목이 없습니다</Text> : (<ul aria-label="목차" style={{ listStyle: 'none', margin: 0, padding: 0 }}>{extractToc(selected.bodyMarkdown).map((h) => (<li key={h.text} style={{ paddingLeft: `${(h.level - 1) * 12}px` }}><Text style={{ color: '#374151', fontSize: '12px' }}>· {h.text}</Text></li>))}</ul>)}
-            </Stack>
-          </Card>
-          <Card padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
-            <Stack gap={2}>
-              <Text style={{ color: '#374151', fontSize: '12px', fontWeight: 600 }}>위키 작업</Text>
-              <Button label={generating ? '생성 중…' : '위키 전체 재생성'} isDisabled={generating} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={handleGenerate} />
-              <Button label="마크다운 내보내기" isDisabled={!selected} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={handleExport} />
+              {/* 지시 340 항목 10: 본문 머리글에서 뽑은 목차 뒤에 화면에 실제로
+                  그리는 구역 3개(«관련 개념»·«이 페이지를 만든 결정»·«그래프
+                  근거»)를 고정으로 덧붙인다. 첫 줄(지금 보는 곳)은 파랑. */}
+              {!selected ? <Text style={{ color: '#9ca3af', fontSize: '11px' }}>페이지를 고르면 목차가 나옵니다</Text> : (
+                <ul aria-label="목차" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                  {(() => {
+                    const toc = extractToc(selected.bodyMarkdown).map((h) => `· ${h.text}`);
+                    const rows = [
+                      ...toc,
+                      `· 관련 개념 (${SCREEN09_MOCK_RELATED.links.length})`,
+                      `· 이 페이지를 만든 결정 (${SCREEN09_MOCK_DECISIONS.links.length})`,
+                      '· 그래프 근거',
+                    ];
+                    return rows.map((row, i) => (
+                      <li key={row} style={{ height: '24px', paddingLeft: '0px' }}>
+                        <Text style={{ color: i === 0 ? '#2563eb' : '#374151', fontSize: '12px' }}>{row}</Text>
+                      </li>
+                    ));
+                  })()}
+                </ul>
+              )}
+              {/* 지시 340 항목 9: 카드 합침 자리 — 가로줄. */}
+              <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '8px 0' }} />
+              {/* 지시 340 항목 9: «위키 작업» 11px 700 #6b7280, 단추 200×28. */}
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>위키 작업</Text>
+              <Button label={generating ? '생성 중…' : '위키 전체 재생성'} isDisabled={generating} style={{ height: '28px', width: '200px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px' }} clickAction={handleGenerate} />
+              <Button label="마크다운 내보내기" isDisabled={!selected} style={{ height: '28px', width: '200px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px' }} clickAction={handleExport} />
               {generatedCount != null && (<Text color="secondary" size="xsm">생성 {generatedCount}건</Text>)}
             </Stack>
           </Card>
-          <Card padding={5} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '20px' }}>
+          {/* 지시 340 항목 11: «위키 정책» 카드 — 제목 #b45309, 줄을 목업
+              줄바꿈대로(둘째 줄 12px 들여쓰기), 높이 196. */}
+          <Card padding={5} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '20px', minHeight: '196px' }}>
             <Stack gap={1}>
-              <Text style={{ color: '#92400e', fontSize: '12px', fontWeight: 700 }}>위키 정책</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 위키는 그래프의 파생물 — 직접 편집하지 않음</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 내용 수정은 원본 노트에서 (P1 원칙)</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 그래프 갱신 시 자동 재생성</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px' }}>· LLM Wiki: 커뮤니티별 페이지 + 개념 페이지</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px' }}>· 위키 링크는 gid 참조 — 재배치에도 생존</Text>
+              <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 700 }}>위키 정책</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 위키는 그래프의 파생물 —</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>직접 편집하지 않음</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 내용 수정은 원본 노트에서</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>(P1 원칙)</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 그래프 갱신 시 자동 재생성</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· LLM Wiki: 커뮤니티별 페이지</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>+ 개념 페이지</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 위키 링크는 gid 참조 —</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>재배치에도 생존</Text>
             </Stack>
           </Card>
         </Stack>

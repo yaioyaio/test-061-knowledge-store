@@ -175,7 +175,8 @@ describe('지시 156 K', () => {
     expect(screen.getByText('프로세스')).toBeInTheDocument();
     expect(screen.getByText('PID 123')).toBeInTheDocument();
     expect(screen.getByText('지식 / 문서')).toBeInTheDocument();
-    expect(screen.getByText('기동')).toBeInTheDocument();
+    // 지시 336 항목 1(나): 기동/중지는 상태에 따라 하나만 — 실행 중이면 «중지».
+    expect(screen.getByText('중지')).toBeInTheDocument();
   });
 });
 
@@ -213,15 +214,108 @@ describe('지시 305 — 목업 복제', () => {
   it('빈 상태에서도 «단일 프로세스 제약» 안내 카드는 보인다', async () => {
     stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
     render(<StoreManagePage />);
-    await waitFor(() => expect(screen.getByText('등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.')).toBeInTheDocument());
+    // 지시 336 항목 7: 빈 상태 글 대신 표 머리 + 목업 예시 행 3개가 보인다.
+    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
+    expect(screen.queryByText('등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.')).not.toBeInTheDocument();
     expect(screen.getByTestId('constraint-card')).toBeInTheDocument();
     expect(screen.getByText('단일 프로세스 제약 (Relate 한계 — §2.1)')).toBeInTheDocument();
   });
 
-  it('전체 목 요소 개수 — 메모리 행 1 + 안내 카드 5 = 6개 (스토어 1건일 때)', async () => {
+  it('전체 목 요소 개수 — 메모리 행 1 + 예정 행 7 + 안내 카드 5 = 13개 (스토어 1건일 때)', async () => {
     stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
     render(<StoreManagePage />);
     await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
+    // 지시 336 항목 4: «merged.rl (예정)» 행이 목록 끝에 항상 그림 — 행 안 목 요소 7개
+    // (점·이름 2·프로세스 2·메모리 1·체크포인트 1… 행 전체가 목 자료라 카드 자체 포함
+    // 8개: 카드 1 + 이름 1 + 설명 1 + «—» 1 + 알약 «대기» 1 + «—» 2). 계산: 행 카드 포함
+    // data-mock 8개 + 메모리 행 1 + 안내 카드 제목 1 + 불릿 4 = 14.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(14);
+  });
+});
+
+// 지시 336 — 화면 13 보정: 빈 상태 목업 예시 행, 예정 행, 헤더 표 머리, 행 칸 구성.
+describe('지시 336 — 화면 13 보정', () => {
+  it('스토어 0건이면 표 머리 + 목업 예시 행 3개가 목 자료로 그려진다 (항목 7)', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
+    // 목업 예시 행 3개 — 값이 목 자료다.
+    const rows = screen.getAllByTestId('store-mock-row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('code.rl');
+    expect(rows[0]).toHaveTextContent('코드 / 프로젝트 버킷');
+    expect(rows[0]).toHaveTextContent('PID 4821');
+    expect(rows[0]).toHaveTextContent('412 MB');
+    expect(rows[1]).toHaveTextContent('knowledge.rl');
+    expect(rows[2]).toHaveTextContent('personal.rl');
+    // 예시 행 안 글자는 목 자료 — 행 전체가 data-mock.
+    expect(rows[0].getAttribute('data-mock')).toBe('true');
+    // 예시 행의 단추는 동작 없는 목 단추 («열기» 포함 3개).
+    expect(rows[0].querySelectorAll('button[data-mock="true"]')).toHaveLength(3);
+  });
+
+  it('«merged.rl (예정)» 행이 실제 목록 끝에 항상 그려진다 (항목 4)', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    const planned = screen.getByTestId('store-planned-row');
+    expect(planned).toHaveTextContent('merged.rl (예정)');
+    expect(planned).toHaveTextContent('물리적 통합 시 생성 — 현재 미사용');
+    expect(planned).toHaveTextContent('대기');
+    expect(planned).toHaveTextContent('물리적 통합 실행 시 생성 (SCREEN-07)');
+    expect(planned.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('표 머리가 목업대로 «마지막 체크포인트»고 칸 폭이 행과 같다 (항목 2·3)', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    expect(screen.getByText('마지막 체크포인트')).toBeInTheDocument();
+    expect(screen.queryByText('마지막 확인')).not.toBeInTheDocument();
+    // 행 칸 폭이 목업 열 폭(284/160/120/180)이다.
+    const target = screen.getByTestId('store-col-target');
+    expect((target as HTMLElement).style.width).toBe('284px');
+    const memory = screen.getByTestId('store-col-memory');
+    expect((memory as HTMLElement).style.width).toBe('120px');
+    const seen = screen.getByTestId('store-col-seen');
+    expect((seen as HTMLElement).style.width).toBe('180px');
+  });
+
+  it('실행 중 행에는 «중지»만, 정지 행에는 «기동»만 있다 (항목 1나)', async () => {
+    stubFetch({
+      '/stores?': {
+        status: 200,
+        body: {
+          items: [
+            { bucketId: 'bkt-run', state: 'running', pid: 1, startedAt: null, lastSeenAt: null },
+            { bucketId: 'bkt-stop', state: 'stopped', pid: null, startedAt: null, lastSeenAt: null },
+          ],
+          count: 2,
+        },
+      },
+    });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getAllByText('재시작')).toHaveLength(2));
+    // 행마다 기동·중지 단추 중 하나만 — «기동» 단추는 정지 행 것 1개뿐이다.
+    expect(screen.getAllByText('기동')).toHaveLength(1);
+    // «중지»는 정지 행의 상태 알약(STATE_LABEL)과 실행 중 행의 단추가 각각 있다.
+    expect(screen.getAllByText('중지')).toHaveLength(2);
+    // 단추 묶음 폭은 208px — 카드 밖으로 넘치지 않는다.
+    const actions = screen.getAllByTestId('store-col-actions');
+    expect((actions[0] as HTMLElement).style.width).toBe('208px');
+  });
+
+  it('행 둘째 줄은 버킷 이름 «… 버킷»이고 PID는 monospace다 (항목 5·6)', async () => {
+    stubFetch({
+      '/stores?': { status: 200, body: { items: [{ bucketId: 'bkt-1', state: 'running', pid: 4821, startedAt: null, lastSeenAt: null }], count: 1 } },
+      '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '코드 / 프로젝트' }], count: 1 } },
+    });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    // 둘째 줄 — 버킷 이름이 있으면 «… 버킷» (ID 원문 아님).
+    expect(screen.getByText('코드 / 프로젝트 버킷')).toBeInTheDocument();
+    // PID monospace.
+    const pid = screen.getByText('PID 4821');
+    expect((pid as HTMLElement).style.fontFamily).toBe('monospace');
   });
 });
