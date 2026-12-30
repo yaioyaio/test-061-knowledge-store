@@ -215,6 +215,11 @@ describe('지시 323 — 목업 복제', () => {
 });
 
 describe('지시 333 — 화면 03 보정', () => {
+  const routes = (jobs: unknown) => [
+    { match: (u: string) => u.includes('/buckets/bkt-2/stats'), response: json(200, statsResponse) },
+    { match: (u: string) => u.includes('/buckets/bkt-2/ingest/status'), response: json(200, jobs) },
+    { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+  ];
   it('부제가 스토어 경로와 시맨틱 추출을 적는다', async () => {
     stubFetch(routes(ingestStatus));
     render(<KnowledgeBucketPage />);

@@ -112,7 +112,7 @@ export default function KnowledgeBucketPage() {
 
   return (
     <Stack style={{ padding: 'var(--spacing-4)', gap: '24px' }}>
-      <ScreenHeader title="지식 / 문서 버킷" subtitle="지식 / 문서 · 선별 인제스트" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
+      <ScreenHeader title="지식 / 문서 버킷" subtitle="스토어: ws-local/knowledge.rl · 반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
         <Text color="accent" role="alert">

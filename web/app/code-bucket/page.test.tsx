@@ -228,6 +228,8 @@ describe('지시 322 — 목업 복제', () => {
 });
 
 describe('지시 333 — 화면 02 보정', () => {
+  const statsRoute = () => ({ match: (u: string) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) });
+  const bucketRoute = () => ({ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) });
   it('부제가 스토어 경로를 앞에 두고 (R-ING-1)을 뺀다', async () => {
     stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
     render(<CodeBucketPage />);
