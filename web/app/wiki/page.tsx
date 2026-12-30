@@ -339,8 +339,10 @@ export default function WikiPage() {
           </Card>
           {/* 지시 340 항목 11: «위키 정책» 카드 — 제목 #b45309, 줄을 목업
               줄바꿈대로(둘째 줄 12px 들여쓰기), 높이 196. 지시 349 화면 09 항목 4:
-              항목 안 줄간격 16px, 항목 사이 4px (목업 16/20), 카드 높이 194. */}
-          <Card padding={5} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '20px', minHeight: '196px' }}>
+              항목 안 줄간격 16px, 항목 사이 4px (목업 16/20), 카드 높이 194.
+              지시 375 화면 09 항목 1: 위 여백 20→12, 아래 0 — 카드 아랫변을
+              목업 588 에 묶는다 (안쪽 내용 183 + 위 12 = 195 → minHeight 196). */}
+          <Card padding={5} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '12px 20px 0', minHeight: '196px' }}>
             <Stack gap={0}>
               <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>위키 정책</Text>
               <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap', lineHeight: '16px' }}>· 위키는 그래프의 파생물 —</Text>
