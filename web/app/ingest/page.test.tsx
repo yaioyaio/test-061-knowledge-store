@@ -665,3 +665,51 @@ describe('지시 200 AW — 부제와 AMBIGUOUS 안내', () => {
     expect(screen.queryByText(/검수 큐로 이동/)).toBeNull();
   });
 });
+
+describe('지시 219 IB — 미리보기 엣지 목록', () => {
+  function previewWithEdges(edges: unknown[]) {
+    return {
+      jobId: 'job-1',
+      state: 'preview_ready',
+      preview: {
+        nodes: [
+          { gid: 'g1', label: 'A', confidenceTag: 'EXTRACTED' },
+          { gid: 'g2', label: 'B', confidenceTag: 'EXTRACTED' },
+        ],
+        edges,
+      },
+      meta: { note: '추출 결과는 워커가 생성' },
+    };
+  }
+  async function renderPreview(body: unknown) {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    return waitFor(() => expect(screen.getByText(/추출 결과 미리보기 —/)).toBeInTheDocument());
+  }
+  it('엣지 둘이면 엣지 (2)와 행이 보인다', async () => {
+    await renderPreview(previewWithEdges([
+      { srcGid: 'g1', dstGid: 'g2', edgeType: 'DECIDES', confidenceTag: 'INFERRED', confidence: 0.75 },
+      { srcGid: 'g1', dstGid: 'g2', edgeType: 'RELATES', confidenceTag: 'EXTRACTED', confidence: 1 },
+    ]));
+    expect(screen.getByText('엣지 (2)')).toBeInTheDocument();
+    expect(screen.getByText('A —DECIDES→ B')).toBeInTheDocument();
+    expect(screen.getByText('0.75')).toBeInTheDocument();
+  });
+  it('끝 노드가 nodes에 없으면 gid가 보인다', async () => {
+    await renderPreview(previewWithEdges([
+      { srcGid: 'g1', dstGid: 'g-missing', edgeType: 'DECIDES', confidenceTag: 'EXTRACTED', confidence: 1 },
+    ]));
+    expect(screen.getByText('A —DECIDES→ g-missing')).toBeInTheDocument();
+  });
+  it('엣지가 없으면 엣지 (0)이고 행이 없다', async () => {
+    await renderPreview(previewWithEdges([]));
+    expect(screen.getByText('엣지 (0)')).toBeInTheDocument();
+    expect(screen.queryByText(/—.*→/)).toBeNull();
+  });
+});

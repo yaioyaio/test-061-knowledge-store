@@ -290,8 +290,7 @@ export default function NodeDetailPage() {
           <Field label="버킷 / 스토어" value={bucketLabel} />
           <Field label="출처" value={node.source} valueColor="#2563eb" />
           <Field label="본문 요약" value={node.excerpt} valueColor="#374151" />
-          {/* 속성 — 응답에 속성 묶음이 없다 (지시 166): 라벨만 두고 값 «—» 로 둔다. */}
-          <Field label="속성" value="—" />
+          <Field label="속성" value={node.createdAt ? (/^\d{4}-\d{2}-\d{2}/.test(node.createdAt.slice(0, 10)) ? `created_at: ${node.createdAt.slice(0, 10)}` : node.createdAt) : undefined} mono valueColor="#374151" />
 
           {/* 원본 열기 — 원본 마크다운 연동 없음 (목업 요소, API 없음 — 비활성 + 보고) */}
           {/* 역링크 보기 — 화면 27로 이동 */}
