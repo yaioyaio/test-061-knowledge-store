@@ -42,6 +42,7 @@ const backupItem = {
   path: 'backups/bkp-1',
   state: 'succeeded',
   createdAt: '2026-12-28T00:00:00Z',
+  sizeBytes: null,
 };
 
 beforeEach(() => {
@@ -168,5 +169,33 @@ describe('지시 197 AT — 아카이브 구역', () => {
     render(<BackupsPage />);
     await waitFor(() => expect(screen.getAllByText(/버킷 관리에서 복원/)).toHaveLength(2));
     expect(screen.getAllByText(/버킷 관리에서 복원/)[0].closest('a')?.getAttribute('href')).toBe('/buckets');
+  });
+});
+
+describe('지시 215 DA — 백업 표 크기 열', () => {
+  function renderWith(sizeBytes: number | null) {
+    stubFetch({ '/backups': { status: 200, body: { items: [{ ...backupItem, sizeBytes }], count: 1 } } });
+    render(<BackupsPage />);
+    return waitFor(() => expect(screen.getByText('backups/bkp-1')).toBeInTheDocument());
+  }
+  it('머리띠에 크기 열이 있다', async () => {
+    await renderWith(512);
+    expect(screen.getByText('크기')).toBeInTheDocument();
+  });
+  it('1288490188은 1.2 GB이다', async () => {
+    await renderWith(1288490188);
+    expect(screen.getByText('1.2 GB')).toBeInTheDocument();
+  });
+  it('90177536은 86 MB이다', async () => {
+    await renderWith(90177536);
+    expect(screen.getByText('86 MB')).toBeInTheDocument();
+  });
+  it('512은 512 B이다', async () => {
+    await renderWith(512);
+    expect(screen.getByText('512 B')).toBeInTheDocument();
+  });
+  it('null은 —이다', async () => {
+    await renderWith(null);
+    expect(screen.getByTestId('backup-col-size')).toHaveTextContent('—');
   });
 });
