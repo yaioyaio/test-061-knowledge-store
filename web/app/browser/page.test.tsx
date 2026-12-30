@@ -87,7 +87,7 @@ describe('데이터 브라우저 화면', () => {
     render(<DataBrowserPage />);
     fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
     fireEvent.click(screen.getByText('조회'));
-    await waitFor(() => expect(screen.getByText('개인 노트')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('개인 노트').length).toBeGreaterThanOrEqual(1));
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
@@ -107,7 +107,7 @@ describe('데이터 브라우저 화면', () => {
     // 노드 내용은 뜨고, 버킷 배지는 목록에 없는 bkt-1 이 식별자로 보인다.
     await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
     expect(screen.getByText('bkt-1')).toBeInTheDocument();
-    expect(screen.queryByText('다른 버킷')).not.toBeInTheDocument();
+    expect(screen.getAllByText('다른 버킷').length).toBe(1); // 패널에만 있고 배지는 bkt-1
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
@@ -284,5 +284,42 @@ describe('지시 248 — 출처 열·한 줄 말줄임', () => {
     await waitFor(() => expect(screen.getByText('—')).toBeInTheDocument());
     const gidCell = screen.getAllByText('ws1:bkt-1:n2')[0];
     expect(gidCell.style.whiteSpace).toBe('nowrap');
+  });
+});
+
+describe('지시 293 — 버킷 패널', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const exploreBody = { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null };
+  function setup() { return stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b2', name: '나' }, { id: 'b1', name: '가' }], count: 2 } }, '/graph/explore': { status: 200, body: exploreBody } }); }
+  it('버킷 목록이 두 개면 전체 버킷과 두 이름이 이름순으로 보인다', async () => {
+    setup(); render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item')).toHaveLength(3));
+    const items = screen.getAllByTestId('browser-bucket-item');
+    expect(items.map((el) => el.textContent)).toEqual(['전체 버킷', '가', '나']);
+  });
+  it('버킷 단추를 누르면 explore가 첫 인자 [그 id]로 다시 불리고 aria-pressed가 된다', async () => {
+    const { calls } = setup(); render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item')).toHaveLength(3));
+    const target = screen.getAllByTestId('browser-bucket-item').find((el) => el.getAttribute('data-bucket-id') === 'b1')!;
+    fireEvent.click(target);
+    await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore')).at(-1)).toContain('buckets=b1'));
+    expect(target.getAttribute('aria-pressed')).toBe('true');
+  });
+  it('전체 버킷을 누르면 첫 인자 undefined로 불린다', async () => {
+    const { calls } = setup(); render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item')).toHaveLength(3));
+    fireEvent.click(screen.getAllByTestId('browser-bucket-item')[1]);
+    await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore')).at(-1)).toContain('buckets=b1'));
+    fireEvent.click(screen.getAllByTestId('browser-bucket-item')[0]);
+    await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore')).at(-1)).not.toContain('buckets='));
+  });
+  it('이미 선택된 것을 다시 눌러도 다시 부르지 않는다', async () => {
+    const { calls } = setup(); render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item')).toHaveLength(3));
+    fireEvent.click(screen.getAllByTestId('browser-bucket-item')[1]);
+    await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore')).at(-1)).toContain('buckets=b1'));
+    const before = calls.filter((c) => c.includes('/graph/explore')).length;
+    fireEvent.click(screen.getAllByTestId('browser-bucket-item')[1]);
+    expect(calls.filter((c) => c.includes('/graph/explore')).length).toBe(before);
   });
 });
