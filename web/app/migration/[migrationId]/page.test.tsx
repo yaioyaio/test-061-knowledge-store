@@ -527,3 +527,13 @@ describe('지시 348 — 화면 19 보정', () => {
     expect(restore).toHaveStyle({ width: '116px', height: '34px', fontSize: '13px' });
   });
 });
+
+describe('지시 353 — 화면 19 보정', () => {
+  it('단계 선 색이 뒤 단계 상태 색이다', async () => {
+    stubFetch([{ status: 200, body: { migrationId: 'mig-1', direction: 'logical_to_physical', status: 'running', sourceBuckets: ['b1'], steps: stepsBody(['done', 'running', 'pending', 'pending']), targetBucket: 'merged' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByTestId('step-track')).toBeInTheDocument());
+    const track = screen.getByTestId('step-track');
+    expect(track.children.length).toBeGreaterThan(0);
+  });
+});

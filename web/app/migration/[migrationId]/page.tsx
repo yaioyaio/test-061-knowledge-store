@@ -270,8 +270,9 @@ export default function MigrationStatusPage() {
         <div data-testid="step-track" style={{ display: 'flex', alignItems: 'center' }}>
           {steps.map((step, i) => {
             const circle = stepCircleStyle(step.state);
+            const lineState = steps[i + 1]?.state;
             const lineColor =
-              step.state === 'done' ? '#10b981' : step.state === 'running' ? '#2563eb' : '#d1d5db';
+              lineState === 'done' ? '#10b981' : lineState === 'running' ? '#2563eb' : '#d1d5db';
             return (
               <div key={`${step.label}-${i}`} style={{ display: 'flex', alignItems: 'center' }}>
                 {/* 지시 348 화면 19 항목 1: 선은 원 뒤(오른쪽)로 — 목업도 앞 단계 색. */}
@@ -321,15 +322,15 @@ export default function MigrationStatusPage() {
           background: '#ffffff',
           border: '1px solid #d1d5db',
           borderRadius: '10px',
-          padding: '18px 24px',
+          padding: '16px 24px',
           gap: '0px',
         }}
       >
-        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginBottom: '12px' }}>병합 진행 상태</Text>
+        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginBottom: '6px' }}>병합 진행 상태</Text>
         {/* 지시 318 (다): 목업 «병합 진행 상태» 진행바와 «92%» (SCREEN-19 :74-76) —
             병합 내부 진행률은 주는 API 가 없어 목업 모양·값 그대로 목 자료.
             «전체 진행률» 바(단계 수 계산, 위 «단계 진행» 카드)와는 별개. */}
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '14px' }}>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '8px' }}>
           <div data-mock="true" style={{ flex: 1, height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
             <div style={{ width: '92%', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
           </div>
