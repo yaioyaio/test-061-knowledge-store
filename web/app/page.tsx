@@ -214,17 +214,17 @@ export default function OverviewPage() {
             </Card>
           ))}
         <Link href="/buckets">
-          <Card width={316} height={120} padding={6} style={{ background: 'transparent', border: '1px dashed #9ca3af', borderRadius: '10px' }}>
+          <Card width={316} height={120} padding={6} style={{ background: 'transparent', border: '1px dashed #9ca3af', borderRadius: '10px', padding: '38px 24px 38px' }}>
             <Stack gap={1} hAlign="center">
-              <Text style={{ color: '#6b7280', fontSize: '14px' }}>+ 버킷 추가</Text>
-              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>메타데이터(레이블)로 생성 · 재배치 가능</Text>
+              <Text style={{ color: '#6b7280', fontSize: '14px', lineHeight: '20px' }}>+ 버킷 추가</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '20px' }}>메타데이터(레이블)로 생성 · 재배치 가능</Text>
             </Stack>
           </Card>
         </Link>
       </Grid>
 
       {/* 목업 01에 없는 기능은 '워크스페이스' 구역에 모아 둔다 (지시 130 결정 5). */}
-      <Stack gap={2}>
+      <Stack gap={2} style={{ maxWidth: '988px' }}>
         <Heading level={2}>워크스페이스</Heading>
         <Text color="secondary">
           세션: {session.sessionId} · 만료: {formatDateTime(session.expiresAt)}
@@ -237,7 +237,7 @@ export default function OverviewPage() {
             {wsError && (
               <Text color="accent" role="alert">{wsError}</Text>
             )}
-            <Stack direction="horizontal" gap={2} hAlign="end">
+            <Stack direction="horizontal" gap={2} hAlign="end" style={{ maxWidth: '988px' }}>
               <TextInput
                 label="이름"
                 value={wsName}
@@ -271,7 +271,7 @@ export default function OverviewPage() {
           </Link>
         </Stack>
         <Button
-          label="로그아웃"
+          label="로그아웃" style={{ maxWidth: '988px' }}
           clickAction={async () => {
             await auth.logout();
             router.push('/login');

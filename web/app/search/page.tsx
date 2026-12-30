@@ -215,7 +215,7 @@ export default function SearchPage() {
                       <Text style={{ color: '#2563eb', fontSize: '14px', fontWeight: 700 }}>{row.scoreText}</Text>
                     </Stack>
                     <Stack direction="horizontal" gap={2}>
-                      <Text style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{row.type}</Text>
+                      <Text style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', minWidth: '64px', textAlign: 'center' }}>{row.type}</Text>
                       <Text style={confidencePillStyle(row.confidenceTag)}>{row.confidenceTag}</Text>
                       {/* 지시 310 (나): 목업 결과 행 «버킷명 · 소스 경로» (SCREEN-07 :70·80·90 —
                           행 3은 «버킷명 · 소스 · confidence») — 소스 경로는 응답에 있어 실제 값으로 붙인다.

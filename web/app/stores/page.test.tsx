@@ -319,3 +319,20 @@ describe('지시 336 — 화면 13 보정', () => {
     expect((pid as HTMLElement).style.fontFamily).toBe('monospace');
   });
 });
+
+describe('지시 383 — 화면 13 보정', () => {
+  it('제약 상자의 글 줄 간격은 20px이고 스토어 이름은 오른쪽 여백 12px·한 줄 말줄임이다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
+    const card = screen.getByTestId('constraint-card');
+    expect(card.style.padding).toBe('10px 24px');
+    expect((card.querySelectorAll('[data-mock="true"]')[1] as HTMLElement).style.lineHeight).toBe('20px');
+    const rows = screen.getAllByTestId('store-mock-row');
+    const firstName = rows[0].querySelectorAll('[data-mock="true"]')[0] as HTMLElement;
+    expect(firstName.style.marginRight).toBe('12px');
+    expect(firstName.style.textOverflow).toBe('ellipsis');
+    expect(firstName.style.whiteSpace).toBe('nowrap');
+    expect(firstName.getAttribute('aria-label')).toBeTruthy();
+  });
+});

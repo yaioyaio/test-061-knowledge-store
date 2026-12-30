@@ -132,7 +132,7 @@ export default function StoreManagePage() {
                   <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981', flex: '0 0 10px' }} />
                     <Stack gap={1}>
-                      <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text>
+                      <Text data-mock="true" aria-label={row.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginRight: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</Text>
                       <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.sub}</Text>
                     </Stack>
                   </Stack>
@@ -178,7 +178,7 @@ export default function StoreManagePage() {
                   <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.state === 'running' ? '#10b981' : item.state === 'error' ? '#ef4444' : '#9ca3af', flex: '0 0 10px' }} />
                     <Stack gap={1}>
-                      <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
+                      <Text aria-label={bucketMap[item.bucketId] ?? item.bucketId} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginRight: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
                       {/* 지시 336 항목 5: 둘째 줄은 목업대로 사람이 읽는 글 — 버킷 이름이
                           있으면 «… 버킷», 없으면 ID 원문. */}
                       <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{bucketMap[item.bucketId] ? `${bucketMap[item.bucketId]} 버킷` : item.bucketId}</Text>
@@ -224,7 +224,7 @@ export default function StoreManagePage() {
                 <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                   <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#9ca3af', flex: '0 0 10px' }} />
                   <Stack gap={1}>
-                    <Text data-mock="true" style={{ color: '#6b7280', fontSize: '14px', fontWeight: 600 }}>{SCREEN13_MOCK_PLANNED_ROW.name}</Text>
+                    <Text data-mock="true" aria-label={SCREEN13_MOCK_PLANNED_ROW.name} style={{ color: '#6b7280', fontSize: '14px', fontWeight: 600, marginRight: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{SCREEN13_MOCK_PLANNED_ROW.name}</Text>
                     <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN13_MOCK_PLANNED_ROW.sub}</Text>
                   </Stack>
                 </Stack>
@@ -255,13 +255,13 @@ export default function StoreManagePage() {
           background: '#fffbeb',
           border: '1px solid #fde68a',
           borderRadius: '10px',
-          padding: '16px 24px',
-          gap: '6px',
+          padding: '10px 24px',
+          gap: '0px',
         }}
       >
-        <Text data-mock="true" style={{ color: '#b45309', fontSize: '13px', fontWeight: 700 }}>{SCREEN13_MOCK_CONSTRAINT.title}</Text>
+        <Text data-mock="true" style={{ color: '#b45309', fontSize: '13px', fontWeight: 700, lineHeight: '20px' }}>{SCREEN13_MOCK_CONSTRAINT.title}</Text>
         {SCREEN13_MOCK_CONSTRAINT.bullets.map((line) => (
-          <Text key={line} data-mock="true" style={{ color: '#92400e', fontSize: '12px' }}>{line}</Text>
+          <Text key={line} data-mock="true" style={{ color: '#92400e', fontSize: '12px', lineHeight: '20px' }}>{line}</Text>
         ))}
       </Stack>
       {rebuildResult && (
