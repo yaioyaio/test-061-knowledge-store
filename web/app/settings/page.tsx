@@ -519,6 +519,18 @@ export default function SettingsPage() {
           isDisabled={pwSaving || !currentPw || !newPw}
           clickAction={handleChangePassword}
         />
+        <Stack direction="horizontal" hAlign="between" style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
+          <Text style={{ color: '#6b7280', fontSize: '12px' }}>로그아웃</Text>
+          <Button
+            label="로그아웃"
+            style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }}
+            clickAction={async () => {
+              await auth.logout();
+              router.push('/login');
+              router.refresh();
+            }}
+          />
+        </Stack>
       </Stack>
       </Card>
       </Stack>
