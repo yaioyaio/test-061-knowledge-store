@@ -46,6 +46,11 @@ import {
   SCREEN21_MOCK_EXCLUDE_LABEL,
   SCREEN21_MOCK_SEMANTIC_RUN_LABEL,
 } from '@/src/lib/mock/screen-21';
+import {
+  SCREEN05_MOCK_LOG_LINES,
+  SCREEN05_MOCK_LOG_TITLE,
+  SCREEN05_MOCK_REINDEX_LABEL,
+} from '@/src/lib/mock/screen-05';
 
 const STATE_LABEL: Record<string, string> = {
   queued: '대기',
@@ -307,7 +312,10 @@ export default function IngestPage() {
           <Stack gap={2}>
             {cards.map(({ bucket, latest, m }) => (
               <Card key={bucket.id} width={988} height={88} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                <Stack gap={1}>
+                {/* 지시 316: 카드 내부를 가로로 — 왼쪽은 기존 세로 내용, 오른쪽은
+                    목업 버킷 행 «재색인» 단추 자리 (SCREEN-05 :61-62 등 세 행 전부). */}
+                <Stack direction="horizontal" gap={2} hAlign="between" style={{ alignItems: 'center' }}>
+                <Stack gap={1} style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucket.name}</Text>
                   <Text style={{ color: '#6b7280', fontSize: '12px' }}>{STATE_LABEL[latest.state] ?? latest.state} · {latest.kind}{latest.sourceRef ? ` · ${latest.sourceRef}` : ''}</Text>
                   <Stack direction="horizontal" gap={2}>
@@ -317,11 +325,36 @@ export default function IngestPage() {
                     {reviewByBucket[bucket.id] && (<Link href="/review"><Text style={{ color: '#2563eb', fontSize: '12px' }}>검수 →</Text></Link>)}
                   </Stack>
                 </Stack>
+                {/* 지시 316 (다): 목업 버킷 행 «재색인» 단추 (SCREEN-05 :61-62·:72-73·
+                    :83-84 — 세 행 전부) — 버킷 단위 재색인 API 가 없어 목업 모양
+                    그대로 무동작 단추로 그린다. «일시정지» 단추(:63-64)는 목업 코드
+                    버킷 행 전용이라 실제 버킷 행에 붙이지 않음 (보고 ⑤). */}
+                <button
+                  type="button"
+                  data-mock="true"
+                  style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 84px' }}
+                >
+                  {SCREEN05_MOCK_REINDEX_LABEL}
+                </button>
+                </Stack>
               </Card>
             ))}
           </Stack>
         );
       })()}
+
+      {/* 지시 316 (다): 목업 «인제스트 로그 (콘솔)» 카드 (SCREEN-05 :86-92) — 로그를
+          주는 API 가 없어 검정 카드·제목·로그 줄 5개를 목업 글자·색 그대로 그린다.
+          목록 행이 아닌 «본문 아래 추가 구조»라 평시 항상 그린다 (버킷 행 아래,
+          문서 업로드 섹션 위 — 목업 순서). */}
+      <Card width={988} padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '280px' }}>
+        <Stack gap={2}>
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
+          {SCREEN05_MOCK_LOG_LINES.map((line) => (
+            <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: '12px', fontFamily: 'monospace' }}>{line.text}</Text>
+          ))}
+        </Stack>
+      </Card>
 
       {/* 지시 145 F: 문서 업로드 + 미리보기 (화면 21) */}
       {selectedBucket && (
