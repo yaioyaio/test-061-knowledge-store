@@ -468,3 +468,49 @@ func TestWindowSortByLabel(t *testing.T) {
 
 // 정렬 확인 보조 — sort 패키지를 쓴다 (미사용 경고를 피하려고).
 var _ = sort.Strings
+
+// TestExploreMetaTruncated는 지시 283 — 그래프 탐색 응답의 meta.truncated를 확인한다.
+// 창보다 노드가 적으면 false, 창에 닿으면(가득 참 또는 정확히 창만큼) true.
+// 창 크기 주입은 TestWindowWarnLog와 같은 방식이다 (지시 102 D-88 테스트용 세터).
+func TestExploreMetaTruncated(t *testing.T) {
+	cases := []struct {
+		name          string
+		total         int
+		window        int
+		wantTruncated bool
+	}{
+		{"창보다 적음 — false", 5, 7, false},
+		{"가득 참 — true", 10, 7, true},
+		{"정확히 창만큼 — true", 7, 7, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			buckets := []BucketInfo{{ID: "b1", Name: "버킷1"}}
+			items := makeItems("ws1:b1", c.total)
+
+			stores := graphstore.NewStoreManager(t.TempDir(), 0)
+			fake := &fakeStore{items: items, total: c.total}
+			stores.SetQueryHookWithParams(fake.hook)
+			h := New(stores, logging.WithWriter(nil), &dummyBucketService{buckets: buckets}, nil)
+			h.SetStoreWindow(c.window)
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/graph/explore?limit=200", nil)
+			rec := httptest.NewRecorder()
+			h.Explore(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("상태 = %d: %s", rec.Code, rec.Body.String())
+			}
+			var body struct {
+				Meta struct {
+					Truncated bool `json:"truncated"`
+				} `json:"meta"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("응답 해석 실패: %v", err)
+			}
+			if body.Meta.Truncated != c.wantTruncated {
+				t.Errorf("truncated = %v, 기대 %v", body.Meta.Truncated, c.wantTruncated)
+			}
+		})
+	}
+}

@@ -637,6 +637,7 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 	fetched := []SearchItem{}
 	storesQueried := 0
 	totalNodes := int64(0)
+	truncated := false
 	for _, bk := range buckets {
 		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
 			"confidence": confidence,
@@ -652,6 +653,8 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 		// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
 		if len(results) >= h.storeWindow {
 			h.log.Warn("스토어 조회 창 초과 가능: 그래프 탐색, 버킷 " + bk.ID + ", 창 " + strconv.Itoa(h.storeWindow))
+			// 지시 283 — 잘렸을 수 있음을 응답으로 알린다 (화면이 알 방법은 응답뿐).
+			truncated = true
 		}
 		// 전체 노드 수 — 노드 목록과 같은 조건 (지시 245). 오류는 로그만 (부분 결과 정책과 동일).
 		if cnt, err := h.stores.QueryCount(r.Context(), bk.ID, "all_nodes_count", map[string]any{
@@ -759,6 +762,8 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 			"edgeCount":     len(exploreEdges),
 			// 지시 245 — 같은 조건(buckets·confidence·외부 참조 제외)의 전체 노드 수.
 			"totalNodes": totalNodes,
+			// 지시 283 — 조회한 스토어 중 하나라도 창에 닿았으면 true (뒤쪽 노드 유실 가능성).
+			"truncated": truncated,
 		},
 	})
 }

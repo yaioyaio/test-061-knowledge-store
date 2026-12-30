@@ -499,7 +499,7 @@ POST /api/v1/buckets
 | GET | `/nodes/{gid}/backlinks` | 역링크 — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | 화면 27 |
 | GET | `/nodes/{gid}/links` | 나가는 링크 — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | |
 | POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
-| GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) | R-VIS-1 |
+| GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) — `meta`에 `truncated`(불리언)가 있다: 조회한 스토어 가운데 하나라도 받은 노드 수가 스토어 조회 창(기본 5000)에 닿았으면 `true` — 그 버킷의 뒤쪽 노드가 빠졌을 수 있다 | R-VIS-1 |
 | GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-VIS-1 |
 | GET | `/graph/report` | 그래프 리포트 데이터 — meta에 `edgeTotal`(계산에 쓴 간선 수·정수)·`communityCount`(계산된 커뮤니티 수·정수)·`orphanCount`(간선이 하나도 닿지 않는 노드 수·정수)가 있다. 셋 다 리포트가 읽은 범위 안에서 센 값이다 (리포트는 버킷당 노드를 최대 200개까지만 읽는다 — 간선은 상한 없이 모은다) | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-2 |
@@ -558,7 +558,7 @@ GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&confidence=all&limit=200&cursor={o
   "edges": [ { "gid": "...", "sourceGid": "...", "targetGid": "...", "type": "DECIDES" } ],
   "nextCursor": "...",
   "hasMore": true,
-  "meta": { "storesQueried": 2, "nodeCount": 200, "edgeCount": 340, "totalNodes": 1649 }
+  "meta": { "storesQueried": 2, "nodeCount": 200, "edgeCount": 340, "totalNodes": 1649, "truncated": false }
 }
 ```
 

@@ -484,8 +484,9 @@ export interface GraphExploreResponse {
   nextCursor: string | null;
   /** 다음 쪽이 있는지 — 쪽 마지막 행 기준으로 판정한다 (지시 245). */
   hasMore: boolean;
-  /** 네 칸 모두 필수다 (오픈API `ExploreResult.meta` — 지시 150 으로 edgeCount, 지시 245 로 totalNodes 를 넣었다). */
-  meta: { storesQueried: number; nodeCount: number; edgeCount: number; totalNodes: number };
+  /** 네 칸 모두 필수다 (오픈API `ExploreResult.meta` — 지시 150 으로 edgeCount, 지시 245 로 totalNodes 를 넣었다).
+   *  `truncated`는 선택이다 (지시 283 — 조회 창에 닿아 잘렸을 수 있음). */
+  meta: { storesQueried: number; nodeCount: number; edgeCount: number; totalNodes: number; truncated?: boolean };
 }
 
 /** 커뮤니티 항목 (GET /graph/communities 응답의 items[]). */
