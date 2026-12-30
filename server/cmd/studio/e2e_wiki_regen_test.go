@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -54,6 +55,39 @@ func TestWikiRegenNoGap(t *testing.T) {
 	var uploaded int64
 	var uploadedMu sync.Mutex
 
+	// store-busy로 다시 보낸 커밋 횟수 — 시험 끝에 숨기지 않고 남긴다 (CB-2).
+	var busyResent int64
+	var busyResentMu sync.Mutex
+
+	// 커밋 도우미 (지시 208 CB-1) — 경합 중 커밋은 명세가 인정한 store-busy 502를
+	// 받을 수 있다. 명세 721행 «③(그래프 적재)이 실패하면 ... 502/500 문제 응답.
+	// ④가 실패해도 ③은 멱등이므로 다시 커밋하면 된다»와 168행 «store-busy는
+	// 짧은 재시도 뒤에도 잠겨 있을 때만»이 근거다 — 클라이언트 동작(다시 커밋)을
+	// 이 도우미가 따르고 최종 기대는 그대로 204다. 공용 commitAll(다른 시험이 씀)은
+	// 건드리지 않고 이 시험 안에서만 쓴다 (지시 208 CB-3).
+	commitJob := func(jobID string) {
+		for 시도 := 0; ; 시도++ {
+			res := env.client.post("/api/v1/ingest/jobs/"+jobID+"/commit", nil)
+			if res.Status == http.StatusBadGateway {
+				// 본문 type이 store-busy로 끝나는 502만 다시 보낸다 (최대 3번).
+				var 본문 map[string]any
+				if err := json.Unmarshal(res.Body, &본문); err == nil {
+					if 유형, ok := 본문["type"].(string); ok && strings.HasSuffix(유형, "/store-busy") {
+						busyResentMu.Lock()
+						busyResent++
+						busyResentMu.Unlock()
+						if 시도 < 3 {
+							time.Sleep(100 * time.Millisecond)
+							continue
+						}
+					}
+				}
+			}
+			res.wantStatus(t, http.StatusNoContent, "커밋")
+			return
+		}
+	}
+
 	// 그래프 변경 반복 — 자동 재생성 트리거를 계속 태운다.
 	wg.Add(1)
 	go func() {
@@ -66,7 +100,7 @@ func TestWikiRegenNoGap(t *testing.T) {
 			}
 			job := env.uploadDoc(t, st.bucketID,
 				fmt.Sprintf("변경-%d.md", i), "# 변경\n\n본문 "+fmt.Sprint(i)+"\n")
-			env.commitAll(t, job)
+			commitJob(job)
 			uploadedMu.Lock()
 			uploaded++
 			uploadedMu.Unlock()
@@ -146,5 +180,8 @@ func TestWikiRegenNoGap(t *testing.T) {
 			"사라진 슬러그: %v. 실패 시점 상태: 업로드 %d건, 버킷 노드 수 %d, 버킷 페이지 수 %d",
 			notFound, missList, up, nodeCount, pageCount)
 	}
-	t.Logf("재생성 경합 검증: 단건 조회 %d건, 404 0건", checked)
+	busyResentMu.Lock()
+	resent := busyResent
+	busyResentMu.Unlock()
+	t.Logf("재생성 경합 검증: 단건 조회 %d건, 404 0건, store-busy로 다시 보낸 커밋 %d건", checked, resent)
 }
