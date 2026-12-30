@@ -452,9 +452,8 @@ describe('지시 337 — 화면 18 보정', () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getByText('논리적 통합')).toBeInTheDocument());
-    let el: HTMLElement | null = screen.getByText('논리적 통합');
-    let found = '';
-    while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('min-width: 146px')) { found = s; break; } el = el.parentElement; }
-    expect(found).toContain('min-width: 146px');
+    const els = screen.getAllByText('논리적 통합');
+    const found = els.some((el) => { let n: HTMLElement | null = el; while (n) { if ((n.getAttribute('style') ?? '').includes('min-width: 146px')) return true; n = n.parentElement; } return false; });
+    expect(found).toBe(true);
   });
 });
