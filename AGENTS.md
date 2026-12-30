@@ -24,9 +24,9 @@
 | `docs/KNOWLEDGE-STUDIO-DB-SCHEMA.md` | v0.12 | 테이블 17개 |
 | `docs/KNOWLEDGE-STUDIO-TECH-STACK.md` | v0.17 | 스택 확정 |
 | `docs/KNOWLEDGE-STUDIO-SDD-SCENARIOS.md` | v0.12 | 화면 시나리오 |
-| `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.19 | 보안 규격 |
+| `docs/KNOWLEDGE-STUDIO-SECURITY-GUIDE.md` | v0.20 | 보안 규격 |
 | `docs/KNOWLEDGE-STUDIO-PRE-IMPLEMENTATION.md` | v0.5 | 확정 결정 SSOT |
-| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.81 | 구현 규칙 SSOT |
+| `docs/KNOWLEDGE-STUDIO-CODING-STANDARDS.md` | v0.82 | 구현 규칙 SSOT |
 
 ## 3. 깃 규칙 (요약 — 상세는 코딩 규칙 §7)
 
