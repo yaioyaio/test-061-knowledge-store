@@ -9,7 +9,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NotificationsPage from '../../app/notifications/page';
-import { formatDateTime } from '@/src/lib/datetime';
 
 const replaceMock = vi.fn();
 const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
