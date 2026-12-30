@@ -154,7 +154,7 @@ export default function ReportPage() {
               {/* 지시 335 6: «놀라운 연결» — 항목마다 두 줄(관계 12px + 설명 11px)과 오른쪽
                   점수 알약 76×20. 실제 항목은 관계 글자만 준다(설명·점수 없음). 빈 상태면
                   목업 예시 3건을 목 자료로 그린다 («데이터 없음»은 쓰지 않는다). */}
-              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 24px 24px' }}>
+              <Card width={600} padding={6} style={{ minHeight: '194px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 24px 8px' }}>
                 <Stack gap={0}>
                   <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '30px' }}>놀라운 연결 — 예상 밖의 크로스 링크</Text>
                   {data.surprisingLinks.length === 0 ? SCREEN10_MOCK_SURPRISES.map((s, i) => (
@@ -178,7 +178,7 @@ export default function ReportPage() {
               </Card>
               {/* 지시 335 7: «추천 질문» — 글자 12px·부제 10px(목업), 줄 간격 26px.
                   빈 상태면 목업 예시 4개를 목 자료로 그린다 («추천 질문은 아직…» 문구는 쓰지 않는다). */}
-              <Card width={372} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '17px 24px 24px' }}>
+              <Card width={372} padding={6} style={{ minHeight: '194px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '17px 24px 24px' }}>
                 <Stack gap={0}>
                   <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '20px' }}>추천 질문</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>이 그래프가 답할 수 있는 질의</Text>
@@ -194,7 +194,7 @@ export default function ReportPage() {
             </Stack>
           </Stack>
           {/* 지시 335 8: 안내 상자 둘째 줄 — meta.note 가 없으면 목업 글자를 목 자료로. 단추 높이는 목업 32. */}
-          <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '16px 24px' }}>
+          <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '12px 24px 8px' }}>
             <Stack direction="horizontal" gap={3} hAlign="between" style={{ alignItems: 'center' }}>
               <Stack gap={1}>
                 <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>리포트는 그래프의 파생물입니다 — 그래프 갱신 시 자동 재생성되며 편집하지 않습니다 (P1)</Text>
