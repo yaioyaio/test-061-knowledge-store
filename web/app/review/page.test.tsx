@@ -328,9 +328,11 @@ describe('지시 309 — 목업 복제', () => {
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
-    // 지시 334 3·4: 행마다 출처 둘째 줄 «knowledge.rl» 1개 + 목록 아래 «일괄 승인» 1개가
-    // 더해져 «승인률 91%»와 함께 총 3개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(3);
+    // 지시 334 3·4: 행마다 출처 둘째 줄 «knowledge.rl» 1개 + «일괄 승인» 1개가
+    // 더해져 «승인률 91%»와 함께 총 3개. 지시 382 화면 06: «일괄 승인»이 목업
+    // 카드 행(행 4)으로 바뀌며 그 행 안 목 자료 4개(안내 글·점수 범위·«혼합»·
+    // «전 버킷»)가 더해져 총 7개가 된다 — 정확한 값 갱신(지시 334 주석 기준).
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
   });
 
   it('목록이 있어도 목업 예시 행(통합 모드 파사드 등)은 섞지 않는다', async () => {
@@ -394,5 +396,55 @@ describe('지시 334 — 화면 06 보정', () => {
     expect(screen.getByText(/전체 1\b/).style.minWidth).toBe('80px');
     expect(screen.getByTestId('chip-ambiguous').style.minWidth).toBe('120px');
     expect(screen.getByTestId('chip-inferred').style.minWidth).toBe('110px');
+  });
+});
+
+// 지시 382 — 화면 06 보정: 목록 끝의 «일괄 승인»을 목업 행 4(SCREEN-06
+// :104-113)처럼 카드 행(폭 988 · 높이 72)으로 — 왼쪽 «… 외 N건 (스크롤)» +
+// «검수 큐는 신뢰도 순 정렬 · 일괄 승인 지원» 두 줄, 작업 칸에 «일괄 승인»
+// 단추(무동작 목 단추 그대로).
+describe('지시 382 — 화면 06 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('일괄 승인 행은 카드 행이다 — «외 N건»·안내 글·단추 한 행에 있다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    const bulkRow = screen.getByTestId('review-bulk-target');
+    // 안내 글 두 줄이 같은 칸에 있다 (목업 행 4 왼쪽).
+    expect(bulkRow).toHaveTextContent('… 외 0건 (스크롤)');
+    expect(bulkRow).toHaveTextContent('검수 큐는 신뢰도 순 정렬 · 일괄 승인 지원');
+    // «일괄 승인» 단추는 작업 칸(testId) 안 — 무동작 목 단추(type="button").
+    const actions = screen.getByTestId('review-bulk-actions');
+    const bulkBtn = actions.querySelector('button');
+    expect(bulkBtn).not.toBeNull();
+    expect(bulkBtn?.getAttribute('type')).toBe('button');
+    expect(screen.getByText('일괄 승인')).toBeInTheDocument();
+  });
+
+  it('행 카드는 목업대로 폭 988 · 높이 72 minHeight다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    // 일괄 승인 칸의 조상 카드 — 실제 행 카드와 같은 규격.
+    let card: HTMLElement | null = screen.getByTestId('review-bulk-target');
+    while (card && !(card.getAttribute('style') ?? '').includes('988px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ minHeight: '72px' });
+    // 칸 폭은 실제 행과 같은 값 (노드 364 · 신뢰도 120 · 출처 230).
+    expect(screen.getByTestId('review-bulk-target').style.width).toBe('364px');
+    expect(screen.getByTestId('review-bulk-confidence').style.width).toBe('120px');
+    expect(screen.getByTestId('review-bulk-source').style.width).toBe('230px');
+  });
+
+  it('«일괄 승인» 단추는 눌러도 아무 일 없다 — 승인 요청이 나가지 않는다', async () => {
+    const fn = stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    const before = fn.mock.calls.length;
+    fireEvent.click(screen.getByText('일괄 승인').closest('button') as HTMLElement);
+    // 목업대로 무동작 — 새 요청이 없다 (기존 조회 요청분만).
+    expect(fn.mock.calls.length).toBe(before);
+    expect(screen.getByTestId('review-bulk-actions').querySelector('button')?.hasAttribute('disabled')).toBe(false);
   });
 });
