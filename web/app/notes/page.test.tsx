@@ -602,7 +602,20 @@ describe('지시 334 — 화면 04 보정', () => {
 
 describe('지시 347 — 화면 04 보정', () => {
   it('본문 줄이 20px 고정 높이로 다음 줄까지 간격을 준다', async () => {
-    stubFetch({ state: 'done' });
+    // 지시 367: 목업 편집기 본문 줄(«# 아키텍처 결정록»)은 노트 0건일 때만 그려진다
+    // (page.tsx — items.length === 0 분기). 이전에는 노트 1건 스텁을 써서
+    // «버킷 로드 완료·노트 목록 응답 전»의 잠깐사이에만 이 글자가 보였고, 그 간격이
+    // 시험의 확인 시점과 겹치지 않으면 1초 안에 못 찾아 실패했다(흔들림 원인).
+    // 올바른 조건(노트 0건 → 목업 편집기가 안정적으로 그려짐)을 기다리게 고친다.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ items: [], count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
     render(<NotesPage />);
     await waitFor(() => expect(screen.getByText('# 아키텍처 결정록')).toBeInTheDocument());
     const firstLine = screen.getByText('# 아키텍처 결정록') as HTMLElement;
