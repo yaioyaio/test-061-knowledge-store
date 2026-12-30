@@ -835,3 +835,17 @@ describe('지시 361 — 화면 26 보정', () => {
     expect(screen.queryByLabelText('엔드포인트')).not.toBeInTheDocument();
   });
 });
+
+// 지시 374 — 화면 26 보정: 상태 줄 «근거 문서 ↗» 링크를 약 67px 왼쪽으로
+// (공통 틀 상태 줄과 같은 자리 x≈1140).
+describe('지시 374 — 화면 26 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('«근거 문서 ↗» 버튼에 오른쪽 여백 67px', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('워크스페이스 이름')).toBeInTheDocument());
+    const link = screen.getByRole('button', { name: '근거 문서 ↗' });
+    expect(link).toHaveStyle({ marginRight: '67px', color: '#1d4ed8' });
+  });
+});
