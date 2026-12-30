@@ -115,14 +115,16 @@ describe('백업 화면', () => {
 });
 
 describe('지시 156 L', () => {
-  it('L-1 부제와 백업 생성 하나, L-3 표 머리, L-4 카드가 있다', async () => {
+  it('L-1 부제와 전체 백업 생성 하나, L-3 표 머리, L-4 카드가 있다', async () => {
     stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
     render(<BackupsPage />);
     await waitFor(() => expect(screen.getByText(/Relate clone 기반 스냅샷 백업/)).toBeInTheDocument());
-    expect(screen.getAllByText('백업 생성')).toHaveLength(1);
+    // 지시 339 항목 5: 단추 글자는 목업대로 «+ 전체 백업 생성».
+    expect(screen.getAllByText('+ 전체 백업 생성')).toHaveLength(1);
     expect(screen.getByText('백업')).toBeInTheDocument();
     expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument();
-    expect(screen.getByText('backups/bkp-1')).toBeInTheDocument();
+    // 지시 339 항목 4: 행 이름은 목업 꼴 «수동 백업 — 날짜» (경로는 title 아님, 이름 줄).
+    expect(screen.getByText('수동 백업 — 2026-12-28')).toBeInTheDocument();
     expect(screen.getByText('복원')).toBeInTheDocument();
   });
 });
@@ -144,13 +146,18 @@ describe('지시 197 AT — 아카이브 구역', () => {
     expect(screen.getByText('bkt-1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '완전 삭제' })).toBeNull();
   });
-  it('0개면 빈 상태 글자가 있다', async () => {
+  it('0개면 목업 예시 행이 목 자료로 보인다 (빈 상태 글 없음)', async () => {
     stubFetch({
       '/backups/archives': { status: 200, body: { items: [], count: 0 } },
       '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
     });
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getByText('아카이브된 버킷이 없습니다.')).toBeInTheDocument());
+    // 지시 339 항목 8(다): 아카이브 0건 — 목업 예시 행(code.rl 아카이브)을 그린다.
+    await waitFor(() => expect(screen.getByTestId('archive-mock-row')).toBeInTheDocument());
+    expect(screen.getByTestId('archive-mock-row')).toHaveTextContent('code.rl (아카이브)');
+    expect(screen.getByTestId('archive-mock-row')).toHaveTextContent('물리적 통합 전환 시 원본 보존 (R-INT-3)');
+    // «아카이브된 버킷이 없습니다.» 빈 상태 글은 쓰지 않는다.
+    expect(screen.queryByText('아카이브된 버킷이 없습니다.')).not.toBeInTheDocument();
   });
   it('아카이브 불러오기가 실패해도 백업 목록은 보이고 구역 안에 오류 글자가 있다', async () => {
     stubFetch({
@@ -158,17 +165,21 @@ describe('지시 197 AT — 아카이브 구역', () => {
       '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
     });
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getByText('backups/bkp-1')).toBeInTheDocument());
+    // 지시 339 항목 4: 백업 행 이름은 «수동 백업 — 날짜» 꼴.
+    await waitFor(() => expect(screen.getByText('수동 백업 — 2026-12-28')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
   });
-  it('이동 글자가 /buckets 로 간다', async () => {
+  it('아카이브 행 작업 칸은 단추 2개(복원 원본·완전 삭제)로 /buckets 로 간다', async () => {
     stubFetch({
       '/backups/archives': { status: 200, body: { items: archiveItems, count: 2 } },
       '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
     });
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getAllByText(/버킷 관리에서 복원/)).toHaveLength(2));
-    expect(screen.getAllByText(/버킷 관리에서 복원/)[0].closest('a')?.getAttribute('href')).toBe('/buckets');
+    // 지시 339 항목 8(나): 글자 링크 대신 단추 모양 2개 — 각 행에 «복원 원본» «완전 삭제».
+    await waitFor(() => expect(screen.getAllByText('복원 원본')).toHaveLength(2));
+    expect(screen.getAllByText('완전 삭제')).toHaveLength(2);
+    expect(screen.getAllByText('복원 원본')[0].closest('a')?.getAttribute('href')).toBe('/buckets');
+    expect(screen.getAllByText('완전 삭제')[1].closest('a')?.getAttribute('href')).toBe('/buckets');
   });
 });
 
@@ -176,7 +187,8 @@ describe('지시 215 DA — 백업 표 크기 열', () => {
   function renderWith(sizeBytes: number | null) {
     stubFetch({ '/backups': { status: 200, body: { items: [{ ...backupItem, sizeBytes }], count: 1 } } });
     render(<BackupsPage />);
-    return waitFor(() => expect(screen.getByText('backups/bkp-1')).toBeInTheDocument());
+    // 지시 339 항목 4: 대기 기준은 행 이름 «수동 백업 — 날짜» (경로 원문 아님).
+    return waitFor(() => expect(screen.getByText('수동 백업 — 2026-12-28')).toBeInTheDocument());
   }
   it('머리띠에 크기 열이 있다', async () => {
     await renderWith(512);
@@ -294,5 +306,59 @@ describe('지시 306 — 목업 복제', () => {
     render(<BackupsPage />);
     await waitFor(() => expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2);
+  });
+});
+
+// 지시 339 — 화면 14 보정: 열 구성·한글 표기·빈 상태 목업 예시 행.
+describe('지시 339 — 화면 14 보정', () => {
+  it('표 머리가 목업대로 «포함 스토어» 열이고 «상태» 열이 없다 (항목 1)', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('포함 스토어')).toBeInTheDocument());
+    expect(screen.queryByText('상태')).not.toBeInTheDocument();
+    // 행 둘째 칸 — 그래프 포함 여부(첫 줄) + 상태 한글(둘째 줄).
+    const stateCol = screen.getByTestId('backup-col-state');
+    expect(stateCol).toHaveTextContent('그래프 제외');
+    expect(stateCol).toHaveTextContent('완료');
+  });
+
+  it('상태·종류가 한국어 표기고 영어 원문이 없다 (항목 3)', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('수동 백업 — 2026-12-28')).toBeInTheDocument());
+    expect(screen.queryByText('succeeded')).not.toBeInTheDocument();
+    // 둘째 줄 종류는 «수동» (원문 manual 아님).
+    const target = screen.getByTestId('backup-col-target');
+    expect(target).toHaveTextContent('수동');
+    expect(target).not.toHaveTextContent('manual');
+  });
+
+  it('백업 0건이면 표 머리 + 목업 예시 행 3개가 목 자료로 그려진다 (항목 9)', async () => {
+    stubFetch({
+      '/backups/archives': { status: 200, body: { items: [], count: 0 } },
+      '/backups': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByTestId('backup-mock-list')).toBeInTheDocument());
+    // «백업이 없습니다.» 빈 상태 글은 쓰지 않는다.
+    expect(screen.queryByText('백업이 없습니다.')).not.toBeInTheDocument();
+    const rows = screen.getAllByTestId('backup-mock-row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('전체 백업 — 2026-12-25');
+    expect(rows[0]).toHaveTextContent('자동 (일 1회) · WAL 체크포인트 이후');
+    expect(rows[0]).toHaveTextContent('1.2 GB');
+    expect(rows[1]).toHaveTextContent('개인 노트 백업 — 2026-12-24');
+    expect(rows[2]).toHaveTextContent('코드 그래프 백업 — 2026-12-23');
+    // 예시 행 단추는 동작 없는 목 단추.
+    expect(rows[0].querySelectorAll('button[data-mock="true"]')).toHaveLength(2);
+  });
+
+  it('백업 목록 묶음 높이가 제한된다 — 아카이브 구역이 첫 화면에서 밀리지 않는다 (항목 10)', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByTestId('backup-list')).toBeInTheDocument());
+    const list = screen.getByTestId('backup-list') as HTMLElement;
+    expect(list.style.maxHeight).toBe('236px');
+    expect(list.style.overflowY).toBe('auto');
   });
 });
