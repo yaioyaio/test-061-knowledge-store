@@ -475,12 +475,13 @@ describe('지시 349 — 화면 24 보정', () => {
     });
   }
 
-  it('«실행 ⌘↵» 단추는 높이 28px, 위 여백 6px (항목 1)', async () => {
+  it('«실행 ⌘↵» 단추는 높이 28px, 위 여백 -3px (지시 349 항목 1 → 지시 352 화면 24 항목 2)', async () => {
     stubNodes349();
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByText('실행 ⌘↵')).toBeInTheDocument());
     const run = screen.getByText('실행 ⌘↵');
-    expect(run).toHaveStyle({ height: '28px', marginTop: '6px', width: '96px' });
+    // 지시 352 화면 24 항목 2: 위 여백 6px → -3px (목업 y=436).
+    expect(run).toHaveStyle({ height: '28px', marginTop: '-3px', width: '96px' });
   });
 
   it('콘솔 결과 표는 고정 레이아웃 — 첫 칸 252px, 둘째 250px (항목 2)', async () => {
@@ -507,5 +508,39 @@ describe('지시 349 — 화면 24 보정', () => {
     expect(node).toHaveStyle({ width: '62px', borderRadius: '6px 0 0 6px' });
     expect(edge).toHaveStyle({ width: '62px', marginLeft: '-1px' });
     expect(bring).toHaveStyle({ width: '88px', marginLeft: '-1px', borderRadius: '0 6px 6px 0' });
+  });
+});
+
+// 지시 352 — 화면 24 보정: 표 세로 금 제거(가로 금만), «실행 ⌘↵» 위 여백.
+describe('지시 352 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  function stubNodes352() {
+    return stubFetch({
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } },
+    });
+  }
+
+  it('노드 표 줄 — 가로 금만, 세로 금 없음 (항목 1)', async () => {
+    stubNodes352();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByLabelText('노드 목록')).toBeInTheDocument());
+    const row = screen.getByLabelText('노드 목록').querySelector('tbody tr') as HTMLTableRowElement;
+    expect(row).toHaveStyle({ borderBottom: '1px solid rgb(229, 231, 235)' });
+    const style = row.getAttribute('style') ?? '';
+    // 전체 테두리(border:)가 아닌 borderBottom 만.
+    expect(style).not.toMatch(/border: 1px solid/);
+    // 여섯 칸 모두 세로 금 없음 — border: none 은 jsdom 이 «border: medium»
+    // (테두리 종류 기본값)으로 정규화하므로 테두리 종류로 확인한다.
+    for (const td of Array.from(row.querySelectorAll('td'))) {
+      expect(td).toHaveStyle({ borderTopStyle: 'none', borderRightStyle: 'none', borderBottomStyle: 'none', borderLeftStyle: 'none' });
+    }
+  });
+
+  it('«실행 ⌘↵» 단추 위 여백 -3px (항목 2)', async () => {
+    stubNodes352();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('실행 ⌘↵')).toBeInTheDocument());
+    expect(screen.getByText('실행 ⌘↵')).toHaveStyle({ marginTop: '-3px' });
   });
 });

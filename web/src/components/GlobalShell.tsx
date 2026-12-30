@@ -117,7 +117,8 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         contentPadding={pathname === '/notes' ? 0 : 4}
         topNav={
           <TopNav
-            style={{ background: '#111827', height: '48px', color: '#ffffff', padding: '0 20px' }}
+            // 지시 352 공통 틀 항목 2: «지식 스튜디오» x=20 (목업) — 왼쪽 12px 로 줄인다.
+            style={{ background: '#111827', height: '48px', color: '#ffffff', padding: '0 20px 0 12px' }}
             heading={<TopNavHeading heading="지식 스튜디오" data-testid="top-nav-heading" />}
             startContent={
               <Stack direction="horizontal" gap={2} style={{ marginLeft: '8px' }}>
@@ -127,7 +128,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
               </Stack>
             }
             endContent={
-              <Text style={{ background: '#1f2937', border: '1px solid #374151', borderRadius: '12px', color: '#93c5fd', fontSize: '12px', minWidth: '172px', height: '24px', lineHeight: '22px', padding: '0 12px', textAlign: 'center', marginRight: '12px' }}>
+              // 지시 352 공통 틀 항목 2: 알약 오른쪽 끝 x=1260 (목업 x=1088~1260) —
+              // 오른쪽 여백 0.
+              <Text style={{ background: '#1f2937', border: '1px solid #374151', borderRadius: '12px', color: '#93c5fd', fontSize: '12px', minWidth: '172px', height: '24px', lineHeight: '22px', padding: '0 12px', textAlign: 'center', marginRight: 0 }}>
                 통합 모드: {integrationMode === 'logical' ? '논리적 (기본)' : integrationMode}
               </Text>
             }
@@ -135,7 +138,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         }
         sideNav={isNavHidden(pathname) ? undefined : (
           <SideNav
-            style={{ background: '#ffffff', borderRight: '1px solid #d1d5db', width: '220px', padding: '0 4px' }}
+            // 지시 352 공통 틀 항목 1: 첫 머리글 «버킷» y=79~80 (목업 y=84 기준선)
+            // — 위 여백 6px.
+            style={{ background: '#ffffff', borderRight: '1px solid #d1d5db', width: '220px', padding: '6px 4px 0' }}
             resizable={{ defaultWidth: 220, minWidth: 220, maxWidth: 220 }}
           >
             {groups.map((group, groupIndex) => (
@@ -144,7 +149,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                 title={group}
                 isHeaderHidden={group === '알림'}
                 style={{
-                  ...(groupIndex > 0 ? { borderTop: '1px solid #e5e7eb', marginTop: '20px', paddingTop: '20px' } : {}),
+                  // 지시 352 공통 틀 항목 1: 구역 사이 — 마지막 줄 아래 6px 에
+                  // 가로줄, 가로줄 아래 26px 에 머리글 (목업 가로줄 369 → «찾기» 395).
+                  ...(groupIndex > 0 ? { borderTop: '1px solid #e5e7eb', marginTop: '0px', paddingTop: '13px' } : {}),
                 }}
               >
                 {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
@@ -165,7 +172,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                           : { color: '#374151', borderLeft: '3px solid transparent' }),
                         height: '28px',
                         minHeight: '28px',
-                        margin: '1px 0',
+                        // 지시 352 공통 틀 항목 1: 줄 간격 30px (목업 92→122→152) —
+                        // 위아래 여백 0.
+                        margin: 0,
                         fontSize: '13px',
                         fontWeight: isSelected(pathname, item.href) ? 600 : 400,
                       }}
@@ -180,7 +189,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                   );
                 })}
                 {group === '버킷' && (
-                  <Link href="/buckets" style={{ display: 'block', padding: '6px 14px 30px' }}>
+                  // 지시 352 공통 틀 항목 1: «+ 버킷 추가» 아래 가로줄 y≈267 (목업) —
+                  // 아래 여백 22px.
+                  <Link href="/buckets" style={{ display: 'block', padding: '6px 14px 22px' }}>
                     <Text style={{ color: '#2563eb', fontSize: '12px' }}>+ 버킷 추가</Text>
                   </Link>
                 )}
