@@ -70,7 +70,7 @@ describe('그래프 탐색기 화면', () => {
     });
     const watch = watchUnhandledErrors();
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 목록 + 그림 <title>
     expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
@@ -160,7 +160,7 @@ describe('그래프 탐색기 화면', () => {
       '/graph/communities': { status: 200, body: { items: [], count: 0 } },
     });
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 목록 + 그림 <title>
     expect(screen.getByText(/간선 42개/)).toBeInTheDocument();
   });
 
@@ -176,7 +176,7 @@ describe('그래프 탐색기 화면', () => {
       '/graph/communities': { status: 200, body: { items: [], count: 0 } },
     });
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1)); // 목록 + 그림 <title>
     expect(screen.queryByText(/간선 /)).not.toBeInTheDocument();
     // 노드 수 자리만큼은 그대로 남는다.
     expect(screen.getByText(/노드 1개/)).toBeInTheDocument();
@@ -333,5 +333,52 @@ describe('지시 221 JA — 선택 카드 연결 수', () => {
     fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
     await waitFor(() => expect(screen.queryByText(/선택:/)).toBeNull());
     expect(calls.filter((c) => c.includes('/graph/neighbors'))).toHaveLength(1);
+  });
+});
+
+describe('지시 234 — 그래프 그림', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  const node2 = { ...node, gid: 'ws1:bkt-1:n2', label: '두 번째 노드' };
+  function stubGraph() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node, node2], edges: [{ gid: 'e1', sourceGid: node.gid, targetGid: node2.gid, type: 'rel' }], meta: { storesQueried: 1, nodeCount: 2, edgeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+  it('노드와 엣지를 주면 그림이 보인다', async () => {
+    stubGraph();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    expect(screen.getAllByTestId('graph-node')).toHaveLength(2);
+    expect(screen.getAllByTestId('graph-edge')).toHaveLength(1);
+  });
+  it('그림의 노드를 누르면 선택 카드가 뜬다', async () => {
+    stubGraph();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByTestId('graph-node')[0]);
+    await waitFor(() => expect(screen.getByText(/선택: Concept/)).toBeInTheDocument());
+  });
+  it('+를 누르면 120%, −를 세 번 더 누르면 60%', async () => {
+    stubGraph();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByText('+'));
+    await waitFor(() => expect(screen.getByText('120%')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('120%')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('−'));
+    await waitFor(() => expect(screen.getByText('100%')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('−'));
+    await waitFor(() => expect(screen.getByText('80%')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('−'));
+    await waitFor(() => expect(screen.getByText('60%')).toBeInTheDocument());
+  });
+  it('반경형을 누르면 골라진 모양이 된다', async () => {
+    stubGraph();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByRole('button', { name: '반경형' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '반경형' }).getAttribute('style')).toContain('rgb(239, 246, 255)'));
   });
 });

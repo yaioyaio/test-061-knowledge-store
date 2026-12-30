@@ -3,13 +3,15 @@
 /**
  * 그래프 탐색기 화면 (화면 08) — 버킷 노드 목록 탐색.
  * 규격: 목업 SCREEN-08-GRAPH-EXPLORER, API 명세 §4.4 GET /graph/explore.
- * 시각적 에디터는 보류(부록 C.3) — 목록 뷰로 시작, 노드 생성/수정 없음.
+ * 뷰어(그림)는 필수(요구사항 F8) — 에디터(노드·엣지 생성/수정)만 보류.
  */
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
-import { graph, GraphNode, CommunityItem, ApiError } from '@/src/lib/api';
+import { graph, GraphNode, GraphExploreEdge, CommunityItem, ApiError } from '@/src/lib/api';
+import GraphCanvas from '@/src/components/GraphCanvas';
+import { LayoutMode } from '@/src/lib/graph-layout';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
@@ -22,6 +24,9 @@ const CONFIDENCE_OPTIONS = [
 
 export default function GraphExplorerPage() {
   const [nodes, setNodes] = useState<GraphNode[]>([]);
+  const [edges, setEdges] = useState<GraphExploreEdge[]>([]);
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('force');
+  const [zoom, setZoom] = useState(100);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [meta, setMeta] = useState<{
     storesQueried: number;
@@ -40,6 +45,7 @@ export default function GraphExplorerPage() {
       try {
         const res = await graph.explore(undefined, 200, confidence);
         setNodes(res.nodes);
+        setEdges(res.edges ?? []);
         setSelectedGid((v) => (v && !res.nodes.some((n) => n.gid === v) ? null : v));
         setMeta(res.meta);
         // 커뮤니티 목록 로드 (화면 08 범례 — SDD §2.5)
@@ -125,6 +131,14 @@ export default function GraphExplorerPage() {
         <Card padding={4} style={{ height: '40px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '0 16px' }}>
           <Stack direction="horizontal" hAlign="between" style={{ height: '40px', alignItems: 'center' }}>
             <Heading level={1} style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>그래프 탐색기</Heading>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              <Button label="포스 레이아웃" aria-pressed={layoutMode === 'force'} style={{ height: '24px', borderRadius: '6px', background: layoutMode === 'force' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'force' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'force' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('force')} />
+              <Button label="반경형" aria-pressed={layoutMode === 'radial'} style={{ height: '24px', borderRadius: '6px', background: layoutMode === 'radial' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'radial' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'radial' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('radial')} />
+              <Text style={{ color: '#374151', fontSize: '11px' }}>줌</Text>
+              <Button label="−" isDisabled={zoom <= 40} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
+              <Text style={{ color: '#374151', fontSize: '11px' }}>{zoom}%</Text>
+              <Button label="+" isDisabled={zoom >= 200} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
+            </Stack>
             <Stack direction="horizontal" gap={2}>
               <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
               <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
@@ -147,6 +161,16 @@ export default function GraphExplorerPage() {
             </Stack>
           ) : (
             <Stack gap={2}>
+              <GraphCanvas nodes={nodes} edges={edges} communities={communities} selectedGid={selectedGid} onSelect={(gid) => setSelectedGid((v) => (v === gid ? null : gid))} onOpen={(gid) => router.push(nodePath(gid))} mode={layoutMode} zoom={zoom} />
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                <span style={{ display: 'inline-block', width: '16px', height: '0', borderTop: '1.5px solid #374151' }} />
+                <Text style={{ color: '#6b7280', fontSize: '10px' }}>EXTRACTED 엣지</Text>
+                <span style={{ display: 'inline-block', width: '16px', height: '0', borderTop: '1.5px dashed #f59e0b' }} />
+                <Text style={{ color: '#6b7280', fontSize: '10px' }}>INFERRED</Text>
+                <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', border: '1px dashed #9ca3af', background: '#ffffff' }} />
+                <Text style={{ color: '#6b7280', fontSize: '10px' }}>검수 대기</Text>
+                <Text style={{ color: '#6b7280', fontSize: '10px' }}>노드 클릭=선택 · 더블클릭=상세</Text>
+              </Stack>
               {nodes.map((node) => (
                 <Card key={node.gid} role="button" aria-pressed={selectedGid === node.gid} tabIndex={0} onClick={() => setSelectedGid((v) => (v === node.gid ? null : node.gid))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGid((v) => (v === node.gid ? null : node.gid)); } }} style={{ background: selectedGid === node.gid ? '#eff6ff' : '#ffffff', border: selectedGid === node.gid ? '2px solid #2563eb' : '1px solid #e5e7eb', borderRadius: '6px', padding: '12px', cursor: 'pointer' }}>
                   <Stack gap={1}>
