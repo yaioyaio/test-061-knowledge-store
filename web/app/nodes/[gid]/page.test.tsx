@@ -35,6 +35,7 @@ const NODE = {
   confidence: 1.0,
   source: '아키텍처 결정록.md (L12)',
   excerpt: '프로젝트(버킷)당 Relate 스토어는 1개로 고정한다.',
+  createdAt: null,
 };
 
 /** 링크·백링크·이웃·버킷 스텁 라우트. 링크 오버라이드는 응답 본문 객체, 노드 오버라이드는 {status, body}. */
@@ -407,5 +408,20 @@ describe('노드 상세 화면 (17)', () => {
     expect(linkPill).toHaveTextContent('UNKNOWN_TAG');
     expect(linkPill.style.background).toBe('rgb(243, 244, 246)');
     expect(linkPill.style.color).toBe('rgb(107, 114, 128)');
+  });
+});
+
+describe('지시 219 IA — 노드 생성 시각', () => {
+  it('createdAt가 있으면 created_at 날짜가 보인다', async () => {
+    stubFetch({ node: { status: 200, body: { ...NODE, createdAt: '2026-12-25T03:00:00Z' } } });
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('created_at: 2026-12-25')).toBeInTheDocument());
+  });
+  it('createdAt가 null이면 속성이 —이다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getAllByText('속성').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/created_at:/)).toBeNull();
   });
 });

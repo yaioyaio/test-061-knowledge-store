@@ -405,6 +405,23 @@ export default function IngestPage() {
                     );
                   })}
                   {(preview.preview.skippedNodes ?? 0) > 0 && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>제외된 노드 {preview.preview.skippedNodes}개</Text>)}
+                  <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>엣지 ({(preview.preview.edges ?? []).length})</Text>
+                  <Stack gap={4}>
+                    {(preview.preview.edges ?? []).map((edge, idx) => {
+                      const labelFor = (gid: string) => String(preview.preview.nodes.find((n) => String(n.gid ?? '') === gid)?.label ?? gid);
+                      const tag = typeof edge.confidenceTag === 'string' ? edge.confidenceTag : '';
+                      const pill = tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : tag === 'INFERRED' ? { bg: '#fffbeb', color: '#b45309' } : tag === 'AMBIGUOUS' ? { bg: '#fef2f2', color: '#b91c1c' } : null;
+                      return (
+                        <Stack key={idx} direction="horizontal" gap={2} hAlign="between">
+                          <Text style={{ color: '#111827', fontSize: '13px' }}>{labelFor(String(edge.srcGid ?? ''))} —{String(edge.edgeType ?? '')}→ {labelFor(String(edge.dstGid ?? ''))}</Text>
+                          <Stack direction="horizontal" gap={1}>
+                            {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px' }}>{tag}</Text>)}
+                            {tag !== 'EXTRACTED' && typeof edge.confidence === 'number' && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{edge.confidence.toFixed(2)}</Text>)}
+                          </Stack>
+                        </Stack>
+                      );
+                    })}
+                  </Stack>
                   {preview.meta?.note && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{preview.meta.note}</Text>)}
                   <Stack style={{ height: '1px', background: '#e5e7eb' }} />
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>적재 대상: 노드 {preview.preview.nodes.length - excludedGids.length}</Text>
