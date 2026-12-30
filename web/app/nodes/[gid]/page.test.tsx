@@ -570,3 +570,35 @@ describe('지시 370 — 화면 17 보정', () => {
     expect(button).toHaveStyle({ marginTop: '35px', width: '110px', height: '26px' });
   });
 });
+
+// 지시 375 — 화면 17 보정: 두 칸 묶음 위 여백 -8px(왼쪽 카드 윗변을 목업 140으로),
+// 왼쪽 카드 위 패딩 24→18 (목업 제목까지 21).
+describe('지시 375 — 화면 17 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('두 칸 묶음에 위 여백 -8px (항목 1)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByTestId('link-card').length).toBeGreaterThan(0));
+    // 왼쪽 카드(폭 460px)의 부모 — 두 칸 묶음.
+    const title = screen.getByText(/Decision:/);
+    let card: HTMLElement | null = title;
+    while (card && !(card.getAttribute('style') ?? '').includes('width: 460px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    const columns = card?.parentElement;
+    expect(columns).not.toBeNull();
+    expect(columns).toHaveStyle({ marginTop: '-8px' });
+  });
+
+  it('왼쪽 노드 카드 위 패딩 18px — «18px 24px 24px» (항목 1)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByTestId('link-card').length).toBeGreaterThan(0));
+    const title = screen.getByText(/Decision:/);
+    let card: HTMLElement | null = title;
+    while (card && !(card.getAttribute('style') ?? '').includes('width: 460px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ padding: '18px 24px 24px', 'min-height': '600px' });
+  });
+});
