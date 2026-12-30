@@ -227,13 +227,35 @@ export default function ReviewQueuePage() {
               )}
             </Card>
           ))}
-          {/* 지시 334 4: 목업 마지막 행의 «일괄 승인» 단추 (SCREEN-06 :112 — 파랑
-              #2563eb 112×26). 일괄 승인 API 가 없어(명세 §4.6 에 없음) 눌러도 아무
-              일도 하지 않는 무동작 목 단추로 그린다. 실제 행 작업 칸 폭을 해치지
-              않도록 목록 아래에 둔다 (COMPARE 4번의 «목록 아래» 안). */}
-          <Stack direction="horizontal" style={{ justifyContent: 'flex-end', paddingRight: '24px' }}>
-            <button type="button" data-mock="true" style={{ width: '112px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', cursor: 'default' }}>{SCREEN06_MOCK_BULK_APPROVE}</button>
-          </Stack>
+          {/* 지시 334 4 → 지시 382 화면 06: 목업 마지막 행(SCREEN-06 :104-113)대로
+              카드 행(폭 988 · 높이 72)으로 — 왼쪽에 «… 외 N건»(N 은 실제 남은
+              건수, 0 이어도 목업 글 형식 그대로 실제 값)과 «검수 큐는 신뢰도 순
+              정렬 · 일괄 승인 지원» 두 줄, 작업 칸에 «일괄 승인» 단추(목업 x=1080
+              · 폭 112 · 파랑 #2563eb). 일괄 승인 API 가 없어(명세 §4.6 에 없음)
+              눌러도 아무 일도 하지 않는 무동작 목 단추로 그대로 둔다. */}
+          <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '72px', padding: '16px 24px' }}>
+            <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
+              <Stack data-testid="review-bulk-target" gap={1} style={{ ...colStyle(364), paddingRight: '16px' }}>
+                {/* 지시 382 화면 06: «외 N건»의 N 은 표시 행 밖 남은 건수다. 실제
+                    화면은 검수 큐의 모든 항목을 행으로 그리므로 남은 건수는 0 —
+                    지시문대로 0이어도 줄을 숨기지 않고 실제 값(0)으로, 목업 글
+                    형식 «… 외 N건 (스크롤)»을 유지한다. */}
+                <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>… 외 0건 (스크롤)</Text>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>검수 큐는 신뢰도 순 정렬 · 일괄 승인 지원</Text>
+              </Stack>
+              <Stack data-testid="review-bulk-confidence" gap={1} style={colStyle(120)}>
+                <Text style={{ ...confidencePillStyle('INFERRED'), alignSelf: 'flex-start' }}>INFERRED</Text>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>score 0.65~0.95</Text>
+              </Stack>
+              <Stack data-testid="review-bulk-source" gap={1} style={colStyle(230)}>
+                <Text data-mock="true" style={{ color: '#374151', fontSize: '12px' }}>혼합</Text>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>전 버킷</Text>
+              </Stack>
+              <Stack data-testid="review-bulk-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
+                <button type="button" data-mock="true" style={{ width: '112px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', cursor: 'default' }}>{SCREEN06_MOCK_BULK_APPROVE}</button>
+              </Stack>
+            </Stack>
+          </Card>
         </Stack>
       )}
       <NoticeBox tone="yellow" title="검수 정책" body="AMBIGUOUS는 기본 검색·기본 그래프에서 제외됩니다. 승인 시 EXTRACTED로 승격되고, 거부 시 검수 큐에서 제거됩니다(원본 데이터는 보존)." />
