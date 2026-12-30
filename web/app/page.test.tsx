@@ -162,3 +162,43 @@ describe('지시 274 — 개요 버킷별 노드·엣지 수', () => {
     expect(screen.queryByTestId('overview-bucket-counts')).toBeNull();
   });
 });
+
+describe('지시 315 — 목업 복제', () => {
+  it('버킷이 비어 있으면 목업 예시 카드 3장이 목 자료로 보인다 (지시 315 (다))', async () => {
+    stubFetch(200, { items: [], count: 0 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
+    expect(screen.getByText('자동 인제스트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('노드 1,204 · 엣지 3,871').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('스토어: ws-local/code.rl').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('백엔드: Gortex (실시간)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByRole('button', { name: '저장소 관리 →' }).getAttribute('type')).toBe('button');
+    expect(screen.getByText('지식 / 문서').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('반자동 시맨틱 추출').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('개인 노트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('마크다운 원본').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByRole('button', { name: '노트 열기 →' }).getAttribute('data-mock')).toBe('true');
+  });
+  it('빈 상태 목 요소 개수 — 예시 카드 3장 × 6요소 = 18개', async () => {
+    stubFetch(200, { items: [], count: 0 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(18);
+  });
+  it('버킷이 1개 이상이면 예시 카드는 없다 (규칙 6 — 실제 목록 옆 미혼합)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/auth/session')) return new Response(JSON.stringify({ authenticated: true }), { status: 200 });
+      if (url.endsWith('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '현재 리서치', ingestMode: 'manual', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-12-01T00:00:00Z' }], count: 1 }), { status: 200 });
+      if (url.endsWith('/workspace/stats')) return new Response(JSON.stringify({ buckets: 1, nodes: 0, links: 0, available: true }), { status: 200 });
+      if (url.endsWith('/workspace')) return new Response(JSON.stringify({ name: '워크스페이스' }), { status: 200 });
+      return new Response(JSON.stringify({ items: [], count: 0 }), { status: 200 });
+    }));
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.queryByText('코드 / 프로젝트')).toBeNull();
+    expect(screen.queryByText('지식 / 문서')).toBeNull();
+    expect(screen.queryByText('개인 노트')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+  });
+});
