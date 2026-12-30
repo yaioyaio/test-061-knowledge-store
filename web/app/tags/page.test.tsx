@@ -359,3 +359,39 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(1);
   });
 });
+
+describe('지시 263 — 태그 색 점·검색', () => {
+  function stubTags(items: Array<{ id: string; name: string; usageCount: number; color?: string }>) {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: (u) => u.includes('/tags'), response: json(200, { items, count: items.length }) },
+    ]);
+  }
+  it('color가 #ef4444면 점 배경이 그 색이다', async () => {
+    stubTags([{ id: 't1', name: '보류', usageCount: 1, color: '#ef4444' }]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('tag-dot').length).toBe(1));
+    expect(screen.getAllByTestId('tag-dot')[0].style.background).toBe('rgb(239, 68, 68)');
+  });
+  it('color가 없거나 red면 #2563eb이다', async () => {
+    stubTags([{ id: 't1', name: '보류', usageCount: 1 }, { id: 't2', name: '자동', usageCount: 1, color: 'red' }]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('tag-dot').length).toBe(2));
+    expect(screen.getAllByTestId('tag-dot').every((d) => d.style.background === 'rgb(37, 99, 235)')).toBe(true);
+  });
+  it('검색어를 넣으면 일치하는 줄만 남고 건수가 중 1개다', async () => {
+    stubTags([{ id: 't1', name: '보류', usageCount: 1 }, { id: 't2', name: '자동', usageCount: 1 }]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('태그 검색'), { target: { value: '보류' } });
+    await waitFor(() => expect(screen.getByText('총 2개 태그 중 1개')).toBeInTheDocument());
+    expect(screen.queryByText('자동')).not.toBeInTheDocument();
+  });
+  it('일치가 없으면 일치하는 태그가 없습니다', async () => {
+    stubTags([{ id: 't1', name: '보류', usageCount: 1 }]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('태그 검색'), { target: { value: '없는것' } });
+    await waitFor(() => expect(screen.getByText('일치하는 태그가 없습니다')).toBeInTheDocument());
+  });
+});

@@ -19,12 +19,15 @@ import { ScreenHeader } from '@/src/components/bucket-screen';
 import { tags, TagItem, TagRule, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 
+function tagDotColor(color?: string): string { return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#2563eb'; }
+
 export default function TagsPage() {
   const [items, setItems] = useState<TagItem[]>([]);
   const [rules, setRules] = useState<TagRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [tagQuery, setTagQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -259,16 +262,17 @@ export default function TagsPage() {
               <TextInput label="태그 이름" isLabelHidden value={newName} onChange={setNewName} placeholder="예:.archived" controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
               <Button label={creating ? '생성 중…' : '+ 태그 생성'} isDisabled={creating || newName.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreate} />
             </Stack>
+            <TextInput label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
             <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px' }}>태그</Text>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '212px' }}>적용 노드</Text>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>작업</Text>
             </Stack>
-            {items.length === 0 ? (<Text color="secondary">정의된 태그가 없습니다.</Text>) : (
+            {items.length === 0 ? (<Text color="secondary">정의된 태그가 없습니다.</Text>) : (() => { const q = tagQuery.trim().toLowerCase(); const shown = q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items; return shown.length === 0 ? (<Text color="secondary">일치하는 태그가 없습니다</Text>) : (
               <Stack gap={1}>
-                {items.map((item) => (
+                {shown.map((item) => (
                   <Stack key={item.id} direction="horizontal" gap={2} style={{ width: '572px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0 12px', alignItems: 'center' }}>
-                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb', flex: '0 0 10px' }} />
+                    <Stack data-testid="tag-dot" style={{ width: '10px', height: '10px', borderRadius: '50%', background: tagDotColor(item.color), flex: '0 0 10px' }} />
                     {editingId === item.id ? (
                       <TextInput label="태그 이름" isLabelHidden value={editName} onChange={(v) => setEditName(v)} containerStyle={{ width: '200px' }} />
                     ) : (
@@ -290,8 +294,8 @@ export default function TagsPage() {
                   </Stack>
                 ))}
               </Stack>
-            )}
-            <Text style={{ color: '#9ca3af', fontSize: '11px' }}>총 {items.length}개 태그</Text>
+            ); })()}
+            <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{tagQuery.trim() ? `총 ${items.length}개 태그 중 ${(() => { const q = tagQuery.trim().toLowerCase(); return q ? items.filter((t) => t.name.toLowerCase().includes(q)).length : items.length; })()}개` : `총 ${items.length}개 태그`}</Text>
           </Stack>
         </Card>
         <Card width={356} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
