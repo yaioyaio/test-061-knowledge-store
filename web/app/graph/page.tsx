@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
+import { Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, GraphNode, GraphExploreEdge, CommunityItem, ApiError } from '@/src/lib/api';
 import GraphCanvas from '@/src/components/GraphCanvas';
 import { LayoutMode } from '@/src/lib/graph-layout';
@@ -106,14 +106,16 @@ export default function GraphExplorerPage() {
   const highlightEdgeIds = pathMode && selectedGid ? twoHopEdgeIds(selectedGid, edges) : new Set<string>();
 
   return (
-    <Stack direction="horizontal" gap={5} style={{ padding: '8px 4px', alignItems: 'stretch' }}>
-      <Card padding={5} style={{ width: '200px', display: 'flex', flexDirection: 'column', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+    // 지시 341 항목 8: 필터 카드 672px 고정, 오른쪽 칸은 위에서 늘리지 않는다.
+    <Stack direction="horizontal" gap={5} style={{ padding: '8px 4px', alignItems: 'flex-start' }}>
+      <Card padding={5} style={{ width: '200px', display: 'flex', flexDirection: 'column', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', height: '672px' }}>
         <Stack gap={3} style={{ flex: 1 }}>
           <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>필터</Text>
-          <Stack gap={2}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷</Text>
+          {/* 지시 341 항목 10: 줄 간격 — 체크 줄 24px, 머리글 아래 4px. */}
+          <Stack gap={0}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>버킷</Text>
             {MOCK_SCREEN_08_BUCKETS.map((b) => (
-              <button key={b.label} type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}>
+              <button key={b.label} type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}>
                 <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: b.checked ? '#2563eb' : '#ffffff', border: b.checked ? 'none' : '1px solid #9ca3af' }} />
                 {b.label}
               </button>
@@ -144,57 +146,67 @@ export default function GraphExplorerPage() {
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 유형</Text>
             {MOCK_SCREEN_08_NODE_TYPES.map((l) => (<Text key={l} data-mock="true" style={{ color: '#374151', fontSize: '11px' }}>{l}</Text>))}
           </Stack>
-          <Stack gap={2} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>표시 옵션</Text>
-            <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: '1px solid #2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
-            <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
-            <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>
+          <Stack gap={0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>표시 옵션</Text>
+            <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: '1px solid #2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
+            <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
+            <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>
           </Stack>
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
-          {!loading && meta && (
-            <Stack gap={1} style={{ marginTop: 'auto' }}>
-              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>
-                노드 {meta.nodeCount}개
-                {meta.edgeCount !== undefined && <> · 간선 {meta.edgeCount}개</>}
-                {` · 스토어 ${meta.storesQueried}개 조회`}
-              </Text>
-              {meta.truncated && (<Text role="status" data-testid="graph-truncated" style={{ color: '#b45309', fontSize: '10px' }}>노드가 많아 일부만 읽었습니다 — 버킷·신뢰도 필터로 범위를 좁히십시오</Text>)}
-            </Stack>
+          {/* 지시 341 항목 9: 카드 맨 아래 «노드 N개 · 간선 N개 · 스토어 N개 조회» 메타
+              줄은 위 두 줄과 같은 수가 두 번이라 지웠다 — 잘림 경고만 남긴다. */}
+          {!loading && meta?.truncated && (
+            <Text role="status" data-testid="graph-truncated" style={{ color: '#b45309', fontSize: '10px' }}>노드가 많아 일부만 읽었습니다 — 버킷·신뢰도 필터로 범위를 좁히십시오</Text>
           )}
         </Stack>
       </Card>
       <Stack gap={3} style={{ flex: '1 1 0', minWidth: 0 }}>
         <Card padding={4} style={{ height: '40px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '0 16px' }}>
-          <Stack direction="horizontal" hAlign="between" style={{ height: '40px', alignItems: 'center' }}>
-            <Heading level={1} style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>그래프 탐색기</Heading>
-            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-              <Button label="포스 레이아웃" aria-pressed={layoutMode === 'force'} style={{ height: '24px', borderRadius: '6px', background: layoutMode === 'force' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'force' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'force' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('force')} />
-              <Button label="반경형" aria-pressed={layoutMode === 'radial'} style={{ height: '24px', borderRadius: '6px', background: layoutMode === 'radial' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'radial' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'radial' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('radial')} />
-              <Text style={{ color: '#374151', fontSize: '11px' }}>줌</Text>
-              <Button label="−" isDisabled={zoom <= 40} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
-              <Text style={{ color: '#374151', fontSize: '11px' }}>{zoom}%</Text>
-              <Button label="+" isDisabled={zoom >= 200} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
-              <Button label={pathMode ? '경로 모드: 켜기' : '경로 모드: 끄기'} aria-pressed={pathMode} style={{ height: '24px', borderRadius: '6px', background: pathMode ? '#eff6ff' : '#f9fafb', border: pathMode ? '1px solid #2563eb' : '1px solid #d1d5db', color: pathMode ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setPathMode((v) => !v)} />
+          {/* 지시 341 항목 1: 제목 «그래프 탐색기»는 목업 도구 줄에 없다 — 화면 밖
+              숨김(역링크 화면 152행과 같은 꼴)으로 남기고 단추들이 왼쪽부터 채운다. */}
+          <Stack direction="horizontal" style={{ height: '40px', alignItems: 'center' }}>
+            <Heading level={1} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>그래프 탐색기</Heading>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flex: 1 }}>
+              {/* 지시 341 항목 2: 포스 레이아웃 — 목업대로 «▾» 포함, 선택 강조 없음
+                  (상태 구분을요하면 aria-pressed만 유지). */}
+              <Button label="포스 레이아웃 ▾" aria-pressed={layoutMode === 'force'} style={{ height: '24px', width: '88px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('force')} />
+              <Button label="반경형" aria-pressed={layoutMode === 'radial'} style={{ height: '24px', width: '60px', borderRadius: '6px', background: layoutMode === 'radial' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'radial' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'radial' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('radial')} />
+              {/* 지시 341 항목 2: 줌 — «줌 − 40% +» 한 줄 글자(12px #6b7280),
+                  −·+ 단추는 테두리 없는 글자 모양. */}
+              <Text style={{ color: '#6b7280', fontSize: '12px' }}>줌</Text>
+              <Button label="−" isDisabled={zoom <= 40} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
+              <Text style={{ color: '#6b7280', fontSize: '12px' }}>{zoom}%</Text>
+              <Button label="+" isDisabled={zoom >= 200} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
+              <Button label={pathMode ? '경로 모드: 켜기' : '경로 모드: 끄기'} aria-pressed={pathMode} style={{ width: '120px', height: '24px', borderRadius: '6px', background: pathMode ? '#eff6ff' : '#f9fafb', border: pathMode ? '1px solid #2563eb' : '1px solid #d1d5db', color: pathMode ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setPathMode((v) => !v)} />
             </Stack>
             <Stack direction="horizontal" gap={2}>
+              {/* 지시 341 항목 3: «데이터 브라우저» «코드 그래프» 단추는 목업 SVG에서
+                  가려져 보이지만 실제 이동 기능 — 지우지 않고 유지한다(기록). */}
               <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
               <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
-              <button type="button" data-mock="true" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 12px' }}>정렬</button>
-              <Button label="내보내기" isDisabled={nodes.length === 0} style={{ height: '24px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} clickAction={handleExport} />
+              <button type="button" data-mock="true" style={{ width: '80px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: 0 }}>정렬</button>
+              <Button label="내보내기" isDisabled={nodes.length === 0} style={{ width: '76px', height: '24px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} clickAction={handleExport} />
             </Stack>
           </Stack>
         </Card>
-        <Card padding={5} style={{ background: '#fbfcfe', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', minHeight: '620px', overflowY: 'auto' }}>
+        {/* 지시 341 항목 4: 캔버스 카드 — 패딩 0, 높이 620px 고정, 넘침 숨김,
+            position relative(범례·선택 카드의 absolute 기준). GraphCanvas 안쪽
+            테두리는 수정 가능 파일 목록(components 제외)에 없어 그대로 둔다 — 보고. */}
+        <Card padding={5} style={{ background: '#fbfcfe', border: '1px solid #d1d5db', borderRadius: '10px', padding: 0, height: '620px', overflow: 'hidden', position: 'relative' }}>
           {error && (
-            <Text color="accent" role="alert">
-              {error}
-            </Text>
+            <Stack style={{ padding: '20px' }}>
+              <Text color="accent" role="alert">
+                {error}
+              </Text>
+            </Stack>
           )}
           {loading ? (
-            <Text color="secondary">불러오는 중…</Text>
+            <Stack style={{ padding: '20px' }}>
+              <Text color="secondary">불러오는 중…</Text>
+            </Stack>
           ) : nodes.length === 0 ? (
-            <Stack hAlign="center" vAlign="center" style={{ minHeight: '480px' }}>
+            <Stack hAlign="center" vAlign="center" style={{ minHeight: '480px', padding: '20px' }}>
               <Text style={{ color: '#6b7280' }}>
                 노드가 없습니다. 인제스트 후 그래프가 채워집니다.
               </Text>
@@ -202,40 +214,41 @@ export default function GraphExplorerPage() {
           ) : (
             <Stack gap={2}>
               <GraphCanvas nodes={visibleNodes} edges={visibleEdges} showLabels={showLabels} highlightEdgeIds={highlightEdgeIds} communities={communities} selectedGid={selectedGid} onSelect={(gid) => setSelectedGid((v) => (v === gid ? null : gid))} onOpen={(gid) => router.push(nodePath(gid))} mode={layoutMode} zoom={zoom} />
-              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                <span style={{ display: 'inline-block', width: '16px', height: '0', borderTop: '1.5px solid #374151' }} />
-                <Text style={{ color: '#6b7280', fontSize: '10px' }}>EXTRACTED 엣지</Text>
-                <span style={{ display: 'inline-block', width: '16px', height: '0', borderTop: '1.5px dashed #f59e0b' }} />
-                <Text style={{ color: '#6b7280', fontSize: '10px' }}>INFERRED</Text>
-                <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', border: '1px dashed #9ca3af', background: '#ffffff' }} />
-                <Text style={{ color: '#6b7280', fontSize: '10px' }}>검수 대기</Text>
-                <span style={{ display: 'inline-block', width: '24px', height: '0', borderTop: '3px solid #f97316' }} />
-                <Text style={{ color: '#6b7280', fontSize: '10px' }}>경로 하이라이트</Text>
-                <Text style={{ color: '#6b7280', fontSize: '10px' }}>노드 클릭=선택 · 더블클릭=상세</Text>
-                {pathMode && !selectedGid && (<Text style={{ color: '#6b7280', fontSize: '10px' }}>노드를 선택하면 2홉 경로를 표시합니다</Text>)}
-              </Stack>
-              {visibleNodes.map((node) => (
-                <Card key={node.gid} role="button" aria-pressed={selectedGid === node.gid} tabIndex={0} onClick={() => setSelectedGid((v) => (v === node.gid ? null : node.gid))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGid((v) => (v === node.gid ? null : node.gid)); } }} style={{ background: selectedGid === node.gid ? '#eff6ff' : '#ffffff', border: selectedGid === node.gid ? '2px solid #2563eb' : '1px solid #e5e7eb', borderRadius: '6px', padding: '12px', cursor: 'pointer' }}>
-                  <Stack gap={1}>
-                    <Stack direction="horizontal" gap={2} hAlign="end">
-                      <Text weight="medium">{formatNodeLabel(node.label)}</Text>
-                      <Badge label={node.type} />
-                      <Badge label={node.confidenceTag} />
-                      <Badge label={node.bucketName} />
-                      {node.communityId && <Badge label={node.communityId} />}
-                    </Stack>
-                    <Text color="secondary" size="xsm" style={{ fontFamily: 'monospace' }}>
-                      {node.gid}
-                    </Text>
-                  </Stack>
-                </Card>
-              ))}
+              {/* 지시 341 항목 5: 범례 — 캔버스 카드 안 오른쪽 아래 떠 있는 흰 상자
+                  (260×52, 테두리 #e5e7eb, 반지름 8). 순서 EXTRACTED → INFERRED →
+                  경로 하이라이트 → 검수 대기. EXTRACTED는 파란 점. */}
+              <div style={{ position: 'absolute', right: 0, bottom: '16px', width: '260px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '10px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr', rowGap: '8px', alignItems: 'center', boxSizing: 'border-box' }}>
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '10px' }}>EXTRACTED 엣지</Text>
+                </Stack>
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <span style={{ display: 'inline-block', width: '16px', height: '0', borderTop: '1.5px dashed #f59e0b' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '10px' }}>INFERRED</Text>
+                </Stack>
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <span style={{ display: 'inline-block', width: '24px', height: '0', borderTop: '3px solid #f97316' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '10px' }}>경로 하이라이트</Text>
+                </Stack>
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', border: '1px dashed #9ca3af', background: '#ffffff' }} />
+                  <Text style={{ color: '#6b7280', fontSize: '10px' }}>검수 대기</Text>
+                </Stack>
+              </div>
+              {/* 지시 341 항목 5: 경로 모드 안내는 범례 밖 — 캔버스 왼쪽 위. */}
+              {pathMode && !selectedGid && (
+                <Text style={{ position: 'absolute', left: '16px', top: '12px', color: '#6b7280', fontSize: '10px' }}>노드를 선택하면 2홉 경로를 표시합니다</Text>
+              )}
+              {/* 지시 341 항목 6: 노드 목록 카드(노드마다 Card 한 장)는 목업에 없어
+                  지웠다 — 키보드 선택 수단은 캔버스의 노드(g role=button)에 있다. */}
               {selectedGid && (() => {
                 const sel = nodes.find((n) => n.gid === selectedGid);
                 if (!sel) return null;
                 const comm = sel.communityId ? communities.find((c) => c.id === sel.communityId) : undefined;
                 return (
-                  <Card width={300} padding={6} style={{ background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '16px' }}>
+                  // 지시 341 항목 7: 선택 카드 — 캔버스 카드 안 왼쪽 아래에 떠 있다
+                  // (300폭, 테두리 2px #2563eb, 반지름 10, 패딩 20).
+                  <Card width={300} padding={6} style={{ position: 'absolute', left: '24px', bottom: '24px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '20px' }}>
                     <Stack gap={2}>
                       <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>선택: {sel.type} — {formatNodeLabel(sel.label)}</Text>
                       <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{sel.gid}</Text>
