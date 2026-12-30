@@ -249,7 +249,7 @@ describe('노드 상세 화면 (17)', () => {
     render(<NodeDetailPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/→ 타 버킷의 노드/)).toBeInTheDocument();
+      expect(screen.getByText(/→ Note: 타 버킷의 노드/)).toBeInTheDocument();
     });
     // 타 버킷 노드의 gid 표시 (크로스 버킷 그룹 해석)
     expect(screen.getByText('ws-02:other-bucket:node-0088')).toBeInTheDocument();
@@ -480,5 +480,20 @@ describe('지시 304 — 목업 복제', () => {
     render(<NodeDetailPage />);
     await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+  });
+});
+
+describe('지시 338 — 화면 17 보정', () => {
+  it('excerpt가 비면 목업 두 줄 요약이 있다', async () => {
+    stubFetch({ node: { ...NODE, excerpt: '' } });
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText(/프로젝트\(버킷\)당 Relate 스토어는 1개로/)).toBeInTheDocument());
+    expect(screen.getByText(/고정한다\. 버킷 = 스토어 = 프로세스 1:1:1\./)).toBeInTheDocument();
+  });
+  it('하단에 노드 gid 줄이 없다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.queryByText(`노드 ${GID}`)).not.toBeInTheDocument();
   });
 });
