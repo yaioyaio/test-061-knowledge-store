@@ -634,3 +634,34 @@ describe('지시 153 G', () => {
     expect(btn.closest('[style]')?.getAttribute('style') ?? '').toMatch(/440px/);
   });
 });
+
+describe('지시 200 AW — 부제와 AMBIGUOUS 안내', () => {
+  it('부제 전체 글자가 보인다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText(/문서 버킷 반자동 인제스트 \(R-ING\) · 추출 결과는 적재 전 미리보기로 검수 가능/)).toBeInTheDocument());
+  });
+  it('미리보기에 AMBIGUOUS 노드가 있으면 안내 글자가 그 수만큼 보인다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: previewBody },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getAllByText(/검수 큐로 이동 \(기본 적재 제외\)/)).toHaveLength(1));
+  });
+  it('미리보기에 AMBIGUOUS 노드가 없으면 안내 글자가 0개다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: { jobId: 'job-1', state: 'preview_ready', preview: { nodes: [{ gid: 'ws01:bkt-1:n1', label: 'Decision: 스토어 분할 규칙', confidenceTag: 'EXTRACTED' }] }, meta: { note: '추출 결과는 워커가 생성' } } },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/Decision: 스토어 분할 규칙/)).toBeInTheDocument());
+    expect(screen.queryByText(/검수 큐로 이동/)).toBeNull();
+  });
+});
