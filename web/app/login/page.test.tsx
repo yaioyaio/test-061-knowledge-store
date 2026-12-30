@@ -494,9 +494,8 @@ describe('지시 254 — 정책 안내 글', () => {
     expect(screen.getByText('· 원격 대역 차단은 리버스 프록시 전제, 앱은 LAN 한정 (R-APP-4)')).toBeInTheDocument();
     expect(screen.getByText('· 미설정 상태면 이 화면이 계정 생성 폼으로 전환됩니다 (R-AUTH-5)')).toBeInTheDocument();
     expect(screen.getByText('첫 실행이면 로그인 후 온보딩(26) 5단계 마법사(계정 포함)가 표시됩니다')).toBeInTheDocument();
-    // «(DB §15)» — 목업 세션 줄은 (가): 화면의 기존 줄(«…보관됩니다»)을 그대로
-    // 두고 접미사는 더하지 않는다 (지시 295 보고 ⑤).
-    expect(screen.queryByText(/DB §15/)).toBeNull();
+    // 지시 338: 세션 줄 끝에 « (DB §15)»를 붙인다.
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)')).toBeInTheDocument();
   });
 });
 
