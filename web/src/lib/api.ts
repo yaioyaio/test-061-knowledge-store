@@ -1079,6 +1079,16 @@ export const ingest = {
     }),
 
   /**
+   * 저장소 연결 해제 (API 명세 655행 — POST /ingest/repositories).
+   * 대기·실행 중인 잡만 취소하고 이력은 남는다.
+   */
+  disconnectRepo: (bucketId: string, path: string) =>
+    request<RepoDisconnectResponse>(`/ingest/repositories`, {
+      method: 'POST',
+      body: JSON.stringify({ bucketId, path }),
+    }),
+
+  /**
    * 시맨틱 추출 결과 미리보기 (POST /ingest/jobs/{jobId}/preview — 화면 21).
    * 지시 39 H2. 추출 파이프라인은 워커 소관이고 이 호출은 잡 상태와 미리보기를 돌려준다.
    */
@@ -1137,6 +1147,12 @@ export interface RepoConnectResponse {
   status: string;
   kind: string;
   // 요청에 준 경로는 서버가 응답에 싣지 않는다 (ingesthandler ConnectRepo — 세 키만).
+}
+
+/** 저장소 해제 응답 (POST /ingest/repositories, API 명세 655행). */
+export interface RepoDisconnectResponse {
+  disconnected: boolean;
+  cancelledJobs: number;
 }
 
 // ── 스토어 (API 명세 §4.8) ──────────────────────────────────────────
