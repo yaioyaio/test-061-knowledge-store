@@ -485,7 +485,7 @@ describe('지시 304 — 목업 복제', () => {
 
 describe('지시 338 — 화면 17 보정', () => {
   it('excerpt가 비면 목업 두 줄 요약이 있다', async () => {
-    stubFetch({ node: { ...NODE, excerpt: '' } });
+    stubFetch({ node: { status: 200, body: { ...NODE, excerpt: '' } } });
     render(<NodeDetailPage />);
     await waitFor(() => expect(screen.getByText(/프로젝트\(버킷\)당 Relate 스토어는 1개로/)).toBeInTheDocument());
     expect(screen.getByText(/고정한다\. 버킷 = 스토어 = 프로세스 1:1:1\./)).toBeInTheDocument();
