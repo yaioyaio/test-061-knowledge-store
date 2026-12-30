@@ -362,7 +362,7 @@ export default function OnboardingWizardPage() {
         }}
       >
         {/* 제목 (지시 173 W-3): 22·700·#111827 */}
-        <Heading level={1} style={{ fontSize: '22px', fontWeight: 700, color: '#111827' }}>
+        <Heading level={1} style={{ fontSize: '22px', fontWeight: 700, color: '#111827', marginBottom: '-10px' }}>
           지식 스튜디오 시작하기
         </Heading>
         {/* 부제 (지시 173 W-3): 13·#6b7280 */}
@@ -372,7 +372,7 @@ export default function OnboardingWizardPage() {
 
         {/* 단계 표시 (지시 173 W-4) — 원·잇는 선, 가로 한 줄. Badge 는 쓰지 않는다.
             원 중심 간격 160(원 32 + 선 128). 잇는 선은 이 원의 상태 색을 따른다. */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', paddingLeft: '4px', marginTop: '12px' }}>
           {STEPS.map((s, i) => {
             const done = i < globalIndex;
             const active = i === globalIndex;
@@ -503,8 +503,7 @@ export default function OnboardingWizardPage() {
               LLM 백엔드 설정
             </Heading>
             <Text style={{ fontSize: '12px', color: '#6b7280' }}>
-              문서·이미지 시맨틱 추출에만 사용됩니다. 코드 파싱은 로컬 AST로 처리됩니다
-              (R-ING-2). 건너뛰면 나중에 설정 화면에서 정할 수 있습니다.
+              문서·이미지 시맨틱 추출에만 사용됩니다. 코드 파싱은 로컬 AST(tree-sitter)로 처리되며 외부로 전송되지 않습니다 (R-ING-2).
             </Text>
             {/* LLM 선택지 (지시 173 W-6) — 세로 카드 셋. 그리는 순서만 목업대로(PROVIDERS 는 그대로). */}
             <SelectableCardGroup
@@ -594,13 +593,9 @@ export default function OnboardingWizardPage() {
                     placeholder="예: 로컬 Ollama 주소"
                   />
                 </Stack>
-                <Stack style={{ flex: 1, minWidth: 0 }}>
-                  <TextInput
-                    label="모델"
-                    value={model}
-                    onChange={setModel}
-                    placeholder="빈 값이면 백엔드 기본 모델"
-                  />
+                <Stack direction="horizontal" style={{ width: '280px', alignItems: 'center', gap: '8px' }}>
+                  <Text style={{ fontSize: '12px', color: '#6b7280' }}>모델</Text>
+                  <span style={{ width: '280px' }}><TextInput label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" /></span>
                 </Stack>
               </Stack>
             )}
@@ -637,7 +632,7 @@ export default function OnboardingWizardPage() {
             style={{ gap: '12px', alignItems: 'center', marginLeft: 'auto' }}
           >
             {currentStep === 'llm' && (
-              <Button label="연결 확인" clickAction={testLlm} style={ghostButtonStyle} />
+              <Button label="연결 테스트" clickAction={testLlm} style={ghostButtonStyle} />
             )}
             {!isLast ? (
               <Button label="건너뛰기" clickAction={goNext} style={ghostButtonStyle} />
@@ -679,12 +674,14 @@ export default function OnboardingWizardPage() {
         {/* 맨 아래 (지시 173 W-9): 11·#9ca3af. 지시 321 (다): 목업 둘째 줄
             (SCREEN-26 :694, 1단계 계정 안내) 도 목 자료로 그린다 — 예전 주석의
             «그리지 않는다» 는 지시 321 방침(목업 전부 복제)이 대신한다. */}
-        <Text style={{ fontSize: '11px', color: '#9ca3af' }}>
-          설정은 이 후 [설정] 화면에서 언제든 변경할 수 있습니다.
-        </Text>
-        <Text data-mock="true" style={{ fontSize: '11px', color: '#9ca3af' }}>
-          {SCREEN26_MOCK_ACCOUNT_NOTE}
-        </Text>
+        <Stack style={{ gap: '4px' }}>
+          <Text style={{ fontSize: '11px', color: '#9ca3af' }}>
+            설정은 이 후 [설정] 화면(N4)에서 언제든 변경할 수 있습니다.
+          </Text>
+          <Text data-mock="true" style={{ fontSize: '11px', color: '#9ca3af' }}>
+            {SCREEN26_MOCK_ACCOUNT_NOTE}
+          </Text>
+        </Stack>
       </Stack>
     </Stack>
   );
