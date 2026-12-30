@@ -208,13 +208,13 @@ describe('온보딩 마법사 (지시 40)', () => {
     await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
     fireEvent.click(screen.getByText('다음 — LLM 백엔드'));
 
-    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('연결 확인'));
+    await waitFor(() => expect(screen.getByText('연결 테스트')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('연결 테스트'));
 
     await waitFor(() => expect(screen.getByText('연결됩니다.')).toBeInTheDocument());
     // 비밀값 금지 — 브라우저 저장소에 엔드포인트가 남지 않는다.
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    fireEvent.click(screen.getByText('연결 확인'));
+    fireEvent.click(screen.getByText('연결 테스트'));
     await waitFor(() => expect(setItemSpy).not.toHaveBeenCalled());
   });
 
@@ -367,8 +367,8 @@ describe('온보딩 마법사 (지시 40)', () => {
     await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
     fireEvent.click(screen.getByText('다음 — LLM 백엔드'));
 
-    await waitFor(() => expect(screen.getByText('연결 확인')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('연결 확인'));
+    await waitFor(() => expect(screen.getByText('연결 테스트')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('연결 테스트'));
     await waitFor(() => expect(screen.getByText('연결되지 않습니다.')).toBeInTheDocument());
 
     // 저장소 쓰기 0회 — 비밀번호·주소·키가 어디에도 남지 않는다.
@@ -634,11 +634,11 @@ describe('온보딩 마법사 목업 배치 (지시 173)', () => {
     expect(ollama).not.toBeChecked();
   });
 
-  it('「연결 확인」 버튼이 한 번만 있다', async () => {
+  it('「연결 테스트」 버튼이 한 번만 있다', async () => {
     stubFetch(baseRoutes());
     render(<OnboardingWizardPage />);
     await toLlmStep();
-    expect(screen.getAllByRole('button', { name: '연결 확인' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: '연결 테스트' })).toHaveLength(1);
   });
 
   it('고른 선택지 카드의 style 에 바탕 #eff6ff 가 있다 (지시 181 AD-1)', async () => {
@@ -726,7 +726,7 @@ describe('지시 321 — 목업 복제', () => {
     stubFetch(baseRoutes());
     render(<OnboardingWizardPage />);
     await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
-    const real = screen.getByText('설정은 이 후 [설정] 화면에서 언제든 변경할 수 있습니다.');
+    const real = screen.getByText('설정은 이 후 [설정] 화면(N4)에서 언제든 변경할 수 있습니다.');
     const mock = screen.getByText(
       '1단계 계정: 비밀번호는 로그인 화면에서 설정되고 여기서는 확인·표시 이름만 남깁니다 (R-AUTH-5).',
     );
@@ -743,5 +743,14 @@ describe('지시 321 — 목업 복제', () => {
     render(<OnboardingWizardPage />);
     await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+});
+
+describe('지시 337 — 화면 26 보정', () => {
+  it('단계 표시가 왼쪽 정렬이고 첫 줄 각주에 (N4)가 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('지식 스튜디오 시작하기')).toBeInTheDocument());
+    expect(screen.getByText('설정은 이 후 [설정] 화면(N4)에서 언제든 변경할 수 있습니다.')).toBeInTheDocument();
   });
 });

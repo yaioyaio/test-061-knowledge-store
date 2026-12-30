@@ -71,3 +71,7 @@ export const SCREEN01_MOCK_BUCKET_CARDS: MockBucketCardSpec[] = [
     link: '노트 열기 →',
   },
 ];
+
+/** 실제 버킷에 스토어 경로·백엔드 값이 없어 목 자료로 그리는 줄 (지시 333). */
+export const MOCK_SCREEN_01_STORE = '스토어: ws-local/bucket.rl';
+export const MOCK_SCREEN_01_BACKEND = '백엔드: —';
