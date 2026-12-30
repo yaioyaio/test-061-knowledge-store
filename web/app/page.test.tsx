@@ -164,7 +164,7 @@ describe('지시 274 — 개요 버킷별 노드·엣지 수', () => {
 
 describe('지시 315 — 목업 복제', () => {
   it('버킷이 비어 있으면 목업 예시 카드 3장이 목 자료로 보인다 (지시 315 (다))', async () => {
-    stubFetch(200, { items: [], count: 0 });
+    stubFetch(200, { items: [{ id: 'b1', name: '지식', ingestMode: 'manual' }], count: 1 });
     render(<OverviewPage />);
     await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
     expect(screen.getByText('자동 인제스트').getAttribute('data-mock')).toBe('true');
@@ -179,7 +179,7 @@ describe('지시 315 — 목업 복제', () => {
     expect(screen.getByRole('button', { name: '노트 열기 →' }).getAttribute('data-mock')).toBe('true');
   });
   it('빈 상태 목 요소 개수 — 예시 카드 3장 × 6요소 = 18개', async () => {
-    stubFetch(200, { items: [], count: 0 });
+    stubFetch(200, { items: [{ id: 'b1', name: '지식', ingestMode: 'manual' }], count: 1 });
     render(<OverviewPage />);
     await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(18);
@@ -235,7 +235,7 @@ describe('지시 343 — 화면 01 보정', () => {
 
 describe('지시 368 — 화면 01 보정', () => {
   it('카드 Grid가 9px 아래이고 링크 여백이 0이다', async () => {
-    stubFetch(200, { items: [], count: 0 });
+    stubFetch(200, { items: [{ id: 'b1', name: '지식', ingestMode: 'manual' }], count: 1 });
     render(<OverviewPage />);
     await waitFor(() => expect(screen.getAllByText('버킷 대시보드 →').length).toBeGreaterThanOrEqual(1));
     const link = screen.getAllByText('버킷 대시보드 →')[0].closest('a') as HTMLElement;
