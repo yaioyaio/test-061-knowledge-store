@@ -187,7 +187,7 @@ export default function GraphExplorerPage() {
               <Button label="반경형" aria-pressed={layoutMode === 'radial'} style={{ height: '24px', width: '60px', borderRadius: '6px', background: layoutMode === 'radial' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'radial' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'radial' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('radial')} />
               {/* 지시 341 항목 2: 줌 — «줌 − 40% +» 한 줄 글자(12px #6b7280),
                   −·+ 단추는 테두리 없는 글자 모양. */}
-              <Text style={{ color: '#6b7280', fontSize: '12px' }}>줌</Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', marginLeft: '19px' }}>줌</Text>
               <Button label="−" isDisabled={zoom <= 40} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
               <Text style={{ color: '#6b7280', fontSize: '12px' }}>{zoom}%</Text>
               <Button label="+" isDisabled={zoom >= 200} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
