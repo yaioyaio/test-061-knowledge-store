@@ -139,10 +139,13 @@ export function normalizeReport(raw: unknown): {
   subsystems: string[];
   surprisingLinks: string[];
   questions: string[];
-  meta: { bucketCount: number; wikiCount: number; nodeTotal: number | null; note: string };
+  meta: { bucketCount: number; wikiCount: number; nodeTotal: number | null; edgeTotal: number | null; communityCount: number | null; orphanCount: number | null; note: string };
 } | null {
   if (!isObject(raw)) return null;
   const meta = asObject(raw.meta);
+  // 지시 277 — 통계 카드용 칸 셋은 숫자일 때 그대로 넘긴다 (아니면 null).
+  const countOrNull = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? v : null;
   return {
     keyConcepts: asStringArray(raw.keyConcepts),
     subsystems: asStringArray(raw.subsystems),
@@ -151,7 +154,10 @@ export function normalizeReport(raw: unknown): {
     meta: {
       bucketCount: asNumber(meta.bucketCount),
       wikiCount: asNumber(meta.wikiCount),
-      nodeTotal: typeof meta.nodeTotal === 'number' && Number.isFinite(meta.nodeTotal) ? meta.nodeTotal : null,
+      nodeTotal: countOrNull(meta.nodeTotal),
+      edgeTotal: countOrNull(meta.edgeTotal),
+      communityCount: countOrNull(meta.communityCount),
+      orphanCount: countOrNull(meta.orphanCount),
       note: asText(meta.note),
     },
   };

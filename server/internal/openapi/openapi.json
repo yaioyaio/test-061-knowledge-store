@@ -5739,6 +5739,18 @@
               "nodeTotal": {
                 "type": "integer"
               },
+              "edgeTotal": {
+                "type": "integer",
+                "description": "리포트 계산에 쓴 간선 수 (지시 277 — 읽은 범위 안에서 센 값)"
+              },
+              "communityCount": {
+                "type": "integer",
+                "description": "계산된 커뮤니티 수 (지시 277 — 읽은 범위 안에서 센 값)"
+              },
+              "orphanCount": {
+                "type": "integer",
+                "description": "간선이 하나도 닿지 않는 노드 수 (지시 277 — 읽은 범위 안에서 센 값)"
+              },
               "note": {
                 "type": "string"
               },
