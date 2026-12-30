@@ -138,3 +138,27 @@ describe('홈 화면 — 호스트 가드 거부 안내 (지시 63 D-49)', () =>
     }
   });
 });
+describe('지시 274 — 개요 버킷별 노드·엣지 수', () => {
+  function stubOverviewWithStats(statsBody: unknown) {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/auth/session')) return new Response(JSON.stringify({ authenticated: true }), { status: 200 });
+      if (url.endsWith('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '현재 리서치', ingestMode: 'manual', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-12-01T00:00:00Z' }], count: 1 }), { status: 200 });
+      if (url.endsWith('/workspace/stats')) return new Response(JSON.stringify({ buckets: 1, nodes: 0, links: 0, available: true }), { status: 200 });
+      if (url.endsWith('/workspace')) return new Response(JSON.stringify({ name: '워크스페이스' }), { status: 200 });
+      if (url.includes('/buckets/bkt-1/stats')) return new Response(JSON.stringify(statsBody), { status: 200 });
+      return new Response(JSON.stringify({ items: [], count: 0 }), { status: 200 });
+    }));
+  }
+  it('값이 있으면 노드 89 · 엣지 140이 보인다', async () => {
+    stubOverviewWithStats({ bucketId: 'bkt-1', name: '현재 리서치', state: 'active', ingest: { jobCount: 0, queuedCount: 0, runningCount: 0 }, review: { pendingCount: 0 }, graph: { available: true, nodeCount: 89, relCount: 140 }, meta: { note: '' } });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('노드 89 · 엣지 140')).toBeInTheDocument());
+  });
+  it('값이 없으면 그 줄이 없다', async () => {
+    stubOverviewWithStats({ bucketId: 'bkt-1', name: '현재 리서치', state: 'active', ingest: { jobCount: 0, queuedCount: 0, runningCount: 0 }, review: { pendingCount: 0 }, graph: { available: false }, meta: { note: '' } });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.queryByTestId('overview-bucket-counts')).toBeNull();
+  });
+});
