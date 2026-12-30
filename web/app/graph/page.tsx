@@ -17,6 +17,7 @@ import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
+import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
 
 const CONFIDENCE_OPTIONS = [
@@ -42,6 +43,17 @@ export default function GraphExplorerPage() {
   const [hideOrphans, setHideOrphans] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [pathMode, setPathMode] = useState(false);
+
+  function handleExport() {
+    const svg = document.querySelector('svg[aria-label="그래프"]');
+    if (!svg) return;
+    const html = buildGraphHtml(svg.outerHTML, '지식 스튜디오 그래프');
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'graph.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
@@ -163,6 +175,7 @@ export default function GraphExplorerPage() {
             <Stack direction="horizontal" gap={2}>
               <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
               <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
+              <Button label="내보내기" isDisabled={nodes.length === 0} style={{ height: '24px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} clickAction={handleExport} />
             </Stack>
           </Stack>
         </Card>
