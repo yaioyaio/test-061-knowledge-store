@@ -47,3 +47,5 @@
 .ks-input-model input { font-family: ui-monospace, monospace; font-size: 12px !important; }
 .ks-input-model input::placeholder { font-family: inherit; font-size: 11px !important; }
 .ks-input-numeric input { font-size: 11px !important; padding: 0 8px !important; }
+
+.ks-input-model-onboarding input { font-family: ui-monospace, monospace; font-size: 13px !important; }

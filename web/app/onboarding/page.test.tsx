@@ -770,3 +770,12 @@ describe('지시 343 — 화면 26 보정', () => {
     expect(found).toContain('flex: 0 0 280px');
   });
 });
+
+describe('지시 353 — 화면 26 보정', () => {
+  it('상단 바와 상태 줄이 목 자료로 있다', async () => {
+    stubFetch();
+    render(<OnboardingPage />);
+    await waitFor(() => expect(screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5')).toBeInTheDocument());
+    expect(screen.getByText('첫 실행 — 워크스페이스 설정')).toBeInTheDocument();
+  });
+});

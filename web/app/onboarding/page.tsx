@@ -34,7 +34,7 @@ import {
 } from '@/src/lib/api';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
-import { SCREEN26_MOCK_ACCOUNT_NOTE } from '@/src/lib/mock/screen-26';
+import { SCREEN26_MOCK_ACCOUNT_NOTE, SCREEN26_MOCK_DOC_LINK, SCREEN26_MOCK_STATUS } from '@/src/lib/mock/screen-26';
 
 /** 마법사 단계 — 목업의 5단계를 그대로 따른다 (1단계는 /setup). */
 const STEPS = [
@@ -339,16 +339,13 @@ export default function OnboardingWizardPage() {
 
   return (
     /* 바깥 (지시 173 W-1): 바탕 #eef1f5 · 최소 높이 100vh · 카드를 가로 가운데(위 여백 48). */
-    <Stack
-      style={{
-        background: '#eef1f5',
-        minHeight: '100vh',
-        alignItems: 'center',
-        paddingTop: '48px',
-        paddingBottom: 'var(--spacing-4)',
-        paddingInline: 'var(--spacing-4)',
-      }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: '#eef1f5' }}>
+      <div data-mock="true" style={{ background: '#111827', height: '48px', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 20px' }}>
+        <span data-mock="true" style={{ color: '#ffffff', fontSize: '15px', fontWeight: 700, width: '110px' }}>지식 스튜디오</span>
+        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>첫 실행 — 워크스페이스 설정</span>
+      </div>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '48px', paddingBottom: 'var(--spacing-4)', paddingInline: 'var(--spacing-4)' }}>
+
       {/* 마법사 카드 (지시 173 W-2): 폭 900(maxWidth 100%) · 흰 바탕 · 테두리 #d1d5db · 반지름 14 · 안쪽 40. */}
       <Stack
         style={{
@@ -623,7 +620,7 @@ export default function OnboardingWizardPage() {
           {currentStep === 'llm' && provider !== 'none' && (
             <Stack direction="horizontal" style={{ alignItems: 'center', gap: '8px', flex: '0 0 auto' }}>
               <Text style={{ fontSize: '12px', color: '#6b7280' }}>모델</Text>
-              <span style={{ width: '280px', flex: '0 0 280px' }}><TextInput label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" /></span>
+              <span style={{ width: '280px', flex: '0 0 280px' }}><TextInput controlClassName="ks-input-model-onboarding" label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" controlStyle={{ height: '34px', background: '#f9fafb', borderRadius: '6px' }} /></span>
             </Stack>
           )}
           {currentStep === 'llm' && llmTestResult && (
@@ -685,6 +682,10 @@ export default function OnboardingWizardPage() {
           </Text>
         </Stack>
       </Stack>
-    </Stack>
+      </div>
+      <div data-mock="true" style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', minHeight: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-2)', padding: '0 20px' }}>
+        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN26_MOCK_STATUS}</span>
+        <button type="button" data-mock="true" style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0 }}>{SCREEN26_MOCK_DOC_LINK}</button>
+      </div>
+    </div>
   );
-}
