@@ -13,6 +13,7 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -634,6 +635,95 @@ func TestE2EFlowDMigration(t *testing.T) {
 	t.Run("01 스냅샷 목록을 조회한다", func(t *testing.T) {
 		res := env.client.get("/api/v1/migration/snapshots")
 		res.wantStatus(t, http.StatusOK, "스냅샷 목록")
+	})
+
+	mergeE2ECalls(env)
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowDGraphExplorePaging은 그래프 탐색 쪽 나누기를 부른다 (지시 245).
+// 노드 3개 버킷에서 limit=2 로 두 쪽 이어 부른다 — 응답이 오픈API 스키마
+// 검사(ExploreResult — nextCursor·hasMore·meta.totalNodes)를 통과하는지도
+// 함께 확인한다 (e2eCheckContract).
+func TestE2EFlowDGraphExplorePaging(t *testing.T) {
+	env, st := newFlowAEnv(t)
+
+	gidsOf := func(body map[string]any) []string {
+		out := []string{}
+		nodes, _ := body["nodes"].([]any)
+		for _, n := range nodes {
+			if m, ok := n.(map[string]any); ok {
+				out = append(out, str(t, m, "gid"))
+			}
+		}
+		return out
+	}
+
+	t.Run("01 노드 3개 버킷에서 첫 쪽을 받는다", func(t *testing.T) {
+		st.bucketID = env.e2eCreateBucket(t, "지시245 탐색 D-"+e2eUniqueSuffix(t), 978)
+
+		// 문장 3개 → 가짜 실행기가 노드 3개를 만들고, 커밋이 전부 스토어에 넣는다.
+		jobID := env.uploadDoc(t, st.bucketID, "탐색원본.md",
+			"첫째 문장이다.\n둘째 문장이다.\n셋째 문장이다.\n")
+		env.commitAll(t, jobID)
+
+		res := env.client.get("/api/v1/graph/explore?buckets=" + st.bucketID + "&limit=2")
+		res.wantStatus(t, http.StatusOK, "탐색 첫 쪽")
+		body := res.JSON(t)
+		nodes, _ := body["nodes"].([]any)
+		if len(nodes) != 2 {
+			t.Fatalf("첫 쪽 노드 수 = %d, 기대 2 (본문: %s)", len(nodes), truncate(string(res.Body), 300))
+		}
+		if body["hasMore"] != true {
+			t.Errorf("hasMore = %v, 기대 true", body["hasMore"])
+		}
+		if body["nextCursor"] == nil {
+			t.Fatal("첫 쪽에 nextCursor가 없음 — 둘째 쪽을 이어받을 수 없다")
+		}
+		meta, _ := body["meta"].(map[string]any)
+		if meta == nil || meta["totalNodes"] != float64(3) {
+			t.Errorf("첫 쪽 meta.totalNodes 기대 3, 실제 meta = %v", body["meta"])
+		}
+	})
+
+	t.Run("02 커서로 둘째 쪽을 받는다", func(t *testing.T) {
+		first := env.client.get("/api/v1/graph/explore?buckets=" + st.bucketID + "&limit=2")
+		first.wantStatus(t, http.StatusOK, "탐색 첫 쪽 재조회")
+		firstBody := first.JSON(t)
+		cursor, _ := firstBody["nextCursor"].(string)
+		if cursor == "" {
+			t.Fatalf("첫 쪽에 nextCursor가 없음: %s", truncate(string(first.Body), 300))
+		}
+
+		second := env.client.get("/api/v1/graph/explore?buckets=" + st.bucketID +
+			"&limit=2&cursor=" + url.QueryEscape(cursor))
+		second.wantStatus(t, http.StatusOK, "탐색 둘째 쪽")
+		secondBody := second.JSON(t)
+		nodes, _ := secondBody["nodes"].([]any)
+		if len(nodes) != 1 {
+			t.Fatalf("둘째 쪽 노드 수 = %d, 기대 1 (본문: %s)", len(nodes), truncate(string(second.Body), 300))
+		}
+		if secondBody["hasMore"] != false {
+			t.Errorf("둘째 쪽 hasMore = %v, 기대 false", secondBody["hasMore"])
+		}
+		if secondBody["nextCursor"] != nil {
+			t.Errorf("둘째 쪽 nextCursor = %v, 기대 null", secondBody["nextCursor"])
+		}
+		meta, _ := secondBody["meta"].(map[string]any)
+		if meta == nil || meta["totalNodes"] != float64(3) {
+			t.Errorf("둘째 쪽 meta.totalNodes 기대 3, 실제 meta = %v", secondBody["meta"])
+		}
+
+		// gid 는 겹치지 않는다 — 두 쪽을 이어 붙이면 전체 노드 목록이다.
+		seen := map[string]bool{}
+		for _, g := range gidsOf(firstBody) {
+			seen[g] = true
+		}
+		for _, g := range gidsOf(secondBody) {
+			if seen[g] {
+				t.Errorf("gid %s 가 두 쪽에 모두 있음 — 쪽이 겹친다", g)
+			}
+		}
 	})
 
 	mergeE2ECalls(env)

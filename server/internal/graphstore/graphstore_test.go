@@ -41,6 +41,7 @@ func TestNewStoreManagerDefaults(t *testing.T) {
 
 // TestViewNamesWhitelist은 화이트리스트 뷰 목록을 검증한다 (확정 T-1).
 // 지시 28에서 tag_nodes(태그 재계산용 노드 속성 조회) 추가 — 고정 쿼리만 허용 원칙 유지.
+// 지시 245에서 all_nodes_count(그래프 탐색 쪽 나눔의 전체 노드 수) 추가.
 func TestViewNamesWhitelist(t *testing.T) {
 	names := ViewNames()
 	expected := map[string]bool{
@@ -54,6 +55,7 @@ func TestViewNamesWhitelist(t *testing.T) {
 		"links_typed":     true,
 		"graph_stats":     true,
 		"all_nodes":       true,
+		"all_nodes_count": true,
 		"tag_nodes":       true,
 	}
 

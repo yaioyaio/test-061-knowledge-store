@@ -786,6 +786,10 @@ var allowedViews = map[string]string{
 	// SKIP $offset LIMIT $limit — 오프셋이 0이면 처음부터, limit만큼 읽는다.
 	// 다른 호출자(reporthandler·graphhandler·migration_adapter)는 offset 0을 넘긴다.
 	"all_nodes": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt ORDER BY n.gid ASC SKIP $offset LIMIT $limit`,
+	// 지시 245 — 그래프 탐색 쪽 나눔의 전체 노드 수 (명세 §2.3, meta.totalNodes).
+	// 조건은 all_nodes 와 동일하다 (외부 참조 제외, confidence 로 AMBIGUOUS 포함 여부).
+	// GetStats는 confidence 조건이 없어 조건이 다르면 새 조회문을 둔다 원칙 (지시 245).
+	"all_nodes_count": `MATCH (n) WHERE n.external IS NULL AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN count(n) AS cnt`,
 	// 지시 28: 태그 재계산용 — AMBIGUOUS 포함 전체 노드 속성 (gid·유형·신뢰도·source).
 	"tag_nodes": `MATCH (n) WHERE n.external IS NULL RETURN n.gid AS gid, n.type AS type, n.confidenceTag AS confidenceTag, n.source AS source`,
 }
