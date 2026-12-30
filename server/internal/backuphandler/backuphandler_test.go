@@ -138,47 +138,17 @@ func TestListOK(t *testing.T) {
 	}
 }
 
-// TestListSizeBytes는 지시 213 — 목록 항목의 sizeBytes 를 검증한다.
-// (가) 파일이면 그 크기 (나) 폴더면 안의 일반 파일 합 (다) 경로가 없으면
-// null 이고 200 (라) 백업 뿌리 밖이면 null. 재는 대상은 그 쪽 항목뿐이다.
+// TestListSizeBytes는 지시 214 — 목록 항목의 sizeBytes 를 검증한다.
+// 출처는 backup.byte_size 열이다: (가) 열에 값이 있는 행은 그 값이 나오고
+// (나) 열이 NULL 인 행은 null 이고 200 이다. (다) 단건 응답도 같은 값이다.
 func TestListSizeBytes(t *testing.T) {
 	h, pool := setup(t)
 
-	// 임시 백업 뿌리 — 시험이 만든 폴더만 보고, 정리한다.
-	root := t.TempDir()
-	h.store.SetBackupRoot(root)
+	// (가) byte_size 가 있는 행 — 그 값이 나온다.
+	idWithSize := seedBackupWithByteSize(t, pool, 4096)
 
-	// (가) 파일 — 크기가 맞는지 본다.
-	content := strings.Repeat("x", 1234)
-	inRootFile := filepath.Join(root, "in-root.bin")
-	if err := os.WriteFile(inRootFile, []byte(content), 0o644); err != nil {
-		t.Fatalf("파일 생성 실패: %v", err)
-	}
-	seedBackupPath(t, pool, inRootFile)
-
-	// (나) 폴더 — 안의 일반 파일 두 개의 합.
-	folder := filepath.Join(root, "folder-case")
-	if err := os.MkdirAll(folder, 0o755); err != nil {
-		t.Fatalf("폴더 생성 실패: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(folder, "a.bin"), []byte(strings.Repeat("a", 100)), 0o644); err != nil {
-		t.Fatalf("파일 생성 실패: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(folder, "b.bin"), []byte(strings.Repeat("b", 250)), 0o644); err != nil {
-		t.Fatalf("파일 생성 실패: %v", err)
-	}
-	seedBackupPath(t, pool, folder)
-
-	// (다) 경로가 가리키는 것이 없으면 null — 요청은 실패하면 안 된다.
-	seedBackupPath(t, pool, filepath.Join(root, "missing-dir"))
-
-	// (라) 뿌리 밖 — 재지 않고 null.
-	outside := t.TempDir()
-	outsideFile := filepath.Join(outside, "outside.bin")
-	if err := os.WriteFile(outsideFile, []byte(content), 0o644); err != nil {
-		t.Fatalf("파일 생성 실패: %v", err)
-	}
-	seedBackupPath(t, pool, outsideFile)
+	// (나) byte_size 가 NULL 인 행 — null 이고 요청은 실패하면 안 된다.
+	idNullSize := seedBackupWithByteSize(t, pool, -1) // -1 = NULL 로 넣겠다는 뜻
 
 	rec := do(t, h, "GET", "/backups", "", "")
 	if rec.Code != http.StatusOK {
@@ -186,7 +156,7 @@ func TestListSizeBytes(t *testing.T) {
 	}
 	var resp struct {
 		Items []struct {
-			Path      string `json:"path"`
+			ID        string `json:"id"`
 			SizeBytes *int64 `json:"sizeBytes"`
 		} `json:"items"`
 	}
@@ -196,33 +166,84 @@ func TestListSizeBytes(t *testing.T) {
 
 	got := map[string]*int64{}
 	for _, it := range resp.Items {
-		got[it.Path] = it.SizeBytes
+		got[it.ID] = it.SizeBytes
 	}
-	wantFile := int64(len(content))
-	wantFolder := int64(350)
-	if v, ok := got[inRootFile]; !ok || v == nil || *v != wantFile {
-		t.Errorf("뿌리 안 파일 sizeBytes = %v (키 있음: %v), 기대 %d", v, ok, wantFile)
+	if v, ok := got[idWithSize]; !ok || v == nil || *v != 4096 {
+		t.Errorf("byte_size 있는 행 sizeBytes = %v (키 있음: %v), 기대 4096", v, ok)
 	}
-	if v, ok := got[folder]; !ok || v == nil || *v != wantFolder {
-		t.Errorf("폴더 sizeBytes = %v (키 있음: %v), 기대 %d (일반 파일 합)", v, ok, wantFolder)
-	}
-	if v, ok := got[filepath.Join(root, "missing-dir")]; !ok || v != nil {
-		t.Errorf("없는 경로 sizeBytes = %v (키 있음: %v), 기대 null", v, ok)
-	}
-	if v, ok := got[outsideFile]; !ok || v != nil {
-		t.Errorf("뿌리 밖 sizeBytes = %v (키 있음: %v), 기대 null", v, ok)
+	if v, ok := got[idNullSize]; !ok || v != nil {
+		t.Errorf("byte_size NULL 행 sizeBytes = %v (키 있음: %v), 기대 null", v, ok)
 	}
 }
 
-// seedBackupPath는 주어진 경로를 가진 백업 행을 만들고 ID를 반환한다.
-func seedBackupPath(t *testing.T, pool *pgxpool.Pool, path string) string {
+// TestCreateSizeBytesIdempotent는 지시 214 (다) — 단건 응답의 sizeBytes 가
+// 열 값과 같은지 확인한다. 같은 멱등 키로 두 번 부면 기존 백업을 돌려주므로
+// (CreateWithKey 의 ErrIdempotencyKeyTaken 경로) 그 응답의 sizeBytes 가
+// backup.byte_size 와 일치해야 한다. 단건 응답은 이 경로 하나만 아니다 —
+// 목록과 같은 toResponse 를 쓰므로 열 값이 곧 응답 값이다.
+func TestCreateSizeBytesIdempotent(t *testing.T) {
+	h, pool := setup(t)
+
+	// byte_size 가 있는 행을 멱등 키와 함께 만든다.
+	id := seedBackupWithByteSizeAndKey(t, pool, 8192, "idem-size-214")
+
+	body := `{"kind":"manual","includesGraph":false}`
+	req := httptest.NewRequest("POST", "/backups", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", "idem-size-214")
+	rec := httptest.NewRecorder()
+	h.Create(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("멱등 재전송 상태 = %d, 기대 202 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var item struct {
+		ID        string `json:"id"`
+		SizeBytes *int64 `json:"sizeBytes"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if item.ID != id {
+		t.Errorf("재전송 응답 id = %s, 기대 기존 행 %s", item.ID, id)
+	}
+	if item.SizeBytes == nil || *item.SizeBytes != 8192 {
+		t.Errorf("재전송 응답 sizeBytes = %v, 기대 8192 (열 값)", item.SizeBytes)
+	}
+}
+
+// seedBackupWithByteSize는 byte_size 를 준 백업 행을 만든다. size 가 음수이면
+// NULL 로 넣는다.
+func seedBackupWithByteSize(t *testing.T, pool *pgxpool.Pool, size int64) string {
+	t.Helper()
+
+	id := "bkp-" + ulid.New()
+	var byteSize any
+	if size >= 0 {
+		byteSize = size
+	}
+	_, err := pool.Exec(context.Background(),
+		"INSERT INTO backup (id, kind, includes_graph, path, state, byte_size) "+
+			"VALUES ($1, 'manual'::backup_kind, false, $2, 'succeeded'::run_state, $3)",
+		id, "backups/"+id+"/", byteSize)
+	if err != nil {
+		t.Fatalf("테스트 백업 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM backup WHERE id = $1", id)
+	})
+	return id
+}
+
+// seedBackupWithByteSizeAndKey는 멱등 키와 byte_size 를 준 백업 행을 만든다.
+func seedBackupWithByteSizeAndKey(t *testing.T, pool *pgxpool.Pool, size int64, key string) string {
 	t.Helper()
 
 	id := "bkp-" + ulid.New()
 	_, err := pool.Exec(context.Background(),
-		"INSERT INTO backup (id, kind, includes_graph, path, state) "+
-			"VALUES ($1, 'manual'::backup_kind, false, $2, 'succeeded'::run_state)",
-		id, path)
+		"INSERT INTO backup (id, kind, includes_graph, path, state, byte_size, idempotency_key) "+
+			"VALUES ($1, 'manual'::backup_kind, false, $2, 'succeeded'::run_state, $3, $4)",
+		id, "backups/"+id+"/", size, key)
 	if err != nil {
 		t.Fatalf("테스트 백업 생성 실패: %v", err)
 	}
