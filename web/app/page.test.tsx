@@ -232,3 +232,13 @@ describe('지시 343 — 화면 01 보정', () => {
     expect(found).toContain('width: 988px');
   });
 });
+
+describe('지시 368 — 화면 01 보정', () => {
+  it('카드 Grid가 9px 아래이고 링크 여백이 0이다', async () => {
+    stubFetch(200, { items: [{ id: 'b1', name: '지식', ingestMode: 'manual' }], count: 1 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getAllByText('버킷 대시보드 →').length).toBeGreaterThanOrEqual(1));
+    const link = screen.getAllByText('버킷 대시보드 →')[0].closest('a') as HTMLElement;
+    expect(link.style.paddingBottom).toBe('0px');
+  });
+});

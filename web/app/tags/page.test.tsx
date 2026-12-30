@@ -624,3 +624,17 @@ describe('지시 353 — 화면 11 보정', () => {
     expect(document.querySelector('.ks-search-control')).not.toBeNull();
   });
 });
+
+describe('지시 368 — 화면 11 보정', () => {
+  it('규칙 편집 열기는 정책 카드 아래에 있다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('태그 정책 (N12 반영)')).toBeInTheDocument());
+    const panel = screen.getByTestId('rule-edit-panel');
+    expect(panel.compareDocumentPosition(screen.getByText('태그 정책 (N12 반영)')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument();
+  });
+});
