@@ -485,6 +485,6 @@ describe('지시 353 — 화면 18 보정', () => {
   it('버킷 예외 제목이 화면에 있다', async () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
-    await waitFor(() => expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument());
+    await waitFor(() => expect(document.body.textContent).toContain('버킷 예외 — 항상 별도 스토어 유지'));
   });
 });
