@@ -43,11 +43,12 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 /** 지시 336 항목 2: 단계 표시 한 칸의 원 상태 색 — 온보딩 단계 표시와 같은 규격
- *  (완료 초록, 진행 파랑, 대기 회색 테두리). */
+ *  (완료 초록, 진행 파랑, 대기 회색 테두리). 지시 348 화면 19 항목 1: 대기 테두리는
+ *  목업대로 #9ca3af. */
 function stepCircleStyle(state: string): { background: string; border: string; color: string } {
   if (state === 'done') return { background: '#10b981', border: '2px solid #10b981', color: '#ffffff' };
   if (state === 'running') return { background: '#2563eb', border: '2px solid #2563eb', color: '#ffffff' };
-  return { background: '#ffffff', border: '2px solid #d1d5db', color: '#9ca3af' };
+  return { background: '#ffffff', border: '2px solid #9ca3af', color: '#9ca3af' };
 }
 
 /** 전체 상태 배지 라벨·variant. */
@@ -225,32 +226,36 @@ export default function MigrationStatusPage() {
     : SCREEN19_MOCK_PROGRESS_LINES;
 
   return (
-    <Stack gap={4} padding={4}>
-      {/* 지시 336 항목 6: 제목·부제를 공용 ScreenHeader 로 (버킷 상세 등 다른 화면과 동일 틀). */}
+    /* 지시 348 화면 19 항목 6: 카드 사이 24px, 본문 여백은 공통 틀과 같은 8px 시작. */
+    <Stack style={{ gap: '24px', padding: '8px 16px 16px' }}>
+      {/* 지시 336 항목 6: 제목·부제를 공용 ScreenHeader 로 (버킷 상세 등 다른 화면과 동일 틀).
+          지시 348 화면 19 항목 6: 오류 글은 제목 줄 오른쪽(right)으로 옮긴다. */}
       <ScreenHeader
         title="마이그레이션 실행 + 상태"
         subtitle="논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증"
-        right={status && badge ? <Badge label={badge.label} variant={badge.variant} /> : undefined}
+        right={status && badge ? <Badge label={badge.label} variant={badge.variant} /> : error ? <Text color="accent" role="alert" style={{ fontSize: '12px', alignSelf: 'flex-end' }}>{error}</Text> : undefined}
       />
-
-      {error && (
-        <Text color="accent" role="alert">
-          {error}
-        </Text>
-      )}
 
       {/* 지시 336 항목 2: 단계 표시 — 목업대로 가로 한 줄, 원(번호) + 이름이 원 오른쪽
           (온보딩 단계 표시 구조 본). 잇는 선은 왼쪽 원의 상태 색. 지시 35 R2: 전체
-          진행률 = 완료 단계 수 / 전체 단계 수 — 실제 단계일 때만 바를 그린다. */}
+          진행률 = 완료 단계 수 / 전체 단계 수 — 실제 단계일 때만 바를 그린다.
+          지시 348 화면 19 항목 1: 카드 모양을 목업대로(흰 바탕, 988×88, 원 고르게). */}
       <Stack
-        gap={2}
         style={{
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--spacing-3)',
+          width: '988px',
+          minHeight: '88px',
+          boxSizing: 'border-box',
+          background: '#ffffff',
+          border: '1px solid #d1d5db',
+          borderRadius: '10px',
+          padding: '0 48px',
+          justifyContent: 'center',
+          gap: '8px',
         }}
       >
-        <Text weight="semibold">단계 진행</Text>
+        {status && badge && (
+          <Text weight="semibold">단계 진행</Text>
+        )}
         {status && badge && status.steps.length > 0 && (
           <ProgressBar
             label="전체 진행률"
@@ -262,17 +267,15 @@ export default function MigrationStatusPage() {
         {status && badge && status.steps.length === 0 && (
           <Text color="secondary" size="xsm">단계 정보가 없습니다.</Text>
         )}
-        <div data-testid="step-track" style={{ display: 'flex', alignItems: 'flex-start' }}>
+        <div data-testid="step-track" style={{ display: 'flex', alignItems: 'center' }}>
           {steps.map((step, i) => {
             const circle = stepCircleStyle(step.state);
             const lineColor =
               step.state === 'done' ? '#10b981' : step.state === 'running' ? '#2563eb' : '#d1d5db';
             return (
-              <div key={`${step.label}-${i}`} style={{ display: 'flex', alignItems: 'flex-start' }}>
-                {i > 0 && (
-                  <div style={{ width: '36px', height: '2px', background: lineColor, marginTop: '15px', flex: '0 0 36px' }} />
-                )}
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+              <div key={`${step.label}-${i}`} style={{ display: 'flex', alignItems: 'center' }}>
+                {/* 지시 348 화면 19 항목 1: 선은 원 뒤(오른쪽)로 — 목업도 앞 단계 색. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: status && badge ? '1 1 0' : `0 0 ${[140, 160, 180, 120][i] ?? 140}px` }}>
                   <span
                     style={{
                       width: '32px',
@@ -293,32 +296,40 @@ export default function MigrationStatusPage() {
                     {i + 1}
                   </span>
                   <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{step.label}</Text>
+                    <Text style={{ color: step.state === 'running' ? '#1d4ed8' : step.state === 'todo' ? '#9ca3af' : '#111827', fontSize: '13px', fontWeight: step.state === 'running' ? 700 : 600 }}>{step.label}</Text>
                     {/* 지시 336 항목 1: 목업 예시 단계(오류·빈 상태)의 설명은 목 자료다.
                         실제 단계의 설명(«완료/진행 중/대기»)은 목 자료가 아니다. */}
-                    <Text data-mock={status && badge ? undefined : 'true'} style={{ color: '#6b7280', fontSize: '11px' }}>{step.desc}</Text>
+                    <Text data-mock={status && badge ? undefined : 'true'} style={{ color: step.state === 'todo' ? '#9ca3af' : '#6b7280', fontSize: '11px' }}>{step.desc}</Text>
                   </span>
                 </div>
+                {i < steps.length - 1 && (
+                  <div style={{ width: '80px', height: '2px', background: lineColor, flex: '0 0 80px', marginRight: '20px' }} />
+                )}
               </div>
             );
           })}
         </div>
       </Stack>
 
-      {/* 진행 상세 — 지시 336 항목 3: 단계 카드와 같은 틀(카드 제목은 «병합 진행 상태»). */}
+      {/* 진행 상세 — 지시 336 항목 3: 단계 카드와 같은 틀(카드 제목은 «병합 진행 상태»).
+          지시 348 화면 19 항목 2: 목업대로 흰 바탕 988×150, 제목 14px, 설명 12px. */}
       <Stack
-        gap={1}
         style={{
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--spacing-3)',
+          width: '988px',
+          minHeight: '150px',
+          boxSizing: 'border-box',
+          background: '#ffffff',
+          border: '1px solid #d1d5db',
+          borderRadius: '10px',
+          padding: '18px 24px',
+          gap: '0px',
         }}
       >
-        <Text weight="semibold" size="xsm">병합 진행 상태</Text>
+        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginBottom: '12px' }}>병합 진행 상태</Text>
         {/* 지시 318 (다): 목업 «병합 진행 상태» 진행바와 «92%» (SCREEN-19 :74-76) —
             병합 내부 진행률은 주는 API 가 없어 목업 모양·값 그대로 목 자료.
             «전체 진행률» 바(단계 수 계산, 위 «단계 진행» 카드)와는 별개. */}
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '14px' }}>
           <div data-mock="true" style={{ flex: 1, height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
             <div style={{ width: '92%', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
           </div>
@@ -329,42 +340,47 @@ export default function MigrationStatusPage() {
         {status && badge ? (
           <>
             {status.direction && (
-              <Text color="secondary" size="xsm">
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
                 방향: {directionLabel(status.direction)}
               </Text>
             )}
             {status.snapshotId && (
-              <Text color="secondary" size="xsm">스냅숏: {status.snapshotId}</Text>
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>스냅숏: {status.snapshotId}</Text>
             )}
             {status.requestedAt && (
-              <Text color="secondary" size="xsm">
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>
                 요청: {formatDateTime(status.requestedAt)}
               </Text>
             )}
             {progressLines.map((line, i) => (
-              <Text key={i} color="secondary" size="xsm">{line}</Text>
+              <Text key={i} style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{line}</Text>
             ))}
           </>
         ) : (
           progressLines.map((line, i) => (
-            <Text key={i} data-mock="true" color="secondary" size="xsm">{line}</Text>
+            <Text key={i} data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{line}</Text>
           ))
         )}
       </Stack>
 
-      {/* 경고 — 전환 중 검색 상태 (목업 그대로) — 지시 336 항목 4: 목업 노랑 틀색 그대로. */}
-      {isRunning && (
+      {/* 경고 — 전환 중 검색 상태 (목업 그대로) — 지시 336 항목 4: 목업 노랑 틀색 그대로.
+          지시 348 화면 19 항목 3: 조회 실패·빈 상태(목업 예시 갈래)에서도 그린다. */}
+      {(isRunning || !(status && badge)) && (
         <Stack
-          gap={1}
+          data-mock={status && badge ? undefined : 'true'}
           style={{
+            width: '988px',
+            minHeight: '72px',
+            boxSizing: 'border-box',
             background: '#fffbeb',
-            border: '1px solid #f59e0b',
+            border: '1px solid #fde68a',
             borderRadius: '10px',
-            padding: '12px 16px',
+            padding: '14px 24px',
+            gap: '6px',
           }}
         >
-          <Text weight="semibold" size="xsm">전환 중 검색 상태 (R-INT-4)</Text>
-          <Text color="secondary" size="xsm">
+          <Text style={{ color: '#b45309', fontSize: '13px', fontWeight: 700 }}>전환 중 검색 상태 (R-INT-4)</Text>
+          <Text style={{ color: '#92400e', fontSize: '12px' }}>
             병합 완료 전까지 검색 파사드는 두 모드 결과를 병합하지 않습니다. 검색 화면에 &quot;전환 중&quot; 배너가 표시되며 일부 질의는 부분 결과만 반환할 수 있습니다.
           </Text>
         </Stack>
@@ -375,6 +391,7 @@ export default function MigrationStatusPage() {
         <Stack
           gap={1}
           style={{
+            width: '988px',
             border: '1px solid var(--color-danger)',
             borderRadius: 'var(--radius-lg)',
             padding: 'var(--spacing-3)',
@@ -394,16 +411,17 @@ export default function MigrationStatusPage() {
 
       {/* 지시 318 (다): 목업 «병합 완료 후 구조» 섹션 (SCREEN-19 :85-95) — 완료 후
           구조를 주는 API 가 없어 목업 글자·모양 그대로 목 자료로 그린다. 목록 행이
-          아닌 «본문 아래 추가 구조»라 평시 항상 그림 (버튼 행 위 — 목업 순서). */}
-      <Stack gap={2}>
+          아닌 «본문 아래 추가 구조»라 평시 항상 그림 (버튼 행 위 — 목업 순서).
+          지시 348 화면 19 항목 4: 카드 484×120, 여백 20px 24px. */}
+      <Stack style={{ gap: '12px', marginTop: '8px' }}>
         <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.title}</Text>
         <Stack direction="horizontal" gap={5}>
-          <Stack gap={1} style={{ width: '484px', minHeight: '96px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px' }}>
+          <Stack style={{ width: '484px', minHeight: '120px', boxSizing: 'border-box', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px', gap: '8px' }}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.name}</Text>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.note}</Text>
             <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#ecfdf5', color: '#047857', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.pill}</Text>
           </Stack>
-          <Stack gap={1} style={{ width: '484px', minHeight: '96px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '16px' }}>
+          <Stack style={{ width: '484px', minHeight: '120px', boxSizing: 'border-box', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '20px 24px', gap: '8px' }}>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '13px', fontWeight: 600 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.name}</Text>
             <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.note}</Text>
             <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#f3f4f6', color: '#6b7280', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.pill}</Text>
@@ -411,11 +429,12 @@ export default function MigrationStatusPage() {
         </Stack>
       </Stack>
 
-      {/* 지시 336 항목 7: 하단 단추 행 — 목업대로 본문 아래 오른쪽 정렬, 흰 배경 테두리 단추. */}
-      <Stack direction="horizontal" gap={2} hAlign="end">
+      {/* 지시 336 항목 7: 하단 단추 행 — 목업대로 본문 아래 오른쪽 정렬, 흰 배경 테두리 단추.
+          지시 348 화면 19 항목 5: 폭 988, 취소 100×34 · 되돌리기 116×34. */}
+      <Stack direction="horizontal" hAlign="end" style={{ width: '988px', gap: '12px' }}>
         <Button
           label="취소"
-          style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }}
+          style={{ width: '100px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }}
           clickAction={() => router.push('/settings')}
         />
         {/* 지시 35 R1: 되돌리기 — 2단계 복원 흐름 (미리보기 → 확인 → 실행 → 새 화면).
@@ -423,16 +442,18 @@ export default function MigrationStatusPage() {
         <Button
           label={restoring ? '복원 준비 중…' : '되돌리기'}
           isDisabled={restoring || isRunning}
-          style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }}
+          style={{ width: '116px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }}
           clickAction={() => void handleRestorePreview()}
         />
       </Stack>
 
-      {/* 지시 35 R1: 되돌리기 확인 패널 — 미리보기 안내 + 확인/취소. */}
+      {/* 지시 35 R1: 되돌리기 확인 패널 — 미리보기 안내 + 확인/취소.
+          지시 348 화면 19 항목 6: 폭 988 (본문 카드와 같은 폭). */}
       {restorePreview && restoreConfirmToken && (
         <Stack
           gap={2}
           style={{
+            width: '988px',
             border: '1px solid var(--color-warning)',
             borderRadius: 'var(--radius-lg)',
             padding: 'var(--spacing-3)',
