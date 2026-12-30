@@ -189,7 +189,10 @@ export default function DataBrowserPage() {
             </table></div> }
           </>)}
           {explore && <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-            <Text style={{ color: '#6b7280', fontSize: '11px' }}>총 {String(explore.meta.totalNodes).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}노드 · 페이지 {pageNum} / {totalPages}</Text>
+            {/* 지시 388 화면 24: 엣지 탭에서는 쪽 줄 건수를 실제 엣지 건수
+                (메타 edgeCount — 오픈API 지시 150)로 «총 N엣지»로 (그 화면의
+                기존 글 형식 «총 N노드»에 맞춤). 노드 탭 글은 그대로. */}
+            <Text style={{ color: '#6b7280', fontSize: '11px' }}>총 {String(tab === 'edge' ? explore.meta.edgeCount : explore.meta.totalNodes).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}{tab === 'edge' ? '엣지' : '노드'} · 페이지 {pageNum} / {totalPages}</Text>
             {/* 지시 356 화면 24: 엣지 탭 안내 글자 — 쪽 줄 옆, 같은 글자 크기
                 (10px #9ca3af). 표 위 한 줄이던 것을 여기 옮긴다. */}
             {explore && tab === 'edge' && (
