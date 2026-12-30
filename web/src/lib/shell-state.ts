@@ -13,6 +13,9 @@
 type Listener = () => void;
 
 let transitioning = false;
+/** 지시 388 화면 19: 전환 중일 때 상태 줄 왼쪽 글의 선택 값 — 안 넘기면
+ *  기본 문구(화면 25) 그대로. 화면을 떠나면(clear) 같이 되돌아간다. */
+let statusText: string | null = null;
 const listeners = new Set<Listener>();
 
 function emit() {
@@ -24,17 +27,27 @@ export function getShellTransitioning(): boolean {
   return transitioning;
 }
 
-/** 전환 중을 켠다 — 검색 화면이 meta.transitioning === true 응답을 받았을 때. */
-export function setShellTransitioning(): void {
+/** 지시 388 화면 19: 상태 줄 왼쪽 글의 선택 값을 읽는다 (없으면 null —
+ *  GlobalShell 은 그때 기존 문구를 쓴다). */
+export function getShellStatusText(): string | null {
+  return statusText;
+}
+
+/** 전환 중을 켠다 — 검색 화면이 meta.transitioning === true 응답을 받았을 때.
+ *  지시 388: 선택 상태 줄 글(두 번째 인자)을 함께 넘길 수 있다 — 안 넘기면
+ *  기존 문구 그대로 (화면 25 동작 불변). */
+export function setShellTransitioning(status?: string): void {
   if (transitioning) return;
   transitioning = true;
+  statusText = status ?? null;
   emit();
 }
 
-/** 전환 중을 끈다 — 언마운트나 전환 중이 아닌 응답. */
+/** 전환 중을 끈다 — 언마운트나 전환 중이 아닌 응답. 선택 글도 되돌린다. */
 export function clearShellTransitioning(): void {
   if (!transitioning) return;
   transitioning = false;
+  statusText = null;
   emit();
 }
 
