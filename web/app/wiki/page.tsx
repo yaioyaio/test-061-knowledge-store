@@ -100,7 +100,7 @@ export default function WikiPage() {
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
-        <Card width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+        <Card data-testid="wiki-page-list" width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', flex: '0 0 240px', width: '240px' }}>
           <Stack gap={2}>
             <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>위키 페이지</Text>
             <TextInput label="페이지 검색" isLabelHidden placeholder="페이지 검색…" value={query} onChange={(v) => setQuery(v)} controlStyle={{ height: '28px', fontSize: '12px' }} />

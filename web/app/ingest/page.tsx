@@ -37,6 +37,7 @@ import {
 import { ScreenHeader, ProgressBar, BucketSelector } from '@/src/components/bucket-screen';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
+import { splitUploadFiles } from '@/src/lib/upload-filter';
 import { lastPathSegment } from '@/src/lib/path-leaf';
 
 const STATE_LABEL: Record<string, string> = {
@@ -59,6 +60,8 @@ export default function IngestPage() {
 
   // 문서 업로드 상태
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const [dropNotice, setDropNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -247,6 +250,7 @@ export default function IngestPage() {
   }
 
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    setDropNotice(null);
     const files = Array.from(e.target.files || []);
     setUploadFiles(files);
     setUploadResult(null);
@@ -324,14 +328,15 @@ export default function IngestPage() {
           </Stack>
           <Stack direction="horizontal" gap={5}>
             <Stack gap={2} style={{ width: '440px' }}>
-              <Stack style={{ width: '440px', height: '120px', background: '#f9fafb', border: '1px dashed #9ca3af', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} onClick={() => document.getElementById('doc-upload-files')?.click()}>
+              <div data-testid="upload-dropzone" data-drag-over={dragOver ? 'true' : 'false'} style={{ width: '440px', height: '120px', background: dragOver ? '#eff6ff' : '#f9fafb', border: dragOver ? '1px dashed #2563eb' : '1px dashed #9ca3af', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} onClick={() => document.getElementById('doc-upload-files')?.click()} onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={(e) => { e.preventDefault(); setDragOver(false); const { accepted, rejected } = splitUploadFiles(Array.from(e.dataTransfer.files)); if (accepted.length > 0) setUploadFiles(accepted); setDropNotice(rejected.length > 0 ? `허용되지 않는 형식 ${rejected.length}개를 뺐습니다 (.md · .markdown · .txt 만)` : null); }}>
                 <Stack gap={1} style={{ textAlign: 'center' }}>
                   <Text style={{ color: '#6b7280', fontSize: '14px' }}>파일을 드래그&드롭 또는 클릭하여 업로드</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>.md · .markdown · .txt — 파일당 10MB, 요청당 20개</Text>
                 </Stack>
-              </Stack>
+              </div>
               <input id="doc-upload-files" type="file" multiple accept=".md,.markdown,.txt" aria-label="파일 선택" onChange={handleFileSelect} style={{ position: 'absolute', width: '0', height: '0', opacity: 0 }} />
               {uploadFiles.length > 0 && (<Text color="secondary" size="sm">선택된 파일: {uploadFiles.length}개</Text>)}
+              {dropNotice && (<Text role="status" style={{ color: '#b45309', fontSize: '11px' }}>{dropNotice}</Text>)}
               <Button label={uploading ? '업로드 중…' : '업로드'} isDisabled={uploading || uploadFiles.length === 0} style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleUpload} />
               {uploadError && (<Text color="accent" role="alert">{uploadError}</Text>)}
               {uploadResult && (
