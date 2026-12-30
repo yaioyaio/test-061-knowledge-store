@@ -280,6 +280,14 @@ describe('지시 159 N', () => {
 });
 
 describe('지시 207 CA — 태그 이름 편집', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
   function stubEdit(patchStatus = 204) {
     return stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
@@ -287,6 +295,7 @@ describe('지시 207 CA — 태그 이름 편집', () => {
       { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
     ]);
   }
+  function editInput() { return screen.getAllByLabelText('태그 이름').find((el) => (el as HTMLInputElement).value !== '') as HTMLInputElement; }
   it('행마다 편집 단추가 있다', async () => {
     stubEdit();
     render(<TagsPage />);
@@ -298,8 +307,8 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
-    await waitFor(() => expect(screen.getByLabelText('태그 이름')).toBeInTheDocument());
-    expect((screen.getByLabelText('태그 이름') as HTMLInputElement).value).toBe('보류');
+    await waitFor(() => expect(editInput()).toBeInTheDocument());
+    expect(editInput().value).toBe('보류');
     expect(screen.getByRole('button', { name: '저장' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '취소' })).toBeInTheDocument();
   });
@@ -308,7 +317,8 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
-    fireEvent.change(screen.getByLabelText('태그 이름'), { target: { value: '검수' } });
+    await waitFor(() => expect(editInput()).toBeInTheDocument());
+    fireEvent.change(editInput(), { target: { value: '검수' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(screen.getByText('검수')).toBeInTheDocument());
     const patches = calls.filter((c) => c.url.includes('/tags/tag-1') && c.init?.method === 'PATCH');
@@ -320,6 +330,7 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument());
     expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(0);
@@ -329,7 +340,8 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
-    fireEvent.change(screen.getByLabelText('태그 이름'), { target: { value: '검수' } });
+    await waitFor(() => expect(editInput()).toBeInTheDocument());
+    fireEvent.change(editInput(), { target: { value: '검수' } });
     fireEvent.click(screen.getByRole('button', { name: '취소' }));
     await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
     expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(0);
@@ -339,10 +351,11 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
-    fireEvent.change(screen.getByLabelText('태그 이름'), { target: { value: '검수' } });
+    await waitFor(() => expect(editInput()).toBeInTheDocument());
+    fireEvent.change(editInput(), { target: { value: '검수' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(screen.getByLabelText('태그 이름')).toBeInTheDocument();
+    expect(editInput()).toBeInTheDocument();
     expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(1);
   });
 });
