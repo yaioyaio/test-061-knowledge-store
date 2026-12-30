@@ -597,3 +597,34 @@ describe('지시 369 — 화면 19 보정', () => {
     expect(pill2).toHaveStyle({ marginTop: '8px' });
   });
 });
+
+// 지시 374 — 화면 19 보정: «병합 진행 상태» 카드 — 제목 아래 12px, 막대 줄 아래
+// 15px, 카드 패딩 «16px 24px 10px» (막대·설명 3줄을 목업 위치로).
+describe('지시 374 — 화면 19 보정', () => {
+  function stubRunning374() {
+    global.fetch = vi.fn(async () =>
+      new Response(JSON.stringify(RUNNING), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  }
+
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it('«병합 진행 상태» 카드 — 제목 아래 12px·막대 줄 아래 15px·카드 패딩 «16px 24px 10px»', async () => {
+    stubRunning374();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 진행 상태')).toBeInTheDocument());
+    const heading = screen.getByText('병합 진행 상태');
+    expect(heading).toHaveStyle({ marginBottom: '12px' });
+    // 막대 줄 — 제목의 다음 형제, 아래 여백 15px.
+    const barRow = heading.nextElementSibling as HTMLElement;
+    expect(barRow).toHaveStyle({ marginBottom: '15px' });
+    // 카드 컨테이너 — 패딩 «16px 24px 10px».
+    let card: HTMLElement | null = heading;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px 10px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+  });
+});

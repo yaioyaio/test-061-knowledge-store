@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NotificationsPage from '../../app/notifications/page';
+import { SCREEN16_MOCK_CHANNELS } from '@/src/lib/mock/screen-16';
 
 const replaceMock = vi.fn();
 const routerStub = { replace: replaceMock, push: vi.fn(), refresh: vi.fn() };
@@ -493,5 +494,35 @@ describe('지시 369 — 화면 16 보정', () => {
     // 눌러도 실제 동작(window.confirm 확인 창)이 열린다 — 지우지 않은 실제 기능.
     fireEvent.click(screen.getByText('재구축'));
     expect(confirmSpy).toHaveBeenCalled();
+  });
+});
+
+// 지시 374 — 화면 16 보정: «필터» 제목 아래 여백 4px, «알림 채널» 토글 줄
+// 높이 24px (줄 간격 32px).
+describe('지시 374 — 화면 16 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  function stubBase374() {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 3 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+  }
+
+  it('«필터» 제목에 아래 여백 4px (항목 2)', async () => {
+    stubBase374();
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('필터')).toBeInTheDocument());
+    expect(screen.getByText('필터')).toHaveStyle({ marginBottom: '4px' });
+  });
+
+  it('«알림 채널» 토글 줄 높이 24px (항목 1)', async () => {
+    stubBase374();
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 채널')).toBeInTheDocument());
+    // 채널 라벨의 형제 토글 줄 — 높이 24px.
+    const label = screen.getByText(SCREEN16_MOCK_CHANNELS[0].label);
+    const row = label.parentElement as HTMLElement;
+    expect(row).toHaveStyle({ height: '24px' });
   });
 });

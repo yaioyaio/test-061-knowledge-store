@@ -585,3 +585,29 @@ describe('지시 370 — 화면 22 보정', () => {
     expect(heading).toHaveStyle({ marginTop: '14px', 'font-weight': 700 });
   });
 });
+
+// 지시 375 — 화면 22 보정: 추정 관계 묶음 위 여백 10px(인용 상자 아랫변과
+// 첫 줄 사이를 목업 19px 로), 머리 카드 묶음 간격 4→6px(알약 줄을 목업 위치로).
+describe('지시 375 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('추정 관계 묶음에 위 여백 10px (항목 1)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const line = screen.getByText('추정 관계가 발견된 문장 — 두 개념(파사드, 스토어 분할 규칙)이');
+    const group = line.parentElement as HTMLElement;
+    expect(group).toHaveStyle({ marginTop: '10px' });
+  });
+
+  it('머리 카드 묶음 간격 6px (항목 2)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    // 머리 카드 제목 «노드: …» 의 직계 조상 Stack — 간격 6px (지시 375 전 4px).
+    const heading = screen.getByText(/노드:/);
+    const group = heading.parentElement as HTMLElement;
+    expect(group).toHaveStyle({ gap: '6px' });
+  });
+});

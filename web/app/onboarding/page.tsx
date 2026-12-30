@@ -692,7 +692,9 @@ export default function OnboardingWizardPage() {
       </div>
       <div data-mock="true" style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', minHeight: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-2)', padding: '0 20px', position: 'sticky', bottom: 0 }}>
         <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN26_MOCK_STATUS}</span>
-        <button type="button" data-mock="true" style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0 }}>{SCREEN26_MOCK_DOC_LINK}</button>
+        {/* 지시 374 화면 26: «근거 문서 ↗»가 오른쪽 끝(1260)에 붙어 목업(1141)보다
+            약 67px 오른쪽이었다 — 공통 틀 상태 줄과 같은 자리(x≈1140)로 옮긴다. */}
+        <button type="button" data-mock="true" style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0, marginRight: '67px' }}>{SCREEN26_MOCK_DOC_LINK}</button>
       </div>
     </div>
   );
