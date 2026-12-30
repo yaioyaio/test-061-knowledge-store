@@ -197,7 +197,7 @@ describe('지시 229 — 판정 단추 조건', () => {
     const fn = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       for (const [path, res] of Object.entries(routes)) {
-        if (url.includes(path)) return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+        if (url.includes(path) && (path.includes('/context') || path.includes('/approve') || url.split('?')[0].endsWith(path))) return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } });
       }
       return new Response(JSON.stringify({ detail: 'stub' }), { status: 500 });
     });
