@@ -18,6 +18,7 @@ import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { tags, TagItem, TagRule, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { tagOriginKind, tagOriginLabel } from '@/src/lib/tag-origin';
 
 function tagDotColor(color?: string): string { return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#2563eb'; }
 
@@ -280,6 +281,7 @@ export default function TagsPage() {
                     )}
                     {item.description && (<Text color="secondary" size="xsm">{item.description}</Text>)}
                     <Text style={{ color: '#374151', fontSize: '13px' }}>사용 {item.usageCount}건</Text>
+                    {(() => { const kind = tagOriginKind(item.manualCount, item.autoCount); const label = tagOriginLabel(kind, item.manualCount, item.autoCount); if (kind === 'none') return null; const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto' }; const extra: Record<string, string> = kind === 'manual' ? { background: '#ecfdf5', color: '#047857', minWidth: '60px' } : kind === 'auto' ? { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8', minWidth: '60px' } : { background: '#f3f4f6', color: '#374151' }; return <Text data-testid="tag-origin" data-origin={kind} style={{ ...base, ...extra }}>{label}</Text>; })()}
                     {editingId === item.id ? (
                       <>
                         <Button label={saving ? '저장 중…' : '저장'} isDisabled={saving} style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleSave(item.id)} />

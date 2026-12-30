@@ -162,3 +162,12 @@ describe('지시 278 — 통계 카드 넷', () => {
     expect(zero?.style.color).not.toBe('#b45309');
   });
 });
+
+describe('지시 282 — 카드 잘림 보정', () => {
+  it('작은 글의 lineHeight가 14px이다', async () => {
+    stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: 1, edgeTotal: 1, communityCount: 1, orphanCount: 1 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('자동 클러스터링 결과')).toBeInTheDocument());
+    expect(screen.getByText('자동 클러스터링 결과').style.lineHeight).toBe('14px');
+  });
+});
