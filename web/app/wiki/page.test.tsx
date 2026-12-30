@@ -209,8 +209,9 @@ describe('지시 296 — 목업 복제', () => {
     expect(screen.getByText('원본: 아키텍처 결정록.md · REQUIREMENTS.md §3.2')).toBeInTheDocument();
     // 개수 확인 — 본문 쪽 목 요소 13개: 브레드크럼 1 + 알약 1 + 관련 개념 4 +
     // 만든 결정 3 + 출처 박스 1 + 단추 2 + 왼쪽 «생성» 안내 1(평시 표시).
-    // 목록 있음 — 왼쪽 예시 트리는 없다.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(13);
+    // 목록 있음 — 왼쪽 예시 트리는 없다. 지시 378 화면 09: 목록 끝 «보조» 묶음
+    // (묶음 줄 + 고아 노드 페이지 + 검수 대기 페이지) 3개가 추가되어 16개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(16);
   });
 
   it('«원본 노트 열기»·«그래프에서 보기»는 type="button"이고 눌러도 아무 일도 하지 않는다', async () => {
@@ -507,5 +508,58 @@ describe('지시 375 — 화면 09 보정', () => {
     while (card && !(card.getAttribute('style') ?? '').includes('min-height: 196px')) card = card.parentElement;
     expect(card).not.toBeNull();
     expect(card).toHaveStyle({ padding: '12px 20px 0', 'min-height': '196px' });
+  });
+});
+
+// 지시 378 — 화면 09 보정: 실제 목록이 있어도 목록 끝에 가로줄 + «보조»
+// 묶음(«고아 노드 페이지»·«검수 대기 페이지»)을 목 자료(data-mock)로 그린다.
+// 누르는 동작이 없고 바닥 글자(페이지 N · 커뮤니티 N개)와 겹치지 않는다.
+describe('지시 378 — 화면 09 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('실제 목록이 있어도 목록 끝에 «보조» 묶음 3줄이 보인다', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('위키 정책')).toBeInTheDocument());
+    // 묶음 머리글 + 페이지 행 2개.
+    expect(screen.getByText('보조')).toBeInTheDocument();
+    expect(screen.getByText('고아 노드 페이지')).toBeInTheDocument();
+    expect(screen.getByText('검수 대기 페이지')).toBeInTheDocument();
+    // 묶음 줄에 가로줄(위 테두리)이 있다 — 목업 y=540 가로줄.
+    const supplementary = screen.getByText('보조').parentElement;
+    expect(supplementary?.getAttribute('style')).toContain('border-top: 1px solid');
+    expect(supplementary?.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('«보조» 묶음은 누르는 동작이 없다 (신규 호출 없음)', async () => {
+    const { fn } = stubFetch({ '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('위키 정책')).toBeInTheDocument());
+    const before = fn.mock.calls.length;
+    fireEvent.click(screen.getByText('고아 노드 페이지'));
+    fireEvent.click(screen.getByText('검수 대기 페이지'));
+    expect(fn.mock.calls.length).toBe(before);
+  });
+
+  it('«보조» 묶음은 목록 스크롤 안에 있다 — 바닥 글자와 겹치지 않는다', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('위키 정책')).toBeInTheDocument());
+    // 바닥 글자(«페이지 N») 묶음과 «보조» 묶음이 형제가 아니다 — «보조»는 목록
+    // 스크롤 안에 들어 있어 흐름상 위에 놓인다.
+    const footer = screen.getByTestId('wiki-list-footer');
+    const supplementary = screen.getByText('보조').parentElement as HTMLElement;
+    expect(footer).not.toContainElement(supplementary);
+    // «보조»의 조상 중 목록 스크롤(overflow-y)이 있다 — 목록 버튼과 같은 스크롤.
+    const pageBtn = screen.getAllByText('스토어 분할 규칙')[0] as HTMLElement;
+    let node: HTMLElement | null = supplementary;
+    let scroller: HTMLElement | null = null;
+    while (node && node !== document.body) {
+      if ((node.getAttribute('style') ?? '').includes('overflow-y')) { scroller = node; break; }
+      node = node.parentElement;
+    }
+    expect(scroller).not.toBeNull();
+    expect(scroller).toContainElement(pageBtn);
   });
 });
