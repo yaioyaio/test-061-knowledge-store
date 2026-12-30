@@ -18,12 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/yaioyaio/knowledge-studio/server/internal/community"
 	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pathparam"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/searchscore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/sourcefile"
@@ -719,7 +718,7 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 
 // GetNode는 노드 상세를 반환한다 (GET /graph/nodes/{gid}).
 func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "gid가 필요합니다."
@@ -776,7 +775,7 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 // GetContext는 노드의 원문 맥락을 반환한다 (GET /nodes/{gid}/context — 화면 22).
 // 지시 44 D-37: 원본 확장 컨텍스트 — 마크다운 원본에서 발췌 앞뒤 문맥을 보여준다.
 func (h *Handler) GetContext(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "gid가 필요합니다."
@@ -959,7 +958,7 @@ func pageNodeResults(items []graphstore.NodeResult, page pagination.Page) (cut [
 // 지시 37 D-27: 대상이 외부 참조(다른 버킷)면 대상 버킷 스토어에서 라벨·유형·신뢰도를 읽어 채운다.
 // 대상 버킷이 아카이브·삭제됐으면 dangling: true로 돌려주고 오류로 만들지 않는다.
 func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "gid가 필요합니다."
@@ -1035,7 +1034,7 @@ func (h *Handler) GetLinks(w http.ResponseWriter, r *http.Request) {
 // '그 gid를 가리키는 간선'을 모은다. 버킷 수만큼 조회하므로 병렬로 하되 동시 4개 제한,
 // 스토어 하나가 실패해도 나머지는 돌려주고 meta에 failedStores 수를 싣는다.
 func (h *Handler) GetBacklinks(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "gid가 필요합니다."
@@ -1466,7 +1465,7 @@ func (h *Handler) SearchComplex(w http.ResponseWriter, r *http.Request) {
 // 순서는 원본(파일) 먼저, 그래프 나중 — 그래프 반영에 실패하면 파일 기록은
 // 유지하고 502를 돌려준다. 스토어 재구축 시 링크 기록 파일에서 다시 넣진다.
 func (h *Handler) CreateLink(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
@@ -1703,7 +1702,7 @@ func defaultString(s, def string) string {
 // 호출자(이 심볼을 부르는 대상)와 피호출(이 심볼이 부르는 대상)을 CALLS 엣지 기준 반환.
 // 각 홉의 해소 방식(tree-sitter·LSP 결정적 해소 / 추론 계약 매칭)은 후속 — 현재는 엣지 메타만.
 func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "gid가 필요합니다."
@@ -1775,7 +1774,7 @@ func (h *Handler) SymbolCalls(w http.ResponseWriter, r *http.Request) {
 // 호출자 체인을 재귀 탐색해 영향을 받는 심볼 집합을 반환한다.
 // 깊이는 depth 파라미터로 제한 (기본 2, 최대 5).
 func (h *Handler) SymbolImpact(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 	if gid == "" {
 		p := problem.New(problem.CodeValidationFailed, http.StatusBadRequest)
 		p.Detail = "gid가 필요합니다."
