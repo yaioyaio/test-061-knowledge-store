@@ -623,13 +623,12 @@ describe('지시 378 — 화면 24 보정', () => {
     expect(csv).toHaveStyle({ width: '104px', marginRight: '8px' });
   });
 
-  it('글자 중심 x=1207 — paddingLeft 35 · paddingRight 5', async () => {
+  it('양쪽 여백 4px · 한 줄 (지시 383)', async () => {
     stubNodes378();
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
-    // 텍스트 중심 = 35 + (104 − 35 − 5)/2 = 버튼 기준 +67 → 화면 x=1207.
     const csv = screen.getByRole('button', { name: 'CSV 내보내기' });
-    expect(csv).toHaveStyle({ paddingLeft: '35px', paddingRight: '5px' });
+    expect(csv).toHaveStyle({ paddingLeft: '4px', paddingRight: '4px', whiteSpace: 'nowrap' });
   });
 
   it('동작 유지 — 누르면 text/csv Blob으로 한 번 불린다', async () => {
@@ -642,5 +641,20 @@ describe('지시 378 — 화면 24 보정', () => {
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect((createSpy.mock.calls[0][0] as Blob).type).toBe('text/csv;charset=utf-8');
     createSpy.mockRestore(); revokeSpy.mockRestore();
+  });
+});
+
+describe('지시 383 — 화면 24 보정', () => {
+  it('CSV 내보내기 단추는 양쪽 여백 4px이고 글자가 한 줄이다', async () => {
+    stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [{ gid: 'g1', label: '노드', type: 'concept' }], edges: [], count: 1 } },
+    });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
+    const btn = screen.getByRole('button', { name: 'CSV 내보내기' });
+    expect(btn.style.paddingLeft).toBe('4px');
+    expect(btn.style.paddingRight).toBe('4px');
+    expect(btn.style.whiteSpace).toBe('nowrap');
+    expect(btn.style.width).toBe('104px');
   });
 });

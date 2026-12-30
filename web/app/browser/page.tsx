@@ -135,7 +135,7 @@ export default function DataBrowserPage() {
                 목업처럼 중심 x=1207 (버튼 기준 +67) — 텍스트 폭 약 64(기존 자동
                 폭 88 − 패딩 24)이 잘리지 않게 paddingLeft 35 · paddingRight 5
                 (버튼은 중앙 정렬이라 텍스트 중심 = 35 + (104−40)/2 = +67). */}
-            <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ width: '104px', marginRight: '8px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', paddingLeft: '35px', paddingRight: '5px' }} clickAction={handleCsv} />
+            <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ width: '104px', marginRight: '8px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', paddingLeft: '4px', paddingRight: '4px', whiteSpace: 'nowrap' }} clickAction={handleCsv} />
           </Stack>
           {tableLoading && <Text style={{ color: '#6b7280', fontSize: '11px' }}>불러오는 중…</Text>}
           {tableError && <Text role="alert" color="accent">{tableError}</Text>}
