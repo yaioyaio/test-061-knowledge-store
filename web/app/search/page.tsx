@@ -237,14 +237,15 @@ export default function SearchPage() {
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '14px', fontWeight: 700 }}>?</Text>
                 </Stack>
                 <Stack direction="horizontal" gap={2}>
-                  <Text data-mock="true" style={{ background: '#fef3c7', color: '#92400e', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>병합 중 — 부분</Text>
+                  <Text data-mock="true" style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', width: '64px', height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center' }}>Document</Text>
+                  <Text data-mock="true" style={{ background: '#fef3c7', color: '#92400e', fontSize: '10px', width: '110px', height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center' }}>병합 중 — 부분</Text>
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '20px' }}>{SCREEN25_MOCK_MERGING_CARD_DESC}</Text>
                 </Stack>
               </Stack>
             </Card></div>
             {/* 지시 365 화면 25 항목 1: 제목 한 줄·본문 한 줄 세로 배치 — 줄 사이
                 약 6px, 안쪽 여백 위아래 약 14px·좌우 24px (목업 상자 높이 64). */}
-            <div data-mock="true" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div data-mock="true" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: '6px', width: '988px', boxSizing: 'border-box' }}>
               <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{SCREEN25_MOCK_AFTER_TITLE}</Text>
               <Text data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{SCREEN25_MOCK_AFTER_BODY}</Text>
             </div>

@@ -17,7 +17,7 @@ import { SCREEN25_MOCK_PROGRESS_PILL } from '@/src/lib/mock/screen-25';
  */
 export function TransitionBanner({ migrationId }: { migrationId?: string | null } = {}) {
   return (
-    <Stack role="status" direction="horizontal" gap={3} style={{ background: '#fffbeb', border: '2px solid #f59e0b', borderRadius: '10px', padding: '16px 24px', alignItems: 'center' }}>
+    <Stack role="status" direction="horizontal" gap={3} style={{ background: '#fffbeb', border: '2px solid #f59e0b', borderRadius: '10px', padding: '16px 24px', alignItems: 'center', width: '988px', boxSizing: 'border-box' }}>
       <Stack aria-hidden="true" style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#f59e0b', flex: '0 0 28px', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#ffffff', fontSize: '16px', fontWeight: 700, textAlign: 'center' }}>!</Text>
       </Stack>

@@ -277,3 +277,14 @@ describe('지시 365 — 화면 25 보정', () => {
     expect(getShellTransitioning()).toBe(false);
   });
 });
+
+describe('지시 368 — 화면 25 보정', () => {
+  it('전환 중 점선 카드에 Document 알약과 110px 병합 중 알약이 있다', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('Document')).toBeInTheDocument());
+    expect(screen.getByText('병합 중 — 부분').style.width).toBe('110px');
+  });
+});
