@@ -414,6 +414,9 @@ describe('지시 336 — 화면 20 보정', () => {
       { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
     ]);
     render(<RepoIngestPage />);
+    // 지시 348 화면 20 항목 3: 목 행에도 «해제» 단추가 있어 목록이 비어 있는 동안에도
+    // 단추가 보인다 — 실제 행(«연결된 저장소 (2)»)이 그려진 뒤에 검사한다.
+    await waitFor(() => expect(screen.getByText('연결된 저장소 (2)')).toBeInTheDocument());
     await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(2));
     // 모든 행에 «상세»·«해제» — 저장소 행 2개라 «상세» 2개.
     expect(screen.getAllByRole('button', { name: '상세' })).toHaveLength(2);
@@ -441,5 +444,47 @@ describe('지시 336 — 화면 20 보정', () => {
     const connectButton = screen.getByRole('button', { name: '저장소 연결' });
     const buttonRow = connectButton.parentElement;
     expect(buttonRow).not.toContainElement(label);
+  });
+});
+
+// 지시 348 — 화면 20 보정: 행 단추 위치, 라디오 간격, 목 행 단추.
+describe('지시 348 — 화면 20 보정', () => {
+  it('행 오른쪽 «상세»·«해제» 칸의 오른쪽 여백이 64px 이다 (항목 1)', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
+    const detail = screen.getByRole('button', { name: '상세' });
+    const col = detail.parentElement as HTMLElement;
+    expect(col).toHaveStyle({ marginRight: '64px', width: '72px' });
+  });
+
+  it('«Graphify 스냅샷» 라디오 칸의 안쪽 간격이 35px 이다 (항목 2)', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    const radio = screen.getByText('Gortex 실시간');
+    const row = radio.closest('button')?.parentElement as HTMLElement;
+    expect(row).toHaveStyle({ gap: '35px' });
+  });
+
+  it('목 행(저장소 0건)에도 «상세»·«해제» 무동작 단추가 있다 — 빈 상태 글은 없다 (항목 3)', async () => {
+    stubFetch([
+      { match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByTestId('repo-mock-list')).toBeInTheDocument());
+    expect(screen.queryByText('연결된 저장소가 없습니다.')).not.toBeInTheDocument();
+    const rows = screen.getAllByTestId('repo-mock-row');
+    expect(rows).toHaveLength(2);
+    // 행마다 «상세»·«해제» type=button 목 단추 — 눌러도 아무 일 없다.
+    for (const row of rows) {
+      const buttons = row.querySelectorAll('button[data-mock="true"]');
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0]).toHaveTextContent('상세');
+      expect(buttons[1]).toHaveTextContent('해제');
+      expect(buttons[0].getAttribute('type')).toBe('button');
+      expect(buttons[1].getAttribute('type')).toBe('button');
+    }
   });
 });
