@@ -213,7 +213,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       <Stack data-testid="status-bar"
         direction="horizontal"
         hAlign="between"
-        style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', minHeight: '32px', padding: '0 20px', zIndex: 10 }}
+        style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', minHeight: '32px', padding: '0 35px 0 20px', zIndex: 10 }}
       >
         {/* 지시 365 화면 25 항목 3: 전환 중이면 목업 SCREEN-25 (:48) 대로 글자·색을
             바꾼다 (주황·갈색 #b45309). 보통 때는 경로별 상태 줄 그대로. */}
@@ -221,7 +221,11 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
           {transitioning ? SCREEN25_MOCK_TRANSITION_STATUS : (shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`)}
         </Text>
         <Stack direction="horizontal" gap={2}>
-          <span data-mock="true" data-testid="status-doc-link" style={{ color: '#1d4ed8', fontSize: '11px', marginRight: '21px' }}>근거 문서 ↗</span>
+          {/* 지시 382 공통 틀: «연결됨» 점 중심을 목업대로 x=1240으로 — 상태 줄
+              오른쪽 안쪽 여백 20→35(+15). «근거 문서»는 8px 넘게 움직이면 안
+              되므로 marginRight 21→6(-15)으로 보상해 제자리(끝 ≈1184)를
+              유지한다. 결과: 점 중심 ≈1239.5, «연결됨» 끝 ≈1227(목업 1230). */}
+          <span data-mock="true" data-testid="status-doc-link" style={{ color: '#1d4ed8', fontSize: '11px', marginRight: '6px' }}>근거 문서 ↗</span>
           <Text style={{ color: '#6b7280', fontSize: '11px' }}>연결됨</Text>
           <Text style={{ color: '#10b981', fontSize: '11px' }}>●</Text>
         </Stack>
