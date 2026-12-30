@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.96
+- 문서 버전: 0.97
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -480,7 +480,9 @@ POST /api/v1/buckets
   "meta": {
     "storesQueried": 3,
     "tookMs": 42,
-    "excludedAmbiguous": 12
+    "excludedAmbiguous": 12,
+    "transitioning": false,
+    "transitionMigrationId": null
   }
 }
 ```
@@ -488,7 +490,10 @@ POST /api/v1/buckets
 - **R-SEA-2**: `score`는 신뢰도·최신성·버킷 우선순위 가중치로 재정렬된다.
 - **R-SEA-4**: `confidenceTag=AMBIGUOUS`는 기본 결과에서 제외되고 `excludedAmbiguous`로 카운트된다.
   검수는 §4.6 검수 큐에서 한다.
-- 전환 중에는 `meta.mode = "transitioning"`이고 결과를 부분 반환할 수 있다 (R-INT-4).
+- 전환 중에는 `meta.transitioning = true`이고 결과를 부분 반환할 수 있다 (R-INT-4).
+- `meta.transitionMigrationId`: 진행 중(pending·running) 마이그레이션이 있으면 그 id(여럿이면
+  가장 먼저 만들어진 것), 없으면 `null`이다. `transitioning`이 `true`일 때만 값이 있다 (지시 284 —
+  화면 25 전환 띠가 진행 화면으로 이어 주기 위한 값).
 
 ### 4.4 노드 · 그래프 조회 (소비 계층)
 
@@ -499,7 +504,7 @@ POST /api/v1/buckets
 | GET | `/nodes/{gid}/backlinks` | 역링크 — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | 화면 27 |
 | GET | `/nodes/{gid}/links` | 나가는 링크 — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | |
 | POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
-| GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) | R-VIS-1 |
+| GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) — `meta`에 `truncated`(불리언)가 있다: 조회한 스토어 가운데 하나라도 받은 노드 수가 스토어 조회 창(기본 5000)에 닿았으면 `true` — 그 버킷의 뒤쪽 노드가 빠졌을 수 있다 | R-VIS-1 |
 | GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-VIS-1 |
 | GET | `/graph/report` | 그래프 리포트 데이터 — meta에 `edgeTotal`(계산에 쓴 간선 수·정수)·`communityCount`(계산된 커뮤니티 수·정수)·`orphanCount`(간선이 하나도 닿지 않는 노드 수·정수)가 있다. 셋 다 리포트가 읽은 범위 안에서 센 값이다 (리포트는 버킷당 노드를 최대 200개까지만 읽는다 — 간선은 상한 없이 모은다) | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-2 |
@@ -558,7 +563,7 @@ GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&confidence=all&limit=200&cursor={o
   "edges": [ { "gid": "...", "sourceGid": "...", "targetGid": "...", "type": "DECIDES" } ],
   "nextCursor": "...",
   "hasMore": true,
-  "meta": { "storesQueried": 2, "nodeCount": 200, "edgeCount": 340, "totalNodes": 1649 }
+  "meta": { "storesQueried": 2, "nodeCount": 200, "edgeCount": 340, "totalNodes": 1649, "truncated": false }
 }
 ```
 
@@ -1839,3 +1844,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.94 | 2026-12-30 | 지시 245 — GET /graph/explore 에 §2.3 쪽 나눔(cursor·nextCursor·hasMore)·meta.totalNodes·노드 source 를 더했다. cursor 가 없으면 기존과 같다. 엔드포인트 수 87 유지 |
 | 0.95 | 2026-12-30 | 지시 277 — GET /graph/report 의 meta 에 edgeTotal·communityCount·orphanCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 0.96 | 2026-12-30 | 지시 280 — GET /tags 의 항목에 manualCount·autoCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
+| 0.97 | 2026-12-30 | 지시 283·284 — GET /graph/explore 의 meta 에 truncated, GET /search 의 meta 에 transitionMigrationId 를 더했다. 지시 285 — 검색 절의 meta.transitioning 표기를 응답과 맞췄다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
