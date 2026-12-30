@@ -437,3 +437,34 @@ describe('지시 349 — 화면 23 보정', () => {
     expect(screen.getByText('스키마 외 관계는 확장 시 정의 필요')).toHaveStyle({ lineHeight: '16px' });
   });
 });
+
+// 지시 352 — 화면 23 보정: 격자 위 여백, ② 관계 줄 간격 20px.
+describe('지시 352 — 화면 23 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('2×2 격자에 위 여백 12px (항목 1)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('시작 노드')).toBeInTheDocument());
+    // 격자 — «시작 노드» 카드를 감싼 grid div.
+    const title = screen.getByText('시작 노드');
+    let grid: HTMLElement | null = title.parentElement;
+    let found = '';
+    while (grid) {
+      const s = grid.getAttribute('style') ?? '';
+      if (s.includes('grid-template-columns')) { found = s; break; }
+      grid = grid.parentElement;
+    }
+    expect(found).toContain('margin-top: 12px');
+  });
+
+  it('② 관계 세 줄에 위 여백 -4px — 줄 간격 20px (항목 2)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('관계 타입')).toBeInTheDocument());
+    expect(screen.getByText('USES · DECIDES · DOCUMENTS · ABOUT · OWNED_BY')).toHaveStyle({ marginTop: '-4px' });
+    expect(screen.getByText('IMPLEMENTS · CALLS · IMPORTS · REFERENCES · SIMILAR_TO')).toHaveStyle({ marginTop: '-4px' });
+    expect(screen.getByText('스키마 외 관계는 확장 시 정의 필요')).toHaveStyle({ marginTop: '-4px' });
+  });
+});

@@ -419,15 +419,17 @@ describe('지시 349 — 화면 22 보정', () => {
     stubByUrl349({ tag: 'EXTRACTED' });
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
-    // 목업 그대로 — 묶음(data-mock, aria-hidden) 안의 비활성 단추 2개.
+    // 목업 그대로 — 묶음(data-mock, aria-hidden) 안의 단추 2개. 지시 352 항목 1:
+    // 불투명 (비활성 모양 없음) — 눌러도 아무 일 하지 않는 무동작 단추.
     const group = document.querySelector('[data-mock="true"][aria-hidden="true"]');
     expect(group).not.toBeNull();
+    expect(group).not.toHaveStyle({ opacity: '0.5' });
     const buttons = Array.from(group!.querySelectorAll('button'));
     expect(buttons).toHaveLength(2);
     expect(buttons[0].textContent).toBe('승인');
     expect(buttons[1].textContent).toBe('거부');
-    expect((buttons[0] as HTMLButtonElement).disabled).toBe(true);
-    expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
+    expect((buttons[0] as HTMLButtonElement).disabled).toBe(false);
+    expect((buttons[1] as HTMLButtonElement).disabled).toBe(false);
     // 누르면 아무 일도 하지 않는다 (요청·화면 이동 없음).
     const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     fireEvent.click(buttons[0]);
@@ -472,3 +474,35 @@ function stubByUrl349(opts: { tag: string }) {
   global.fetch = fn;
   return fn;
 }
+
+// 지시 352 — 화면 22 보정: «승인» «거부» 불투명, 머리 상자 오른쪽 여백 8px.
+describe('지시 352 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('«승인» «거부» 묶음은 불투명 — 반투명(opacity 0.5)이 없다 (항목 1)', async () => {
+    stubByUrl349({ tag: 'EXTRACTED' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    const group = document.querySelector('[data-mock="true"][aria-hidden="true"]');
+    expect(group).not.toBeNull();
+    expect(group).not.toHaveStyle({ opacity: '0.5' });
+    const style = group!.getAttribute('style') ?? '';
+    expect(style).not.toContain('opacity');
+  });
+
+  it('머리 상자 패딩 «12px 8px 12px 24px» — 단추 오른쪽 끝 x=1232 (항목 1)', async () => {
+    stubByUrl349({ tag: 'EXTRACTED' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    // 붉은 머리 상자(배경 #fef2f2)의 패딩.
+    let box: HTMLElement | null = screen.getByText(/노드: /).parentElement;
+    let found = '';
+    while (box) {
+      const s = box.getAttribute('style') ?? '';
+      if (s.includes('background: rgb(254, 242, 242)')) { found = s; break; }
+      box = box.parentElement;
+    }
+    expect(found).toContain('padding: 12px 8px 12px 24px');
+  });
+});

@@ -424,3 +424,31 @@ describe('지시 349 — 화면 09 보정', () => {
     expect(title).toHaveStyle({ marginBottom: '6px' });
   });
 });
+
+// 지시 352 — 화면 09 보정: 왼쪽 목록 페이지 줄 들여쓰기, 목록 아래 두 줄 묶음.
+describe('지시 352 — 화면 09 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('페이지 줄 — 안쪽 여백 «0 4px», 왼쪽 여백 0, 폭 100% (항목 1)', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('페이지 1')).toBeInTheDocument());
+    // 페이지 줄 단추 — 4px 들여쓰기 (목업 글자 x=264), 고른 줄 바탕은 x=252~468.
+    const row = screen.getByRole('button', { name: '스토어 분할 규칙' });
+    expect(row).toHaveStyle({ padding: '0px 4px', marginLeft: '0px', width: '100%' });
+  });
+
+  it('목록 아래 두 줄 — 한 묶음, 줄간격 16px (항목 2)', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('페이지 1')).toBeInTheDocument());
+    const footer = screen.getByTestId('wiki-list-footer');
+    expect(footer).toHaveStyle({ 'flex-direction': 'column', gap: '0px' });
+    expect(screen.getByText(/페이지 1/)).toHaveStyle({ lineHeight: '16px' });
+    expect(screen.getByText(/· 커뮤니티/)).toHaveStyle({ lineHeight: '16px' });
+    expect(screen.getByText('생성: 그래프 → 위키 변환')).toHaveStyle({ lineHeight: '16px' });
+    // 생성 안내는 묶음 안의 두 번째 줄.
+    expect(footer.contains(screen.getByText('생성: 그래프 → 위키 변환'))).toBe(true);
+  });
+});

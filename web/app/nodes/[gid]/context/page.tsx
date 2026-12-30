@@ -151,7 +151,9 @@ export default function NodeContextPage() {
           background: '#fef2f2',
           border: '1px solid #fecaca',
           borderRadius: '10px',
-          padding: '12px 24px',
+          // 지시 352 화면 22 항목 1: 오른쪽 여백 8px — «승인» «거부» 단추 오른쪽
+          // 끝 x=1232 (목업).
+          padding: '12px 8px 12px 24px',
           minHeight: '64px',
           alignItems: 'center',
         }}
@@ -223,11 +225,13 @@ export default function NodeContextPage() {
             그린다 — 검수 판정 API 를 쓰는 위 단추와 달리 눌러도 아무 일 하지 않는
             목 조작부 (지휘자 결정: 이미 승인·거부 함수가 연결돼 있으면 그것을
             쓰고, 없는 상태는 목 조작부. 새 요청은 추가하지 않는다). 지시 229
-            «INFERRED만» 규칙과 충돌하지만 목업 복제가 우선이다. */}
+            «INFERRED만» 규칙과 충돌하지만 목업 복제가 우선이다.
+            지시 352 화면 22 항목 1: 목업대로 불투명하게 그린다 — 반투명(opacity
+            0.5)과 비활성(disabled) 모양을 빼고 무동작 단추로 둔다. */}
         {confidenceTag === 'EXTRACTED' && (
-          <Stack direction="horizontal" gap={2} data-mock="true" aria-hidden="true" style={{ flex: '0 0 auto', opacity: 0.5 }}>
-            <button type="button" disabled style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff', border: 'none' }}>승인</button>
-            <button type="button" disabled style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}>거부</button>
+          <Stack direction="horizontal" gap={2} data-mock="true" aria-hidden="true" style={{ flex: '0 0 auto' }}>
+            <button type="button" style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff', border: 'none' }}>승인</button>
+            <button type="button" style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}>거부</button>
           </Stack>
         )}
       </Stack>

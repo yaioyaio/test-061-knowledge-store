@@ -162,8 +162,9 @@ export default function LinkCreatePage() {
         </Text>
       )}
 
-      {/* 지시 340 항목 1: 2×2 격자 — ①시작 노드 ②관계 타입 / ③대상 노드 ④메모 + 확인 */}
-      <div style={{ display: 'grid', gridTemplateColumns: '484px 484px', columnGap: '20px', rowGap: '24px' }}>
+      {/* 지시 340 항목 1: 2×2 격자 — ①시작 노드 ②관계 타입 / ③대상 노드 ④메모 + 확인
+          지시 352 화면 23 항목 1: 격자 위 여백 12px — 윗줄 카드 시작 y=143 (목업 145). */}
+      <div style={{ display: 'grid', gridTemplateColumns: '484px 484px', columnGap: '20px', rowGap: '24px', marginTop: '12px' }}>
         {/* ① 시작 노드 — 현재 노드 표시 (변경 검색은 비활성 — 지시 35 범위, 보고) */}
         <Stack
           gap={1}
@@ -250,12 +251,13 @@ export default function LinkCreatePage() {
             <span data-mock="true" style={{ display: 'inline-flex', alignItems: 'center', width: '176px', height: '36px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '0 16px', fontSize: '13px', color: '#111827' }}>단방향 →</span>
           </Stack>
           {/* 지시 340 항목 7: 머리글 11px 700 #6b7280, 관계 두 줄 12px #374151,
-              마지막 줄 11px #9ca3af. 지시 349 화면 23 항목 5: 줄 간격 20px (목업)
-              — 머리글 위 8px, 글자 줄간격 16px. */}
+              마지막 줄 11px #9ca3af. 지시 349 화면 23 항목 5: 머리글 위 8px, 글자
+              줄간격 16px. 지시 352 화면 23 항목 2: 관계 세 줄에 위 여백 -4px —
+              카드 간격 8px 와 합쳐 줄 간격 20px (목업 261/283/303/325). */}
           <Text style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#6b7280', lineHeight: '16px' }}>사용 가능 관계 (스키마 §5.5)</Text>
-          <Text style={{ fontSize: '12px', color: '#374151', lineHeight: '16px' }}>USES · DECIDES · DOCUMENTS · ABOUT · OWNED_BY</Text>
-          <Text style={{ fontSize: '12px', color: '#374151', lineHeight: '16px' }}>IMPLEMENTS · CALLS · IMPORTS · REFERENCES · SIMILAR_TO</Text>
-          <Text style={{ fontSize: '11px', color: '#9ca3af', lineHeight: '16px' }}>스키마 외 관계는 확장 시 정의 필요</Text>
+          <Text style={{ marginTop: '-4px', fontSize: '12px', color: '#374151', lineHeight: '16px' }}>USES · DECIDES · DOCUMENTS · ABOUT · OWNED_BY</Text>
+          <Text style={{ marginTop: '-4px', fontSize: '12px', color: '#374151', lineHeight: '16px' }}>IMPLEMENTS · CALLS · IMPORTS · REFERENCES · SIMILAR_TO</Text>
+          <Text style={{ marginTop: '-4px', fontSize: '11px', color: '#9ca3af', lineHeight: '16px' }}>스키마 외 관계는 확장 시 정의 필요</Text>
         </Stack>
 
         {/* ③ 대상 노드 — 검색 제안 목록 (통합 검색으로 해소) */}

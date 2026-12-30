@@ -1,5 +1,5 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GlobalShell, NAV_ITEMS, isNavHidden } from './GlobalShell';
 
@@ -259,5 +259,61 @@ describe('지시 346 — 공통 틀 보정', () => {
     render(<GlobalShell><p>본문</p></GlobalShell>);
     const pill = await screen.findByText(/통합 모드:/);
     expect(pill).toHaveStyle({ minWidth: '172px', height: '24px', textAlign: 'center' });
+  });
+});
+
+// 지시 352 — 공통 틀 보정: 사이드바 줄·구역 간격(목업 y<768 안에 알림), 상단 바 가로 위치.
+describe('지시 352 — 공통 틀 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('내비 항목 줄 간격 — 위아래 여백 0 (목업 줄 간격 30) ', async () => {
+    pathnameRef.value = '/graph';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const items = await screen.findAllByTestId('nav-item');
+    expect(items.length).toBe(16);
+    // 지시 352 항목 1: 항목 높이는 28 그대로, 여백 0 (줄 간격은 부품 간격 2 + 28 = 30).
+    expect(items[0]).toHaveStyle({ height: '28px', minHeight: '28px', margin: '0px' });
+  });
+
+  it('구역 사이 — 위 여백 0, 위 패딩 13px (목업 가로줄 아래 26px 에 머리글)', async () => {
+    pathnameRef.value = '/graph';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    await screen.findAllByTestId('nav-item');
+    // 가로줄이 있는 구역(넣기·찾기·관리·알림) — borderTop + marginTop 0 + paddingTop 13.
+    const sections = Array.from(document.querySelectorAll('[data-direction], div')).filter((el) => {
+      const s = el.getAttribute('style') ?? '';
+      return s.includes('border-top: 1px solid rgb(229, 231, 235)');
+    });
+    expect(sections.length).toBeGreaterThanOrEqual(4);
+    for (const sec of sections) {
+      expect(sec).toHaveStyle({ marginTop: '0px', paddingTop: '13px' });
+    }
+  });
+
+  it('«+ 버킷 추가» 링크 아래 여백 22px (목업 가로줄 y≈267)', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    await screen.findAllByTestId('nav-item');
+    const link = screen.getByText('+ 버킷 추가').closest('a') as HTMLAnchorElement;
+    expect(link).toHaveStyle({ padding: '6px 14px 22px' });
+  });
+
+  it('상단 바 — 왼쪽 패딩 12px(«지식 스튜디오» x=20), 알약 오른쪽 여백 0', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const heading = await screen.findByTestId('top-nav-heading');
+    // «지식 스튜디오»를 담은 상단 바 — 목업대로 왼쪽 12px (글자 x=20).
+    let bar: HTMLElement | null = heading;
+    let found = '';
+    while (bar) {
+      const s = bar.getAttribute('style') ?? '';
+      if (s.includes('height: 48px')) { found = s; break; }
+      bar = bar.parentElement;
+    }
+    expect(found).toContain('padding: 0px 20px 0px 12px');
+    // 통합 모드 알약 — 오른쪽 여백 0 (오른쪽 끝 x=1260).
+    const pill = await screen.findByText(/통합 모드:/);
+    expect(pill).toHaveStyle({ marginRight: '0px' });
   });
 });
