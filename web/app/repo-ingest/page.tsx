@@ -31,6 +31,7 @@ import {
 import { formatDateTime } from '@/src/lib/datetime';
 import { ScreenHeader, BucketSelector, NoticeBox, ProgressBar } from '@/src/components/bucket-screen';
 import { userMessage } from '@/src/lib/user-message';
+import { lastPathSegment } from '@/src/lib/path-leaf';
 
 export default function RepoIngestPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -194,20 +195,20 @@ export default function RepoIngestPage() {
             ) : (
               <Stack gap={2}>
                 {repoJobs.map((job) => {
-                  const pill = job.state === 'running' ? { label: '인제스트 중', bg: '#eff6ff', color: '#1d4ed8', pct: 50, bar: '#2563eb' } : job.state === 'committed' ? { label: '완료', bg: '#ecfdf5', color: '#047857', pct: 100, bar: '#10b981' } : job.state === 'failed' ? { label: '실패', bg: '#fef2f2', color: '#b91c1c', pct: 100, bar: '#f59e0b' } : { label: '대기', bg: '#f3f4f6', color: '#4b5563', pct: 0, bar: '#2563eb' };
+                  const pill = job.state === 'running' ? { label: '인제스트 중', bg: '#eff6ff', color: '#1d4ed8', pct: 50, bar: '#2563eb' } : job.state === 'committed' ? { label: '완료', bg: '#ecfdf5', color: '#047857', pct: 100, bar: '#10b981' } : job.state === 'failed' ? { label: '실패', bg: '#fef2f2', color: '#b91c1c', pct: 100, bar: '#f59e0b' } : job.state === 'preview_ready' ? { label: '미리보기 준비', bg: '#eff6ff', color: '#1d4ed8', pct: 50, bar: '#2563eb' } : job.state === 'cancelled' ? { label: '취소됨', bg: '#f3f4f6', color: '#4b5563', pct: 0, bar: '#2563eb' } : { label: '대기', bg: '#f3f4f6', color: '#4b5563', pct: 0, bar: '#2563eb' };
                   return (
                     <Card key={job.id} width={988} height={104} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                       <Stack gap={1}>
                         <Stack direction="horizontal" gap={2}>
-                          <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{job.sourceRef ?? job.id}</Text>
-                          <Text style={{ background: pill.bg, color: pill.color, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px' }}>{pill.label}</Text>
+                          <span title={job.sourceRef ?? job.id}><Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{job.sourceRef ? lastPathSegment(job.sourceRef) : job.id}</Text></span>
+                          <Text style={{ background: pill.bg, color: pill.color, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px', whiteSpace: 'nowrap', flexShrink: 0 }}>{pill.label}</Text>
+                          {(job.state === 'queued' || job.state === 'running') && job.sourceRef && (
+                            <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto' }}>
+                              <Button label="해제" isDisabled={disconnectingId === job.id} style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDisconnect(job)} />
+                            </Stack>
+                          )}
                         </Stack>
                         <Text style={{ color: '#6b7280', fontSize: '12px' }}>저장소 인제스트 · {formatDateTime(job.createdAt)}</Text>
-                        {(job.state === 'queued' || job.state === 'running') && job.sourceRef && (
-                          <Stack direction="horizontal" gap={2} style={{ justifyContent: 'flex-end' }}>
-                            <Button label="해제" isDisabled={disconnectingId === job.id} style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDisconnect(job)} />
-                          </Stack>
-                        )}
                         <ProgressBar pct={pill.pct} color={pill.bar} />
                       </Stack>
                     </Card>
