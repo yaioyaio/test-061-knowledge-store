@@ -28,6 +28,7 @@ const TARGET = {
   label: 'Symbol: RelateStoreRule',
   type: 'Symbol',
   bucketId: 'bkt-1',
+  bucketName: '지식 버킷',
   confidenceTag: 'EXTRACTED',
   confidence: 1.0,
 };
@@ -180,5 +181,31 @@ describe('수동 링크 생성 화면 (23)', () => {
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}`);
     });
+  });
+});
+describe('지시 204 AZ — 검색 결과 행의 버킷 이름', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+  it('bucketName 이 있으면 식별자 · 버킷 이름이 보인다', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    fireEvent.change(screen.getByLabelText('대상 노드 검색'), { target: { value: 'RelateStoreRule' } });
+    await waitFor(() => expect(screen.getByText('ws-01:test:node-0099 · 지식 버킷')).toBeInTheDocument());
+  });
+  it('bucketName 이 빈 글자면 식별자만 보인다', async () => {
+    global.fetch = vi.fn(async () => new Response(
+      JSON.stringify({ items: [{ ...TARGET, bucketName: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 5, excludedAmbiguous: 0, transitioning: false } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    render(<LinkCreatePage />);
+    fireEvent.change(screen.getByLabelText('대상 노드 검색'), { target: { value: 'RelateStoreRule' } });
+    await waitFor(() => expect(screen.getByText('ws-01:test:node-0099')).toBeInTheDocument());
+    expect(screen.queryByText(/· 지식 버킷/)).toBeNull();
   });
 });
