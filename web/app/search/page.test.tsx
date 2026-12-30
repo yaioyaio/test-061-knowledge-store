@@ -22,3 +22,72 @@ describe('지시 153 I', () => {
     expect(screen.getByText('스토어 2개 쿼리 · 9ms')).toBeInTheDocument();
   });
 });
+
+function stubRecorded(bucketItems: Array<{ id: string; name: string }> = [{ id: 'b1', name: '지식' }]) {
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes('/buckets')) return new Response(JSON.stringify({ items: bucketItems, count: bucketItems.length }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 0, transitioning: false } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }));
+  return urls;
+}
+
+describe('지시 205 BB — 필터 셋', () => {
+  it('필터 줄이 전체로 보인다', async () => {
+    stubRecorded();
+    render(<SearchPage />);
+    await waitFor(() => expect(screen.getByText(/버킷: 전체/)).toBeInTheDocument());
+    expect(screen.getByText(/신뢰도: 전체/)).toBeInTheDocument();
+    expect(screen.getByText(/유형: 전체/)).toBeInTheDocument();
+  });
+  it('버킷을 고르고 검색하면 buckets=가 실린다', async () => {
+    const urls = stubRecorded();
+    render(<SearchPage />);
+    await waitFor(() => expect(screen.getByText(/버킷: 전체/)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/버킷: 전체/));
+    fireEvent.click(await screen.findByText('지식'));
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(urls.some((u) => u.includes('/search') && u.includes('buckets=b1'))).toBe(true));
+  });
+  it('신뢰도 AMBIGUOUS 포함이면 confidence=all, 전체면 없다', async () => {
+    const urls = stubRecorded();
+    render(<SearchPage />);
+    await waitFor(() => expect(screen.getByText(/신뢰도: 전체/)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/신뢰도: 전체/));
+    fireEvent.click(await screen.findByText('AMBIGUOUS 포함'));
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(urls.some((u) => u.includes('confidence=all'))).toBe(true));
+  });
+  it('셋 다 전체면 예전과 같은 주소다', async () => {
+    const urls = stubRecorded();
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(urls.some((u) => u.endsWith('/search?q=%EB%85%B8%EB%93%9C&limit=50'))).toBe(true));
+  });
+  it('검색한 뒤 필터를 바꾸면 다시 요청한다', async () => {
+    const urls = stubRecorded();
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(urls.filter((u) => u.includes('/search')).length).toBe(1));
+    fireEvent.click(screen.getByText(/유형: 전체/));
+    fireEvent.click(await screen.findByText('Concept'));
+    await waitFor(() => expect(urls.filter((u) => u.includes('/search')).length).toBe(2));
+    expect(urls[urls.length - 1]).toContain('types=Concept');
+  });
+  it('버킷 목록 불러오기가 실패해도 검색이 된다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/buckets')) return new Response('{}', { status: 500 });
+      return new Response(JSON.stringify({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 0, transitioning: false } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText(/결과 0건/)).toBeInTheDocument());
+  });
+});
