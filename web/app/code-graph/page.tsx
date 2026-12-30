@@ -16,7 +16,6 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Badge,
-  Button,
   Card,
   Stack,
   Text,
@@ -302,9 +301,10 @@ function CodeGraphContent() {
     // 지시 349 화면 28 항목 4: 카드 사이 18px (목업) — 기본 간격 20px 를 덮는다.
     <Stack gap={4} style={{ padding: '8px 4px', gap: '18px' }}>
       {/* 심볼 헤더 (지시 331 2 — 목업 :10-20 배치: 왼쪽 이름·메타, 가운데 알약·건수,
-          오른쪽 단추 둘 세로 가운데). 지시 349 화면 28 항목 4: 머리 카드 패딩
-          «16px 24px» — 높이 73px (목업). */}
-      <Card style={{ ...PANEL_STYLE, padding: '16px 24px' }}>
+          오른쪽 단추 둘 세로 가운데). 지시 399 화면 28: 패딩 «14px 24px» — gid 없는
+          갈래(:114)·목업 카드 높이 76 과 같은 값 (기존 «16px 24px» → 높이 80,
+          비교 문서 «머리 카드 80 → 76»). */}
+      <Card style={{ ...PANEL_STYLE, padding: '14px 24px' }}>
         <Stack direction="horizontal" gap={3} style={{ alignItems: 'center' }}>
           <Stack gap={1} style={{ minWidth: 0 }}>
             {/* 지시 349 화면 28 항목 6: 이름과 «Symbol · 코드 / 프로젝트 버킷» 사이
@@ -326,7 +326,9 @@ function CodeGraphContent() {
           </Stack>
           {/* 지시 349 화면 28 항목 6: 가운데 묶음 왼쪽 여백 16px — 목업 «EXTRACTED»
               알약 x=560 위치. 지시 356 항목 2: 26px (머리 카드와 같은 값으로).
-              지시 370 화면 28 항목 1: 목 자료 분기와 같은 내림 14px. */}
+              지시 370 화면 28 항목 1: 목 자료 분기와 같은 내림 14px. 지시 399:
+              머리 카드 패딩을 16→14 로 맞춰도 내림은 양 갈래 같은 14 유지
+              (알약·건수 묶음의 카드 기준 위치는 지시 370 값 그대로). */}
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '26px', position: 'relative', top: '14px' }}>
             {/* 지시 298 (다): 목업 신뢰도 알약 — 심볼 응답에 없다. */}
             <span
@@ -354,15 +356,15 @@ function CodeGraphContent() {
             </span>
           </Stack>
           <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto', flexShrink: 0 }}>
-            {/* 소스 보기 — 소스 코드 조회 API가 없어 비활성 (목업 요소, API 없음). */}
-            <Button label="소스 보기" isDisabled />
+            {/* 소스 보기 — 소스 코드 조회 API가 없어 비활성 (목업 요소, API 없음).
+                지시 399 화면 28: gid 없는 갈래(:150)와 같은 크기·모양 (너비 100·
+                높이 30·글 12px·테두리·둥근 6px) — 비활성이라 색만 흐리게
+                (배경 #f9fafb·글 #9ca3af). 비교 문서 «너비 −24px, 모양 다름». */}
+            <button type="button" disabled aria-disabled="true" style={{ width: '100px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#9ca3af', fontSize: '12px', cursor: 'not-allowed' }}>소스 보기</button>
             {/* 지시 298 (나): «영향 분석» — 영향 범위 API가 이미 있어 영향 범위 탭으로
-                전환하는 실제 동작 (목업 모양: #2563eb 흰 글자 12자). */}
-            <Button
-              label="영향 분석"
-              clickAction={() => setTab('impact')}
-              style={{ height: '30px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }}
-            />
+                전환하는 실제 동작. 지시 399: gid 없는 갈래(:151)와 같은 크기·모양
+                (너비 92·높이 30·글 12px·둥근 6px) — 기존 동작 그대로. */}
+            <button type="button" onClick={() => setTab('impact')} style={{ width: '92px', height: '30px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '12px', cursor: 'pointer' }}>영향 분석</button>
           </Stack>
         </Stack>
       </Card>
@@ -379,7 +381,9 @@ function CodeGraphContent() {
           지시 356 화면 28 항목 3: 부품의 «고른 탭 밑줄»이 알약 아래 검은 띠로
           삐져나와 보여 — 부품 속성으로 끌 수 없어 같은 모양의 직접 tablist 버튼으로
           그린다 (height 24, 폭은 목업 SCREEN28_MOCK_TABS 값). 탭 고르기·비활성
-          판정·aria 는 그대로. */}
+          판정·aria 는 그대로. 지시 399 화면 28: 탭 줄 자체 값은 gid 없는 갈래(:156
+          «8px 12px», 단추 24)와 이미 같아 그대로 — 비교 문서 «탭 줄 +6» 은 머리
+          카드가 4px taller 로 밀린 연쇄 효과라 머리 카드만 고쳐 해결된다. */}
       <div
         role="tablist"
         aria-label="심볼 탭"
@@ -421,8 +425,10 @@ function CodeGraphContent() {
       {tab === 'callers' ? (
         /* 지시 349 화면 28 항목 5: 두 카드를 같은 높이로 (stretch) — 목업 둘 다 548. */
         <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch' }}>
-          {/* 왼쪽: 호출자 카드 (목업 :36-54). 지시 349 항목 5: 카드 안 간격 8px. */}
-          <div style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {/* 왼쪽: 호출자 카드 (목업 :36-54). 지시 349 항목 5: 카드 안 간격 8px.
+              지시 399 화면 28: 패딩 «16px 24px 12px» — gid 없는 갈래(:181)와 같은
+              값 (제목이 카드 위에서 32px, 목업). 비교 문서 «안쪽 위 여백 35 → 32». */}
+          <div style={{ ...PANEL_STYLE, padding: '16px 24px 12px', flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>호출자 — 이 심볼을 사용하는 곳</span>
             {/* 지시 331 5: 예시 행을 그릴 때는 «호출자가 없습니다.» 를 그리지 않는다. */}
             {(calls?.callers.length ?? 0) > 0 && (
@@ -489,7 +495,9 @@ function CodeGraphContent() {
           </div>
           {/* 오른쪽: 영향 범위 카드 (목업 :56-72) — 수치는 영향 범위 응답이 있으면
               실제, 없으면 목업 값 (data-mock). 지시 349 항목 5: 카드 안 간격 12px.
-              지시 370 화면 28 항목 3: 목 자료 분기와 같은 여백 «16px 40px 12px 24px». */}
+              지시 370 화면 28 항목 3: 목 자료 분기와 같은 여백 «16px 40px 12px 24px».
+              지시 399: 카드 안 위 여백 «16px…» — 지시 370 값이 이미 같은 값이라
+              그대로 (비교 문서 «안쪽 위 여백»은 호출자 카드만 가리킴). */}
           <div style={{ ...PANEL_STYLE, padding: '16px 40px 12px 24px', flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
             <div style={{ display: 'flex', gap: '16px' }}>
