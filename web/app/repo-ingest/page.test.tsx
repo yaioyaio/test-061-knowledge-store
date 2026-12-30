@@ -250,7 +250,7 @@ describe('지시 218 HA — 저장소 해제 단추', () => {
     fireEvent.click(screen.getByRole('button', { name: '해제' }));
     await waitFor(() => expect(screen.getByText(/대기·실행 중인 인제스트 2건을 취소했습니다/)).toBeInTheDocument());
     const post = fn.mock.calls.find((c) => String(c[0]).includes('/ingest/repositories'));
-    expect(JSON.parse(((post?.[1] as unknown as RequestInit)?.body as string))).toEqual({ bucketId: 'bkt-1', path: 'repo/running' });
+    expect(JSON.parse(((post as unknown as [string, RequestInit])[1]?.body as string))).toEqual({ bucketId: 'bkt-1', path: 'repo/running' });
     expect(calls.filter((u) => u.includes('/ingest/status')).length).toBeGreaterThanOrEqual(2);
   });
   it('확인 대화에서 취소하면 요청이 나가지 않는다', async () => {
