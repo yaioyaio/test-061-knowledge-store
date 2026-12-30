@@ -16,6 +16,16 @@ import { backups, BackupItem, ArchiveItem, ApiError } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
+function formatSize(sizeBytes: number | null): string {
+  if (sizeBytes === null) return '—';
+  if (sizeBytes < 1024) return `${sizeBytes} B`;
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = sizeBytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
 export default function BackupsPage() {
   const [items, setItems] = useState<BackupItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,16 +133,19 @@ export default function BackupsPage() {
         <Text color="secondary">백업이 없습니다.</Text>
       ) : (
         <Stack gap={2}>
-          <TableHeaderBand cols={[{ label: '백업', width: 460 }, { label: '상태', width: 120 }, { label: '생성 시각', width: 160 }, { label: '작업', width: 160 }]} />
+          <TableHeaderBand cols={[{ label: '백업', width: 360 }, { label: '상태', width: 120 }, { label: '크기', width: 100 }, { label: '생성 시각', width: 160 }, { label: '작업', width: 160 }]} />
           {items.map((item) => (
             <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
-                <Stack data-testid="backup-col-target" gap={1} style={colStyle(460)}>
+                <Stack data-testid="backup-col-target" gap={1} style={colStyle(360)}>
                   <Text data-ellipsis aria-label={item.path} style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{item.path}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.kind} · {item.includesGraph ? '그래프 포함' : '그래프 제외'}</Text>
                 </Stack>
                 <Stack data-testid="backup-col-state" gap={1} style={colStyle(120)}>
                   <Text style={{ background: item.state === 'succeeded' ? '#ecfdf5' : item.state === 'failed' ? '#fef2f2' : '#f3f4f6', color: item.state === 'succeeded' ? '#047857' : item.state === 'failed' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block', alignSelf: 'flex-start' }}>{item.state}</Text>
+                </Stack>
+                <Stack data-testid="backup-col-size" gap={1} style={colStyle(100)}>
+                  <Text style={{ color: '#374151', fontSize: '13px' }}>{formatSize(item.sizeBytes)}</Text>
                 </Stack>
                 <Stack data-testid="backup-col-created" gap={1} style={colStyle(160)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{formatDateTime(item.createdAt)}</Text>
