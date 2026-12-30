@@ -334,3 +334,24 @@ describe('지시 139 A-2', () => {
     expect(screen.getAllByText('현재 리서치')[0].getAttribute('aria-label')).toBe('현재 리서치');
   });
 });
+
+describe('지시 265 — 스토어 상태 칸', () => {
+  it('stores.list가 running + pid를 주면 프로세스 PID 줄이 보인다', async () => {
+    stubFetch(baseRoutes([{ match: (u) => u.includes('/stores'), body: { items: [{ bucketId: 'bkt-ACTIVE000001', state: 'running', pid: 4821 }], count: 1 } }]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('프로세스 PID 4821 · 실행 중')).toBeInTheDocument());
+  });
+  it('stores.list가 실패해도 버킷 이름이 보이고 오류 글이 없고 칸은 —이다', async () => {
+    stubFetch(baseRoutes([{ match: (u) => u.includes('/stores'), body: { detail: 'x' }, status: 500 }]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('bucket-store-status')[0].textContent).toBe('—');
+  });
+  it('스토어가 없는 버킷의 칸은 —이다', async () => {
+    stubFetch(baseRoutes([{ match: (u) => u.includes('/stores'), body: { items: [], count: 0 } }]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.getAllByTestId('bucket-store-status')[0].textContent).toBe('—');
+  });
+});
