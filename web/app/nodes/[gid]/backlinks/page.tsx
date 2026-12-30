@@ -41,6 +41,7 @@ export default function BacklinksPage() {
   const [confidenceFilter, setConfidenceFilter] = useState<string>('전체');
   const [edgeTypeFilter, setEdgeTypeFilter] = useState<string>('전체');
   const [innerQuery, setInnerQuery] = useState('');
+  const [bucketFilter, setBucketFilter] = useState('전체');
 
   useEffect(() => {
     let active = true;
@@ -97,6 +98,8 @@ export default function BacklinksPage() {
     return items.filter((item) => {
       if (confidenceFilter !== '전체' && item.confidenceTag !== confidenceFilter) return false;
       if (edgeTypeFilter !== '전체' && item.edgeType !== edgeTypeFilter) return false;
+      const bucketKey = item.bucketId ?? item.gid.split(':')[1] ?? '기타';
+      if (bucketFilter !== '전체' && bucketKey !== bucketFilter) return false;
       if (
         innerQuery.trim() &&
         !item.label.toLowerCase().includes(innerQuery.trim().toLowerCase()) &&
@@ -106,8 +109,9 @@ export default function BacklinksPage() {
       }
       return true;
     });
-  }, [items, confidenceFilter, edgeTypeFilter, innerQuery]);
+  }, [items, confidenceFilter, edgeTypeFilter, innerQuery, bucketFilter]);
 
+  const bucketOptions = useMemo(() => { const keys = new Map<string, string>(); for (const item of items) { const k = item.bucketId ?? item.gid.split(':')[1] ?? '기타'; keys.set(k, bucketNames[k] ?? k); } return [...keys.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ko')); }, [items, bucketNames]);
   /** 버킷 그룹 — bucketId 없으면 gid 2번째 마디에서 유추 (지시 37: 백링크 항목은 bucketId 미포함). */
   const groups = useMemo(() => {
     const map = new Map<string, NodeLinkItem[]>();
@@ -170,9 +174,12 @@ export default function BacklinksPage() {
 
       {/* 필터 행 (목업: 정방향/역링크 세그먼트는 뷰 전환 — 이 화면은 역링크 고정, 비활성 보고) */}
       <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
-        <Button label="정방향" isDisabled />
-        <Button label="역링크" />
-        <Button label="전체 버킷" isDisabled />
+        <Button label="정방향" aria-label="정방향 링크 보기 (노드 상세)" style={{ height: '28px', borderRadius: '14px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push(nodePath(gid))} />
+        <Button label="역링크" aria-pressed={true} style={{ height: '28px', borderRadius: '14px', background: '#111827', color: '#ffffff', fontSize: '11px' }} />
+        <select aria-label="버킷" value={bucketFilter} onChange={(e) => setBucketFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>
+          <option value="전체">전체 버킷</option>
+          {bucketOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
         <select
           aria-label="신뢰도"
           value={confidenceFilter}
@@ -264,6 +271,10 @@ export default function BacklinksPage() {
           ))}
         </Stack>
       ))}
+
+      {nodeDetail && groups.some(([k]) => k !== nodeDetail.bucketId) && (
+        <Text style={{ fontSize: '11px', color: '#9ca3af' }}>크로스 버킷 링크는 gid 참조로 해석 — 버킷 재배치·모드 전환에도 생존 (R-ID-1)</Text>
+      )}
 
       {/* 0건 빈 상태 (지시 35 테스트 요건) */}
       {filtered.length === 0 && (

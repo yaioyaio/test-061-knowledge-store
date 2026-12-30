@@ -230,3 +230,50 @@ describe('지시 226 — 역링크 머리 실제 유형·버킷 이름', () => {
     expect(screen.getByText(/bkt-1 버킷 \(1\)/)).toBeInTheDocument();
   });
 });
+
+function stubBacklinksWithNode(nodeBody: unknown, nodeStatus = 200) {
+  global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/backlinks')) return new Response(JSON.stringify({ items: ITEMS, count: 2 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url.includes(`/nodes/${ENCODED_GID}`)) return new Response(JSON.stringify(nodeBody), { status: nodeStatus, headers: { 'Content-Type': 'application/json' } });
+    return new Response('{}', { status: 404 });
+  });
+}
+describe('지시 250 — 정방향·버킷 고르기·안내 줄', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('정방향을 누르면 router.push가 노드 상세 경로로 불린다', async () => {
+    stubBacklinksWithNode({ gid: GID, label: '스토어 분할 규칙', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '정방향 링크 보기 (노드 상세)' }));
+    expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}`);
+  });
+  it('역링크 단추의 aria-pressed가 true다', async () => {
+    stubBacklinksWithNode({ gid: GID, label: 'x', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '역링크' }).getAttribute('aria-pressed')).toBe('true');
+  });
+  it('버킷 select에 전체 버킷과 버킷들이 있고 하나를 고르면 그 묶음만 남는다', async () => {
+    stubBacklinksWithNode({ gid: GID, label: 'x', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    const select = screen.getByLabelText('버킷') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.text)).toEqual(['전체 버킷', 'bkt-1', 'bkt-2']);
+    fireEvent.change(select, { target: { value: 'bkt-2' } });
+    await waitFor(() => expect(screen.queryByText('아키텍처 결정록')).not.toBeInTheDocument());
+    expect(screen.getByText('통합 모드 비교 메모')).toBeInTheDocument();
+  });
+  it('다른 버킷의 역링크가 있으면 안내 줄이 보이고 전부 같은 버킷이면 보이지 않는다', async () => {
+    stubBacklinksWithNode({ gid: GID, label: 'x', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('크로스 버킷 링크는 gid 참조로 해석 — 버킷 재배치·모드 전환에도 생존 (R-ID-1)')).toBeInTheDocument());
+  });
+  it('getNode가 실패하면 안내 줄이 보이지 않는다', async () => {
+    stubBacklinksWithNode({}, 500);
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    expect(screen.queryByText(/크로스 버킷 링크는 gid 참조로 해석/)).not.toBeInTheDocument();
+  });
+});
