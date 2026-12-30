@@ -30,6 +30,7 @@ import {
 import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 import { formatDateTime } from '@/src/lib/datetime';
+import { SCREEN04_MOCK_NOTE_ROWS } from '@/src/lib/mock/screen-04';
 
 /** 재색인 잡 폴링 — 간격 2초, 최대 60초 (지시 61 D-47 (2)). */
 const REINDEX_POLL_MS = 2000;
@@ -210,7 +211,27 @@ export default function NotesPage() {
       <Stack gap={3} style={{ width: '280px', flex: '0 0 280px', background: '#ffffff', borderRight: '1px solid #d1d5db', padding: '16px', minHeight: 'calc(100vh - 80px)' }}>
         {bucketList.length > 0 && (<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />)}
         <TextInput label="노트 검색" isLabelHidden value={query} onChange={setQuery} placeholder="노트 검색…" controlStyle={{ height: '32px', background: '#f3f4f6', borderRadius: '6px', fontSize: '12px' }} />
-        {items.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>이 버킷에 노트가 없습니다.</Text>) : (
+        {items.length === 0 ? (
+          <Stack gap={2}>
+            <Text style={{ color: '#9ca3af', fontSize: '12px' }}>이 버킷에 노트가 없습니다.</Text>
+            {/* 지시 317 (다): 실제 노트 목록이 없을 때(빈 상태)만 목업 SCREEN-04 의
+                예시 행 4개를 목 자료로 그린다 (규칙 6 — 실제 목록 옆 미혼합, 지시 294 의
+                화면 27 과 같은 꼴). 행은 눌러도 아무 일도 하지 않는다. */}
+            {SCREEN04_MOCK_NOTE_ROWS.map((row) => (
+              <button
+                key={row.title}
+                type="button"
+                data-mock="true"
+                style={{ width: '100%', height: `${row.height}px`, background: row.selected ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '12px 16px', textAlign: 'left', cursor: 'pointer' }}
+              >
+                <Stack gap={1}>
+                  <Text data-mock="true" style={{ color: row.selected ? '#111827' : '#374151', fontSize: '13px', fontWeight: row.selected ? 600 : 400 }}>{row.title}</Text>
+                  <Text data-mock="true" style={{ color: row.selected ? '#6b7280' : '#9ca3af', fontSize: '11px' }}>{row.meta}</Text>
+                </Stack>
+              </button>
+            ))}
+          </Stack>
+        ) : (
           <Stack gap={2}>
             {items.map((item) => (
               <Button key={item.id} label={item.title} aria-current={selected?.id === item.id ? 'true' : 'false'} isDisabled={selected?.id === item.id} style={{ width: '100%', height: '56px', background: selected?.id === item.id ? '#eff6ff' : '#ffffff', borderRadius: '6px', padding: '12px 16px', textAlign: 'left' }} clickAction={() => openNote(item.id)}>

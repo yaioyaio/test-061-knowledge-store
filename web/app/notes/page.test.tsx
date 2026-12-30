@@ -477,3 +477,54 @@ describe('지시 169 S', () => {
     await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
   });
 });
+
+describe('지시 317 — 목업 복제', () => {
+  it('노트 목록이 비어 있으면 목업 예시 행 4개가 목 자료로 보인다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ items: [], count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('이 버킷에 노트가 없습니다.')).toBeInTheDocument());
+    expect(screen.getByText('아키텍처 결정록').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('2026-12-25 · 12개 노트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('릴리즈 체크리스트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('2026-12-20').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('용어 정의 (지식 스튜디오)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('통합 모드 비교 메모').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('2026-12-15').getAttribute('data-mock')).toBe('true');
+    // 행은 무동작 조작부 — 눌러도 아무 API 호출도 나가지 않는다.
+    const row = screen.getByText('릴리즈 체크리스트').closest('button');
+    expect(row?.getAttribute('type')).toBe('button');
+  });
+
+  it('빈 상태 목 요소 개수 — 예시 행 4개 × (버튼 1 + 제목 1 + 날짜 1) = 12개', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ items: [], count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('이 버킷에 노트가 없습니다.')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(12);
+  });
+
+  it('노트가 1개 이상이면 예시 행을 섞지 않는다 (규칙 6)', async () => {
+    stubFetch({ state: 'queued' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+    expect(screen.queryByText('아키텍처 결정록')).toBeNull();
+    expect(screen.queryByText('릴리즈 체크리스트')).toBeNull();
+    expect(screen.queryByText('2026-12-25 · 12개 노트')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+  });
+});
