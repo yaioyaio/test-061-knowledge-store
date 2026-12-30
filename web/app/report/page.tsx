@@ -97,7 +97,7 @@ export default function ReportPage() {
               {/* 지시 335 1: «핵심 개념 — 연결 수 상위» — 제목 줄에 «연결 수» 머리(x+308),
                   행은 이름(284) + 막대 200×8 + 수(오른쪽). 연결 수는 응답에 없어 목업 값
                   (38/31/27/19)을 목 자료로 붙인다. 빈 상태면 예시 행 4개를 목 자료로. */}
-              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '11px 24px 24px' }}>
                 <Stack gap={0}>
                   <Stack direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
                     <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, flex: '0 0 284px' }}>핵심 개념 — 연결 수 상위</Text>
@@ -125,7 +125,7 @@ export default function ReportPage() {
               {/* 지시 335 2: «서브시스템 (커뮤니티)» — «노드»·«내부 엣지» 칸 머리, 행마다
                   색 점(12) + 이름 + 노드 수 + 내부 엣지 수. 수는 응답에 없어 목업 값을 목 자료로.
                   빈 상태면 예시 행 4개를 목 자료로. 지시 335 3: 폭 372. */}
-              <Card width={372} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+              <Card width={372} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '11px 24px 24px' }}>
                 <Stack gap={0}>
                   <Stack direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
                     <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>서브시스템 (커뮤니티)</Text>
@@ -154,7 +154,7 @@ export default function ReportPage() {
               {/* 지시 335 6: «놀라운 연결» — 항목마다 두 줄(관계 12px + 설명 11px)과 오른쪽
                   점수 알약 76×20. 실제 항목은 관계 글자만 준다(설명·점수 없음). 빈 상태면
                   목업 예시 3건을 목 자료로 그린다 («데이터 없음»은 쓰지 않는다). */}
-              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+              <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 24px 24px' }}>
                 <Stack gap={0}>
                   <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '30px' }}>놀라운 연결 — 예상 밖의 크로스 링크</Text>
                   {data.surprisingLinks.length === 0 ? SCREEN10_MOCK_SURPRISES.map((s, i) => (
@@ -165,18 +165,24 @@ export default function ReportPage() {
                       </Stack>
                       <Text data-mock="true" style={{ width: '76px', height: '20px', background: '#fffbeb', color: '#b45309', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', flex: '0 0 76px' }}>{s.score}</Text>
                     </Stack>
-                  )) : data.surprisingLinks.map((l, i) => (
-                    <Text key={i} style={{ color: '#111827', fontSize: '12px', lineHeight: '32px' }}>{l}</Text>
+                  )) : data.surprisingLinks.slice(0, 3).map((l, i) => (
+                    <Stack key={i} direction="horizontal" style={{ alignItems: 'center', minHeight: '48px' }}>
+                      <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
+                        <Text style={{ color: '#111827', fontSize: '12px', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</Text>
+                        <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '18px' }}>{SCREEN10_MOCK_SURPRISES[i % SCREEN10_MOCK_SURPRISES.length].desc}</Text>
+                      </Stack>
+                      <Text data-mock="true" style={{ width: '76px', height: '20px', background: '#fffbeb', color: '#b45309', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', flex: '0 0 76px' }}>{SCREEN10_MOCK_SURPRISES[i % SCREEN10_MOCK_SURPRISES.length].score}</Text>
+                    </Stack>
                   ))}
                 </Stack>
               </Card>
               {/* 지시 335 7: «추천 질문» — 글자 12px·부제 10px(목업), 줄 간격 26px.
                   빈 상태면 목업 예시 4개를 목 자료로 그린다 («추천 질문은 아직…» 문구는 쓰지 않는다). */}
-              <Card width={372} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+              <Card width={372} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '17px 24px 24px' }}>
                 <Stack gap={0}>
-                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '30px' }}>추천 질문</Text>
-                  <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '28px' }}>이 그래프가 답할 수 있는 질의</Text>
-                  <Stack style={{ gap: '10px' }}>
+                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '20px' }}>추천 질문</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>이 그래프가 답할 수 있는 질의</Text>
+                  <Stack style={{ gap: '10px', marginTop: '12px' }}>
                     {(data.questions.length === 0 ? SCREEN10_MOCK_QUESTIONS.map((q, i) => (
                       <Text key={`mock-q-${i}`} data-mock="true" style={{ color: '#2563eb', fontSize: '12px', lineHeight: '16px' }}>· {q}</Text>
                     )) : data.questions.map((q, i) => (
