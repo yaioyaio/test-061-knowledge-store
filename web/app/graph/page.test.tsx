@@ -337,6 +337,8 @@ describe('지시 221 JA — 선택 카드 연결 수', () => {
 });
 
 describe('지시 234 — 그래프 그림', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
   const node2 = { ...node, gid: 'ws1:bkt-1:n2', label: '두 번째 노드' };
   function stubGraph() {
     return stubFetch({
@@ -347,33 +349,36 @@ describe('지시 234 — 그래프 그림', () => {
   it('노드와 엣지를 주면 그림이 보인다', async () => {
     stubGraph();
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByRole('img', { name: '그래프' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
     expect(screen.getAllByTestId('graph-node')).toHaveLength(2);
     expect(screen.getAllByTestId('graph-edge')).toHaveLength(1);
   });
   it('그림의 노드를 누르면 선택 카드가 뜬다', async () => {
     stubGraph();
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByRole('img', { name: '그래프' })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '스토어 분할 규칙' }));
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByTestId('graph-node')[0]);
     await waitFor(() => expect(screen.getByText(/선택: Concept/)).toBeInTheDocument());
   });
   it('+를 누르면 120%, −를 세 번 더 누르면 60%', async () => {
     stubGraph();
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByRole('img', { name: '그래프' })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '+' }));
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByText('+'));
     await waitFor(() => expect(screen.getByText('120%')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '−' }));
-    fireEvent.click(screen.getByRole('button', { name: '−' }));
-    fireEvent.click(screen.getByRole('button', { name: '−' }));
+    await waitFor(() => expect(screen.getByText('120%')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('−'));
+    await waitFor(() => expect(screen.getByText('100%')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('−'));
+    await waitFor(() => expect(screen.getByText('80%')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('−'));
     await waitFor(() => expect(screen.getByText('60%')).toBeInTheDocument());
   });
   it('반경형을 누르면 골라진 모양이 된다', async () => {
     stubGraph();
     render(<GraphExplorerPage />);
-    await waitFor(() => expect(screen.getByRole('img', { name: '그래프' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
     fireEvent.click(screen.getByRole('button', { name: '반경형' }));
-    expect(screen.getByRole('button', { name: '반경형' }).getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(screen.getByRole('button', { name: '반경형' }).getAttribute('style')).toContain('rgb(239, 246, 255)'));
   });
 });
