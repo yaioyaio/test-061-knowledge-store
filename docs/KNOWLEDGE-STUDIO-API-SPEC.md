@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.93
+- 문서 버전: 0.94
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1836,3 +1836,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.91 | 2026-12-30 | 지시 214 — `GET /backups` 항목의 `sizeBytes` 출처를 파일 시스템 측정에서 `backup.byte_size` 열로 바꿨다: 백업이 성공했을 때 기록한 크기(바이트, 백업 폴더 안 일반 파일의 합 — 그래프 스토어(includesGraph 시)·노트·업로드·링크 기록 폴더의 일반 파일이며 심볼릭 링크와 매니페스트는 제외). 아직 끝나지 않았거나 실패한 백업은 null이다. 단건도 같은 값이고 응답 칸 이름·타입·required 는 그대로다. 지시 213 의 «그 쪽 항목만 잰다»·«뿌리 밖이면 null» 규칙은 없어졌다. 엔드포인트 87·테이블 17 그대로, 마이그레이션 변경 없음 |
 | 0.92 | 2026-12-30 | 지시 217 — 노드 상세(`GET /nodes/{gid}`) 응답에 `createdAt`(문자열 또는 null·필수)를 더했다: 노드가 그래프에 적재된 시각(ISO 형식)으로 스토어에 든 글자 그대로다. 적재 당시 이 속성이 없던 옛 노드는 `null`이고 키는 항상 싣는다. 근거는 요구사항 239행 `created_at` 속성 필수다. 오픈API `Node` 스키마에 칸을 넣고 required에 넣었다(선례 `ReviewItem.confidenceAtSubmit`). 화면 17 메타 줄의 생성 시각 자리다. 엔드포인트 87·테이블 17 그대로, 마이그레이션 변경 없음 |
 | 0.93 | 2026-12-30 | 지시 222 — 경로 매개변수 퍼센트 인코딩 풀기. §2.2 식별자 규칙에 «경로 매개변수는 퍼센트 인코딩해 보낼 수 있다(예: gid의 콜론을 %3A). 서버는 푼다» 한 줄을 더했다. 응답 모양·경로·DB·엔드포인트 수 변경 없음 |
+| 0.94 | 2026-12-30 | 지시 245 — GET /graph/explore 에 §2.3 쪽 나눔(cursor·nextCursor·hasMore)·meta.totalNodes·노드 source 를 더했다. cursor 가 없으면 기존과 같다. 엔드포인트 수 87 유지 |
