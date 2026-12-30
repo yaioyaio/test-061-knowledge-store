@@ -163,7 +163,7 @@ export default function WikiPage() {
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
         {/* 지시 340 항목 4: 왼쪽 카드 높이 672px 고정 — 목록만 스크롤되고 아래
             두 줄(페이지 수 · 생성 안내)은 카드 바닥에 붙는다. */}
-        <Card data-testid="wiki-page-list" width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', flex: '0 0 240px', width: '240px', height: '672px' }}>
+        <Card data-testid="wiki-page-list" width={240} padding={5} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 12px', flex: '0 0 240px', width: '240px', height: '672px' }}>
           <Stack gap={2} style={{ height: '100%' }}>
             <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>위키 페이지</Text>
             {/* 지시 340 항목 2: 검색 칸 — 216×26, 바탕 #f3f4f6, 테두리 없음,
