@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import TagsPage from './page';
@@ -276,5 +276,73 @@ describe('지시 159 N', () => {
     expect(screen.getByText('총 1개 태그')).toBeInTheDocument();
     expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument();
     expect(screen.getByText('규칙 재계산')).toBeInTheDocument();
+  });
+});
+
+describe('지시 207 CA — 태그 이름 편집', () => {
+  function stubEdit(patchStatus = 204) {
+    return stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: (u, init) => u.includes('/tags/tag-1') && init?.method === 'PATCH', response: new Response(null, { status: patchStatus }) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+  }
+  it('행마다 편집 단추가 있다', async () => {
+    stubEdit();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument();
+  });
+  it('편집을 누르면 입력 칸에 지금 이름이 있고 저장·취소가 보인다', async () => {
+    stubEdit();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    await waitFor(() => expect(screen.getByLabelText('태그 이름')).toBeInTheDocument());
+    expect((screen.getByLabelText('태그 이름') as HTMLInputElement).value).toBe('보류');
+    expect(screen.getByRole('button', { name: '저장' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '취소' })).toBeInTheDocument();
+  });
+  it('이름을 바꿔 저장하면 PATCH가 한 번 나가고 새 이름이 보인다', async () => {
+    const { calls } = stubEdit();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    fireEvent.change(screen.getByLabelText('태그 이름'), { target: { value: '검수' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.getByText('검수')).toBeInTheDocument());
+    const patches = calls.filter((c) => c.url.includes('/tags/tag-1') && c.init?.method === 'PATCH');
+    expect(patches).toHaveLength(1);
+    expect(JSON.parse(patches[0].init?.body as string)).toEqual({ name: '검수' });
+  });
+  it('이름이 같으면 요청이 나가지 않는다', async () => {
+    const { calls } = stubEdit();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument());
+    expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(0);
+  });
+  it('취소는 요청 없이 원래 이름으로 돌아간다', async () => {
+    const { calls } = stubEdit();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    fireEvent.change(screen.getByLabelText('태그 이름'), { target: { value: '검수' } });
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(0);
+  });
+  it('실패(409)면 오류 글자가 보이고 편집이 닫히지 않는다', async () => {
+    const { calls } = stubEdit(409);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    fireEvent.change(screen.getByLabelText('태그 이름'), { target: { value: '검수' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByLabelText('태그 이름')).toBeInTheDocument();
+    expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(1);
   });
 });

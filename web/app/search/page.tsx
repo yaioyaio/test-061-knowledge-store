@@ -142,7 +142,7 @@ export default function SearchPage() {
         <TextInput label="검색어" isLabelHidden value={query} onChange={(value) => setQuery(value)} placeholder="노드 이름으로 검색" containerStyle={{ width: '860px' }} controlStyle={{ height: '48px', borderRadius: '10px', border: '1px solid #2563eb', fontSize: '15px', color: '#111827', paddingLeft: '24px' }} />
         <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching || query.trim().length === 0} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
       </Stack>
-      <Stack direction="horizontal" hAlign="between">
+      <Stack direction="horizontal" hAlign="between" style={{ width: '988px' }}>
         <Stack direction="horizontal" gap={2}>
           <Selector isLabelHidden label="버킷" options={[{ value: '', label: '전체' }, ...bucketList.map((b) => ({ value: b.id, label: b.name }))]} value={bucketFilter} onChange={(v) => onFilterChange('bucket', v)} renderTrigger={pillTrigger(`버킷: ${bucketFilter ? (bucketList.find((b) => b.id === bucketFilter)?.name ?? bucketFilter) : '전체'}`)} />
           <Selector isLabelHidden label="신뢰도" options={[{ value: '', label: '전체' }, { value: 'extracted', label: 'EXTRACTED' }, { value: 'inferred', label: 'INFERRED' }, { value: 'all', label: 'AMBIGUOUS 포함' }]} value={confidenceFilter} onChange={(v) => onFilterChange('confidence', v)} renderTrigger={pillTrigger(`신뢰도: ${confidenceFilter === 'extracted' ? 'EXTRACTED' : confidenceFilter === 'inferred' ? 'INFERRED' : confidenceFilter === 'all' ? 'AMBIGUOUS 포함' : '전체'}`)} />
