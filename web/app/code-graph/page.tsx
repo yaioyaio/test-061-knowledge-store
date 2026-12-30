@@ -105,13 +105,18 @@ function CodeGraphContent() {
   }, [gid]);
 
   // 지시 331 1: gid 가 없으면 목업 화면 전체를 목 자료로 그린다 — 서버 요청 없음.
+  // 지시 352 화면 28 항목 1·3: 지시 349 의 4·5·6 보정과 같은 값을 이 분기에도 넣는다
+  // (비교 그림은 gid 없는 화면이 찍힘) — 카드 사이 18px, 머리 카드 «16px 24px».
   if (!gid) {
     return (
-      <Stack gap={4} style={{ padding: '8px 4px', background: '#eef1f5' }}>
-        {/* 머리 카드 (목업 :10-20 — 흰 카드 1240×76 rx10). */}
-        <div data-mock="true" style={{ ...PANEL_STYLE, display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <Stack gap={4} style={{ padding: '8px 4px', background: '#eef1f5', gap: '18px' }}>
+        {/* 머리 카드 (목업 :10-20 — 흰 카드 1240×76 rx10). 지시 352 항목 1: 패딩
+            «16px 24px» — 높이 73px (목업). */}
+        <div data-mock="true" style={{ ...PANEL_STYLE, padding: '16px 24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            {/* 지시 352 화면 28 항목 3: 이름과 «Symbol · 코드 / 프로젝트 버킷» 사이
+                36px (목업 «Symbol» x=240). */}
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '36px' }}>
               <span style={{ color: '#111827', fontSize: '17px', fontWeight: 700, fontFamily: 'var(--font-mono, monospace)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {SCREEN28_MOCK_HEADER.symbolName}
               </span>
@@ -119,7 +124,9 @@ function CodeGraphContent() {
             </div>
             <span style={{ color: '#6b7280', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>{SCREEN28_MOCK_SOURCE_META}</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          {/* 지시 352 화면 28 항목 3: 가운데 묶음 왼쪽 여백 16px — 목업 «EXTRACTED»
+              알약 x=560 위치. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '16px' }}>
             <span
               style={{
                 display: 'inline-flex',
@@ -163,9 +170,12 @@ function CodeGraphContent() {
             </button>
           ))}
         </div>
-        {/* 본문 두 카드 (목업 :36-72 — 왼쪽 호출자 600, 오른쪽 영향 범위 620). */}
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
-          <div data-mock="true" style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {/* 본문 두 카드 (목업 :36-72 — 왼쪽 호출자 600, 오른쪽 영향 범위 620).
+            지시 352 화면 28 항목 2: 두 카드를 같은 높이로 (stretch) — 목업 아래
+            변 둘 다 y=548~549. */}
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch' }}>
+          {/* 지시 352 항목 2: 왼쪽 카드 — 패딩 «20px 24px 16px», 간격 8px. */}
+          <div data-mock="true" style={{ ...PANEL_STYLE, padding: '20px 24px 16px', flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>호출자 — 이 심볼을 사용하는 곳</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {SCREEN28_MOCK_CALLER_ROWS.map((row) => (
@@ -178,7 +188,8 @@ function CodeGraphContent() {
                     background: '#f9fafb',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
-                    padding: '8px 12px',
+                    // 지시 352 항목 2: 행 높이 64px, 글자 x=64 (목업).
+                    padding: '13px 20px',
                   }}
                 >
                   <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -203,10 +214,12 @@ function CodeGraphContent() {
                 </div>
               ))}
             </div>
-            <span style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
-            <span style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
+            {/* 지시 352 화면 28 항목 2: 주석 두 줄 위 여백 4px (목업 간격). */}
+            <span style={{ color: '#9ca3af', fontSize: '11px', marginTop: '4px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
+            <span style={{ color: '#9ca3af', fontSize: '11px', marginTop: '4px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
           </div>
-          <div data-mock="true" style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* 지시 352 항목 2: 오른쪽 카드 — 간격 12px. */}
+          <div data-mock="true" style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
             <div style={{ display: 'flex', gap: '16px' }}>
               {SCREEN28_MOCK_STATS.map((s) => (
@@ -229,12 +242,14 @@ function CodeGraphContent() {
                 </div>
               ))}
             </div>
+            {/* 지시 352 화면 28 항목 2: 크로스레포 계약 상자 높이 64px (목업) —
+                패딩 «14px 20px». */}
             <div
               style={{
                 background: '#f9fafb',
                 border: '1px solid #e5e7eb',
                 borderRadius: '8px',
-                padding: '8px 12px',
+                padding: '14px 20px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '2px',

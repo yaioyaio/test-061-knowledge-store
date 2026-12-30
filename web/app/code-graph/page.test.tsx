@@ -427,3 +427,57 @@ describe('지시 349 — 화면 28 보정', () => {
     expect(box).not.toBeNull();
   });
 });
+
+// 지시 352 — 화면 28 보정: gid 없는 목 자료 분기에도 지시 349 의 4·5·6 값을 넣었다
+// (비교 그림은 gid 없는 화면이 찍힘).
+describe('지시 352 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); searchParamsStub.gid = null; });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('머리 카드 패딩 «16px 24px», 카드 사이 간격 18px (항목 1)', async () => {
+    stubFetch([]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
+    // 머리 카드 — 심볼 이름을 담은 data-mock 카드의 패딩.
+    const card = screen.getByText('RelateStoreRule').closest('[data-mock="true"]') as HTMLElement;
+    expect(card).toHaveStyle({ padding: '16px 24px' });
+    // 최상위 묶음 — 카드 사이 간격 18px.
+    const outer = document.querySelector('.astryx-stack') as HTMLElement;
+    expect(outer).toHaveStyle({ gap: '18px' });
+  });
+
+  it('호출자 행 «13px 20px», 계약 상자 «14px 20px», 주석 위 여백 4px (항목 2)', async () => {
+    stubFetch([]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
+    // 호출자 행 — 패딩 «13px 20px» (행 높이 64px).
+    const row = screen.getByText('StoreManager.validate()').closest('div[style]') as HTMLElement;
+    let rowBox: HTMLElement | null = row;
+    while (rowBox && !(rowBox.getAttribute('style') ?? '').includes('padding: 13px 20px')) rowBox = rowBox.parentElement;
+    expect(rowBox).not.toBeNull();
+    // 계약 상자 — 패딩 «14px 20px» (높이 64px).
+    const contract = screen.getByText(/크로스레포 계약: HTTP GET/);
+    let box: HTMLElement | null = contract;
+    while (box && !(box.getAttribute('style') ?? '').includes('padding: 14px 20px')) box = box.parentElement;
+    expect(box).not.toBeNull();
+    // 주석 두 줄 — 위 여백 4px.
+    expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '4px' });
+    expect(screen.getByText(/해소 방식\(tree-sitter/)).toHaveStyle({ marginTop: '4px' });
+    // 두 카드가 같은 높이로 (stretch).
+    const pair = screen.getByText('호출자 — 이 심볼을 사용하는 곳').closest('div[style*="display: flex"]')?.parentElement as HTMLElement;
+    expect(pair).toHaveStyle({ alignItems: 'stretch' });
+  });
+
+  it('머리 카드 가운데 묶음 — 이름 사이 36px, 묶음 왼쪽 여백 16px (항목 3)', async () => {
+    stubFetch([]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
+    // 이름과 «Symbol · …» 사이 36px.
+    const kind = screen.getByText('Symbol · 코드 / 프로젝트 버킷');
+    expect(kind.parentElement).toHaveStyle({ gap: '36px' });
+    // «EXTRACTED» 알약 묶음 — 왼쪽 여백 16px (머리 카드의 것 — 폭 86).
+    const pills = screen.getAllByText('EXTRACTED');
+    const headPill = pills.find((p) => (p.getAttribute('style') ?? '').includes('min-width: 86px')) as HTMLElement;
+    expect(headPill.parentElement).toHaveStyle({ marginLeft: '16px' });
+  });
+});
