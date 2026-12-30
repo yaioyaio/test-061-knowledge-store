@@ -130,7 +130,12 @@ export default function DataBrowserPage() {
               <button type="button" data-mock="true" style={{ width: '88px', height: '24px', padding: 0, marginLeft: '-1px', borderRadius: '0 6px 6px 0', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>가져오기</button>
             </span>
             <span style={{ flex: 1 }} />
-            <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={handleCsv} />
+            {/* 지시 378 화면 24: «CSV 내보내기» 단추 — 목업 x=1140~1244 (폭 104).
+                도구 줄 내용 끝(1252)에서 marginRight 8 → 왼쪽 변 1140. 글자는
+                목업처럼 중심 x=1207 (버튼 기준 +67) — 텍스트 폭 약 64(기존 자동
+                폭 88 − 패딩 24)이 잘리지 않게 paddingLeft 35 · paddingRight 5
+                (버튼은 중앙 정렬이라 텍스트 중심 = 35 + (104−40)/2 = +67). */}
+            <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ width: '104px', marginRight: '8px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', paddingLeft: '35px', paddingRight: '5px' }} clickAction={handleCsv} />
           </Stack>
           {tableLoading && <Text style={{ color: '#6b7280', fontSize: '11px' }}>불러오는 중…</Text>}
           {tableError && <Text role="alert" color="accent">{tableError}</Text>}

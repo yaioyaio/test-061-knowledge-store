@@ -12,6 +12,7 @@ import { formatDateTime } from '@/src/lib/datetime';
 
 import MigrationStatusPage from './page';
 import { SCREEN19_MOCK_AFTER_STRUCTURE } from '@/src/lib/mock/screen-19';
+import { getShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -626,5 +627,65 @@ describe('지시 374 — 화면 19 보정', () => {
     let card: HTMLElement | null = heading;
     while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px 10px')) card = card.parentElement;
     expect(card).not.toBeNull();
+  });
+});
+
+// 지시 378 — 화면 19 보정: 대상 없어 예시 본문(목업)일 때 제목 줄 오른쪽 오류
+// 문구를 목업 영역 아래(취소·되돌리기 단추 줄 아래)로 옮긴다. 예시 상태
+// 머무는 동안만 공통 틀 «전환 중» 표시 (shell-state.ts 기존 통로) — 화면을
+// 떠나면 되돌린다.
+describe('지시 378 — 화면 19 보정', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    clearShellTransitioning();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    clearShellTransitioning();
+  });
+
+  it('예시 본문일 때 오류 문구는 단추 줄 아래 — 제목 줄 오른쪽이 아니다', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    const alert = screen.getByRole('alert');
+    const title = screen.getByText('마이그레이션 실행 + 상태');
+    const cancel = screen.getByRole('button', { name: '취소' });
+    // 문서 순서: 제목 < 취소 단추 < 오류 문구 — 오류는 단추 줄 아래.
+    expect(title.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 오류 문구는 단추 줄 스택의 형제(본문 스택 안)다 — 단추 줄 아래 위치.
+    const buttonRow = cancel.parentElement as HTMLElement;
+    expect(buttonRow.parentElement).toContainElement(alert);
+    // 오류 문구는 제목 줄(헤더) 안에 없다 — 제목의 직접 조상 안에 없어야 한다.
+    expect(title.parentElement?.contains(alert)).toBe(false);
+  });
+
+  it('예시 본문이 보이는 동안 공통 틀 «전환 중»이 켜진다', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(getShellTransitioning()).toBe(true);
+  });
+
+  it('실제 자료가 오면 «전환 중»을 켜지 않는다', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
+    expect(getShellTransitioning()).toBe(false);
+  });
+
+  it('화면을 떠나면 «전환 중»이 꺼진다 (언마운트 되돌림)', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    const { unmount } = render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(getShellTransitioning()).toBe(true);
+    unmount();
+    expect(getShellTransitioning()).toBe(false);
   });
 });

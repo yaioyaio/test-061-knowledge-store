@@ -109,7 +109,7 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
 
     // 선택 컴포넌트(통합 화면과 같은 SelectableCardGroup)에 세 선택지가 있다.
     expect(screen.getByLabelText('사용 안 함')).toBeInTheDocument();
-    expect(screen.getByLabelText('Ollama')).toBeInTheDocument();
+    expect(screen.getByLabelText('로컬 Ollama')).toBeInTheDocument();
     expect(screen.getByLabelText('OpenAI 호환')).toBeInTheDocument();
   });
 
@@ -119,7 +119,7 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByLabelText('Ollama'));
+    fireEvent.click(screen.getByLabelText('로컬 Ollama'));
     clickSave();
 
     await waitFor(() => expect(screen.getByText('저장했습니다.')).toBeInTheDocument());
@@ -254,7 +254,7 @@ describe('설정 화면 — LLM 공급자 선택 (지시 117 D-103)', () => {
 
     // 서버가 거절하는 조합을 화면이 보내지 않아도, 보냈을 때의 표시를 확인한다.
     // 여기서는 저장이 400을 내는 상황을 그대로 재현한다.
-    fireEvent.click(screen.getByLabelText('Ollama'));
+    fireEvent.click(screen.getByLabelText('로컬 Ollama'));
     clickSave();
 
     await waitFor(() =>
@@ -273,7 +273,7 @@ describe('지시 159 O', () => {
     expect(screen.getByText('LLM 백엔드')).toBeInTheDocument();
     expect(screen.getAllByTestId('settings-card').length).toBeGreaterThanOrEqual(5);
     expect(screen.getByText('사용 안 함')).toBeInTheDocument();
-    expect(screen.getByText('Ollama')).toBeInTheDocument();
+    expect(screen.getByText('로컬 Ollama')).toBeInTheDocument();
   });
 });
 
@@ -295,7 +295,7 @@ describe('지시 183 AF — 공급자 선택지 색', () => {
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('설정')).toBeInTheDocument());
     const before = pickedRadio();
-    fireEvent.click(screen.getByLabelText('Ollama'));
+    fireEvent.click(screen.getByLabelText('로컬 Ollama'));
     await waitFor(() => expect(pickedRadio()).not.toBe(before));
     // 고른 라디오의 값 확인 — 파란 테두리 SPAN(라디오)에서 올라가며 카드 안의
     // 숨김 라디오 input을 찾는다 (라디오 SPAN에는 형제가 없다).

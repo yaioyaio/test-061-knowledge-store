@@ -754,3 +754,60 @@ describe('지시 375 — 화면 08 보정', () => {
     expect(screen.getByText('줌')).toHaveStyle({ marginLeft: '19px' });
   });
 });
+
+// 지시 378 — 화면 08 보정: 줌 묶음 «줌 − 값 +» 기호 사이 간격을 4px로 좁혀
+// 폭을 목업(약 58px)에 가깝게, «경로 모드»는 x=780(±8), «데이터 브라우저»·
+// «코드 그래프»는 그 오른쪽 900~1080 사이에 겹치지 않게 유지.
+describe('지시 378 — 화면 08 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubOne378() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+
+  it('줌 묶음은 기호 사이 4px (data-gap 1) 안쪽 묶음', async () => {
+    stubOne378();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // «줌» 글자의 형제인 안쪽 묶음 — gap 1 = 4px.
+    const zoomGroup = screen.getByText('줌').parentElement;
+    expect(zoomGroup?.getAttribute('data-gap')).toBe('1');
+    // 안쪽 묶음 안에 줌 글자·−·값·+가 모두 들어 있다.
+    expect(zoomGroup).toContainElement(screen.getByRole('button', { name: '−' }));
+    expect(zoomGroup).toContainElement(screen.getByText('100%'));
+    expect(zoomGroup).toContainElement(screen.getByRole('button', { name: '+' }));
+  });
+
+  it('«경로 모드» 단추에 왼쪽 여백 26px (예상 x=780)', async () => {
+    stubOne378();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // 왼쪽 여백 26px — 줌 묶음 끝(예상 738) 뒤, 예상 x=772~788에 왼쪽 변.
+    expect(screen.getByRole('button', { name: '경로 모드: 끄기' })).toHaveStyle({ marginLeft: '26px' });
+  });
+
+  it('«데이터 브라우저»·«코드 그래프»는 «경로 모드» 뒤 왼쪽 묶음 안 (900~1080 유지)', async () => {
+    stubOne378();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // 두 단추가 «경로 모드»와 같은 묶음(왼쪽 묶음)에 있다 — 오른쪽 묶음
+    // (정렬·내보내기)과 분리되어 겹치지 않는다.
+    const browser = screen.getByRole('button', { name: '데이터 브라우저' });
+    const code = screen.getByRole('button', { name: '코드 그래프' });
+    const pathBtn = screen.getByRole('button', { name: '경로 모드: 끄기' });
+    expect(browser.parentElement).toBe(pathBtn.parentElement);
+    expect(code.parentElement).toBe(pathBtn.parentElement);
+    // «정렬»·«내보내기»는 다른 묶음에 그대로 남는다.
+    const sort = screen.getByText('정렬');
+    expect(sort.parentElement).not.toBe(pathBtn.parentElement);
+    // 동작 유지 — 누르면 해당 화면으로 간다.
+    fireEvent.click(browser);
+    expect(routerStub.push).toHaveBeenCalledWith('/browser');
+    fireEvent.click(code);
+    expect(routerStub.push).toHaveBeenCalledWith('/code-graph');
+  });
+});

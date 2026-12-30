@@ -600,3 +600,47 @@ describe('지시 370 — 화면 24 보정', () => {
     expect(last).toHaveStyle({ marginTop: '30px' });
   });
 });
+
+// 지시 378 — 화면 24 보정: «CSV 내보내기» 단추를 목업 위치(x=1140, 폭 104)로 —
+// 도구 줄 내용 끝(1252)에서 marginRight 8 → 왼쪽 변 1140. 글자는 목업처럼
+// 중심 x=1207 (버튼 기준 +67) — paddingLeft 35 · paddingRight 5.
+describe('지시 378 — 화면 24 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubNodes378() {
+    return stubFetch({
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } },
+    });
+  }
+
+  it('«CSV 내보내기» 단추 폭 104 · 오른쪽 여백 8 (왼쪽 변 x=1140)', async () => {
+    stubNodes378();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
+    const csv = screen.getByRole('button', { name: 'CSV 내보내기' });
+    expect(csv).toHaveStyle({ width: '104px', marginRight: '8px' });
+  });
+
+  it('글자 중심 x=1207 — paddingLeft 35 · paddingRight 5', async () => {
+    stubNodes378();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
+    // 텍스트 중심 = 35 + (104 − 35 − 5)/2 = 버튼 기준 +67 → 화면 x=1207.
+    const csv = screen.getByRole('button', { name: 'CSV 내보내기' });
+    expect(csv).toHaveStyle({ paddingLeft: '35px', paddingRight: '5px' });
+  });
+
+  it('동작 유지 — 누르면 text/csv Blob으로 한 번 불린다', async () => {
+    stubNodes378();
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'CSV 내보내기' }));
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect((createSpy.mock.calls[0][0] as Blob).type).toBe('text/csv;charset=utf-8');
+    createSpy.mockRestore(); revokeSpy.mockRestore();
+  });
+});

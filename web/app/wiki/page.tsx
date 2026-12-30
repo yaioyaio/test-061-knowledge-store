@@ -194,6 +194,16 @@ export default function WikiPage() {
                     </div>
                   ));
                 })()}
+                {/* 지시 378 화면 09: 목록 끝 «보조» 묶음 — 목업 가로줄(y=540) + «보조»
+                    머리글(x=260, y=564) + «고아 노드 페이지»·«검수 대기 페이지» 행
+                    (x=264, y=588/612). 두 페이지 자동 생성 기능은 아직 없어 목 자료로
+                    그린다 (data-mock) — 누르는 동작 없음. 목록 스크롤 영역 안이라
+                    바닥 글자(페이지 N · 커뮤니티 N개)와 겹치지 않는다. */}
+                <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderTop: '1px solid #e5e7eb', paddingTop: 'var(--spacing-2)', marginTop: '8px' }}>
+                  <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>보조</span>
+                  <span data-mock="true" style={{ color: '#374151', fontSize: '11px', paddingLeft: '12px', paddingRight: '4px', paddingTop: '3px', paddingBottom: '3px' }}>고아 노드 페이지</span>
+                  <span data-mock="true" style={{ color: '#374151', fontSize: '11px', paddingLeft: '12px', paddingRight: '4px', paddingTop: '3px', paddingBottom: '3px' }}>검수 대기 페이지</span>
+                </div>
               </Stack>
             )}
             {/* 지시 296 (다): 목업 예시 트리 — 실제 페이지 목록이 화면에 없을 때만
