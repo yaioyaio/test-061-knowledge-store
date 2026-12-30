@@ -9,10 +9,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
+	"github.com/yaioyaio/knowledge-studio/server/internal/pathparam"
 	"github.com/yaioyaio/knowledge-studio/server/internal/problem"
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 )
@@ -137,7 +136,7 @@ func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 // 지시 25: DB 트랜잭션 안에서 그래프 승격을 수행한다 — 실패하면 롤백되고
 // 항목은 pending으로 남아 다시 시도할 수 있다. 핸들러는 502로 변환한다.
 func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 
 	// 지시 25: 그래프 반영 콜백 — graphStores가 nil이면 콜백 없이 DB만 갱신
 	var callback func(ctx context.Context) error
@@ -195,7 +194,7 @@ func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
 // Reject는 거부한다 (POST /review/items/{gid}/reject) — 원본 보존 (F6).
 // 지시 25: 거부도 일관된 구조 — 거부 자체는 그래프를 건드리지 않는다.
 func (h *Handler) Reject(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 
 	if err := h.store.Reject(r.Context(), gid, nil); err != nil {
 		if err == reviewstore.ErrNotFound {
@@ -228,7 +227,7 @@ type editRequest struct {
 // 항목은 pending으로 남아 다시 시도할 수 있다. 핸들러는 502로 변환한다.
 // 응답: confidence는 요청한 값. 상태: 없는 gid 404, 이미 판정된 항목 409.
 func (h *Handler) Edit(w http.ResponseWriter, r *http.Request) {
-	gid := chi.URLParam(r, "gid")
+	gid := pathparam.Get(r, "gid")
 
 	var req editRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
