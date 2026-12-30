@@ -154,3 +154,60 @@ describe('지식 / 문서 버킷 화면', () => {
     expect(screen.getByText('문서 업로드 (12에서 업로드)')).toBeInTheDocument();
   });
 });
+
+// 지시 323 — 화면 03 목업 복제: 목업에 있는데 없던 글자를 목 자료로 그린다.
+describe('지시 323 — 목업 복제', () => {
+  // Response 는 본문을 한 번만 읽는다 — 시험마다 새 객체로 조립한다.
+  const routes = (jobs: unknown) => [
+    { match: (u: string) => u.includes('/buckets/bkt-2/stats'), response: json(200, statsResponse) },
+    { match: (u: string) => u.includes('/buckets/bkt-2/ingest/status'), response: json(200, jobs) },
+    { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+  ];
+
+  it('«최종 업로드» 카드 각주 «문서 2건 · 이미지 1건 대기»가 목 자료로 보인다', async () => {
+    stubFetch(routes(ingestStatus));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
+    const caption = screen.getByText('문서 2건 · 이미지 1건 대기');
+    expect(caption.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('업로드된 문서가 없으면 목업 예시 행 2개가 목 자료로 보인다 (빈 상태)', async () => {
+    stubFetch(routes({ items: [], count: 0 }));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
+    // 빈 상태 글은 그대로 — 예시 행은 그 아래.
+    expect(screen.getByText('업로드된 문서가 없습니다.')).toBeInTheDocument();
+    expect(screen.getByText('아키텍처-결정서.pdf').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('추출 완료').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('릴리즈-가이드.docx').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('문서 2').getAttribute('data-mock')).toBe('true');
+    // «문서 1» 접두어도 목 자료 (빈 상태의 행 접두).
+    expect(screen.getByText('문서 1').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('실제 문서 행이 있으면 목업 예시 행을 섞지 않는다', async () => {
+    stubFetch(routes(ingestStatus));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
+    // 실제 행 이름이 보인다 — 목업 예시 행 이름은 없다.
+    expect(screen.getByText('job-10/운영매뉴얼.md')).toBeInTheDocument();
+    expect(screen.queryByText('아키텍처-결정서.pdf')).not.toBeInTheDocument();
+    expect(screen.queryByText('릴리즈-가이드.docx')).not.toBeInTheDocument();
+  });
+
+  it('전체 목 요소 개수 — 각주 1 + 예시 행 (행당 접두·이름·설명·알약 4개) ×2 = 9개 (빈 상태)', async () => {
+    stubFetch(routes({ items: [], count: 0 }));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
+    // 각주 1 + 행 2개 × (접두 1 + 이름 1 + 설명 1 + 알약 1) = 9.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+  });
+
+  it('전체 목 요소 개수 — 실제 행이 있으면 각주 1개만 (빈 상태 예시 행 없음)', async () => {
+    stubFetch(routes(ingestStatus));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+});
