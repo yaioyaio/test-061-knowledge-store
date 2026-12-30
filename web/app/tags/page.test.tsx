@@ -395,3 +395,11 @@ describe('지시 263 — 태그 색 점·검색', () => {
     await waitFor(() => expect(screen.getByText('일치하는 태그가 없습니다')).toBeInTheDocument());
   });
 });
+
+describe('지시 282 — 수동/자동 배지', () => {
+  function renderTags(items: unknown[]) { stubFetch([{ match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) }, { match: () => true, response: json(200, { items, count: items.length }) }]); render(<TagsPage />); }
+  it('manual 2·auto 0 → 수동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2, manualCount: 2, autoCount: 0 }]); await waitFor(() => expect(screen.getByText('수동')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('manual'); });
+  it('0·3 → 자동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 3, manualCount: 0, autoCount: 3 }]); await waitFor(() => expect(screen.getByText('자동')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('auto'); });
+  it('2·3 → 수동 2 · 자동 3', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 5, manualCount: 2, autoCount: 3 }]); await waitFor(() => expect(screen.getByText('수동 2 · 자동 3')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('mixed'); });
+  it('값이 없으면 tag-origin이 없다', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument()); expect(screen.queryByTestId('tag-origin')).toBeNull(); });
+});
