@@ -42,6 +42,8 @@ export default function RepoIngestPage() {
   // 지시 42 D-34: 연결 제출 상태.
   const [submitting, setSubmitting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
+  const [disconnectMessage, setDisconnectMessage] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -98,6 +100,30 @@ export default function RepoIngestPage() {
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDisconnect(job: IngestJob) {
+    if (!job.sourceRef || disconnectingId) return;
+    if (!window.confirm('이 저장소의 대기·실행 중인 인제스트를 취소할까요? 이력은 남습니다.')) return;
+    setDisconnectingId(job.id);
+    setDisconnectMessage(null);
+    setError(null);
+    try {
+      const res = await ingest.disconnectRepo(selectedBucket, job.sourceRef);
+      setDisconnectMessage(`대기·실행 중인 인제스트 ${res.cancelledJobs}건을 취소했습니다.`);
+      const jobsRes = await ingest.bucketStatus(selectedBucket);
+      setJobs(jobsRes.items);
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 401) {
+        router.replace('/login');
+      } else if (err instanceof ApiError) {
+        setError(err.problem.detail ?? err.problem.title ?? '저장소 해제에 실패했습니다.');
+      } else {
+        setError('저장소 해제에 실패했습니다.');
+      }
+    } finally {
+      setDisconnectingId(null);
     }
   }
 
@@ -162,6 +188,7 @@ export default function RepoIngestPage() {
               진행률 바·상세 세부는 API가 없어 비활성+보고. */}
           <Stack gap={2}>
             <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>연결된 저장소 ({repoJobs.length})</Text>
+            {disconnectMessage && (<Text role="status">{disconnectMessage}</Text>)}
             {repoJobs.length === 0 ? (
               <Text color="secondary">연결된 저장소가 없습니다.</Text>
             ) : (
@@ -176,6 +203,11 @@ export default function RepoIngestPage() {
                           <Text style={{ background: pill.bg, color: pill.color, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px' }}>{pill.label}</Text>
                         </Stack>
                         <Text style={{ color: '#6b7280', fontSize: '12px' }}>저장소 인제스트 · {formatDateTime(job.createdAt)}</Text>
+                        {(job.state === 'queued' || job.state === 'running') && job.sourceRef && (
+                          <Stack direction="horizontal" gap={2} style={{ justifyContent: 'flex-end' }}>
+                            <Button label="해제" isDisabled={disconnectingId === job.id} style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDisconnect(job)} />
+                          </Stack>
+                        )}
                         <ProgressBar pct={pill.pct} color={pill.bar} />
                       </Stack>
                     </Card>

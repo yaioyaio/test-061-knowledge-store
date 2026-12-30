@@ -220,3 +220,53 @@ describe('지시 145 E', () => {
     expect(screen.queryByText('백엔드 선택')).not.toBeInTheDocument();
   });
 });
+
+describe('지시 218 HA — 저장소 해제 단추', () => {
+  const mixedJobs = {
+    items: [
+      { id: 'job-r', bucketId: 'bkt-1', kind: 'repository', state: 'running', sourceRef: 'repo/running', createdAt: '2026-12-28T10:00:00Z' },
+      { id: 'job-c', bucketId: 'bkt-1', kind: 'repository', state: 'committed', sourceRef: 'repo/done', createdAt: '2026-12-28T09:00:00Z' },
+      { id: 'job-f', bucketId: 'bkt-1', kind: 'repository', state: 'failed', sourceRef: 'repo/bad', createdAt: '2026-12-28T08:00:00Z' },
+    ],
+    count: 3,
+  };
+  function stubMixed(disconnectResponse: Response) {
+    return stubFetch([
+      { match: (u) => u.includes('/ingest/repositories'), response: disconnectResponse },
+      { match: (u) => u.includes('/ingest/status'), response: json(200, mixedJobs) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+  }
+  it('running 행에만 해제가 있다', async () => {
+    stubMixed(json(200, { disconnected: true, cancelledJobs: 1 }));
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '해제' })).toHaveLength(1));
+  });
+  it('확인하면 POST가 { bucketId, path }로 나가고 건수 글자가 보인다', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { fn, calls } = stubMixed(json(200, { disconnected: true, cancelledJobs: 2 }));
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    await waitFor(() => expect(screen.getByText(/대기·실행 중인 인제스트 2건을 취소했습니다/)).toBeInTheDocument());
+    const post = fn.mock.calls.find((c) => String(c[0]).includes('/ingest/repositories'));
+    expect(JSON.parse(((post?.[1] as unknown as RequestInit)?.body as string))).toEqual({ bucketId: 'bkt-1', path: 'repo/running' });
+    expect(calls.filter((u) => u.includes('/ingest/status')).length).toBeGreaterThanOrEqual(2);
+  });
+  it('확인 대화에서 취소하면 요청이 나가지 않는다', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { calls } = stubMixed(json(200, { disconnected: true, cancelledJobs: 1 }));
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    expect(calls.filter((u) => u.includes('/ingest/repositories'))).toHaveLength(0);
+  });
+  it('422면 서버 detail이 보인다', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    stubMixed(json(422, { type: 'about:blank', title: '검증 실패', status: 422, detail: '경로가 어긋납니다' }));
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    await waitFor(() => expect(screen.getByText('경로가 어긋납니다')).toBeInTheDocument());
+  });
+});
