@@ -219,8 +219,10 @@ describe('지시 240 — 시작 노드·미리보기 이름', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
   it('getNode가 이름을 돌려주면 시작 노드 칸에 이름과 유형이 보인다', async () => {
     stubFetch(); render(<LinkCreatePage />);
-    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
-    expect(screen.getAllByText('Concept').length).toBeGreaterThanOrEqual(1);
+    // 지시 340 항목 5: 유형 Badge 는 목업에 없어 지웠다 — 유형은 이름 앞 글자로
+    // «Concept: 스토어 분할 규칙» 한 텍스트로 보인다 («스토어 분할 규칙» 단독은
+    // 대상 선택 후 미리보기에만 나온다).
+    await waitFor(() => expect(screen.getAllByText('Concept: 스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     expect(screen.getAllByText(GID).length).toBeGreaterThanOrEqual(1);
   });
   it('getNode가 실패해도 gid가 보이고 화면이 깨지지 않는다', async () => {
@@ -281,11 +283,13 @@ describe('지시 326 — 목업 복제', () => {
     expect(sub.getAttribute('data-mock')).toBe('true');
   });
 
-  it('전체 목 요소 개수 — 힌트 뒷부분 1 + 검색 안내 1 + 예시 행 (제목·부제 2개) = 4개', async () => {
+  it('전체 목 요소 개수 — 힌트 뒷부분 1 + 검색 안내 1 + 예시 행 (제목·부제 2개) + 고르기 «▾» 1 + «단방향 →» 1 = 6개', async () => {
+    // 지시 340 항목 5·6: 시작 노드 고르기 상자의 «▾» 와 관계 타입 칸의
+    // «단방향 →» 상자가 목 자료로 추가돼 4 → 6이 됐다.
     stubFetch();
     render(<LinkCreatePage />);
     await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
   });
 
   it('실제 후보 행이 있으면 목업 결과 예시 행을 섞지 않는다', async () => {
@@ -296,7 +300,74 @@ describe('지시 326 — 목업 복제', () => {
     expect(screen.getByRole('button', { name: 'Symbol: RelateStoreRule' })).toBeInTheDocument();
     expect(screen.queryByText('Concept: 버킷 = 스토어 = 프로세스')).not.toBeInTheDocument();
     expect(screen.queryByText('ws-local:knowledge:node-0117 · 지식 버킷')).not.toBeInTheDocument();
-    // 힌트 뒷부분·검색 안내만 목 자료 — 예시 행은 없다.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2);
+    // 지시 340: «▾»·«단방향 →» 상자는 평시 목 자료 — 예시 행 없이 4개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+  });
+});
+
+// 지시 340 — 화면 23 보정: 2×2 격자·동그라미 단계 번호·한 줄 관계 타입·파란 안내 상자.
+describe('지시 340 — 화면 23 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('네 카드가 2×2 격자에 흰 바탕으로 놓인다 (항목 1·2)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    // 격자 컨테이너 — 두 칸 484px.
+    const grid = document.querySelector('div[style*="grid-template-columns"]') as HTMLElement;
+    expect(grid).toBeTruthy();
+    expect(grid.getAttribute('style')).toContain('grid-template-columns: 484px 484px');
+    // 카드 4개 — 흰 바탕 (#ffffff).
+    const cards = [...grid.children] as HTMLElement[];
+    expect(cards).toHaveLength(4);
+    for (const card of cards) {
+      expect(card.getAttribute('style')).toContain('background: rgb(255, 255, 255)');
+    }
+  });
+
+  it('단계 번호는 파란 동그라미(28px) 안 흰 숫자, 옆 제목은 15px 700 (항목 4)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    // 동그라미 «1» — 파란 배경, 지름 28.
+    const one = screen.getByText('1').closest('span') as HTMLElement;
+    expect(one.getAttribute('style')).toContain('background: rgb(37, 99, 235)');
+    expect(one.getAttribute('style')).toContain('width: 28px');
+    // 제목 «시작 노드» — 15px 700.
+    const title = screen.getByText('시작 노드');
+    expect(title.getAttribute('style')).toContain('font-size: 15px');
+    expect(title.getAttribute('style')).toContain('font-weight: 700');
+  });
+
+  it('관계 타입 칸은 한 줄 — 고르기(200폭)·«방향»·«단방향 →» 상자 (항목 6)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    // 고르기 select — 200폭 36높이.
+    const select = screen.getByLabelText('관계 타입') as HTMLSelectElement;
+    expect(select.getAttribute('style')).toContain('width: 200px');
+    expect(select.getAttribute('style')).toContain('height: 36px');
+    // «방향» 글자와 «단방향 →» 상자 (data-mock).
+    expect(screen.getByText('방향')).toBeInTheDocument();
+    const arrow = screen.getByText('단방향 →');
+    expect(arrow.getAttribute('data-mock')).toBe('true');
+    expect(arrow.getAttribute('style')).toContain('width: 176px');
+  });
+
+  it('안내 상자는 파란 바탕, 취소·링크 생성 단추는 목업 크기 (항목 10·11)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    // 안내 상자 첫 줄 — 파란 계열 글자.
+    const notice = screen.getByText('수동 링크는 링크 스토어(F3)에 gid 참조로 기록됩니다');
+    expect(notice.getAttribute('style')).toContain('color: rgb(29, 78, 216)');
+    // 단추 — 취소 84×34 흰 바탕, 링크 생성 92×34 파란 바탕.
+    const cancel = screen.getByRole('button', { name: '취소' });
+    expect(cancel.getAttribute('style')).toContain('width: 84px');
+    expect(cancel.getAttribute('style')).toContain('height: 34px');
+    const create = screen.getByRole('button', { name: '링크 생성' });
+    expect(create.getAttribute('style')).toContain('width: 92px');
+    expect(create.getAttribute('style')).toContain('background: rgb(37, 99, 235)');
   });
 });

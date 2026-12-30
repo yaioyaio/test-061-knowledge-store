@@ -18,6 +18,7 @@ import {
 } from '@astryxdesign/core';
 import type { SelectorRenderTriggerProps } from '@astryxdesign/core';
 import { search, buckets, ApiError, SearchFilters } from '@/src/lib/api';
+import { SCREEN07_MOCK_CARDS, SCREEN07_MOCK_CONFIDENCE_PILL, SCREEN07_MOCK_META } from '@/src/lib/mock/screen-07';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
@@ -129,32 +130,74 @@ export default function SearchPage() {
   }
 
   const NODE_TYPES = ['Concept', 'Decision', 'Symbol', 'Document', 'Person', 'System', 'Note', 'Task', 'Topic', 'Resource'];
-  function pillTrigger(label: string) {
+  // 지시 334 5: 칩 폭은 목업대로 (버킷 96 · 신뢰도 110 · 유형 96).
+  function pillTrigger(label: string, minWidth: number) {
     return function PillTrigger(props: SelectorRenderTriggerProps) {
-      return <button type="button" {...props} style={{ height: '28px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '14px', color: '#1d4ed8', fontSize: '12px', padding: '0 12px', whiteSpace: 'nowrap' }}>{label} ▾</button>;
+      return <button type="button" {...props} style={{ height: '28px', minWidth: `${minWidth}px`, background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '14px', color: '#1d4ed8', fontSize: '12px', padding: '0 12px', whiteSpace: 'nowrap' }}>{label} ▾</button>;
     };
   }
 
+  /* 지시 334 1·9: 목업 결과 카드 4장 (SCREEN-07 :64-102)을 목 자료로 그린다 —
+     검색 전 상태와 검색 결과 0건 상태 양쪽에서 쓴다 (실제 자료가 0건인 빈
+     상태에는 목업 예시 행을 그리고 «…없습니다» 류 빈 상태 글은 그리지 않는다).
+     실제 검색 결과가 있으면 실제 카드만 그린다 (규칙 6). */
+  const mockResultCards = (
+    <Stack gap={3} style={{ marginTop: '4px' }}>
+      {SCREEN07_MOCK_CARDS.map((card) => (
+        <div key={card.title} data-mock="true" style={{ width: '988px', minHeight: '96px', background: '#ffffff', border: card.ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db', borderRadius: '10px', padding: '24px', boxSizing: 'border-box' }}>
+          <Stack gap={2}>
+            <Stack direction="horizontal" hAlign="between">
+              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#111827', fontSize: '15px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.title}</Text>
+              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#2563eb', fontSize: '14px', fontWeight: 700 }}>{card.score}</Text>
+            </Stack>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              <Text data-mock="true" style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', width: '64px', height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' }}>{card.type}</Text>
+              <Text data-mock="true" style={{ background: SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].background, color: SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].color, fontSize: '10px', width: `${SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].width}px`, height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' }}>{card.confidenceTag}</Text>
+              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '11px' }}>{card.meta}</Text>
+            </Stack>
+            <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.excerpt}</Text>
+          </Stack>
+        </div>
+      ))}
+    </Stack>
+  );
+
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="통합 검색" subtitle="워크스페이스 파사드 — 버킷 스토어 fan-out → 결과 병합 + 재정렬 (R-SEA-1/2)" />
+      {/* 지시 334 6: 부제의 «3개»는 목업 글자 (SCREEN-07 :49) — 검색 뒤에는 실제
+          스토어 수로 바뀐다. */}
+      <ScreenHeader title="통합 검색" subtitle={`워크스페이스 파사드 — 버킷 스토어 ${meta ? meta.storesQueried : 3}개 fan-out → 결과 병합 + 재정렬 (R-SEA-1/2)`} />
       {meta?.transitioning && <TransitionBanner migrationId={meta.transitionMigrationId} />}
       <Stack as="form" onSubmit={handleSearch} direction="horizontal" gap={3}>
-        <TextInput label="검색어" isLabelHidden value={query} onChange={(value) => setQuery(value)} placeholder="노드 이름으로 검색" containerStyle={{ width: '860px' }} controlStyle={{ height: '48px', borderRadius: '10px', border: '1px solid #2563eb', fontSize: '15px', color: '#111827', paddingLeft: '24px' }} />
-        <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching || query.trim().length === 0} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
+        {/* 지시 334 4: 테두리 2px (목업 :51), 자리 글자는 목업 예시 검색어. */}
+        <TextInput label="검색어" isLabelHidden value={query} onChange={(value) => setQuery(value)} placeholder="스토어 분할 설계 결정" containerStyle={{ width: '860px' }} controlStyle={{ height: '48px', borderRadius: '10px', border: '2px solid #2563eb', fontSize: '15px', color: '#111827', paddingLeft: '24px' }} />
+        {/* 지시 334 3: 검색 단추는 목업대로 진한 파랑 (#2563eb) — 비활성 조건은
+            검색 진행 중만으로 둔다 (검색어 비면 doSearch 가 이미 막는다). */}
+        <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
       </Stack>
+      {/* 지시 334 5: 칩 간격 10px (목업 :56-61). */}
       <Stack direction="horizontal" hAlign="between" style={{ width: '988px' }}>
-        <Stack direction="horizontal" gap={2}>
-          <Selector isLabelHidden label="버킷" options={[{ value: '', label: '전체' }, ...bucketList.map((b) => ({ value: b.id, label: b.name }))]} value={bucketFilter} onChange={(v) => onFilterChange('bucket', v)} renderTrigger={pillTrigger(`버킷: ${bucketFilter ? (bucketList.find((b) => b.id === bucketFilter)?.name ?? bucketFilter) : '전체'}`)} />
-          <Selector isLabelHidden label="신뢰도" options={[{ value: '', label: '전체' }, { value: 'extracted', label: 'EXTRACTED' }, { value: 'inferred', label: 'INFERRED' }, { value: 'all', label: 'AMBIGUOUS 포함' }]} value={confidenceFilter} onChange={(v) => onFilterChange('confidence', v)} renderTrigger={pillTrigger(`신뢰도: ${confidenceFilter === 'extracted' ? 'EXTRACTED' : confidenceFilter === 'inferred' ? 'INFERRED' : confidenceFilter === 'all' ? 'AMBIGUOUS 포함' : '전체'}`)} />
-          <Selector isLabelHidden label="유형" options={[{ value: '', label: '전체' }, ...NODE_TYPES.map((ty) => ({ value: ty, label: ty }))]} value={typeFilter} onChange={(v) => onFilterChange('type', v)} renderTrigger={pillTrigger(`유형: ${typeFilter || '전체'}`)} />
+        <Stack direction="horizontal" style={{ gap: '10px' }}>
+          <Selector isLabelHidden label="버킷" options={[{ value: '', label: '전체' }, ...bucketList.map((b) => ({ value: b.id, label: b.name }))]} value={bucketFilter} onChange={(v) => onFilterChange('bucket', v)} renderTrigger={pillTrigger(`버킷: ${bucketFilter ? (bucketList.find((b) => b.id === bucketFilter)?.name ?? bucketFilter) : '전체'}`, 96)} />
+          <Selector isLabelHidden label="신뢰도" options={[{ value: '', label: '전체' }, { value: 'extracted', label: 'EXTRACTED' }, { value: 'inferred', label: 'INFERRED' }, { value: 'all', label: 'AMBIGUOUS 포함' }]} value={confidenceFilter} onChange={(v) => onFilterChange('confidence', v)} renderTrigger={pillTrigger(`신뢰도: ${confidenceFilter === 'extracted' ? 'EXTRACTED' : confidenceFilter === 'inferred' ? 'INFERRED' : confidenceFilter === 'all' ? 'AMBIGUOUS 포함' : '전체'}`, 110)} />
+          <Selector isLabelHidden label="유형" options={[{ value: '', label: '전체' }, ...NODE_TYPES.map((ty) => ({ value: ty, label: ty }))]} value={typeFilter} onChange={(v) => onFilterChange('type', v)} renderTrigger={pillTrigger(`유형: ${typeFilter || '전체'}`, 96)} />
         </Stack>
-        {hasSearched && meta && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>스토어 {meta.storesQueried}개 쿼리 · {meta.tookMs}ms</Text>)}
+        {hasSearched && meta ? (
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>스토어 {meta.storesQueried}개 쿼리 · {meta.tookMs}ms</Text>
+        ) : (
+          /* 지시 334 2: 검색 전에는 목업 문구 (SCREEN-07 :62)를 목 자료로 그린다. */
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN07_MOCK_META}</Text>
+        )}
       </Stack>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
+      {!hasSearched && mockResultCards}
       {hasSearched && !error && (
-        <Stack gap={3}>
-          {items.length === 0 && !searching ? (<Text color="secondary">결과가 없습니다.</Text>) : (
+        <Stack gap={3} style={{ marginTop: '4px' }}>
+          {items.length === 0 && !searching ? (
+            /* 지시 334 9: 결과 0건에도 목업 예시 카드를 그린다 — «결과가
+               없습니다.» 류 빈 상태 글은 목업에 없어 그리지 않는다. */
+            mockResultCards
+          ) : (
             <Stack gap={3}>
               {items.map((row) => (
                 <Card key={row.gid} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '96px' }}>
@@ -167,8 +210,9 @@ export default function SearchPage() {
                       <Text style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px' }}>{row.type}</Text>
                       <Text style={confidencePillStyle(row.confidenceTag)}>{row.confidenceTag}</Text>
                       {/* 지시 310 (나): 목업 결과 행 «버킷명 · 소스 경로» (SCREEN-07 :70·80·90 —
-                          행 3은 «버킷명 · 소스 · confidence») — 소스 경로는 응답에 있어 실제 값으로 붙인다. */}
-                      <Text style={{ color: '#6b7280', fontSize: '11px' }}>{row.bucketName}{row.source ? ` · ${row.source}` : ''} · confidence {row.confidence.toFixed(2)}</Text>
+                          행 3은 «버킷명 · 소스 · confidence») — 소스 경로는 응답에 있어 실제 값으로 붙인다.
+                          지시 334 7: confidence 는 목업대로 INFERRED 행에만 붙인다 (:90). */}
+                      <Text style={{ color: '#6b7280', fontSize: '11px' }}>{row.bucketName}{row.source ? ` · ${row.source}` : ''}{row.confidenceTag === 'INFERRED' ? ` · confidence ${row.confidence.toFixed(2)}` : ''}</Text>
                     </Stack>
                     {row.excerpt && (<Text style={{ color: '#6b7280', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String.fromCharCode(34)}{row.excerpt}{String.fromCharCode(34)}</Text>)}
                   </Stack>
@@ -176,7 +220,10 @@ export default function SearchPage() {
               ))}
             </Stack>
           )}
-          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>결과 {items.length}건 · AMBIGUOUS {meta?.excludedAmbiguous ?? 0}건 제외</Text>
+          {/* 지시 334 8: «결과 N건 · AMBIGUOUS N건 제외» 글은 목업에 없다 — 제외된
+              AMBIGUOUS 는 목업처럼 점선 카드로 보여 주는 것이 원칙이지만 실제
+              검색 응답은 AMBIGUOUS 행을 보내지 않아 그릴 자료가 없다 (API 명세
+              §4.3 — 제외 건수는 meta.excludedAmbiguous 로만 옴). 글은 내린다. */}
         </Stack>
       )}
     </Stack>

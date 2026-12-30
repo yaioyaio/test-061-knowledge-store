@@ -9,9 +9,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { Card } from '@astryxdesign/core/Card';
-import { ScreenHeader } from '@/src/components/bucket-screen';
 import { graph, NodeDetail, ApiError, GraphExploreResponse } from '@/src/lib/api';
 import { nodePath } from '@/src/lib/gid';
 import { buildBrowserCsv } from '@/src/lib/browser-csv';
@@ -87,21 +86,39 @@ export default function DataBrowserPage() {
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="데이터 브라우저" subtitle="노드 / 엣지 원자 데이터 열람" />
-
+    // 지시 341 항목 2: 시작 좌표 — 왼쪽 패널 x=240, 오른쪽 x=480, y=72.
+    <Stack gap={4} style={{ padding: '8px 4px' }}>
+      {/* 지시 341 항목 1: 제목 줄은 목업 본문에 없다 — 화면 밖 숨김 제목. */}
+      <Heading level={1} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>데이터 브라우저</Heading>
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
-        <Stack data-testid="browser-bucket-panel" gap={1} style={{ flex: '0 0 220px', width: '220px', maxHeight: '672px', overflowY: 'auto', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+        {/* 지시 341 항목 3: 왼쪽 패널 — 높이 672px(목업 y=72~744), 스크롤은 패널이
+            맡는다. 실제 버킷이 1개 이상이면 목업 나무를 그리지 않고 실제 목록을
+            목업 나무 모양으로 그린다. */}
+        <Stack data-testid="browser-bucket-panel" gap={1} style={{ flex: '0 0 220px', width: '220px', height: '672px', overflowY: 'auto', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
           <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>워크스페이스</Text>
-          <Text style={{ color: '#9ca3af', fontSize: '10px' }}>버킷 {sortBucketEntries(bucketNames).length}개</Text>
-          <div data-testid="browser-bucket-list" style={{ display: 'flex', flexDirection: 'column', gap: '2px', maxHeight: '200px', overflowY: 'auto', flex: '0 0 auto' }}>
-          <button type="button" aria-pressed={bucketFilter === null} data-testid="browser-bucket-item" data-bucket-id="all" onClick={() => selectBucket(null)} title="전체 버킷" style={{ display: 'block', width: '100%', textAlign: 'left', background: bucketFilter === null ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: bucketFilter === null ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === null ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>전체 버킷</button>
-          {sortBucketEntries(bucketNames).map((e) => (<button key={e.id} type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: bucketFilter === e.id ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>{e.name}</button>))}
-          </div>
-          {MOCK_SCREEN_24_PANEL_LINES.map((l) => (<Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.startsWith('▾') || l.label.startsWith('▸') ? '16px' : l.label.includes('.rl') ? '32px' : '0px' }}>{l.label}</Text>))}
+          {sortBucketEntries(bucketNames).length === 0 ? (
+            // 실제 버킷 0개 — 목업 나무 전체를 목 자료로 그린다.
+            <>
+              {MOCK_SCREEN_24_PANEL_LINES.map((l) => (<Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.startsWith('▾') || l.label.startsWith('▸') ? '16px' : l.label.includes('.rl') ? '32px' : '0px' }}>{l.label}</Text>))}
+            </>
+          ) : (
+            <>
+              {/* 첫 줄 «▾ 내 워크스페이스» — 누르면 전체 버킷. */}
+              <button type="button" aria-pressed={bucketFilter === null} data-testid="browser-bucket-item" data-bucket-id="all" onClick={() => selectBucket(null)} title="전체 버킷" style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: '#374151', fontWeight: 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>▾ 내 워크스페이스</button>
+              {sortBucketEntries(bucketNames).map((e) => (
+                <button key={e.id} type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', paddingLeft: '16px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>{bucketFilter === e.id ? '▾ ' : '▸ '}{e.name}</button>
+              ))}
+              {/* «아카이브» «링크 스토어» 구역은 목 자료로 남기되 구역 앞에 가로줄. */}
+              {MOCK_SCREEN_24_PANEL_LINES.filter((l) => l.label === '아카이브' || l.label === '링크 스토어' || l.label.startsWith('code.rl (아카이브)') || l.label.startsWith('links.rl')).map((l) => (
+                <Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.includes('.rl') ? '32px' : '0px', ...(l.label === '아카이브' || l.label === '링크 스토어' ? { borderTop: '1px solid #e5e7eb', paddingTop: '12px', marginTop: '12px' } : {}) }}>{l.label}</Text>
+              ))}
+            </>
+          )}
         </Stack>
         <Stack gap={4} style={{ flex: '1 1 0', minWidth: 0 }}>
-      <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      {/* 지시 341 항목 4: 도구 줄·표·쪽 줄을 감싸던 흰 카드는 목업에 없다 —
+          투명·테두리 없음·패딩 0 (도구 줄 자체는 흰 상자 40px 유지). */}
+      <Card padding={6} style={{ background: 'transparent', border: 'none', borderRadius: '10px', padding: 0 }}>
         <Stack gap={3}>
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', height: '40px', padding: '0 8px' }}>
             <Button label="노드" aria-pressed={tab === 'node'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'node' ? '#111827' : '#f9fafb', border: tab === 'node' ? 'none' : '1px solid #d1d5db', color: tab === 'node' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('node')} />
@@ -113,29 +130,36 @@ export default function DataBrowserPage() {
           {tableLoading && <Text style={{ color: '#6b7280', fontSize: '11px' }}>불러오는 중…</Text>}
           {tableError && <Text role="alert" color="accent">{tableError}</Text>}
           {explore && tab === 'node' && (explore.nodes.length === 0 ? (<Stack gap={2}><Text style={{ color: '#6b7280', fontSize: '11px' }}>노드가 없습니다.</Text><table aria-label="목업 노드 행" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{MOCK_SCREEN_24_NODE_ROWS.map((r) => (<tr key={r.gid} style={{ height: '36px', background: '#ffffff', border: '1px solid #e5e7eb' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.gid}</td><td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.label}</td><td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{r.type}</td><td style={{ fontSize: '11px', color: '#6b7280', padding: '4px 8px' }}>{r.bucket}</td><td><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: r.tagBg, color: r.tagColor }}>{r.tag}</span></td><td style={{ fontSize: '10px', color: '#9ca3af', padding: '4px 8px' }}>{r.source}</td></tr>))}</tbody></table><Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{MOCK_SCREEN_24_MORE_ROW}</Text></Stack>) : (
-            <div data-testid="browser-table-scroll" style={{ maxHeight: '260px', overflow: 'auto' }}><table aria-label="노드 목록" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <div data-testid="browser-table-scroll" style={{ maxHeight: '216px', overflow: 'auto' }}><table aria-label="노드 목록" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+              {/* 지시 341 항목 5: 여섯 칸이 780px 안에 다 보이도록 폭을 정한다
+                  (목업 칸 시작 좌표의 차 — gid 222 · 라벨 156 · 유형 78 · 버킷 94 ·
+                  신뢰도 86 · 출처 나머지). */}
+              <colgroup><col style={{ width: '222px' }} /><col style={{ width: '156px' }} /><col style={{ width: '78px' }} /><col style={{ width: '94px' }} /><col style={{ width: '86px' }} /><col /></colgroup>
               <thead><tr style={{ background: '#f3f4f6' }}>
-                <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>gid</th>
+                {/* 지시 341 항목 6: 머리띠 반지름 6 — 첫·끝 칸만 모서리를 둥글게. */}
+                <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px', borderRadius: '6px 0 0 6px' }}>gid</th>
                 <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>라벨</th>
                 <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>유형</th>
                 <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>버킷</th>
                 <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '4px 8px' }}>신뢰도</th>
-                <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '4px 8px' }}>출처</th>
+                <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '4px 8px', borderRadius: '0 6px 6px 0' }}>출처</th>
               </tr></thead>
               <tbody>{explore.nodes.map((n, i) => (
                 <tr key={n.gid} style={{ height: '36px', background: i % 2 === 0 ? '#ffffff' : '#f9fafb', border: '1px solid #e5e7eb' }}>
-                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}><button title={n.gid} style={{ display: 'inline-block', fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', background: 'none', border: 'none', cursor: 'pointer', padding: 0, maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }} onClick={() => router.push(nodePath(n.gid))}>{n.gid}</button></td>
-                  <td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{formatNodeLabel(n.label)}</td>
+                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '4px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}><button title={n.gid} style={{ display: 'block', maxWidth: '100%', fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', background: 'none', border: 'none', cursor: 'pointer', padding: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }} onClick={() => router.push(nodePath(n.gid))}>{n.gid}</button></td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{formatNodeLabel(n.label)}</td>
                   <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{n.type}</td>
-                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '4px 8px', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{n.bucketName || n.bucketId}</td>
+                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '4px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{n.bucketName || n.bucketId}</td>
                   <td style={{ padding: '4px 8px' }}><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: n.confidenceTag === 'EXTRACTED' ? '#ecfdf5' : n.confidenceTag === 'INFERRED' ? '#fffbeb' : n.confidenceTag === 'AMBIGUOUS' ? '#fef2f2' : '#f3f4f6', color: n.confidenceTag === 'EXTRACTED' ? '#047857' : n.confidenceTag === 'INFERRED' ? '#b45309' : n.confidenceTag === 'AMBIGUOUS' ? '#b91c1c' : '#6b7280' }}>{n.confidenceTag}</span></td>
-                  <td style={{ fontSize: '10px', color: '#9ca3af', padding: '4px 8px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}><span title={n.source ?? ''} style={{ display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.source ? n.source : '—'}</span></td>
+                  <td style={{ fontSize: '10px', color: '#9ca3af', padding: '4px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}><span title={n.source ?? ''} style={{ display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.source ? n.source : '—'}</span></td>
                 </tr>))}
               </tbody>
             </table></div>))}
           {explore && tab === 'edge' && (<>
             <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{explore.edges.length === 0 ? '이 쪽의 노드 사이에 엣지가 없습니다.' : `이 쪽의 노드들 사이 엣지만 표시합니다 (${explore.edges.length}건)`}</Text>
-            {explore.edges.length > 0 && <div data-testid="browser-table-scroll" style={{ maxHeight: '260px', overflow: 'auto' }}><table aria-label="엣지 목록" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            {/* 지시 341 항목 11: 엣지 탭 표에도 항목 5의 고정 폭을 준다. */}
+            {explore.edges.length > 0 && <div data-testid="browser-table-scroll" style={{ maxHeight: '216px', overflow: 'auto' }}><table aria-label="엣지 목록" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+              <colgroup><col style={{ width: '222px' }} /><col style={{ width: '156px' }} /><col style={{ width: '78px' }} /><col style={{ width: '156px' }} /></colgroup>
               <thead><tr style={{ background: '#f3f4f6' }}>
                 <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>gid</th>
                 <th scope="col" style={{ position: 'sticky', top: 0, background: '#f3f4f6', color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>시작</th>
@@ -154,22 +178,29 @@ export default function DataBrowserPage() {
           </>)}
           {explore && <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
             <Text style={{ color: '#6b7280', fontSize: '11px' }}>총 {String(explore.meta.totalNodes).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}노드 · 페이지 {pageNum} / {totalPages}</Text>
-            <Button label="‹ 이전" isDisabled={cursors.length <= 1 || tableLoading} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={goPrev} />
-            <Button label="다음 ›" isDisabled={!explore.hasMore || tableLoading} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={goNext} />
+            {/* 지시 341 항목 7: 이전·다음 단추는 테두리를 빼 글자처럼, 쪽 크기
+                상자는 폭 120 글자 가운데(목업 x=1140~1260, 120×24). */}
+            <Button label="‹ 이전" isDisabled={cursors.length <= 1 || tableLoading} style={{ background: 'transparent', border: 'none', padding: '0 4px', color: '#6b7280', fontSize: '11px' }} clickAction={goPrev} />
+            <Button label="다음 ›" isDisabled={!explore.hasMore || tableLoading} style={{ background: 'transparent', border: 'none', padding: '0 4px', color: '#6b7280', fontSize: '11px' }} clickAction={goNext} />
             <span style={{ flex: 1 }} />
-            <select aria-label="쪽 크기" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>
+            <select aria-label="쪽 크기" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))} style={{ width: '120px', height: '24px', borderRadius: '6px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', textAlign: 'center', padding: '0 8px', cursor: 'pointer' }}>
               <option value={50}>열 50행</option><option value={100}>열 100행</option><option value={200}>열 200행</option>
             </select>
           </Stack>}
         </Stack>
       </Card>
-      <Card data-testid="browser-console" padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      {/* 지시 341 항목 9: 콘솔 카드 — 테두리 없음, 패딩 18, 높이 352(목업 y=392~744). */}
+      <Card data-testid="browser-console" padding={6} style={{ background: '#111827', border: 'none', borderRadius: '10px', padding: '18px', minHeight: '352px' }}>
         <Stack gap={3}>
           <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)</Text>
-          <Stack gap={1}>
-            {MOCK_SCREEN_24_CONSOLE_QUERY.map((q) => (<Text key={q} data-mock="true" style={{ color: '#6ee7b7', fontSize: '12px', fontFamily: 'monospace' }}>{q}</Text>))}
+          {/* 지시 341 항목 8: «실행 ⌘↵» 단추를 쿼리 글자 줄 오른쪽 위에 둔다
+              (목업 x=1140~1236, 96×28) — 가로로 꽉 차지 않게 96폭으로 줄인다. */}
+          <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'flex-start' }}>
+            <Stack gap={1}>
+              {MOCK_SCREEN_24_CONSOLE_QUERY.map((q) => (<Text key={q} data-mock="true" style={{ color: '#6ee7b7', fontSize: '12px', fontFamily: 'monospace' }}>{q}</Text>))}
+            </Stack>
+            <button type="button" data-mock="true" style={{ width: '96px', flex: '0 0 96px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', border: 'none', marginTop: '14px' }}>실행 ⌘↵</button>
           </Stack>
-          <button type="button" data-mock="true" style={{ height: '28px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', padding: '0 12px' }}>실행 ⌘↵</button>
           <table aria-label="콘솔 결과" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}>
             <thead><tr style={{ background: '#1f2937' }}><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>결정</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>개념</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>신뢰도</th></tr></thead>
             <tbody>{MOCK_SCREEN_24_CONSOLE_ROWS.map((r) => (<tr key={r.decision} style={{ height: '24px' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.decision}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.concept}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: r.color, padding: '4px 8px' }}>{r.confidence}</td></tr>))}</tbody>

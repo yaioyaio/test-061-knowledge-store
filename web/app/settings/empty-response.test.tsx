@@ -63,10 +63,12 @@ describe('설정 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
     const watch = watchUnhandledErrors();
     try {
       // llmBackend·notifications·session 통째로 없음 — 정규화가 빈 값으로 채운다.
+      // 지시 339: «통합 모드» 카드는 목업대로 없어져(항목 2) 값 'logical'을 마커로
+      // 쓸 수 없다 — 대신 설정 응답이 채운 «만료 시간» 입력의 존재로 확인한다.
       stubSettings({ integrationMode: 'logical' });
       render(<SettingsPage />);
 
-      await waitFor(() => expect(screen.getByText('logical')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByLabelText('만료 시간')).toBeInTheDocument());
       expect(document.body.textContent).not.toContain('undefined');
 
       await waitFor(() => expect(fatalErrors(watch.errors())).toHaveLength(0));
@@ -86,7 +88,8 @@ describe('설정 화면 — 빈 응답도 죽지 않는다 (지시 52)', () => {
       });
       render(<SettingsPage />);
 
-      await waitFor(() => expect(screen.getByText('logical')).toBeInTheDocument());
+      // 지시 339: «통합 모드» 카드가 없어져 «만료 시간» 입력으로 대체 (위 시험과 동일).
+      await waitFor(() => expect(screen.getByLabelText('만료 시간')).toBeInTheDocument());
       expect(document.body.textContent).not.toContain('undefined');
       expect(document.body.textContent).not.toContain('NaN');
 

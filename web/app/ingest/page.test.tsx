@@ -611,12 +611,17 @@ describe('지시 145 D·F', () => {
     await waitFor(() => expect(screen.getByLabelText('버킷 선택')).toBeInTheDocument());
     expect(screen.queryByText('버킷', { selector: 'span' })).not.toBeInTheDocument();
   });
-  it('F-1·F-3·F-8: 구역 제목·업로드 영역·미리보기 자리 문구가 있다', async () => {
+  it('F-1·F-3·F-8: 구역 제목·업로드 영역·미리보기 자리 문구가 있다 (지시 335 항목 1 — 미리보기 빈자리는 목업 예시로 그림)', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('문서 업로드 + 시맨틱 추출 미리보기')).toBeInTheDocument());
     expect(screen.getByText('파일을 드래그&드롭 또는 클릭하여 업로드')).toBeInTheDocument();
-    expect(screen.getByText('파일을 올리면 추출 결과가 여기에 보입니다.')).toBeInTheDocument();
+    // 지시 335 항목 1: «파일을 올리면 추출 결과가 여기에 보입니다.» 대신 목업 카드 내용이 보인다.
+    expect(screen.queryByText('파일을 올리면 추출 결과가 여기에 보입니다.')).not.toBeInTheDocument();
+    expect(screen.getByText('추출 결과 미리보기 — 아키텍처-결정서.pdf')).toBeInTheDocument();
+    expect(screen.getByText('노드 (9)')).toBeInTheDocument();
+    expect(screen.getByText('엣지 (14)')).toBeInTheDocument();
+    expect(screen.getByText('적재 대상: 노드 8 · 엣지 12 · 검수 큐 2')).toBeInTheDocument();
   });
   it('F-4: 업로드 파일 카드에 상태 알약과 선택됨이 있다', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
@@ -626,9 +631,16 @@ describe('지시 145 D·F', () => {
 });
 
 describe('지시 153 G', () => {
-  it('업로드 버튼 폭 440 높이 34 모서리 6', async () => {
+  it('업로드 버튼 폭 440 높이 34 모서리 6 (지시 335 항목 6 — 파일 선택 후에만 보인다)', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
     render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('upload-dropzone')).toBeInTheDocument());
+    // 파일 선택 전에 «업로드» 단추는 없다 (지시 335 항목 6).
+    expect(screen.queryByText('업로드')).not.toBeInTheDocument();
+    const input = document.getElementById('doc-upload-files') as HTMLInputElement;
+    const file = new File(['가이드'], 'guide.md', { type: 'text/markdown' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
     await waitFor(() => expect(screen.getByText('업로드')).toBeInTheDocument());
     const btn = screen.getByText('업로드');
     expect(btn.closest('[style]')?.getAttribute('style') ?? '').toMatch(/440px/);
@@ -784,7 +796,9 @@ describe('지시 308 — 목업 복제', () => {
     expect(btn.getAttribute('data-mock')).toBe('true');
     // 눌러도 아무 일도 하지 않는다 — 새 API 호출을 만들지 않는다.
     fireEvent.click(btn);
-    expect(screen.getByText('이 버킷에 잡이 없습니다.')).toBeInTheDocument();
+    // 지시 335 항목 7: «이 버킷에 잡이 없습니다.» 대신 목업 예시 행 3장이 목 자료로 보인다.
+    expect(screen.getByTestId('file-mock-list')).toBeInTheDocument();
+    expect(screen.getByText('아키텍처-결정서.pdf')).toBeInTheDocument();
   });
 
   it('«제외» 단추가 미리보기 단추 줄에 보이고 목 자료다', async () => {
@@ -818,8 +832,8 @@ describe('지시 308 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
     fireEvent.click(screen.getByText('미리보기'));
     await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
-    // 미리보기에 노드 2개·엣지 0개 (previewBody) — 실제 계산값.
-    expect(screen.getByText('적재 대상: 노드 2 · 엣지 0')).toBeInTheDocument();
+    // 미리보기에 노드 2개(AMBIGUOUS 1)·엣지 0개 (previewBody) — 실제 계산값. 지시 335 항목 10: 검수 큐 수는 AMBIGUOUS 노드 수.
+    expect(screen.getByText('적재 대상: 노드 2 · 엣지 0 · 검수 큐 1')).toBeInTheDocument();
     expect(screen.getByText('적재 전 검수 — 체크 해제 시 제외됨 · AMBIGUOUS는 검수 큐로 (R-SEA-4)')).toBeInTheDocument();
   });
 
@@ -874,12 +888,97 @@ describe('지시 316 — 목업 복제', () => {
     expect(screen.getAllByText(/^\[14:02:\d\d\]/)).toHaveLength(5);
   });
 
-  it('잡이 없어도 로그 콘솔은 보인다 — 목 요소는 시맨틱 단추 1(지시 308) + 로그 제목 1 + 줄 5 = 7개', async () => {
+  it('잡이 없어도 로그 콘솔은 보인다 — 목 요소는 시맨틱 단추 1(지시 308) + 로그 제목 1 + 줄 5 + 빈 상태 미리보기 목업 + 파일 목업 행 = 계산', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('진행 중이거나 끝난 인제스트가 없습니다.')).toBeInTheDocument());
     expect(screen.getByText('인제스트 로그 (콘솔)')).toBeInTheDocument();
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
+    // 지시 335 항목 1·7: 빈 상태 미리보기 목업(컨테이너 1 + 노드 체크 스팬 3 + 엣지 체크 스팬 2
+    // + 단추 3 + 각주 1 = 10) + 파일 목업 행(목록 컨테이너 1 + 행 3 + «선택됨» 1 = 5).
+    // 합계 시맨틱 1 + 로그 제목 1 + 줄 5 + 10 + 5 = 22개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(22);
+  });
+});
+
+// 지시 335 — 화면 21 보정: 빈 상태 미리보기 목업, 파일 목업 행, 단추 순서, 엣지 체크, 검수 큐 수.
+describe('지시 335 — 화면 21 보정', () => {
+  it('미리보기가 없으면 목업 카드 내용(제목·노드 예시 3행·엣지 예시 2행·«외 10건»·적재 대상·단추 3개)가 목 자료로 보인다 (항목 1)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('preview-mock')).toBeInTheDocument());
+    expect(screen.getByTestId('preview-mock').getAttribute('data-mock')).toBe('true');
+    // 제목·각주.
+    expect(screen.getByText('추출 결과 미리보기 — 아키텍처-결정서.pdf')).toBeInTheDocument();
+    expect(screen.getByText('적재 전 검수 — 체크 해제 시 제외됨 · AMBIGUOUS는 검수 큐로 (R-SEA-4)')).toBeInTheDocument();
+    // 노드 예시 행 3개와 AMBIGUOUS 안내.
+    expect(screen.getByText('노드 (9)')).toBeInTheDocument();
+    expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument();
+    expect(screen.getByText('1.0')).toBeInTheDocument();
+    expect(screen.getByText('Symbol: RelateStoreRule')).toBeInTheDocument();
+    expect(screen.getByText('0.55')).toBeInTheDocument();
+    expect(screen.getByText('→ 검수 큐로 이동 (기본 적재 제외)')).toBeInTheDocument();
+    // 엣지 예시 행 2개와 «… 외 10건».
+    expect(screen.getByText('엣지 (14)')).toBeInTheDocument();
+    expect(screen.getByText('스토어 분할 규칙 —DECIDES→ 버킷=스토어=프로세스')).toBeInTheDocument();
+    expect(screen.getByText('0.75')).toBeInTheDocument();
+    expect(screen.getByText('… 외 10건 (스크롤)')).toBeInTheDocument();
+    // 적재 대상 줄·단추 3개(무동작)·각주.
+    expect(screen.getByText('적재 대상: 노드 8 · 엣지 12 · 검수 큐 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '제외' }).getAttribute('data-mock')).toBe('true');
+    expect(screen.getByRole('button', { name: '전체 적재' }).getAttribute('data-mock')).toBe('true');
+    expect(screen.getByRole('button', { name: '선택 항목 적재' }).getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('적재 시 gid 부여(F1) 후 지식 버킷 스토어에 기록 — 원본 PDF는 보존').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('«업로드 파일» 0건이면 목업 예시 행 3개가 목 자료로 그려진다 — «이 버킷에 잡이 없습니다» 글 없음 (항목 7)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('file-mock-list')).toBeInTheDocument());
+    expect(screen.queryByText('이 버킷에 잡이 없습니다.')).not.toBeInTheDocument();
+    const rows = screen.getAllByTestId('file-mock-row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('아키텍처-결정서.pdf');
+    expect(rows[0]).toHaveTextContent('추출 완료');
+    expect(rows[0]).toHaveTextContent('노드 9 · 엣지 14 · 시맨틱 패스 1회');
+    expect(rows[0]).toHaveTextContent('선택됨');
+    expect(rows[1]).toHaveTextContent('릴리즈-가이드.docx');
+    expect(rows[1]).toHaveTextContent('추출 중 62%');
+    expect(rows[2]).toHaveTextContent('조직도.png');
+    expect(rows[2]).toHaveTextContent('대기');
+    expect(rows[2]).toHaveTextContent('이미지 — 비전 모델 필요 시 추출');
+  });
+
+  it('미리보기 단추 줄 순서 — «제외» → «전체 적재» → «선택 항목 적재», 폭 150·150·156 (항목 2)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/preview': { status: 200, body: previewBody } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    const buttons = Array.from(document.querySelectorAll('button')).filter((b) => /^(제외|전체 적재|선택 항목 적재)/.test(b.textContent ?? ''));
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0].textContent).toBe('제외');
+    expect(buttons[1].textContent).toBe('전체 적재');
+    expect(buttons[2].textContent).toMatch(/^선택 항목 적재 \(\d+\)$/);
+    expect((buttons[0] as HTMLElement).style.width).toBe('150px');
+    expect((buttons[1] as HTMLElement).style.width).toBe('150px');
+    expect((buttons[2] as HTMLElement).style.width).toBe('156px');
+  });
+
+  it('미리보기 엣지 행에도 체크 상자가 붙고 «적재 대상» 줄에 검수 큐 수가 붙는다 (항목 3·10)', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/preview': { status: 200, body: { jobId: 'job-1', state: 'preview_ready', preview: { nodes: [{ gid: 'g1', label: 'A', confidenceTag: 'AMBIGUOUS' }], edges: [{ srcGid: 'g1', dstGid: 'g1', edgeType: 'DECIDES', confidenceTag: 'INFERRED', confidence: 0.75 }] } } },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    // 엣지 행 체크 상자 — 실제 미리보기의 엣지 행 체크박스 1개 (노드 체크와 구분해 라벨로 찾음).
+    const edgeChecks = screen.getAllByRole('checkbox').filter((c) => (c.getAttribute('aria-label') ?? '').startsWith('엣지'));
+    expect(edgeChecks).toHaveLength(1);
+    // 검수 큐 수 — AMBIGUOUS 노드 1개.
+    expect(screen.getByText('적재 대상: 노드 1 · 엣지 1 · 검수 큐 1')).toBeInTheDocument();
   });
 });
 

@@ -67,19 +67,22 @@ export const LLM_MODEL_HINTS: Record<string, string> = {
 export const LLM_PROVIDER_MODEL_REQUIRED_MESSAGE =
   '이 공급자는 모델명이 필요합니다.';
 
+/** 공급자 카드 — 지시 339 항목 1: 테두리·바탕 없음(고른 강조는 라디오 색으로만,
+ *  목업 SCREEN-15 :62-64 — 라디오 지름 16 + 파란 테두리 2px + 안쪽 점 8). */
 function llmProviderCardStyle(picked: boolean): React.CSSProperties {
   return {
-    background: picked ? '#eff6ff' : '#ffffff',
-    border: picked ? '2px solid #2563eb' : '1px solid #d1d5db',
-    borderRadius: '10px',
-    '--_card-ring': '0 0 transparent',
+    background: 'transparent',
+    border: 'none',
+    padding: 0,
+    minHeight: 0,
+    '--_card-ring': picked ? 'none' : '0 0 transparent',
   } as React.CSSProperties;
 }
 
 function llmProviderRadioStyle(picked: boolean): React.CSSProperties {
   return {
-    width: '18px',
-    height: '18px',
+    width: '16px',
+    height: '16px',
     backgroundColor: '#ffffff',
     borderColor: picked ? '#2563eb' : '#9ca3af',
     borderWidth: '2px',
@@ -99,6 +102,9 @@ export default function SettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState(false);
+  // 지시 339 항목 2: «세션 · 계정» 카드의 «변경하기» 단추로 비밀번호 입력 2칸을
+  // 카드 아래에 펼친다 (목업 SCREEN-15 :100-104 — 기본은 접힌 상태).
+  const [pwOpen, setPwOpen] = useState(false);
 
   // LLM 백엔드 연결 확인 상태 (지시 39 H6).
   // 주소를 콘솔·저장소에 남기지 않는다 — 상태 불리언만 화면에 표시한다.
@@ -307,16 +313,20 @@ export default function SettingsPage() {
 
   return (
     <Stack gap={5} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2}><Button label="마이그레이션" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
-      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-        <Stack gap={3}>
+      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}><Button label="마이그레이션" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
+      {/* 지시 339 항목 1: LLM 카드 한 줄 구성 — 목업 SCREEN-15 :57-71.
+          라디오 줄(지름 16) + 고른 공급자 옆 상태 알약(60×18) + 엔드포인트/모델
+          입력 한 줄(280/200) + «연결 테스트» 단추(100×30). 카드 패딩 20px 24px. */}
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
+        <Stack gap={2}>
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>LLM 백엔드</Text>
         <Text style={{ color: '#6b7280', fontSize: '12px' }}>문서·이미지 시맨틱 추출에만 사용 — 코드 파싱은 로컬 AST로 처리 (R-ING-2)</Text>
-        {/* 공급자 선택 (지시 117 D-103 결정 1) — 목업 SCREEN-15 의 LLM 백엔드
-            묶음에서 공급자 표시 자리(섹션 첫 줄의 '로컬 Ollama' 표시)에 둔다.
-            선택 컴포넌트는 통합 화면(integration/page.tsx)이 쓰는 것과 같다. */}
+        {/* 공급자 선택 (지시 117 D-103 결정 1) — 지시 339 항목 1: 한 줄 낮은
+            라디오 줄로 (라벨 숨김, 카드 테두리 없음 — 고른 강조는 라디오 색으로만).
+            고른 공급자 글자 옆에 상태 알약(연결됨/도달 불가)을 붙인다. */}
         <SelectableCardGroup
           label="LLM 공급자"
+          isLabelHidden
           value={cfg.llmBackend.provider}
           onChange={(v) =>
             setCfg({
@@ -325,6 +335,7 @@ export default function SettingsPage() {
             })
           }
           orientation="horizontal"
+          controlStyle={{ gap: '24px' }}
         >
           {LLM_PROVIDERS.map((p) => {
             const picked = cfg.llmBackend.provider === p.value;
@@ -336,64 +347,89 @@ export default function SettingsPage() {
                 style={llmProviderCardStyle(picked)}
                 renderIndicator={(props) => (
                   <RadioIndicator {...props} style={llmProviderRadioStyle(picked)}>
-                    {picked && <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb' }} />}
+                    {picked && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }} />}
                   </RadioIndicator>
                 )}
               >
-                <Text weight="semibold" style={{ color: picked ? '#111827' : '#374151' }}>{p.label}</Text>
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <Text weight="semibold" style={{ color: picked ? '#111827' : '#374151' }}>{p.label}</Text>
+                  {/* 지시 339 항목 1: 고른 공급자 옆 상태 알약 — «상태: 설정됨 ·
+                      도달 불가» 글(구현 전 390~395행)을 이 알약으로 옮긴다. */}
+                  {picked && llmStatus && (
+                    <span
+                      data-testid="llm-status-pill"
+                      style={{
+                        width: '60px',
+                        height: '18px',
+                        borderRadius: '9px',
+                        background: llmStatus.reachable ? '#ecfdf5' : '#fef2f2',
+                        color: llmStatus.reachable ? '#047857' : '#b91c1c',
+                        fontSize: '9px',
+                        lineHeight: '18px',
+                        textAlign: 'center',
+                        flex: '0 0 60px',
+                      }}
+                    >
+                      {llmStatus.reachable ? '연결됨' : '도달 불가'}
+                    </span>
+                  )}
+                </Stack>
               </SelectableCard>
             );
           })}
         </SelectableCardGroup>
-        <TextInput
-          label="엔드포인트"
-          value={cfg.llmBackend.endpoint}
-          onChange={(value) =>
-            setCfg({
-              ...cfg,
-              llmBackend: { ...cfg.llmBackend, endpoint: value },
-            })
-          }
-        />
-        {/* 모델명 — 지시 38 D-31. 안내 문구는 공급자별로 다르다 (지시 117 결정 4):
-            Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116). */}
-        <TextInput
-          label="모델명"
-          value={cfg.llmBackend.model}
-          onChange={(value) =>
-            setCfg({
-              ...cfg,
-              llmBackend: { ...cfg.llmBackend, model: value },
-            })
-          }
-        />
-        <Text color="secondary" size="xsm">
-          {LLM_MODEL_HINTS[cfg.llmBackend.provider] ?? LLM_MODEL_HINTS.none}
-        </Text>
+        {/* 지시 339 항목 1: 엔드포인트·모델 입력과 «연결 테스트» 단추를 한 줄로 —
+            목업 SCREEN-15 :65-69 (입력 280×30 · 200×30, 단추 100×30). */}
+        <Stack direction="horizontal" gap={3} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '12px', flex: '0 0 auto' }}>엔드포인트</Text>
+          <div style={{ width: '280px' }}>
+            <TextInput
+              label="엔드포인트"
+              isLabelHidden
+              value={cfg.llmBackend.endpoint}
+              onChange={(value) =>
+                setCfg({
+                  ...cfg,
+                  llmBackend: { ...cfg.llmBackend, endpoint: value },
+                })
+              }
+              controlStyle={{ background: '#f9fafb' }}
+            />
+          </div>
+          <Text style={{ color: '#6b7280', fontSize: '12px', flex: '0 0 auto' }}>모델</Text>
+          <div style={{ width: '200px' }}>
+            {/* 모델명 — 지시 38 D-31. 안내 문구는 공급자별로 다르다 (지시 117 결정 4):
+                Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116).
+                지시 339 항목 1: 안내 글은 모델 입력의 placeholder 로 옮긴다. */}
+            <TextInput
+              label="모델명"
+              isLabelHidden
+              placeholder={LLM_MODEL_HINTS[cfg.llmBackend.provider] ?? LLM_MODEL_HINTS.none}
+              value={cfg.llmBackend.model}
+              onChange={(value) =>
+                setCfg({
+                  ...cfg,
+                  llmBackend: { ...cfg.llmBackend, model: value },
+                })
+              }
+              controlStyle={{ background: '#f9fafb' }}
+            />
+          </div>
+          {/* 연결 테스트 (지시 39 H6) — 지시 339 항목 1: 글자를 목업대로 «연결 테스트».
+              주소를 콘솔·저장소에 남기지 않는다 — 상태는 위 알약이 표시한다.
+              지시 117 결정 5: 공급자가 사용 안 함이면 버튼을 누를 수 없게 한다. */}
+          <Button
+            label={llmTesting ? '확인 중…' : '연결 테스트'}
+            isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
+            style={{ width: '100px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', height: '30px', color: '#374151', fontSize: '12px', flex: '0 0 100px' }}
+            clickAction={handleLlmTest}
+          />
+        </Stack>
         {llmProviderError && (
           <Text color="accent" role="alert">
             {llmProviderError}
           </Text>
         )}
-
-        {/* LLM 백엔드 연결 확인 (지시 39 H6) — 목업 15의 '연결 테스트' 자리.
-            주소를 콘솔·저장소에 남기지 않는다 — 상태만 표시한다.
-            지시 117 결정 5: 공급자가 사용 안 함이면 확인할 대상이 없어
-            버튼을 누를 수 없게 한다. */}
-        <Stack direction="horizontal" gap={2}>
-          <Button
-            label={llmTesting ? '확인 중…' : '연결 확인'}
-            isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
-            style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', height: '30px', color: '#374151', fontSize: '12px' }}
-            clickAction={handleLlmTest}
-          />
-          {llmStatus && (
-            <Text color="secondary" size="xsm">
-              상태: {llmStatus.configured ? '설정됨' : '미설정'} ·{' '}
-              {llmStatus.reachable ? '연결됨' : '도달 불가'}
-            </Text>
-          )}
-        </Stack>
         {llmTestResult && (
           <Text color="secondary" size="xsm">
             {llmTestResult.reachable
@@ -411,9 +447,10 @@ export default function SettingsPage() {
         </Stack>
       </Card>
       {/* 지시 314 (다): 목업 «저장소 / 데이터 위치»·«에이전트 연동 (MCP)» 행 (SCREEN-15 :73-87) —
-          스토어 루트·MCP 엔드포인트는 주는 API 가 없어 목업 글자·모양 그대로. «복사» 단추는 무동작. */}
+          스토어 루트·MCP 엔드포인트는 주는 API 가 없어 목업 글자·모양 그대로. «복사» 단추는 무동작.
+          지시 339 항목 5: 카드 패딩 '24px' → '20px 24px' (목업 높이 150 맞춤). */}
       <Stack direction="horizontal" gap={5}>
-        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
           <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_STORAGE_CARD.title}</Text>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_STORAGE_CARD.rootLabel}</Text>
@@ -423,7 +460,7 @@ export default function SettingsPage() {
             <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_STORAGE_CARD.note}</Text>
           </Stack>
         </Card>
-        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
           <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_MCP_CARD.title}</Text>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_MCP_CARD.endpointLabel}</Text>
@@ -443,47 +480,20 @@ export default function SettingsPage() {
           </Stack>
         </Card>
       </Stack>
-      {error && (<Text color="accent" role="alert">{error}</Text>)}
-      {saved && <Text color="secondary">저장했습니다.</Text>}
-      <Stack direction="horizontal" gap={5}>
-      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-      <Stack gap={2}>
-        <Text weight="semibold">통합 모드</Text>
-        <Text color="secondary">{cfg.integrationMode}</Text>
-      </Stack>
-      </Card>
-      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-      <Stack gap={3}>
-        <Text weight="semibold">알림 보관 기간 (일)</Text>
-        <TextInput
-          label="보관 기간"
-          value={String(cfg.notifications.retentionDays)}
-          onChange={(value) => {
-            const n = parseInt(value, 10);
-            if (!Number.isNaN(n)) {
-              setCfg({
-                ...cfg,
-                notifications: { retentionDays: n },
-              });
-            }
-          }}
-        />
-        {/* 지시 314 (다): 목업 알림 카드 각주 2줄 (SCREEN-15 :103-104) — 정적 문구. */}
-        {SCREEN15_MOCK_NOTIFICATION_NOTES.map((note) => (
-          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
-        ))}
-      </Stack>
-      </Card>
-      </Stack>
+      {/* 지시 339 항목 2: 셋째 줄 — 목업대로 폭 316 카드 3개 «표시»«알림»
+          «세션 · 계정» (SCREEN-15 :89-118). 목업에 없는 «통합 모드» 카드는
+          지웠다(오른쪽 위 «통합 모드 설정» 단추가 같은 일을 한다). 실제 기능
+          카드(인제스트 제외 패턴·모호 노드 검색 제외·온보딩 다시 보기)는
+          «저장» 단추 아래 «고급» 구역으로 내린다 (지시 339 본문). */}
       <Stack direction="horizontal" gap={5}>
       {/* 지시 314 (다): 목업 «표시» 카드 (SCREEN-15 :89-97) — 테마·검색 정렬은 주는 API 가
           없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
-          목업 순서는 표시→알림→세션이지만 화면 알림 카드가 위 행 있어 표시를 세션 만료 행 앞에 둔다. */}
-      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          지시 339 항목 2: 둘째 줄 라벨 폭 82px → 첫 줄 «테마»는 54px. */}
+      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
       <Stack gap={2}>
         <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '82px' }}>{SCREEN15_MOCK_DISPLAY_CARD.themeLabel}</Text>
+          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '54px' }}>{SCREEN15_MOCK_DISPLAY_CARD.themeLabel}</Text>
           <button
             type="button"
             data-mock="true"
@@ -505,36 +515,139 @@ export default function SettingsPage() {
         <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{SCREEN15_MOCK_DISPLAY_CARD.note}</Text>
       </Stack>
       </Card>
-      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-      <Stack gap={3}>
-        <Text weight="semibold">세션 만료 (분)</Text>
-        {/* 지시 112 D-98 1번: 범위는 서버와 같은 1~1440 — 범위 밖 저장은
-            서버가 400으로 거절하고, 저장된 이상값은 서버가 30분으로 본다. */}
-        <TextInput
-          label="만료 시간"
-          value={String(cfg.session.timeoutMinutes)}
-          onChange={(value) => {
-            const n = parseInt(value, 10);
-            if (!Number.isNaN(n)) {
-              setCfg({
-                ...cfg,
-                session: { timeoutMinutes: n },
-              });
-            }
-          }}
-          status={
-            cfg.session.timeoutMinutes < 1 || cfg.session.timeoutMinutes > 1440
-              ? { type: 'error', message: '미활동 만료 한도는 1~1440분 사이여야 합니다.' }
-              : undefined
-          }
-        />
-        <Text color="secondary">
-          로그인 후 이 시간 동안 활동이 없으면 세션이 만료됩니다.
-        </Text>
+      {/* 지시 339 항목 2 ②: «알림» 카드 — 제목 «알림»(13px 700), 한 줄에
+          «이력 보관 기간» 라벨 + 폭 104·높이 24 입력(값 뒤 «일»). 각주 2줄 그대로. */}
+      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
+      <Stack gap={2}>
+        <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>알림</Text>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>이력 보관 기간</Text>
+          <div style={{ width: '104px' }}>
+            <TextInput
+              label="보관 기간"
+              isLabelHidden
+              value={String(cfg.notifications.retentionDays)}
+              onChange={(value) => {
+                const n = parseInt(value, 10);
+                if (!Number.isNaN(n)) {
+                  setCfg({
+                    ...cfg,
+                    notifications: { retentionDays: n },
+                  });
+                }
+              }}
+              controlStyle={{ background: '#f9fafb', height: '24px' }}
+            />
+          </div>
+          <Text style={{ color: '#374151', fontSize: '10px', flex: '0 0 auto' }}>일</Text>
+        </Stack>
+        {/* 지시 314 (다): 목업 알림 카드 각주 2줄 (SCREEN-15 :103-104) — 정적 문구. */}
+        {SCREEN15_MOCK_NOTIFICATION_NOTES.map((note) => (
+          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
+        ))}
+      </Stack>
+      </Card>
+      {/* 지시 339 항목 2 ③: «세션 · 계정» 카드 — 기존 «세션 만료 (분)» 카드와
+          «계정» 카드를 합친다 (만료 입력 + «변경하기»(비밀번호 입력 2칸 펼침) +
+          «로그아웃»). 목업에 없는 안내 글(«로그인 후 이 시간…»)은 지운다. */}
+      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
+      <Stack gap={2}>
+        <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>세션 · 계정</Text>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>만료 (미활동 후)</Text>
+          <div style={{ width: '104px' }}>
+            {/* 지시 112 D-98 1번: 범위는 서버와 같은 1~1440 — 범위 밖 저장은
+                서버가 400으로 거절하고, 저장된 이상값은 서버가 30분으로 본다. */}
+            <TextInput
+              label="만료 시간"
+              isLabelHidden
+              value={String(cfg.session.timeoutMinutes)}
+              onChange={(value) => {
+                const n = parseInt(value, 10);
+                if (!Number.isNaN(n)) {
+                  setCfg({
+                    ...cfg,
+                    session: { timeoutMinutes: n },
+                  });
+                }
+              }}
+              status={
+                cfg.session.timeoutMinutes < 1 || cfg.session.timeoutMinutes > 1440
+                  ? { type: 'error', message: '미활동 만료 한도는 1~1440분 사이여야 합니다.' }
+                  : undefined
+              }
+              controlStyle={{ background: '#f9fafb', height: '24px' }}
+            />
+          </div>
+          <Text style={{ color: '#374151', fontSize: '10px', flex: '0 0 auto' }}>분</Text>
+        </Stack>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>비밀번호 변경</Text>
+          <Button
+            label="변경하기"
+            style={{ width: '104px', height: '24px', background: '#ffffff', border: '1px solid #2563eb', borderRadius: '6px', color: '#1d4ed8', fontSize: '10px', fontWeight: 600, flex: '0 0 104px' }}
+            clickAction={() => setPwOpen((open) => !open)}
+          />
+        </Stack>
+        {/* 지시 339 항목 2 ③: «변경하기»를 누르면 비밀번호 입력 2칸과 변경 단추를
+            카드 아래에 펼친다 (목업 SCREEN-15 :100-104 — 기본은 접힘). */}
+        {pwOpen && (
+          <Stack gap={2} data-testid="pw-form">
+            {pwError && <Text color="accent" role="alert">{pwError}</Text>}
+            {pwSuccess && <Text>비밀번호가 변경되었습니다. 잠시 후 로그인 화면으로 이동합니다.</Text>}
+            <TextInput
+              label="현재 비밀번호"
+              type="password"
+              value={currentPw}
+              onChange={setCurrentPw}
+            />
+            <TextInput
+              label="새 비밀번호 (8자 이상)"
+              type="password"
+              value={newPw}
+              onChange={setNewPw}
+            />
+            <Button
+              label={pwSaving ? '변경 중…' : '비밀번호 변경'} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }}
+              isDisabled={pwSaving || !currentPw || !newPw}
+              clickAction={handleChangePassword}
+            />
+          </Stack>
+        )}
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>로그아웃</Text>
+          <Button
+            label="로그아웃"
+            style={{ width: '104px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', flex: '0 0 104px' }}
+            clickAction={async () => {
+              await auth.logout();
+              router.push('/login');
+              router.refresh();
+            }}
+          />
+        </Stack>
+        {/* 지시 314 (다): 목업 세션·계정 카드 각주 2줄 (SCREEN-15 :116-117) — 정적 문구. */}
+        {SCREEN15_MOCK_ACCOUNT_NOTES.map((note) => (
+          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
+        ))}
       </Stack>
       </Card>
       </Stack>
-      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      {/* 지시 339 항목 3·7: «저장» 단추(100×36)를 본문 오른쪽 아래로 — 3열 카드 줄
+          바로 아래, 오류·저장 알림 글은 이 단추 줄 왼쪽으로 옮긴다. */}
+      <Stack direction="horizontal" hAlign="end" gap={3} style={{ width: '988px', alignItems: 'center' }} data-testid="save-row">
+        {error && (<Text color="accent" role="alert">{error}</Text>)}
+        {saved && <Text color="secondary">저장했습니다.</Text>}
+        <Button
+          label={saving ? '저장 중…' : '저장'} style={{ width: '100px', height: '36px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px', flex: '0 0 100px' }}
+          isDisabled={saving}
+          clickAction={handleSave}
+        />
+      </Stack>
+      {/* 지시 339: 목업에 없지만 실제 동작하는 카드들 — «저장» 단추 아래 «고급»
+          구역으로 내린다 (인제스트 제외 패턴·모호 노드 검색 제외·온보딩 다시 보기). */}
+      <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>고급</Text>
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
       <Stack gap={3}>
         <Text weight="semibold">인제스트 제외 패턴</Text>
         <TextArea
@@ -554,67 +667,21 @@ export default function SettingsPage() {
         </Text>
       </Stack>
       </Card>
-      <Stack direction="horizontal" gap={5}>
-      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-      <Switch
-        label="모호(AMBIGUOUS) 노드 검색 제외"
-        value={cfg.search.excludeAmbiguous}
-        onChange={(checked) =>
-          setCfg({
-            ...cfg,
-            search: { excludeAmbiguous: checked },
-          })
-        }
-      />
-
-      <Button
-        label={saving ? '저장 중…' : '저장'} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }}
-        isDisabled={saving}
-        clickAction={handleSave}
-      />
-      </Card>
-      <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
       <Stack gap={3}>
-        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>계정</Text>
-        {pwError && <Text color="accent" role="alert">{pwError}</Text>}
-        {pwSuccess && <Text>비밀번호가 변경되었습니다. 잠시 후 로그인 화면으로 이동합니다.</Text>}
-        <TextInput
-          label="현재 비밀번호"
-          type="password"
-          value={currentPw}
-          onChange={setCurrentPw}
+        <Switch
+          label="모호(AMBIGUOUS) 노드 검색 제외"
+          value={cfg.search.excludeAmbiguous}
+          onChange={(checked) =>
+            setCfg({
+              ...cfg,
+              search: { excludeAmbiguous: checked },
+            })
+          }
         />
-        <TextInput
-          label="새 비밀번호 (8자 이상)"
-          type="password"
-          value={newPw}
-          onChange={setNewPw}
-        />
-        <Button
-          label={pwSaving ? '변경 중…' : '비밀번호 변경'} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }}
-          isDisabled={pwSaving || !currentPw || !newPw}
-          clickAction={handleChangePassword}
-        />
-        <Stack direction="horizontal" hAlign="between" style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
-          <Text style={{ color: '#6b7280', fontSize: '12px' }}>로그아웃</Text>
-          <Button
-            label="로그아웃"
-            style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }}
-            clickAction={async () => {
-              await auth.logout();
-              router.push('/login');
-              router.refresh();
-            }}
-          />
-        </Stack>
-        {/* 지시 314 (다): 목업 세션·계정 카드 각주 2줄 (SCREEN-15 :116-117) — 정적 문구. */}
-        {SCREEN15_MOCK_ACCOUNT_NOTES.map((note) => (
-          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
-        ))}
       </Stack>
       </Card>
-      </Stack>
-      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
       <Stack gap={3}>
         <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>온보딩</Text>
         <Text color="secondary" size="sm">

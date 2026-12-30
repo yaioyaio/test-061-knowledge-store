@@ -271,3 +271,92 @@ describe('지시 320 — 화면 보정', () => {
     expect(calls.filter((u) => u.includes('/wiki/pages/'))).toHaveLength(0);
   });
 });
+
+// 지시 340 — 화면 09 보정: 묶음 머리글·본문 줄 단위·오른쪽 카드 합침·정책 줄바꿈.
+describe('지시 340 — 화면 09 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('왼쪽 목록은 커뮤니티별 묶음 머리글(«c-1 (2)») 아래 페이지 줄 (항목 3)', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': {
+        status: 200,
+        body: {
+          items: [
+            { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', communityId: 'c-1', updatedAt: '2026-12-28T00:00:00Z' },
+            { id: '2', slug: 'page-2', title: '통합 모드 파사드', bucketId: 'bkt-1', communityId: 'c-2', updatedAt: '2026-12-28T00:00:00Z' },
+            { id: '3', slug: 'page-3', title: '전역 gid 체계', bucketId: 'bkt-1', communityId: 'c-1', updatedAt: '2026-12-28T00:00:00Z' },
+          ],
+          count: 3,
+        },
+      },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
+    // 묶음 머리글 — communityId (수). 라벨 필드가 없어 묶음 이름은 communityId.
+    expect(screen.getByText('c-1 (2)')).toBeInTheDocument();
+    expect(screen.getByText('c-2 (1)')).toBeInTheDocument();
+    // 페이지 줄은 묶음 아래 11px — 스택 안 버튼에 붙는다.
+    const list = screen.getByTestId('wiki-page-list');
+    expect(list.querySelector('button')?.textContent).toBe('스토어 분할 규칙');
+  });
+
+  it('본문은 마크다운 원문 대신 «· »·«## » 등 목업 모양 줄로 그린다 (항목 6)', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n## 세부\n- **유형:** `Document`\n> 위키는 파생물입니다.', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
+    // «# » 첫 줄은 버린다 — 카드 제목(«스토어 분할 규칙» 20px)과 겹치지 않는다.
+    expect(document.body.textContent).not.toContain('# 스토어 분할 규칙');
+    // «## 세부» → «세부» 15px 700 줄. 내부 span 이라 조상에 스타일.
+    const h2 = screen.getByText('세부');
+    const h2El = (h2.closest('span[style]') ?? h2) as HTMLElement;
+    expect(h2El.getAttribute('style')).toContain('font-size: 15px');
+    expect(h2El.getAttribute('style')).toContain('font-weight: 700');
+    // «- **유형:** `Document`» → «· 유형: Document» — «· »로 바꾸고 백틱 벗김.
+    // 카드 텍스트에 «· 유형: Document»가 있는지 확인.
+    const card = screen.getByText('세부').closest('div[style*="flex: 1 1 auto"]');
+    expect(card?.textContent).toContain('· 유형: Document');
+    // «> » 줄은 11px #6b7280. 내부 span 이라 조상에 스타일.
+    const quote = screen.getByText('위키는 파생물입니다.');
+    const quoteEl = (quote.closest('span[style]') ?? quote) as HTMLElement;
+    expect(quoteEl.getAttribute('style')).toContain('font-size: 11px');
+    expect(quoteEl.getAttribute('style')).toContain('color: rgb(107, 114, 128)');
+    // 원문 기호가 그대로 남지 않는다.
+    expect(document.body.textContent).not.toContain('- **유형:**');
+  });
+
+  it('오른쪽 «목차»와 «위키 작업»이 한 카드이고 목차에 구역 3개가 있다 (항목 9·10)', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
+    await waitFor(() => expect(screen.getByText('· 스토어 분할 규칙')).toBeInTheDocument());
+    // 구역 3개 고정 추가 — 개수는 목 자료 링크 수와 같다.
+    expect(screen.getByText('· 관련 개념 (3)')).toBeInTheDocument();
+    expect(screen.getByText('· 이 페이지를 만든 결정 (2)')).toBeInTheDocument();
+    expect(screen.getByText('· 그래프 근거')).toBeInTheDocument();
+    // «목차»와 «위키 작업»이 한 카드 안 (목차 카드 안에 위키 작업 제목이 있다).
+    const tocTitle = screen.getByText('목차');
+    const card = tocTitle.closest('div[class]') as HTMLElement;
+    expect(card.textContent).toContain('위키 작업');
+    // 첫 줄(지금 보는 곳)은 파랑.
+    const firstRow = screen.getByText('· 스토어 분할 규칙');
+    expect(firstRow.getAttribute('style')).toContain('color: rgb(37, 99, 235)');
+  });
+
+  it('«위키 정책» 제목은 #b45309, 둘째 줄은 12px 들여쓰기 (항목 11)', async () => {
+    stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
+    const title = screen.getByText('위키 정책');
+    expect(title.getAttribute('style')).toContain('color: rgb(180, 83, 9)');
+    const second = screen.getByText('직접 편집하지 않음');
+    expect(second.getAttribute('style')).toContain('padding-left: 12px');
+  });
+});

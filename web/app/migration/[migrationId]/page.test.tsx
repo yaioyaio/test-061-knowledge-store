@@ -83,7 +83,11 @@ describe('마이그레이션 상태 화면 (19)', () => {
       expect(screen.getByText('단계 진행')).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('진행 중')).toBeInTheDocument();
+    // 지시 336 항목 2: 단계 줄에 상태 글이 있어 «진행 중»이 단계 상태(원 아래)와 전체
+    // 상태 배지에 각각 있다 — 단계 상태 글은 단계 트랙 안에서 찾는다.
+    const track = screen.getByTestId('step-track');
+    const runningEls = screen.getAllByText('진행 중');
+    expect(runningEls.some((el) => track.contains(el))).toBe(true);
     expect(screen.getByText('병합 진행 중')).toBeInTheDocument();
     // 전환 중 검색 상태 경고 (목업)
     expect(screen.getByText('전환 중 검색 상태 (R-INT-4)')).toBeInTheDocument();
@@ -96,7 +100,9 @@ describe('마이그레이션 상태 화면 (19)', () => {
 
     // 두 번째 응답이 completed — 폴링 정지
     await waitFor(() => {
-      expect(screen.getByText('완료')).toBeInTheDocument();
+      // 지시 336 항목 2: 헤더 배지(«완료»)와 단계 상태 글(«완료»)이 있어 모두 헤더
+      // 배지에서 찾는다 — 배지는 화면 최상단 첫 번째다.
+      expect(screen.getAllByText('완료').length).toBeGreaterThanOrEqual(1);
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6000);
@@ -405,5 +411,62 @@ describe('지시 318 — 목업 복제', () => {
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByText('병합 진행 상태')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+  });
+});
+
+// 지시 336 — 화면 19 보정: 오류·빈 상태 목업 예시, 단계 가로 원·선, 헤더 구조.
+describe('지시 336 — 화면 19 보정', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('조회 실패해도 목업 예시 화면 전체가 보인다 — 오류 글 + 목업 단계 4개 + 목업 설명 3줄 (항목 1)', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    // 오류 글은 제목 아래 그대로.
+    expect(screen.getByRole('alert')).toHaveTextContent('불러오지 못했습니다');
+    // 본문이 거의 빘지지 않는다 — 목업 예시 단계·설명이 목 자료로 그려진다.
+    expect(screen.getByText('단계 진행')).toBeInTheDocument();
+    expect(screen.getAllByText('대상 선택')).toHaveLength(1);
+    expect(screen.getByText('노드 1,432 / 1,560').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('대상 스토어: ws-local/merged.rl (신규 생성)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('병합 완료 후 구조')).toBeInTheDocument();
+  });
+
+  it('단계 표시가 가로 원·잇는 선 구조다 — 실제 단계가 있어도 (항목 2)', async () => {
+    stubFetch([
+      { status: 200, body: { ...RUNNING, steps: stepsBody(['done', 'running', 'pending', 'pending', 'pending', 'pending']) } },
+    ]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
+    const track = screen.getByTestId('step-track');
+    // 가로 한 줄 — 단계 6개의 원과 잇는 선이 트랙 안에 있다.
+    expect(track).toBeInTheDocument();
+    expect(screen.getAllByText('병합 진행 중').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('대상 스토어 준비')).toBeInTheDocument();
+    expect(screen.getByText('gid 무결성 검증')).toBeInTheDocument();
+  });
+
+  it('제목·부제는 ScreenHeader 한 줄 구조로 그려진다 (항목 6)', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
+    // 헤더 제목과 부제가 같은 행에 있다 — 공통 틀(ScreenHeader)의 표시.
+    const title = screen.getByText('마이그레이션 실행 + 상태');
+    const subtitle = screen.getByText('논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증');
+    expect(title.parentElement).toBe(subtitle.parentElement);
+    // 전체 상태 배지는 헤더 오른쪽(right)으로 갔다 — «전체 상태» 라벨은 없다.
+    expect(screen.queryByText('전체 상태')).not.toBeInTheDocument();
+    // 헤더 배지(«진행 중»)는 단계 상태 글과 따로 존재한다.
+    expect(screen.getAllByText('진행 중').length).toBeGreaterThanOrEqual(2);
   });
 });

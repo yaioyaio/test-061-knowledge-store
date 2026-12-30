@@ -107,7 +107,9 @@ describe('데이터 브라우저 화면', () => {
     // 노드 내용은 뜨고, 버킷 배지는 목록에 없는 bkt-1 이 식별자로 보인다.
     await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByText('bkt-1')).toBeInTheDocument();
-    expect(screen.getAllByText('다른 버킷').length).toBe(1); // 패널에만 있고 배지는 bkt-1
+    // 지시 341 항목 3: 패널은 «▸ 다른 버킷» 나무 줄 모양 — 이름은 «▸ » 접두어와
+    // 한 텍스트 노드에 있다.
+    expect(screen.getByText('▸ 다른 버킷')).toBeInTheDocument();
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
   });
@@ -291,11 +293,12 @@ describe('지시 293 — 버킷 패널', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const exploreBody = { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null };
   function setup() { return stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b2', name: '나' }, { id: 'b1', name: '가' }], count: 2 } }, '/graph/explore': { status: 200, body: exploreBody } }); }
-  it('버킷 목록이 두 개면 전체 버킷과 두 이름이 이름순으로 보인다', async () => {
+  it('버킷 목록이 두 개면 «▾ 내 워크스페이스»와 두 이름이 이름순으로 보인다', async () => {
     setup(); render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item')).toHaveLength(3));
     const items = screen.getAllByTestId('browser-bucket-item');
-    expect(items.map((el) => el.textContent)).toEqual(['전체 버킷', '가', '나']);
+    // 지시 341 항목 3: 첫 줄은 «▾ 내 워크스페이스», 버킷 줄은 «▸ 이름» 나무 모양.
+    expect(items.map((el) => el.textContent)).toEqual(['▾ 내 워크스페이스', '▸ 가', '▸ 나']);
   });
   it('버킷 단추를 누르면 explore가 첫 인자 [그 id]로 다시 불리고 aria-pressed가 된다', async () => {
     const { calls } = setup(); render(<DataBrowserPage />);
@@ -325,8 +328,13 @@ describe('지시 293 — 버킷 패널', () => {
 });
 
 describe('지시 297 — 목업 복제', () => {
+  // 지시 341: 다른 describe처럼 시험 사이에 cleanup — 없으면 다음 시험(지시 301)이
+  // 이 시험의 패널·단추 참조와 섞여 false 결과가 난다.
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   it('패널 목 자료·가져오기·콘솔이 보인다', async () => {
-    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
+    // 지시 341 항목 3: 실제 버킷이 0개일 때만 목업 나무 전체(«▾ 내 워크스페이스»,
+    // «code.rl (1,204)»)를 목 자료로 그린다 — 빈 상태 기준선으로 확인한다.
+    stubFetch({ '/buckets': { status: 200, body: { items: [], count: 0 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByText('▾ 내 워크스페이스')).toBeInTheDocument());
     expect(screen.getByText('code.rl (1,204)')).toBeInTheDocument();
@@ -340,25 +348,34 @@ describe('지시 297 — 목업 복제', () => {
 
 describe('지시 301 — 화면 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-  it('버킷 단추가 줄어들지 않고 목록 상자에 있고 목 글자는 상자 밖이다', async () => {
+  it('버킷 단추는 패널 안에 있고 «아카이브» «링크 스토어» 목 구역은 구역 앞에 가로줄이 있다', async () => {
+    // 지시 341 항목 3: 목록 상자(browser-bucket-list)는 없애고 단추들이 패널에
+    // 바로 놓인다 — 실제 버킷이 있으면 목업 나무 대신 실제 목록이 나무 모양이다.
     stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item').length).toBeGreaterThanOrEqual(2));
     const first = screen.getAllByTestId('browser-bucket-item')[0];
     expect(first.getAttribute('style')).toContain('flex: 0 0 auto');
     expect(first.getAttribute('style')).toContain('min-height: 24px');
-    const list = screen.getAllByTestId('browser-bucket-list')[0];
-    expect(list.contains(first)).toBe(true);
-    expect(list.textContent).toContain('전체 버킷');
     const panel = screen.getAllByTestId('browser-bucket-panel')[0];
-    const mockEl = screen.getAllByText('▾ 내 워크스페이스')[0]; expect(panel.contains(mockEl)).toBe(true); expect(list.contains(mockEl)).toBe(false);
+    expect(panel.contains(first)).toBe(true);
+    // 첫 줄 «▾ 내 워크스페이스», 버킷 줄 «▸ 가» — 목업 나무 모양.
+    expect(first.textContent).toBe('▾ 내 워크스페이스');
+    expect(screen.getByText('▸ 가')).toBeInTheDocument();
+    // «아카이브» «링크 스토어» 구역은 목 자료로 남아 있고 가로줄(borderTop)이 있다.
+    const archive = screen.getByText('아카이브');
+    expect(archive.getAttribute('style')).toContain('border-top: 1px solid rgb(229, 231, 235)');
+    expect(screen.getByText('링크 스토어')).toBeInTheDocument();
+    // 패널 높이 672px 고정.
+    expect(panel.getAttribute('style')).toContain('height: 672px');
   });
-  it('표가 스크롤 상자 안에 있고 maxHeight가 260px이다', async () => {
+  it('표가 스크롤 상자 안에 있고 maxHeight가 216px이다', async () => {
     stubFetch({ '/buckets': { status: 200, body: { items: [], count: 0 } }, '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getAllByTestId('browser-table-scroll')).toHaveLength(1));
     const scroll = screen.getAllByTestId('browser-table-scroll')[0];
-    expect(scroll.getAttribute('style')).toContain('max-height: 260px');
+    // 지시 341 항목 9: 260 → 216(머리 32 + 5줄 × 36 + 여유 4) — 콘솔이 y≈392 에 온다.
+    expect(scroll.getAttribute('style')).toContain('max-height: 216px');
     expect(scroll.querySelector('table')).not.toBeNull();
   });
 });
@@ -372,5 +389,77 @@ describe('지시 311 — 콘솔 위치', () => {
     const consoleEl = screen.getAllByTestId('browser-console')[0];
     expect(consoleEl.parentElement).not.toBeNull();
     expect(consoleEl.parentElement!.querySelector('table[aria-label="노드 목록"]')).not.toBeNull();
+  });
+});
+
+// 지시 341 — 화면 24 보정: 숨김 제목·나무 패널·투명 카드·표 고정 폭·쪽 줄·콘솔.
+describe('지시 341 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  function stubNodes() {
+    return stubFetch({
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } },
+    });
+  }
+  it('제목 «데이터 브라우저»는 화면 밖 숨김, 패널 밖 흰 카드 없음 (항목 1·4)', async () => {
+    stubNodes();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item').length).toBeGreaterThanOrEqual(2));
+    // 숨김 제목 — clip 스타일이 있다 (지시 174 D «제목이 한 번만»과 같은 방식).
+    const heading = screen.getByText('데이터 브라우저');
+    expect(heading.getAttribute('style')).toContain('clip: rect(0px 0px 0px 0px)');
+    // 도구 줄·표·쪽 줄을 감싸던 흰 카드 — 투명·테두리 없음·패딩 0.
+    const table = screen.getByLabelText('노드 목록');
+    const wrapper = table.closest('div[style*="padding: 0px"]');
+    expect(wrapper).not.toBeNull();
+  });
+
+  it('표는 고정 폭(tableLayout fixed)과 colgroup — 여섯 칸 폭이 목업과 같다 (항목 5·11)', async () => {
+    stubNodes();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByLabelText('노드 목록')).toBeInTheDocument());
+    const table = screen.getByLabelText('노드 목록');
+    expect(table.getAttribute('style')).toContain('table-layout: fixed');
+    const cols = [...table.querySelectorAll('colgroup col')].map((c) => c.getAttribute('style'));
+    expect(cols).toContain('width: 222px;');
+    expect(cols).toContain('width: 156px;');
+    expect(cols).toContain('width: 78px;');
+    expect(cols).toContain('width: 94px;');
+    expect(cols).toContain('width: 86px;');
+    // 머리띠 첫·끝 칸 반지름 6 (항목 6).
+    const ths = [...table.querySelectorAll('th')];
+    expect(ths[0].getAttribute('style')).toContain('border-radius: 6px 0px 0px 6px');
+    expect(ths[ths.length - 1].getAttribute('style')).toContain('border-radius: 0px 6px 6px 0px');
+  });
+
+  it('쪽 줄 — 쪽 크기 상자 폭 120 가운데 정렬, 이전·다음은 테두리 없는 글자 (항목 7)', async () => {
+    stubNodes();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByLabelText('노드 목록')).toBeInTheDocument());
+    const sel = screen.getByLabelText('쪽 크기');
+    expect(sel.getAttribute('style')).toContain('width: 120px');
+    expect(sel.getAttribute('style')).toContain('text-align: center');
+    const prev = screen.getByRole('button', { name: /이전/ });
+    expect(prev.getAttribute('style')).toContain('background: none');
+  });
+
+  it('콘솔 카드 — 테두리 없음·패딩 18·높이 352, 실행 단추는 쿼리 줄 오른쪽 96폭 (항목 8·9)', async () => {
+    stubNodes();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-console').length).toBe(1));
+    const consoleEl = screen.getAllByTestId('browser-console')[0];
+    const style = consoleEl.getAttribute('style') ?? '';
+    // Card 컴포넌트는 border:none을 «border: medium»으로 그린다 — 테두리 두께 없이
+    // 안 보이게 된다.
+    expect(style).toContain('border: medium');
+    expect(style).toContain('padding: 18px');
+    expect(style).toContain('min-height: 352px');
+    // 실행 단추 — 쿼리 Stack과 같은 줄(hAlign between), 96폭.
+    const run = screen.getByText('실행 ⌘↵');
+    expect(run.getAttribute('style')).toContain('width: 96px');
+    expect(run.getAttribute('style')).toContain('flex: 0 0 96px');
+    // 표 스크롤 상자는 216px (항목 9).
+    const scroll = screen.getAllByTestId('browser-table-scroll')[0];
+    expect(scroll.getAttribute('style')).toContain('max-height: 216px');
   });
 });

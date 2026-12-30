@@ -58,7 +58,7 @@ describe('리포트 화면 (10)', () => {
     });
   });
 
-  it('추천 질문은 빈 배열이면 미지원 안내를 보여 준다 (지어낸 질문 금지)', async () => {
+  it('추천 질문이 빈 배열이면 목업 예시 4개를 목 자료로 그린다 (지시 335 7 — 미지원 안내는 쓰지 않는다)', async () => {
     stubReport({
       keyConcepts: [],
       subsystems: [],
@@ -69,10 +69,13 @@ describe('리포트 화면 (10)', () => {
     render(<ReportPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('추천 질문은 아직 지원하지 않습니다')).toBeInTheDocument();
+      expect(screen.getByText('· 스토어 분할 규칙에 의존하는 심볼 중 테스트는 없는 것은?')).toBeInTheDocument();
     });
+    // 지시 335 7: 예시 질문은 목 자료(data-mock)이고 «추천 질문은 아직…» 문구는 없다.
+    expect(screen.getByText('· 스토어 분할 규칙에 의존하는 심볼 중 테스트는 없는 것은?').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('· 크로스레포 계약 소비자는 어디인가?').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('추천 질문은 아직 지원하지 않습니다')).not.toBeInTheDocument();
     // 추천 질문 영역이 '데이터 없음'으로 뭉뚱그리지 않는지 확인한다.
-    // (놀라운 연결이 비어 있어도 그쪽 '데이터 없음'은 따로 존재한다.)
     const questionsHeading = screen.getByText('추천 질문');
     const questionsSection = questionsHeading.parentElement;
     expect(questionsSection?.textContent).not.toContain('데이터 없음');
@@ -97,15 +100,17 @@ describe('리포트 화면 (10)', () => {
 });
 
 describe('지시 172 U', () => {
-  it('제목이 한 번씩만, 통계 카드에 값이 없으면 —, 엣지·고아 카드가 없다', async () => {
+  it('제목이 한 번씩만, 통계 카드에 값이 없으면 —, 엣지·고아 카드가 있다 (지시 335 4: 요약 줄은 없다)', async () => {
     stubReport({ keyConcepts: ['개념'], subsystems: ['S'], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 2, nodeTotal: 4, questionsSupported: false } });
     render(<ReportPage />); await waitFor(() => expect(screen.getByText('그래프 리포트 대시보드')).toBeInTheDocument());
-    expect(screen.getAllByText('핵심 개념').length).toBe(1);
+    // 지시 335 1: 핵심 개념 제목은 «핵심 개념 — 연결 수 상위»로 바뀌었다.
+    expect(screen.getAllByText('핵심 개념 — 연결 수 상위').length).toBe(1);
     expect(screen.getAllByText('서브시스템 (커뮤니티)').length).toBe(1);
     expect(screen.getAllByText('놀라운 연결 — 예상 밖의 크로스 링크').length).toBe(1);
     expect(screen.getAllByText('추천 질문').length).toBe(1);
     expect(screen.getByText('4')).toBeInTheDocument();
-    expect(screen.getByTestId('report-sub-stats').textContent).toBe('활성 버킷 1 · 위키 페이지 2');
+    // 지시 335 4: 목업에 없는 «활성 버킷 … 위키 페이지 …» 요약 줄은 내렸다.
+    expect(screen.queryByTestId('report-sub-stats')).toBeNull();
     expect(screen.getByText('엣지')).toBeInTheDocument();
     expect(screen.getByText('고아 노드')).toBeInTheDocument();
   });
@@ -140,14 +145,15 @@ describe('지시 257 — 리포트 내보내기', () => {
 
 describe('지시 278 — 통계 카드 넷', () => {
   const meta = { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 };
-  it('meta가 있으면 네 카드와 요약 줄이 보인다', async () => {
+  it('meta가 있으면 네 카드가 보인다 (지시 335 4: 요약 줄은 없음)', async () => {
     stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta });
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
     expect(screen.getByText('4,923')).toBeInTheDocument();
     expect(screen.getByText('커뮤니티 (서브시스템)')).toBeInTheDocument();
     expect(screen.getByText('자동 클러스터링 결과')).toBeInTheDocument();
-    expect(screen.getByTestId('report-sub-stats').textContent).toBe('활성 버킷 3 · 위키 페이지 5');
+    // 지시 335 4: «활성 버킷 … 위키 페이지 …» 요약 줄은 목업에 없어 내렸다.
+    expect(screen.queryByTestId('report-sub-stats')).toBeNull();
   });
   it('값이 null이면 그 카드가 —이다', async () => {
     stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: null, edgeTotal: null, communityCount: null, orphanCount: null } });
@@ -198,11 +204,14 @@ describe('지시 313 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
     expect(screen.getByText('내보내기 형식은 Graphify의 GRAPH_REPORT.md와 동일한 구조를 따릅니다.').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — 통계 각주 3 + 안내 줄2 1 = 4개', async () => {
+  it('전체 목 요소 개수 — 실제 목록 옆에도 붙는 목 자료까지 세면 9개', async () => {
     stubFull();
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+    // 지시 335: 통계 각주 3 + 안내 카드 목 줄2 1 + 목 줄3 1 = 5. 실제 목록이 있어도
+    // 핵심 개념 행의 막대·수 2개와 서브시스템 행의 노드 수·내부 엣지 수 2개는
+    // 응답에 없는 값이라 목 자료로 붙는다 (이름만 실제).
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
   });
   it('실제 목록 옆 목업 예시 행은 섞지 않는다 (규칙 6)', async () => {
     stubFull();
@@ -215,5 +224,54 @@ describe('지시 313 — 목업 복제', () => {
     expect(screen.queryByText('RelateStoreRule —DECIDES→ 통합 모드 파사드')).toBeNull();
     expect(screen.queryByText('릴리즈-가이드.docx 버전 정책 —REFERENCES→ 스토어 분할 규칙')).toBeNull();
     expect(screen.queryByText('· 고아 노드 12개 중 문서 추출분은?')).toBeNull();
+  });
+});
+
+describe('지시 335 — 화면 10 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('1·2: 빈 목록이면 핵심 개념·서브시스템 예시 행을 목 자료로 그린다', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    // 핵심 개념 예시 행 — 제목도 «핵심 개념 — 연결 수 상위».
+    expect(screen.getByText('핵심 개념 — 연결 수 상위').getAttribute('data-mock')).toBeNull();
+    expect(screen.getByText('연결 수').getAttribute('data-mock')).toBeNull();
+    expect(screen.getByText('버킷 = 스토어 = 프로세스').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('38').getAttribute('data-mock')).toBe('true');
+    // 서브시스템 예시 행 — 칸 머리 «노드»·«내부 엣지»와 수.
+    expect(screen.getByText('아키텍처 규칙').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('214').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('612').getAttribute('data-mock')).toBe('true');
+    // «데이터 없음» 빈 상태 글은 쓰지 않는다.
+    expect(screen.queryByText('데이터 없음')).not.toBeInTheDocument();
+  });
+
+  it('6·7: 놀라운 연결·추천 질문이 비어 있으면 목업 예시를 목 자료로 그린다', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(screen.getByText('스토어 분할 규칙 —REFERENCES→ 조직도.png').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('개인 노트 ↔ 지식 버킷 · 크로스 버킷 · 확인 필요').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('0.65 확인').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('· 크로스레포 계약 소비자는 어디인가?').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('데이터 없음')).not.toBeInTheDocument();
+  });
+
+  it('8: meta.note 가 없으면 안내 카드 둘째 줄을 목업 글자(목 자료)로 그린다', async () => {
+    stubReport({ keyConcepts: ['a'], subsystems: ['b'], surprisingLinks: ['c'], questions: ['d'], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: 1, edgeTotal: 1, communityCount: 1, orphanCount: 0 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('리포트는 그래프의 파생물입니다 — 그래프 갱신 시 자동 재생성되며 편집하지 않습니다 (P1)')).toBeInTheDocument());
+    expect(screen.getByText('신뢰도가 낮은 연결(0.85 미만)은 "확인 필요"로 분리 표기하고 검수 큐로 보냅니다 (R-SEA-4). 원본 데이터는 변경되지 않습니다.').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('1: 핵심 개념은 실제 이름이 있어도 상위 4개만 그리고 수·막대는 목 자료로 붙인다', async () => {
+    stubReport({ keyConcepts: ['가', '나', '다', '라', '마'], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: 1, edgeTotal: 1, communityCount: 1, orphanCount: 0 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('핵심 개념 — 연결 수 상위')).toBeInTheDocument());
+    expect(screen.getByText('가')).toBeInTheDocument();
+    expect(screen.queryByText('마')).not.toBeInTheDocument();
+    // 수·막대는 응답에 없는 값 — 목 자료로 붙는다.
+    expect(screen.getByText('38').getAttribute('data-mock')).toBe('true');
   });
 });

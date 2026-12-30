@@ -13,6 +13,7 @@ import { Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, review, ApiError, NodeContextResponse } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
+import { ScreenHeader } from '@/src/components/bucket-screen';
 import {
   SCREEN22_MOCK_INFERRED_SENTENCE,
   SCREEN22_MOCK_RELATED_NODES,
@@ -20,6 +21,8 @@ import {
   SCREEN22_MOCK_RUBRIC,
   SCREEN22_MOCK_BULK_NOTE,
   SCREEN22_MOCK_AGENT_NOTE,
+  SCREEN22_MOCK_SCORE_LINE,
+  SCREEN22_MOCK_QUOTE_LINES,
 } from '@/src/lib/mock/screen-22';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -126,192 +129,297 @@ export default function NodeContextPage() {
   }
 
   return (
-    <Stack gap={4} padding={4}>
-      <Heading level={1}>노드 맥락 뷰 — 검수 컨텍스트</Heading>
-      <Text color="secondary" size="xsm">
-        검수 판정(N5)을 위한 원문 맥락 + 추정 근거 표시 — &quot;왜 INFERRED로 추정됐는가&quot;
-      </Text>
+    // 지시 340 항목 3: 목업 본문은 폭 988 (x=252~1240), 첫 줄 y=72 — 최상위
+    // 패딩 8px 16px 16px 로 맞춘다. 제목·부제는 공용 ScreenHeader(20px 700 /
+    // 13px #6b7280) 로 그린다.
+    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
+      <ScreenHeader
+        title="노드 맥락 뷰 — 검수 컨텍스트"
+        subtitle="검수 판정(N5)을 위한 원문 맥락 + 추정 근거 표시 — &quot;왜 INFERRED로 추정됐는가&quot;"
+      />
 
-      {/* 검수 대상 헤더 — 목업은 엣지 제목·score를 쓰나 검수 큐 항목 데이터가 없어 노드 기준으로 표시 (보고) */}
+      {/* 검수 대상 머리 상자 — 지시 340 항목 4: 목업 붉은 머리 상자 (배경
+          #fef2f2 · 테두리 #fecaca · 반지름 10 · 988×64). 검수 큐 항목 컨텍스트가
+          없어 첫 줄은 노드 기준 «노드: {gid}» (지시 35 결정 유지). 승인·거부
+          단추 조건은 지시 229 결정(INFERRED일 때만 표시)을 유지한다. */}
       <Stack
-        gap={1}
+        direction="horizontal"
+        hAlign="between"
         style={{
-          border: '1px solid var(--color-warning)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--spacing-3)',
+          background: '#fef2f2',
+          border: '1px solid #fecaca',
+          borderRadius: '10px',
+          padding: '12px 24px',
+          minHeight: '64px',
+          alignItems: 'center',
         }}
       >
-        {confidenceTag === 'EXTRACTED' ? (
-          <>
-            <Text weight="semibold">노드</Text>
-            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{context.gid}</Text>
-            <Text color="secondary" size="xsm">검수 대상이 아닙니다 (EXTRACTED)</Text>
-          </>
-        ) : (
-          <>
-            <Text weight="semibold">검수 대상 노드</Text>
-            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{context.gid}</Text>
-            <Stack direction="horizontal" gap={2}>
-              <Button
-                label="승인"
-                isDisabled={judging}
-                clickAction={() => void judge('approve')}
-              />
-              <Button
-                label="거부"
-                isDisabled={judging}
-                clickAction={() => void judge('reject')}
-              />
-            </Stack>
-          </>
-        )}
-        {judgeMessage && (
-          <Text color="secondary" size="xsm">{judgeMessage}</Text>
-        )}
-      </Stack>
-
-      {/* 좌측: 원문 맥락 */}
-      <Stack
-        gap={2}
-        style={{
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--spacing-3)',
-        }}
-      >
-        <Text weight="semibold">원문 맥락 (출처 문서)</Text>
-        <Text color="secondary" size="xsm">{context.source}</Text>
-
-        {context.contextAvailable ? (
-          <Stack
-            gap={1}
+        <Stack gap={0} style={{ gap: '4px' }}>
+          <span
             style={{
-              backgroundColor: 'var(--color-surface)',
-              borderRadius: 'var(--radius-md)',
-              padding: 'var(--spacing-3)',
+              fontSize: '15px',
+              fontWeight: 700,
+              color: '#111827',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              maxWidth: '760px',
             }}
           >
-            {/* 앞 문맥 — 잘렸으면 '…' 표시. 원문은 텍스트로만 렌더링한다 (지시 44 D-37). */}
-            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap' }}>
-              {context.truncatedBefore ? '…' : ''}
-              {context.before}
-            </Text>
-            {/* 발췌 — 강조 */}
-            <Text size="xsm" weight="semibold" style={{ whiteSpace: 'pre-wrap' }}>
-              {context.excerpt}
-            </Text>
-            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap' }}>
-              {context.after}
-              {context.truncatedAfter ? '…' : ''}
-            </Text>
+            노드: {context.gid}
+          </span>
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+            {/* 신뢰도 알약 — confidenceTag 값, 96×20 (목업 모양). 태그를 못 읽었으면
+                목업 예시 «AMBIGUOUS» (지시 340 항목 4 — 목업에 있는 것은 목 자료로). */}
+            <span
+              data-testid="confidence-pill"
+              data-mock={confidenceTag == null ? 'true' : undefined}
+              style={{
+                width: '96px',
+                height: '20px',
+                borderRadius: '10px',
+                background: '#fef2f2',
+                color: '#b91c1c',
+                fontSize: '10px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {confidenceTag ?? 'AMBIGUOUS'}
+            </span>
+            {confidenceTag === 'EXTRACTED' ? (
+              <span style={{ fontSize: '11px', color: '#6b7280' }}>검수 대상이 아닙니다 (EXTRACTED)</span>
+            ) : (
+              // 점수 줄 — 실제 점수·출처 API가 없어 목업 글자 그대로 (data-mock).
+              <span data-mock="true" style={{ fontSize: '11px', color: '#6b7280' }}>
+                {SCREEN22_MOCK_SCORE_LINE}
+              </span>
+            )}
+            {judgeMessage && (
+              <span style={{ fontSize: '11px', color: '#6b7280' }}>{judgeMessage}</span>
+            )}
           </Stack>
-        ) : (
-          <Text color="secondary" size="xsm" role="status">
-            {context.reason || '원문 맥락을 사용할 수 없습니다.'}
-          </Text>
+        </Stack>
+        {confidenceTag !== 'EXTRACTED' && (
+          <Stack direction="horizontal" gap={2} style={{ flex: '0 0 auto' }}>
+            <Button
+              label="승인"
+              isDisabled={judging}
+              clickAction={() => void judge('approve')}
+              style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff' }}
+            />
+            <Button
+              label="거부"
+              isDisabled={judging}
+              clickAction={() => void judge('reject')}
+              style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}
+            />
+          </Stack>
         )}
-        {/* 지시 303 (다): 목업 «추정 관계가 발견된 문장…» 2줄 — 추정 문장 식별은
-            API에 없어 목업 그대로. */}
-        <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-          {SCREEN22_MOCK_INFERRED_SENTENCE.map((line) => (
-            <span key={line} style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
-          ))}
-        </div>
-        {/* 지시 303 (다): 목업 «관련 원문 노드» 행 2개 — 관련 노드 목록 API가 없어
-            목업 그대로 (목록 행이 아니라 카드 안 정적 섹션이라 평시 표시). */}
-        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
-        {SCREEN22_MOCK_RELATED_NODES.nodes.map((n) => (
-          <div
-            key={n.title}
-            data-mock="true"
-            style={{
-              border: '1px solid #e5e7eb',
-              borderRadius: '6px',
-              background: '#ffffff',
-              padding: 'var(--spacing-2) var(--spacing-3)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '2px',
-            }}
-          >
-            <span style={{ color: '#111827', fontSize: '12px' }}>{n.title}</span>
-            <span style={{ color: '#9ca3af', fontSize: '10px' }}>{n.meta}</span>
-          </div>
-        ))}
-        {/* 지시 303 (다): 목업 카드 하단 안내 줄. */}
-        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_ORIGINAL_NOTE}</span>
       </Stack>
 
-      {/* 우측: 추정 근거 — 목업 문구 (정적 설명). 지시 303: 신뢰도 루브릭 바도
-          API 데이터가 없어 목업 모양 그대로 목 자료로 그린다 (기존 «미표시» 방침은
-          새 방침이 대신한다). */}
-      <Stack
-        gap={2}
-        style={{
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--spacing-3)',
-        }}
-      >
-        <Text weight="semibold">추정 근거 (왜 INFERRED인가)</Text>
-        {/* 지시 303 (다): 목업 «신뢰도 루브릭 (Graphify)» — 바·값·스케일 목업 그대로. */}
-        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RUBRIC.title}</span>
-        <div
-          data-mock="true"
-          style={{ width: '100%', maxWidth: '360px', height: '8px', borderRadius: '4px', background: '#e5e7eb' }}
+      {/* 지시 340 항목 1·2: 두 카드(원문 맥락 560 + 추정 근거 408) 좌우 배치 —
+          사이 20px, 흰 바탕, 반지름 10, 패딩 24. 검수 체크리스트는 추정 근거
+          카드 안 목업 위치(체크리스트 섹션)를 유지한다. */}
+      <Stack direction="horizontal" gap={2} style={{ gap: '20px', alignItems: 'stretch' }}>
+        {/* 좌측: 원문 맥락 (목업 x=252~812, 560×440) */}
+        <Stack
+          gap={2}
+          style={{
+            flex: '0 0 560px',
+            width: '560px',
+            minHeight: '440px',
+            background: '#ffffff',
+            border: '1px solid #d1d5db',
+            borderRadius: '10px',
+            padding: '24px',
+          }}
         >
-          <div style={{ width: SCREEN22_MOCK_RUBRIC.fillPercent, height: '8px', borderRadius: '4px', background: '#ef4444' }} />
-        </div>
-        <span data-mock="true" style={{ color: '#b91c1c', fontSize: '12px' }}>{SCREEN22_MOCK_RUBRIC.value}</span>
-        {SCREEN22_MOCK_RUBRIC.scale.map((line) => (
-          <span key={line} data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
-        ))}
-        <Text color="secondary" size="xsm" weight="semibold">검수 체크리스트</Text>
-        {/* 지시 303 (다): 목업 체크 상자 3개 — 글자는 기존 화면 그대로(가), 상자 모양만
-            목 자료 (type="button", 눌러도 아무 일도 하지 않는다). 체크된 2개는 목업 모양. */}
-        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
+          {/* 지시 340 항목 5: 제목 14px 700 #111827, 출처 11px #9ca3af, 가로줄. */}
+          <Text style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>원문 맥락 (출처 문서)</Text>
+          <Text style={{ fontSize: '11px', color: '#9ca3af' }}>{context.source}</Text>
+          <Stack style={{ borderTop: '1px solid #e5e7eb' }} />
+
+          {context.contextAvailable ? (
+            // 지시 340 항목 6: 값이 있을 때의 상자도 목업 모양 — #f9fafb 바탕,
+            // 반지름 6, 패딩 16, 글자 12px.
+            <Stack
+              gap={1}
+              style={{
+                backgroundColor: '#f9fafb',
+                borderRadius: '6px',
+                padding: '16px',
+              }}
+            >
+              {/* 앞 문맥 — 잘렸으면 '…' 표시. 원문은 텍스트로만 렌더링한다 (지시 44 D-37). */}
+              <Text style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap' }}>
+                {context.truncatedBefore ? '…' : ''}
+                {context.before}
+              </Text>
+              {/* 발췌 — 강조 */}
+              <Text style={{ fontSize: '12px', fontWeight: 600, whiteSpace: 'pre-wrap' }}>
+                {context.excerpt}
+              </Text>
+              <Text style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap' }}>
+                {context.after}
+                {context.truncatedAfter ? '…' : ''}
+              </Text>
+            </Stack>
+          ) : (
+            <>
+              <Text color="secondary" size="xsm" role="status">
+                {context.reason || '원문 맥락을 사용할 수 없습니다.'}
+              </Text>
+              {/* 지시 340 항목 6: 원문을 읽지 못하면 안내 글 아래 목업 인용 상자
+                  (512×88, #f9fafb, 반지름 6, 글자 12px #374151 세 줄 — «파사드»·
+                  «재정렬» 파랑 굵게)를 목 자료로 그린다. */}
+              <div
+                data-mock="true"
+                style={{
+                  background: '#f9fafb',
+                  borderRadius: '6px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  width: '512px',
+                  minHeight: '88px',
+                }}
+              >
+                {SCREEN22_MOCK_QUOTE_LINES.map((line, li) => (
+                  <div key={li} style={{ fontSize: '12px', color: '#374151' }}>
+                    {line.map((seg, si) =>
+                      seg.strong ? (
+                        <span key={si} style={{ color: '#2563eb', fontWeight: 700 }}>{seg.text}</span>
+                      ) : (
+                        <span key={si}>{seg.text}</span>
+                      ),
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {/* 지시 303 (다): 목업 «추정 관계가 발견된 문장…» 2줄 — 추정 문장 식별은
+              API에 없어 목업 그대로. */}
+          <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {SCREEN22_MOCK_INFERRED_SENTENCE.map((line) => (
+              <span key={line} style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
+            ))}
+          </div>
+          {/* 지시 303 (다): 목업 «관련 원문 노드» 행 2개 — 관련 노드 목록 API가 없어
+              목업 그대로 (목록 행이 아니라 카드 안 정적 섹션이라 평시 표시). */}
+          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
+          {SCREEN22_MOCK_RELATED_NODES.nodes.map((n) => (
+            <div
+              key={n.title}
+              data-mock="true"
+              style={{
+                border: '1px solid #e5e7eb',
+                borderRadius: '6px',
+                background: '#ffffff',
+                // 지시 340 항목 7: 목업 행 512×44 — 패딩 6px 16px, 높이 44 중앙 정렬.
+                padding: '6px 16px',
+                minHeight: '44px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: '2px',
+              }}
+            >
+              <span style={{ color: '#111827', fontSize: '12px' }}>{n.title}</span>
+              <span style={{ color: '#9ca3af', fontSize: '10px' }}>{n.meta}</span>
+            </div>
+          ))}
+          {/* 지시 303 (다): 목업 카드 하단 안내 줄. */}
+          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_ORIGINAL_NOTE}</span>
+        </Stack>
+
+        {/* 우측: 추정 근거 — 목업 문구 (정적 설명). 지시 303: 신뢰도 루브릭 바도
+            API 데이터가 없어 목업 모양 그대로 목 자료로 그린다 (기존 «미표시» 방침은
+            새 방침이 대신한다). 지시 340 항목 1: 목업 x=832~1240, 408×440. */}
+        <Stack
+          gap={2}
+          style={{
+            flex: '0 0 408px',
+            width: '408px',
+            minHeight: '440px',
+            background: '#ffffff',
+            border: '1px solid #d1d5db',
+            borderRadius: '10px',
+            padding: '24px',
+          }}
+        >
+          {/* 지시 340 항목 8·9: 제목 14px 700 아래 가로줄. */}
+          <Text style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>추정 근거 (왜 INFERRED인가)</Text>
+          <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '4px 0' }} />
+          {/* 지시 303 (다): 목업 «신뢰도 루브릭 (Graphify)» — 바·값·스케일 목업 그대로. */}
+          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RUBRIC.title}</span>
+          <div
             data-mock="true"
-            aria-label="두 개념이 실제로 관련 있는가?"
-            style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: '100%', maxWidth: '360px', height: '8px', borderRadius: '4px', background: '#e5e7eb' }}
           >
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
-            </svg>
-          </button>
-          <Text size="xsm">두 개념이 실제로 관련 있는가?</Text>
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            data-mock="true"
-            aria-label="관계 방향이 맞는가? (A→B vs B→A)"
-            style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
-            </svg>
-          </button>
-          <Text size="xsm">관계 방향이 맞는가? (A→B vs B→A)</Text>
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            data-mock="true"
-            aria-label="관계 타입이 적절한가? (REFERENCES 외)"
-            style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-          />
-          <Text size="xsm">관계 타입이 적절한가? (REFERENCES 외)</Text>
-        </span>
-        <Text color="secondary" size="xsm" weight="semibold">판정 결과</Text>
-        <Text size="xsm">승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)</Text>
-        <Text size="xsm">거부 → 큐 제외, 원본 데이터는 보존 (F6)</Text>
-        {/* 지시 303 (다): 목업 카드 아래 주석 2줄. */}
-        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
-        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_AGENT_NOTE}</span>
+            <div style={{ width: SCREEN22_MOCK_RUBRIC.fillPercent, height: '8px', borderRadius: '4px', background: '#ef4444' }} />
+          </div>
+          <span data-mock="true" style={{ color: '#b91c1c', fontSize: '12px' }}>{SCREEN22_MOCK_RUBRIC.value}</span>
+          {SCREEN22_MOCK_RUBRIC.scale.map((line) => (
+            <span key={line} data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
+          ))}
+          {/* 지시 340 항목 9: «검수 체크리스트» 11px 700 #6b7280. */}
+          <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>검수 체크리스트</Text>
+          {/* 지시 303 (다): 목업 체크 상자 3개 — 글자는 기존 화면 그대로(가), 상자 모양만
+              목 자료 (type="button", 눌러도 아무 일도 하지 않는다). 체크된 2개는 목업 모양. */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              data-mock="true"
+              aria-label="두 개념이 실제로 관련 있는가?"
+              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
+              </svg>
+            </button>
+            {/* 지시 340 항목 9: 체크 줄 12px #374151. */}
+            <Text style={{ fontSize: '12px', color: '#374151' }}>두 개념이 실제로 관련 있는가?</Text>
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              data-mock="true"
+              aria-label="관계 방향이 맞는가? (A→B vs B→A)"
+              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
+              </svg>
+            </button>
+            <Text style={{ fontSize: '12px', color: '#374151' }}>관계 방향이 맞는가? (A→B vs B→A)</Text>
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              data-mock="true"
+              aria-label="관계 타입이 적절한가? (REFERENCES 외)"
+              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            />
+            <Text style={{ fontSize: '12px', color: '#374151' }}>관계 타입이 적절한가? (REFERENCES 외)</Text>
+          </span>
+          {/* 지시 340 항목 8: 체크리스트와 판정 결과 사이 가로줄. */}
+          <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '4px 0' }} />
+          {/* 지시 340 항목 9: «판정 결과» 11px 700 #6b7280, 승인 줄 #047857, 거부 줄 #b91c1c. */}
+          <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>판정 결과</Text>
+          <Text style={{ fontSize: '12px', color: '#047857' }}>승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)</Text>
+          <Text style={{ fontSize: '12px', color: '#b91c1c' }}>거부 → 큐 제외, 원본 데이터는 보존 (F6)</Text>
+          {/* 지시 303 (다): 목업 카드 아래 주석 2줄. */}
+          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
+          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_AGENT_NOTE}</span>
+        </Stack>
       </Stack>
 
+      {/* 지시 340 항목 10: 맨 아래 «검수 큐로»·«노드 상세로» 단추 2개는 목업에
+          없으나 실제 이동 기능이라 남긴다 (목업에 없는 단추 2개 — 보고 기록). */}
       <Stack direction="horizontal" gap={2}>
         <Button label="검수 큐로" clickAction={() => router.push('/review')} />
         <Button label="노드 상세로" clickAction={() => router.push(nodePath(gid))} />

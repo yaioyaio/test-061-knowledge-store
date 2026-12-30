@@ -19,6 +19,24 @@ export const SCREEN13_MOCK_MEMORY_HEADER = '메모리';
 /** 행 메모리 칸의 빈 값 (목업 merged.rl 행의 «—» — 메모리 데이터 없음). */
 export const SCREEN13_MOCK_MEMORY_EMPTY = '—';
 
+/** 지시 336 항목 7: 스토어 0건일 때 그리는 목업 예시 행 3개 (SCREEN-13 :58-109 —
+ *  code.rl · knowledge.rl · personal.rl, 모두 실행 중). 실제 목록이 있을 때는 그리지
+ *  않는다 (규칙 6). 목업 예시 행의 단추(중지·재시작·열기)는 동작 없는 목 단추. */
+export const SCREEN13_MOCK_EMPTY_ROWS: Array<{ name: string; sub: string; pid: string; memory: string; checkpoint: string; checkpointSub: string }> = [
+  { name: 'code.rl', sub: '코드 / 프로젝트 버킷', pid: 'PID 4821', memory: '412 MB', checkpoint: '2026-12-25 14:02:15', checkpointSub: 'WAL full · parquet 스냅샷' },
+  { name: 'knowledge.rl', sub: '지식 / 문서 버킷', pid: 'PID 4822', memory: '186 MB', checkpoint: '2026-12-25 13:58:40', checkpointSub: 'WAL full · parquet 스냅샷' },
+  { name: 'personal.rl', sub: '개인 노트 버킷', pid: 'PID 4823', memory: '64 MB', checkpoint: '2026-12-25 14:01:02', checkpointSub: 'WAL full · 마크다운 모드' },
+];
+
+/** 지시 336 항목 4: «merged.rl (예정)» 예정 스토어 안내 행 (SCREEN-13 :111-120) —
+ *  예시 행이 아니라 목록 끝에 항상 그리는 안내 행. 회색 행, 작업 칸은 상자로 표시. */
+export const SCREEN13_MOCK_PLANNED_ROW = {
+  name: 'merged.rl (예정)',
+  sub: '물리적 통합 시 생성 — 현재 미사용',
+  pill: '대기',
+  action: '물리적 통합 실행 시 생성 (SCREEN-07)',
+};
+
 /**
  * «단일 프로세스 제약» 안내 카드 (목업 :121-126). 화면에 전혀 없던 정적 안내.
  * 카드: 배경 #fffbeb · 테두리 #fde68a · rx10. 제목 #b45309 13·700, 불릿 #92400e 12.
