@@ -65,6 +65,9 @@ type tagResponse struct {
 	Color       *string `json:"color,omitempty"`
 	Description *string `json:"description,omitempty"`
 	UsageCount  int     `json:"usageCount"`
+	// 지시 280 — 수동·자동 부여 건수 (화면 11 태그 관리용). 부여가 없으면 0.
+	ManualCount int `json:"manualCount"`
+	AutoCount   int `json:"autoCount"`
 }
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -91,7 +94,9 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT t.id, t.name, t.color, t.description,
-		        (SELECT count(*) FROM tag_assignment a WHERE a.tag_id = t.id)::int
+		        (SELECT count(*) FROM tag_assignment a WHERE a.tag_id = t.id)::int,
+		        (SELECT count(*) FROM tag_assignment a WHERE a.tag_id = t.id AND a.origin = 'manual')::int,
+		        (SELECT count(*) FROM tag_assignment a WHERE a.tag_id = t.id AND a.origin = 'auto')::int
 		 FROM tag t WHERE true`+where+`
 		 ORDER BY `+page.OrderSQL()+`
 		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
@@ -106,7 +111,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	items := []tagResponse{}
 	for rows.Next() {
 		var t tagResponse
-		if err := rows.Scan(&t.ID, &t.Name, &t.Color, &t.Description, &t.UsageCount); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Color, &t.Description, &t.UsageCount, &t.ManualCount, &t.AutoCount); err != nil {
 			h.log.Error("태그 행 스캔 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
