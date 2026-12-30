@@ -4,7 +4,7 @@
  * 데이터 브라우저 화면 (화면 24) — 노드·엣지 테이블 + 쪽 이동 + CSV 내보내기 + 노드 상세 조회.
  * 규격: 목업 SCREEN-24-DATA-BROWSER, API 명세 §4.4 GET /graph/explore(커서).
  * 지시 247: 탭·테이블·CSV를 더하고, 기존 GID 조회 카드와 노드 상세 카드는 그대로 둔다.
- * GraphNode에는 source 칸이 없어 출처 열은 그리지 않는다.
+ * GraphNode에는 source 칸이 있어 출처 열을 그린다(지시 248).
  */
 
 import { useEffect, useState } from 'react';
@@ -14,7 +14,7 @@ import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { graph, NodeDetail, ApiError, GraphExploreResponse } from '@/src/lib/api';
 import { nodePath } from '@/src/lib/gid';
-import { toCsv } from '@/src/lib/csv';
+import { buildBrowserCsv } from '@/src/lib/browser-csv';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
@@ -52,10 +52,8 @@ export default function DataBrowserPage() {
   function changeSize(v: number) { setPageSize(v); setCursors([undefined]); loadExplore(undefined, v); }
   function handleCsv() {
     if (!explore) return;
-    let headers: string[]; let rows: string[][]; let name: string;
-    if (tab === 'node') { headers = ['gid','label','type','bucket','confidenceTag','confidence']; rows = explore.nodes.map((n) => [n.gid, formatNodeLabel(n.label), n.type, n.bucketName || n.bucketId, n.confidenceTag, String(n.confidence)]); name = 'nodes.csv'; }
-    else { headers = ['gid','source','type','target']; rows = explore.edges.map((e) => [e.gid, e.sourceGid, e.type, e.targetGid]); name = 'edges.csv'; }
-    const url = URL.createObjectURL(new Blob([toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }));
+    const name = tab === 'node' ? 'nodes.csv' : 'edges.csv';
+    const url = URL.createObjectURL(new Blob([buildBrowserCsv(tab, explore)], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
 
@@ -106,15 +104,17 @@ export default function DataBrowserPage() {
                 <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>라벨</th>
                 <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>유형</th>
                 <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>버킷</th>
-                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>신뢰도</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '4px 8px' }}>신뢰도</th>
+                <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '4px 8px' }}>출처</th>
               </tr></thead>
               <tbody>{explore.nodes.map((n, i) => (
                 <tr key={n.gid} style={{ height: '36px', background: i % 2 === 0 ? '#ffffff' : '#f9fafb', border: '1px solid #e5e7eb' }}>
-                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '8px', maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis' }}><button title={n.gid} style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', background: 'none', border: 'none', cursor: 'pointer', padding: 0, maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis' }} onClick={() => router.push(nodePath(n.gid))}>{n.gid}</button></td>
-                  <td style={{ fontSize: '11px', color: '#111827', padding: '8px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatNodeLabel(n.label)}</td>
+                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}><button title={n.gid} style={{ display: 'inline-block', fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', background: 'none', border: 'none', cursor: 'pointer', padding: 0, maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }} onClick={() => router.push(nodePath(n.gid))}>{n.gid}</button></td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{formatNodeLabel(n.label)}</td>
                   <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{n.type}</td>
-                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.bucketName || n.bucketId}</td>
-                  <td style={{ padding: '8px' }}><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: n.confidenceTag === 'EXTRACTED' ? '#ecfdf5' : n.confidenceTag === 'INFERRED' ? '#fffbeb' : n.confidenceTag === 'AMBIGUOUS' ? '#fef2f2' : '#f3f4f6', color: n.confidenceTag === 'EXTRACTED' ? '#047857' : n.confidenceTag === 'INFERRED' ? '#b45309' : n.confidenceTag === 'AMBIGUOUS' ? '#b91c1c' : '#6b7280' }}>{n.confidenceTag}</span></td>
+                  <td style={{ fontSize: '11px', color: '#6b7280', padding: '4px 8px', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{n.bucketName || n.bucketId}</td>
+                  <td style={{ padding: '4px 8px' }}><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: n.confidenceTag === 'EXTRACTED' ? '#ecfdf5' : n.confidenceTag === 'INFERRED' ? '#fffbeb' : n.confidenceTag === 'AMBIGUOUS' ? '#fef2f2' : '#f3f4f6', color: n.confidenceTag === 'EXTRACTED' ? '#047857' : n.confidenceTag === 'INFERRED' ? '#b45309' : n.confidenceTag === 'AMBIGUOUS' ? '#b91c1c' : '#6b7280' }}>{n.confidenceTag}</span></td>
+                  <td style={{ fontSize: '10px', color: '#9ca3af', padding: '4px 8px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}><span title={n.source ?? ''} style={{ display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.source ? n.source : '—'}</span></td>
                 </tr>))}
               </tbody>
             </table>))}
@@ -129,10 +129,10 @@ export default function DataBrowserPage() {
               </tr></thead>
               <tbody>{explore.edges.map((e) => { const byGid = new Map(explore.nodes.map((n) => [n.gid, n])); return (
                 <tr key={e.gid} style={{ height: '36px', background: '#ffffff', border: '1px solid #e5e7eb' }}>
-                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '8px' }}>{e.gid}</td>
-                  <td style={{ fontSize: '11px', color: '#111827', padding: '8px' }}>{byGid.has(e.sourceGid) ? formatNodeLabel(byGid.get(e.sourceGid)!.label) : e.sourceGid}</td>
+                  <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{e.gid}</td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{byGid.has(e.sourceGid) ? formatNodeLabel(byGid.get(e.sourceGid)!.label) : e.sourceGid}</td>
                   <td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{e.type}</td>
-                  <td style={{ fontSize: '11px', color: '#111827', padding: '8px' }}>{byGid.has(e.targetGid) ? formatNodeLabel(byGid.get(e.targetGid)!.label) : e.targetGid}</td>
+                  <td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{byGid.has(e.targetGid) ? formatNodeLabel(byGid.get(e.targetGid)!.label) : e.targetGid}</td>
                 </tr>); })}
               </tbody>
             </table>}
