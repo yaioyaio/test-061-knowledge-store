@@ -118,3 +118,25 @@ export const SCREEN28_MOCK_PATH_SUMMARY = [
   '결정적 해소(tree-sitter/LSP)와 추론(계약 매칭)을 구분한다',
   '코드 그래프 뷰는 코드 버킷(Gortex 실시간 인덱스) 기준 — 실시간 갱신 보장',
 ];
+
+/** 머리 목업 심볼 이름 (지시 331 1 — 목업 :11 «RelateStoreRule» 모노스페이스
+ * 굵게 17px, :12 «Symbol · 코드 / 프로젝트 버킷», :16 «호출자 3 · 피호출 5 ·
+ * 크로스레포 계약 1») — gid 없이 들어온 목업 화면 전체를 목 자료로 그릴 때
+ * 쓴다. 실제 심볼 라벨은 별도 API가 없어 항상 목업 그대로. */
+export const SCREEN28_MOCK_HEADER = {
+  symbolName: 'RelateStoreRule',
+  symbolKindBucket: 'Symbol · 코드 / 프로젝트 버킷',
+  countLine: '호출자 3 · 피호출 5 · 크로스레포 계약 1',
+};
+
+/** 탭 알약 글자 꼴 (지시 331 3 — 목업 :22-34 «호출자 (3)» «피호출 (5)» «영향
+ * 범위 (8)» «경로» «테스트 (5)» «계약 (1)»). 수 있는 탭은 실제 수, 없는 탭은
+ * 목업 수(data-mock). 너비는 목업 rect 값(높이 24·반지름 6). */
+export const SCREEN28_MOCK_TABS: Array<{ key: string; label: string; width: string }> = [
+  { key: 'callers', label: '호출자 (3)', width: '88px' },
+  { key: 'callees', label: '피호출 (5)', width: '88px' },
+  { key: 'impact', label: '영향 범위 (8)', width: '120px' },
+  { key: 'path', label: '경로', width: '88px' },
+  { key: 'tests', label: '테스트 (5)', width: '100px' },
+  { key: 'contracts', label: '계약 (1)', width: '100px' },
+];
