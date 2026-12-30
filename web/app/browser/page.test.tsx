@@ -647,7 +647,8 @@ describe('지시 378 — 화면 24 보정', () => {
 describe('지시 383 — 화면 24 보정', () => {
   it('CSV 내보내기 단추는 양쪽 여백 4px이고 글자가 한 줄이다', async () => {
     stubFetch({
-      '/graph/explore': { status: 200, body: { nodes: [{ gid: 'g1', label: '노드', type: 'concept' }], edges: [], count: 1 } },
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } },
     });
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
