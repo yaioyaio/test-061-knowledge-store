@@ -168,7 +168,7 @@ export default function NotificationsPage() {
 
   if (loading) {
     return (
-      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
         <Text color="secondary">불러오는 중…</Text>
       </Stack>
     );
@@ -176,7 +176,7 @@ export default function NotificationsPage() {
 
   if (error) {
     return (
-      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
         <Text color="accent" role="alert">
           {error}
         </Text>
@@ -186,7 +186,7 @@ export default function NotificationsPage() {
 
   const filtered = filter === 'action' ? items.filter((i) => i.severity === 'action-required') : filter === 'unread' ? items.filter((i) => !i.read) : items;
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+    <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
       <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" style={{ gap: '12px' }}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleMarkAllRead} />)}<Button label="설정" style={{ width: '80px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => router.push('/settings')} /></Stack>} />
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
@@ -236,13 +236,13 @@ export default function NotificationsPage() {
           {filtered.length === 0 ? (<Text color="secondary">알림이 없습니다.</Text>) : (
             <Stack gap={2}>
               {filtered.map((item) => (
-                <Card key={item.id} width={636} padding={4} style={{ background: item.severity === 'action-required' ? '#fef2f2' : item.read ? '#f9fafb' : '#ffffff', border: `1px solid ${item.severity === 'action-required' ? '#fecaca' : '#e5e7eb'}`, borderRadius: '8px', padding: '12px 16px' }}>
+                <Card key={item.id} width={636} padding={4} style={{ background: item.severity === 'action-required' ? '#fef2f2' : item.read ? '#f9fafb' : '#ffffff', border: `1px solid ${item.severity === 'action-required' ? '#fecaca' : '#e5e7eb'}`, borderRadius: '8px', padding: '10px 16px' }}>
                   <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start', width: '100%' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.severity === 'action-required' ? '#ef4444' : item.read ? '#9ca3af' : '#2563eb', flex: '0 0 10px', marginTop: '5px' }} />
-                    <Stack gap={1} style={{ flex: '1 1 auto', minWidth: 0 }}>
-                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700 }}>{item.title}</Text>
-                      {item.body && (<Text style={{ color: item.severity === 'action-required' ? '#92400e' : '#6b7280', fontSize: '12px' }}>{item.body}</Text>)}
-                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+                    <Stack style={{ flex: '1 1 auto', minWidth: 0, gap: '2px' }}>
+                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700, lineHeight: '18px' }}>{item.title}</Text>
+                      {item.body && (<Text style={{ color: item.severity === 'action-required' ? '#92400e' : '#6b7280', fontSize: '12px', lineHeight: '18px' }}>{item.body}</Text>)}
+                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline', marginTop: '2px' }}>
                         <Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{formatDateTime(item.createdAt)}</Text>
                         {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (<Link href={item.targetScreen}><Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{TARGET_SCREENS[item.targetScreen]} 열기 →</Text></Link>)}
                         {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.targetScreen}</Text>)}
@@ -258,14 +258,14 @@ export default function NotificationsPage() {
         {filtered.length > 5 && (<Text style={{ color: '#9ca3af', fontSize: '10px', textAlign: 'center' }}>{`… 외 ${filtered.length - 5}건 (스크롤) — 알림 이력 기본 보관 30일 (R-NTF-4)`}</Text>)}
       </Stack>
       </Stack>
-      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '24px' }}>
-        <Stack gap={2}>
-          <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>알림 정책 (N11 반영)</Text>
+      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 24px' }}>
+        <Stack style={{ gap: '4px' }}>
+          <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>알림 정책 (N11 반영)</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· &quot;필요 조치&quot;는 사용자 개시가 없으면 기능이 저하되는 항목만 배정합니다 — 검수 큐 임계 초과, 스토어 프로세스 이상.</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 완료형(인제스트·백업·위키 갱신)은 정보성으로만 표시하며 배지를 붙이지 않습니다 — 알림 피로를 줄이기 위해서입니다.</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림은 로컬 이벤트 기반입니다. 원격 발송(이메일·푸시)은 원격 통합·싱크(§6 보류) 범위와 함께 재평가합니다.</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림 클릭 시 해당 화면으로 이동하며, 이력 보관 기간은 설정에서 조정합니다 (기본 30일).</Text>
-          <Text style={{ color: '#1e40af', fontSize: '11px' }}>알림 자체는 파생물입니다 — 누락되어도 원본 데이터와 그래프는 정상이며, 재구축 시 자동 복원됩니다 (P1).</Text>
+          <Text style={{ color: '#1e40af', fontSize: '11px', marginTop: '8px' }}>알림 자체는 파생물입니다 — 누락되어도 원본 데이터와 그래프는 정상이며, 재구축 시 자동 복원됩니다 (P1).</Text>
           <Stack direction="horizontal" hAlign="end" style={{ gap: '12px' }}>
             <Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handleRebuild} />
             <Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handlePurge} />

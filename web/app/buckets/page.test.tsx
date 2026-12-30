@@ -482,3 +482,15 @@ describe('지시 337 — 화면 12 보정', () => {
     expect(screen.getByText('새 버킷 = 새 스토어 = 새 프로세스 (1:1:1) · 생성 시 Relate 스토어가 초기화됩니다')).toBeInTheDocument();
   });
 });
+
+describe('지시 343 — 화면 12 보정', () => {
+  it('실제 행 스토어 칸 폭이 260px이다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getAllByTestId('bucket-store-status').length).toBeGreaterThan(0));
+    let el: HTMLElement | null = screen.getAllByTestId('bucket-store-status')[0];
+    let found = '';
+    while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('width: 260px')) { found = s; break; } el = el.parentElement; }
+    expect(found).toContain('width: 260px');
+  });
+});

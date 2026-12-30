@@ -168,9 +168,9 @@ function LoginForm() {
         style={{ width: '400px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '14px', padding: '40px' }}
       >
         <Heading level={1} style={{ color: '#111827', fontSize: '22px', fontWeight: 700, textAlign: 'center' }}>지식 스튜디오</Heading>
-        <Text style={{ color: '#6b7280', fontSize: '13px', textAlign: 'center' }}>로컬 서버에 로그인합니다</Text>
+        <Text style={{ color: '#6b7280', fontSize: '13px', textAlign: 'center', marginBottom: '-4px' }}>로컬 서버에 로그인합니다</Text>
         <Stack style={{ borderTop: '1px solid #e5e7eb', marginTop: '0', marginBottom: '0' }} />
-        <Text style={{ fontSize: '12px', color: '#6b7280' }}>비밀번호</Text>
+        <Text style={{ fontSize: '12px', color: '#6b7280', marginBottom: '-8px' }}>비밀번호</Text>
         <TextInput
           type="password"
           isLabelHidden
@@ -199,7 +199,7 @@ function LoginForm() {
           {SCREEN30_MOCK_POLICY_LINES.map((line) => (
             <span key={line} data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{line}</span>
           ))}
-          <Text style={{ color: '#9ca3af', fontSize: '11px', textAlign: 'center', marginTop: '8px' }}>세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)</Text>
+          <Text style={{ color: '#9ca3af', fontSize: '11px', textAlign: 'center', marginTop: '8px', whiteSpace: 'nowrap', letterSpacing: '-0.3px' }}>세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)</Text>
         </Stack>
       </Stack>
       {/* 첫 실행 안내 — 지시 295 (다): 목업의 카드 아래 파란 상자. 값·동작 없어 목 자료. */}

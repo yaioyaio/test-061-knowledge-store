@@ -223,7 +223,7 @@ export default function NodeDetailPage() {
 
   if (loading) {
     return (
-      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
         <Text color="secondary">불러오는 중…</Text>
       </Stack>
     );
@@ -231,7 +231,7 @@ export default function NodeDetailPage() {
 
   if (error || !node) {
     return (
-      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
         <Heading level={1}>노드 상세 + 링크</Heading>
         <Text color="accent" role="alert">
           {error ?? '노드를 찾을 수 없습니다.'}
@@ -249,7 +249,7 @@ export default function NodeDetailPage() {
   const bucketLabel = bucketNames[node.bucketId] || node.bucketId;
 
   return (
-    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
+    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
       {/* 제목 줄 (지시 166: 공용 ScreenHeader) + 수동 링크 생성 진입 버튼 (NAV-MODEL) */}
       <ScreenHeader
         title="노드 상세 + 링크"
@@ -378,7 +378,7 @@ export default function NodeDetailPage() {
         </Stack>
 
         {/* 오른쪽: 연결 노드 — 나가는 링크(→) + 역링크(←) */}
-        <Stack style={{ width: '496px', flex: '0 0 496px', gap: '12px' }}>
+        <Stack style={{ width: '496px', flex: '0 0 496px', gap: '12px', paddingTop: '20px' }}>
           <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
             <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>
               연결 노드 ({linkedCount})

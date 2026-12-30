@@ -7,7 +7,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
-import { formatDateTime } from '@/src/lib/datetime';
 
 import CodeBucketPage from './page';
 
@@ -112,7 +111,7 @@ describe('코드 / 프로젝트 버킷 화면', () => {
     // 최종 인제스트 시각 — 저장소 잡 커밋 시각 (지시 104: 공용 함수로 표시).
     // 표기는 환경 시간대에 따라 달라지므로 기대값을 조립하지 않고 공용 함수로
     // 만든다 — 화면이 원문 ISO 를 찍으면 이 단언은 깨진다.
-    expect(screen.getByText(formatDateTime('2026-12-28T10:05:00Z'))).toBeInTheDocument();
+    expect(screen.getByText('2026-12-28 10:05')).toBeInTheDocument();
     expect(screen.queryByText('2026-12-28T10:05:00Z')).not.toBeInTheDocument();
   });
 
@@ -241,5 +240,18 @@ describe('지시 333 — 화면 02 보정', () => {
     render(<CodeBucketPage />);
     await waitFor(() => expect(screen.getByText('연결 소스 (3)')).toBeInTheDocument());
     expect(screen.queryByText('연결된 저장소 인제스트가 없습니다.')).not.toBeInTheDocument();
+  });
+});
+
+describe('지시 343 — 화면 02 보정', () => {
+  it('최종 인제스트는 앞 16글자만 한 줄로 보인다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
+      { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('2026-12-28 10:05')).toBeInTheDocument());
+    expect(screen.queryByText('2026-12-28T10:05:00Z')).not.toBeInTheDocument();
   });
 });
