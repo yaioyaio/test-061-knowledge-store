@@ -401,7 +401,7 @@ export default function TagsPage() {
                 <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                   <Stack data-testid="tag-detail-dot" style={{ width: '18px', height: '18px', borderRadius: '50%', background: tagDotColor(selected.color), flex: '0 0 18px' }} />
                   <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>{selected.name}</Text>
-                  <Stack style={{ marginLeft: 'auto' }}><OriginBadge item={selected} /></Stack>
+                  <Stack style={{ marginLeft: 'auto', marginRight: '12px' }}><OriginBadge item={selected} /></Stack>
                 </Stack>
                 <Text style={{ color: '#9ca3af', fontSize: '11px', fontFamily: 'monospace' }}>tag: {selected.name} · 적용 노드 {selected.usageCount}</Text>
                 <Stack style={{ borderBottom: '1px solid #e5e7eb' }} />

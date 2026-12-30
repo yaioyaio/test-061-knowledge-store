@@ -526,3 +526,19 @@ describe('지시 374 — 화면 16 보정', () => {
     expect(row).toHaveStyle({ height: '24px' });
   });
 });
+
+describe('지시 379 — 화면 16 보정', () => {
+  it('본문 위 여백은 16px이고 알림 채널 카드 아래 여백은 7px이다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('읽지 않음 (0)')).toBeInTheDocument());
+    const outer = document.querySelector('[class*="astryx-stack"]') as HTMLElement;
+    expect(outer.style.padding).toBe('16px');
+    const title = screen.getByText('알림 채널');
+    const card = title.closest('div')?.parentElement as HTMLElement;
+    expect(card.style.paddingBottom).toBe('7px');
+  });
+});
