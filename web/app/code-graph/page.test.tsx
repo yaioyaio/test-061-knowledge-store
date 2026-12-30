@@ -10,6 +10,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import CodeGraphPage from './page';
+import { SCREEN28_MOCK_HEADER, SCREEN28_MOCK_PATH_SUMMARY } from '@/src/lib/mock/screen-28';
 
 // useSearchParams 스텁 — 테스트별로 gid 를 바꾼다.
 const searchParamsStub: { gid: string | null } = { gid: 'sym-1' };
@@ -546,14 +547,16 @@ describe('지시 361 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('오른쪽 카드 패딩 «16px 24px 12px», 수치 상자 «4px 16px 12px», 주석 위 4px (항목 1)', async () => {
+  // 지시 370 화면 28 항목 3: 오른쪽 카드 오른쪽 여백이 24px → 40px 로 바뀌었다
+  // («16px 40px 12px 24px» — 숫자 칸·계약 상자가 카드 오른쪽 변에서 40px 안쪽).
+  it('오른쪽 카드 패딩 «16px 40px 12px 24px», 수치 상자 «4px 16px 12px», 주석 위 4px (지시 370)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시')).toBeInTheDocument());
-    // 오른쪽 카드 — PANEL_STYLE(24) 대신 «16px 24px 12px».
+    // 오른쪽 카드 — PANEL_STYLE(24) 대신 «16px 40px 12px 24px».
     let card: HTMLElement | null = screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시').parentElement;
-    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px 12px')) card = card.parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 40px 12px 24px')) card = card.parentElement;
     expect(card).not.toBeNull();
     // 수치 상자 두 개 — «4px 16px 12px».
     const stat = screen.getByText('깨지는 호출자').closest('div[style]') as HTMLElement;
@@ -578,5 +581,63 @@ describe('지시 361 — 화면 28 보정', () => {
     await waitFor(() => expect(screen.getByText(/호출 체인: IngestPipeline/)).toBeInTheDocument());
     expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '12px' });
     expect(screen.getByText(/해소 방식\(tree-sitter/)).toHaveStyle({ marginTop: '4px' });
+  });
+});
+
+// 지시 370 — 화면 28 보정: 머리 카드 묶음(알약·건수 줄)을 14px 내림(목 자료
+// 분기·심볼 분기 둘 다), 경로 뷰 요약 넷째 줄 위 여백 6px·묶음 간격 5px,
+// 영향 범위 카드 여백 «16px 40px 12px 24px» (양 분기).
+describe('지시 370 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
+
+  it('머리 카드 묶음 내림 14px — 심볼 분기 (항목 1)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    // 건수 줄 «호출자 2 · 피호출 1» 의 묶음 — position relative + top 14px.
+    const count = screen.getByText('호출자 2 · 피호출 1');
+    let group: HTMLElement | null = count;
+    while (group && !(group.getAttribute('style') ?? '').includes('top: 14px')) group = group.parentElement;
+    expect(group).not.toBeNull();
+  });
+
+  it('머리 카드 묶음 내림 14px — 목 자료 분기 (항목 1)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_HEADER.countLine)).toBeInTheDocument());
+    const count = screen.getByText(SCREEN28_MOCK_HEADER.countLine);
+    let group: HTMLElement | null = count;
+    while (group && !(group.getAttribute('style') ?? '').includes('top: 14px')) group = group.parentElement;
+    expect(group).not.toBeNull();
+  });
+
+  it('경로 뷰 요약 넷째 줄 위 여백 6px — 묶음 간격 5px (항목 2)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeInTheDocument());
+    const last = screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[3]);
+    expect(last).toHaveStyle({ marginTop: '6px' });
+    const group = last.parentElement as HTMLElement;
+    expect(group).toHaveStyle({ gap: '5px' });
+    // 첫째 줄은 위 여백 없다.
+    expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toHaveStyle({ marginTop: '0px' });
+  });
+
+  it('영향 범위 카드 여백 «16px 40px 12px 24px» — 심볼 분기 (항목 3)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시')).toBeInTheDocument());
+    let card: HTMLElement | null = screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시').parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 40px 12px 24px')) card = card.parentElement;
+    expect(card).not.toBeNull();
   });
 });

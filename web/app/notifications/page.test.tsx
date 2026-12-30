@@ -454,3 +454,44 @@ describe('지시 348 — 화면 16 보정', () => {
     expect(timeRow).toHaveStyle({ height: '16px' });
   });
 });
+
+// 지시 369 — 화면 16 보정: 정책 상자 안의 단추 줄을 상자 밖(바로 뒤)으로 —
+// 상자 아랫변이 상태 줄(768) 밑으로 잘리지 않게. 단추는 실제 기능이라 그대로.
+describe('지시 369 — 화면 16 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubBase() {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 3 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+  }
+
+  it('«재구축»«경과분 정리» 단추는 정책 상자(Card) 밖에 있다', async () => {
+    stubBase();
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    // 정책 상자 — «알림 정책 (N11 반영)» 제목을 감싼 카드.
+    let card: HTMLElement | null = screen.getByText('알림 정책 (N11 반영)');
+    while (card && card.tagName !== 'DIV') card = card.parentElement;
+    // 카드를 통째로 감싼 요소(배경 #eff6ff)를 찾는다.
+    let box: HTMLElement | null = screen.getByText('알림 정책 (N11 반영)').parentElement;
+    while (box && !(box.getAttribute('style') ?? '').includes('background: rgb(239, 246, 255)')) box = box.parentElement;
+    expect(box).not.toBeNull();
+    // 단추 두 개는 상자 안에 없다 — 바로 뒤 형제 줄에 있다.
+    expect(box!.contains(screen.getByText('재구축'))).toBe(false);
+    expect(box!.contains(screen.getByText('경과분 정리'))).toBe(false);
+  });
+
+  it('단추 줄은 폭 988px · 오른쪽 정렬 — 실제 기능(눌러도 죽지 않는다)', async () => {
+    stubBase();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    const row = screen.getByText('재구축').closest('div');
+    expect(row).toHaveStyle({ width: '988px', gap: '12px' });
+    // 눌러도 실제 동작(window.confirm 확인 창)이 열린다 — 지우지 않은 실제 기능.
+    fireEvent.click(screen.getByText('재구축'));
+    expect(confirmSpy).toHaveBeenCalled();
+  });
+});

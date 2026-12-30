@@ -330,12 +330,14 @@ export default function MigrationStatusPage() {
         <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginBottom: '6px' }}>병합 진행 상태</Text>
         {/* 지시 318 (다): 목업 «병합 진행 상태» 진행바와 «92%» (SCREEN-19 :74-76) —
             병합 내부 진행률은 주는 API 가 없어 목업 모양·값 그대로 목 자료.
-            «전체 진행률» 바(단계 수 계산, 위 «단계 진행» 카드)와는 별개. */}
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '8px' }}>
-          <div data-mock="true" style={{ flex: 1, height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
-            <div style={{ width: '92%', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
+            «전체 진행률» 바(단계 수 계산, 위 «단계 진행» 카드)와는 별개.
+            지시 369 화면 19 항목 1: 막대 폭 940px(목업 x 276~1216), 채움 862px
+            (끝 x 1138), «92%»는 막대 오른쪽 끝에 겹쳐 씀. */}
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '8px', position: 'relative' }}>
+          <div data-mock="true" style={{ width: '940px', height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
+            <div style={{ width: '862px', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
           </div>
-          <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 700 }}>{SCREEN19_MOCK_PROGRESS_LABEL}</Text>
+          <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 700, position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)' }}>{SCREEN19_MOCK_PROGRESS_LABEL}</Text>
         </Stack>
         {/* 지시 154: 서버가 주는데 화면이 안 쓰던 세 칸 — 값이 없으면 줄을 그리지 않는다.
             지시 336 항목 1: 실제 줄이 하나도 없으면(오류·빈 상태) 목업 예시 3줄을 그린다. */}
@@ -418,15 +420,17 @@ export default function MigrationStatusPage() {
       <Stack style={{ gap: '12px', marginTop: '8px' }}>
         <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.title}</Text>
         <Stack direction="horizontal" gap={5}>
-          <Stack style={{ width: '484px', minHeight: '120px', boxSizing: 'border-box', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px', gap: '8px' }}>
+          {/* 지시 369 화면 19 항목 2: 카드 패딩 «16px 24px»·간격 4px (이름 591,
+              설명 614 예상), 알약 위 8px (알약 645 예상). 두 카드 같은 값. */}
+          <Stack style={{ width: '484px', minHeight: '120px', boxSizing: 'border-box', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px', gap: '4px' }}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.name}</Text>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.note}</Text>
-            <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#ecfdf5', color: '#047857', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.pill}</Text>
+            <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#ecfdf5', color: '#047857', fontSize: '10px', textAlign: 'center', lineHeight: '20px', marginTop: '8px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.pill}</Text>
           </Stack>
-          <Stack style={{ width: '484px', minHeight: '120px', boxSizing: 'border-box', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '20px 24px', gap: '8px' }}>
+          <Stack style={{ width: '484px', minHeight: '120px', boxSizing: 'border-box', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '16px 24px', gap: '4px' }}>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '13px', fontWeight: 600 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.name}</Text>
             <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.note}</Text>
-            <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#f3f4f6', color: '#6b7280', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.pill}</Text>
+            <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#f3f4f6', color: '#6b7280', fontSize: '10px', textAlign: 'center', lineHeight: '20px', marginTop: '8px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.pill}</Text>
           </Stack>
         </Stack>
       </Stack>

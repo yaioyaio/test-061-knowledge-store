@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NodeContextPage from './page';
 import ReviewQueuePage from '../../../review/page';
+import { SCREEN22_MOCK_RELATED_NODES } from '@/src/lib/mock/screen-22';
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -544,5 +545,43 @@ describe('지시 356 — 화면 22 보정', () => {
     // 첫 주석 — 위 여백 8px.
     const note = screen.getByText('일괄 승인 시 체크리스트 생략 — 신중 사용 권장');
     expect(note).toHaveStyle({ marginTop: '8px' });
+  });
+});
+
+// 지시 370 — 화면 22 보정: 안내 글을 출처 줄 옆으로, 인용 상자 높이 88·줄 간격 20,
+// «관련 원문 노드» 머리글 위 여백 14px.
+describe('지시 370 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('«원문 맥락을 사용할 수 없습니다» 안내는 출처 글자와 같은 줄이다 (항목 1)', async () => {
+    stubFetch({ ...CONTEXT, contextAvailable: false, reason: '', before: '', after: '' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const notice = screen.getByText('원문 맥락을 사용할 수 없습니다.');
+    // 출처 글자와 같은 가로 묶음 — 세로 흐름(카드 컨테이너)의 직계 아님이 아니다.
+    const source = screen.getByText(CONTEXT.source);
+    const row = source.parentElement as HTMLElement;
+    expect(row).toContainElement(notice);
+    expect(row).toHaveStyle({ 'flex-direction': 'row' });
+  });
+
+  it('인용 상자 — 패딩 «15px 16px», 묶음 간격 2px, 줄간격 18px (항목 1)', async () => {
+    stubFetch({ ...CONTEXT, contextAvailable: false, reason: '', before: '', after: '' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const box = document.querySelector('div[data-mock="true"][style*="background: rgb(249, 250, 251)"]') as HTMLElement;
+    expect(box).not.toBeNull();
+    expect(box).toHaveStyle({ padding: '15px 16px', gap: '2px', 'min-height': '88px', width: '512px' });
+    const line = box.firstElementChild as HTMLElement;
+    expect(line).toHaveStyle({ 'line-height': '18px', 'font-size': '12px' });
+  });
+
+  it('«관련 원문 노드» 머리글 위 여백 14px (항목 1)', async () => {
+    stubFetch({ ...CONTEXT, contextAvailable: false, reason: '', before: '', after: '' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const heading = screen.getByText(SCREEN22_MOCK_RELATED_NODES.heading);
+    expect(heading).toHaveStyle({ marginTop: '14px', 'font-weight': 700 });
   });
 });

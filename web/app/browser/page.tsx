@@ -218,10 +218,14 @@ export default function DataBrowserPage() {
           <table aria-label="콘솔 결과" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
             <colgroup><col style={{ width: '252px' }} /><col style={{ width: '250px' }} /><col /></colgroup>
             <thead><tr style={{ background: '#1f2937' }}><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>결정</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>개념</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>신뢰도</th></tr></thead>
-            <tbody>{MOCK_SCREEN_24_CONSOLE_ROWS.map((r) => (<tr key={r.decision} style={{ height: '24px' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.decision}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.concept}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: r.color, padding: '4px 8px' }}>{r.confidence}</td></tr>))}</tbody>
+            {/* 지시 370 화면 24 항목 1: 결과 행 높이 24→22, 칸 패딩 «4px 8px»→«3px 8px»
+                (목업 결과 행 간격 22px). */}
+            <tbody>{MOCK_SCREEN_24_CONSOLE_ROWS.map((r) => (<tr key={r.decision} style={{ height: '22px' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '3px 8px' }}>{r.decision}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '3px 8px' }}>{r.concept}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: r.color, padding: '3px 8px' }}>{r.confidence}</td></tr>))}</tbody>
           </table>
           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{MOCK_SCREEN_24_CONSOLE_STATUS}</Text>
-          {MOCK_SCREEN_24_CONSOLE_NOTES.map((n) => (<Text key={n} data-mock="true" style={{ color: '#4b5563', fontSize: '10px' }}>{n}</Text>))}
+          {/* 지시 370 화면 24 항목 1: 안내 줄 둘째 항목(«콘솔 쿼리는…» 줄)만 위 여백
+              30px — 맨 아래 줄을 주의 줄에서 60px 아래(목업 y=724)로 내린다. */}
+          {MOCK_SCREEN_24_CONSOLE_NOTES.map((n, i) => (<Text key={n} data-mock="true" style={{ color: '#4b5563', fontSize: '10px', marginTop: i === 1 ? '30px' : '0px' }}>{n}</Text>))}
         </Stack>
       </Card>
         </Stack>

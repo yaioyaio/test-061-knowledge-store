@@ -129,3 +129,36 @@ describe('지시 357 — 화면 15 보정', () => {
     expect(label).toHaveStyle({ flex: '0 0 108px' });
   });
 });
+
+// 지시 369 — 화면 15 보정: LLM 카드 패딩 «14px 24px 20px»·각주 위 8px,
+// MCP 카드 주소 줄 묶음 높이 36px (각주가 딸려 올라가지 않게).
+describe('지시 369 — 화면 15 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('LLM 카드 패딩 «14px 24px 20px» (항목 1)', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    let card: HTMLElement | null = screen.getByText('LLM 백엔드').parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 14px 24px 20px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+  });
+
+  it('LLM 카드 각주에 위 여백 8px (항목 1)', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('에이전트 연동 (MCP)')).toBeInTheDocument());
+    const note = screen.getByText('API 키 방식(Anthropic/OpenAI/Gemini)은 선택 시 데이터가 외부로 전송됩니다 — 로컬 퍼스트 원칙(P6) 확인 필요');
+    expect(note).toHaveStyle({ marginTop: '8px' });
+  });
+
+  it('MCP 카드 주소 줄 묶음 높이 36px — 각주가 딸려 올라가지 않는다 (항목 2)', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('에이전트 연동 (MCP)')).toBeInTheDocument());
+    const note = screen.getByText(/에이전트 지침/);
+    // 각주의 형제(주소 줄 묶음)가 높이 36px.
+    const row = note.parentElement?.querySelector('div');
+    expect(row).toHaveStyle({ height: '36px' });
+  });
+});
