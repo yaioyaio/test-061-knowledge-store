@@ -286,7 +286,7 @@ describe('통합 모드 설정 화면 (18)', () => {
       expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument();
     });
     const rows = screen.getByTestId('bucket-exception-rows');
-    expect(rows.style.maxHeight).toBe('216px');
+    expect(rows.style.maxHeight).toBe('104px');
     expect(rows.style.overflowY).toBe('auto');
   });
 
@@ -438,5 +438,20 @@ describe('지시 325 — 목업 복제', () => {
     // 물리 카드의 «현재 사용 중» 배지(:331)는 보인다 — 검색 각주는 논리 카드 전용이라 없다.
     expect(screen.getByText('현재 사용 중')).toBeInTheDocument();
     expect(screen.queryByText('· 검색 42ms (스토어 3개 병렬)')).not.toBeInTheDocument();
+  });
+});
+
+describe('지시 337 — 화면 18 보정', () => {
+  it('버킷 예외 카드가 3줄 높이고 제목 위 간격이 있다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument());
+    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('104px');
+  });
+  it('모드 제목이 146px 고정 폭이다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByText('논리적 통합')).toBeInTheDocument());
+    expect(screen.getByText('논리적 통합').style.minWidth).toBe('146px');
   });
 });

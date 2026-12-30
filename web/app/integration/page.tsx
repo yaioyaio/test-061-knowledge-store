@@ -260,7 +260,7 @@ export default function IntegrationSettingsPage() {
         >
           <Stack gap={2}>
             <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, minWidth: '146px' }}>
                 논리적 통합
               </Text>
               <Badge
@@ -282,7 +282,7 @@ export default function IntegrationSettingsPage() {
                 · 모드 전환 비용 낮음 (설정 변경)
               </Text>
             </Stack>
-            <Stack style={{ height: '1px', background: '#e5e7eb' }} />
+            <Stack style={{ height: '1px', background: '#e5e7eb', margin: '8px 0 4px 0' }} />
             {mode === 'logical' && (
               <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
                 <Text style={{ color: '#047857', fontSize: '12px' }}>현재 사용 중</Text>
@@ -311,7 +311,7 @@ export default function IntegrationSettingsPage() {
         >
           <Stack gap={2}>
             <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, minWidth: '146px' }}>
                 물리적 통합
               </Text>
               <Badge
@@ -333,7 +333,7 @@ export default function IntegrationSettingsPage() {
                 · 마이그레이션기 실행 필요 (R-MIG-1)
               </Text>
             </Stack>
-            <Stack style={{ height: '1px', background: '#e5e7eb' }} />
+            <Stack style={{ height: '1px', background: '#e5e7eb', margin: '8px 0 4px 0' }} />
             {mode === 'physical' && (
               <Badge label="현재 사용 중" variant="warning" />
             )}
@@ -345,7 +345,7 @@ export default function IntegrationSettingsPage() {
       </SelectableCardGroup>
 
       {/* 버킷 예외 설정 (지시 170) — 섹션 제목 아래 카드 하나, 체크 줄은 카드 안에서만 세로 넘김 */}
-      <Stack gap={2}>
+      <Stack gap={3} style={{ marginTop: '12px' }}>
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>
           버킷 예외 — 항상 별도 스토어 유지
         </Text>
@@ -355,16 +355,16 @@ export default function IntegrationSettingsPage() {
             background: '#ffffff',
             border: '1px solid #d1d5db',
             borderRadius: '10px',
-            padding: '24px',
+            padding: '20px 24px',
             gap: '12px',
           }}
         >
           <Stack
             data-testid="bucket-exception-rows"
             style={{
-              maxHeight: '216px',
+              maxHeight: '104px',
               overflowY: 'auto',
-              gap: '16px',
+              gap: '12px',
             }}
           >
             {bucketItems.map((b) => (
@@ -466,7 +466,7 @@ export default function IntegrationSettingsPage() {
       )}
 
       {/* 취소 / 저장 (지시 170) — 오른쪽 정렬, 간격 12. 동작·비활성 조건은 그대로. */}
-      <Stack direction="horizontal" hAlign="end" style={{ gap: '12px' }}>
+      <Stack direction="horizontal" hAlign="end" style={{ gap: '12px', width: '988px' }}>
         <Button
           label="취소"
           isDisabled={saving}
