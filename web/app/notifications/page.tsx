@@ -271,12 +271,15 @@ export default function NotificationsPage() {
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림은 로컬 이벤트 기반입니다. 원격 발송(이메일·푸시)은 원격 통합·싱크(§6 보류) 범위와 함께 재평가합니다.</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림 클릭 시 해당 화면으로 이동하며, 이력 보관 기간은 설정에서 조정합니다 (기본 30일).</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px', marginTop: '8px' }}>알림 자체는 파생물입니다 — 누락되어도 원본 데이터와 그래프는 정상이며, 재구축 시 자동 복원됩니다 (P1).</Text>
-          <Stack direction="horizontal" hAlign="end" style={{ gap: '12px' }}>
-            <Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handleRebuild} />
-            <Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handlePurge} />
-          </Stack>
         </Stack>
       </Card>
+      {/* 지시 369 화면 16: 단추 줄(«재구축»«경과분 정리»)은 정책 상자 안에서
+          상자 아랫변이 상태 줄(768) 밑으로 잘렸다 — 실제 기능이라 지우지 않고
+          상자 바로 뒤(목업 영역 아래)로 옮긴다. 오른쪽 정렬·폭 988 유지. */}
+      <Stack direction="horizontal" hAlign="end" style={{ gap: '12px', width: '988px' }}>
+        <Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handleRebuild} />
+        <Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handlePurge} />
+      </Stack>
     </Stack>
   );
 }

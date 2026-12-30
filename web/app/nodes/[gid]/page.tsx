@@ -226,7 +226,8 @@ export default function NodeDetailPage() {
 
   if (loading) {
     return (
-      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
+      // 지시 370 화면 17 항목 2: 컨테이너 위 여백 15px (본문 컨테이너와 같은 값).
+      <Stack gap={4} style={{ padding: '15px 16px 16px', maxWidth: '1020px' }}>
         <Text color="secondary">불러오는 중…</Text>
       </Stack>
     );
@@ -234,7 +235,7 @@ export default function NodeDetailPage() {
 
   if (error || !node) {
     return (
-      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
+      <Stack gap={4} style={{ padding: '15px 16px 16px', maxWidth: '1020px' }}>
         <Heading level={1}>노드 상세 + 링크</Heading>
         <Text color="accent" role="alert">
           {error ?? '노드를 찾을 수 없습니다.'}
@@ -252,7 +253,9 @@ export default function NodeDetailPage() {
   const bucketLabel = bucketNames[node.bucketId] || node.bucketId;
 
   return (
-    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
+    // 지시 370 화면 17 항목 2: 본문 컨테이너 위 여백 15px (목업 «수동 링크 생성»
+    // 단추 y=106 — 아래 단추 marginTop 35px 과 함께 맞춤).
+    <Stack gap={4} style={{ padding: '15px 16px 16px', maxWidth: '1020px' }}>
       {/* 제목 줄 (지시 166: 공용 ScreenHeader) + 수동 링크 생성 진입 버튼 (NAV-MODEL) */}
       <ScreenHeader
         title="노드 상세 + 링크"
@@ -268,7 +271,9 @@ export default function NodeDetailPage() {
               borderRadius: '6px',
               color: '#ffffff',
               fontSize: '12px',
-              marginTop: '26px',
+              // 지시 370 화면 17 항목 1: 단추 위 여백 26px → 35px (목업 단추
+              // y=106~132 — 본문 컨테이너 위 여백 15px 과 합쳐 맞춤).
+              marginTop: '35px',
             }}
             clickAction={() => router.push(nodePath(gid, 'link'))}
           />

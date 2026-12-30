@@ -111,9 +111,11 @@ export default function GraphExplorerPage() {
       <Card padding={5} style={{ width: '200px', display: 'flex', flexDirection: 'column', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px', height: '672px' }}>
         <Stack gap={3} style={{ flex: 1 }}>
           <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>필터</Text>
-          {/* 지시 341 항목 10: 줄 간격 — 체크 줄 24px, 머리글 아래 4px. */}
+          {/* 지시 341 항목 10: 줄 간격 — 체크 줄 24px, 머리글 아래 4px.
+              지시 370 화면 08 항목 1: 머리글 아래 간격이 묶음마다 누적돼 카드
+              아래쪽으로 11~21px 밀리던 것 — 아래 값들로 ±5px 이내 맞춤. */}
           <Stack gap={0}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>버킷</Text>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '1px' }}>버킷</Text>
             {MOCK_SCREEN_08_BUCKETS.map((b) => (
               <button key={b.label} type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}>
                 <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: b.checked ? '#2563eb' : '#ffffff', border: b.checked ? 'none' : '1px solid #9ca3af' }} />
@@ -121,13 +123,15 @@ export default function GraphExplorerPage() {
               </button>
             ))}
           </Stack>
-          <Stack gap={2}>
+          {/* 지시 370 화면 08 항목 1: 신뢰도 묶음 간격 2→1 (고르기 상자 높이 26). */}
+          <Stack gap={1}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>신뢰도</Text>
-            <select aria-label="신뢰도" data-testid="graph-confidence-select" value={confidence} onChange={(e) => { const v = e.target.value as typeof confidence; if (v !== confidence) { setLoading(true); setError(null); setConfidence(v); } }} style={{ width: '100%', height: '28px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 8px' }}>
+            <select aria-label="신뢰도" data-testid="graph-confidence-select" value={confidence} onChange={(e) => { const v = e.target.value as typeof confidence; if (v !== confidence) { setLoading(true); setError(null); setConfidence(v); } }} style={{ width: '100%', height: '26px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 8px' }}>
               {CONFIDENCE_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
             </select>
           </Stack>
-          <Stack gap={2}>
+          {/* 지시 370 화면 08 항목 1: 커뮤니티 묶음 간격 2→1. */}
+          <Stack gap={1}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>커뮤니티 (서브시스템)</Text>
             {communities.length === 0 ? (
               <Stack gap={0}>{MOCK_SCREEN_08_COMMUNITIES.map((c) => (<Stack key={c.label} direction="horizontal" gap={1} data-mock="true" style={{ height: '22px', alignItems: 'center' }}><span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', backgroundColor: c.color }} /><Text style={{ color: '#374151', fontSize: '11px' }}>{c.label}</Text></Stack>))}</Stack>
@@ -143,13 +147,15 @@ export default function GraphExplorerPage() {
             )}
           </Stack>
           {/* 지시 349 화면 08 항목 3: «노드 유형» 두 줄 간격 18px (목업 452/470) —
-              묶음 간격 0, 머리글 아래 8px, 글자 줄간격 18px. */}
+              묶음 간격 0, 머리글 아래 8px, 글자 줄간격 18px.
+              지시 370 화면 08 항목 1: 머리글 아래 8px→4px. */}
           <Stack gap={0}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>노드 유형</Text>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>노드 유형</Text>
             {MOCK_SCREEN_08_NODE_TYPES.map((l) => (<Text key={l} data-mock="true" style={{ color: '#374151', fontSize: '11px', lineHeight: '18px' }}>{l}</Text>))}
           </Stack>
           <Stack gap={0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>표시 옵션</Text>
+            {/* 지시 370 화면 08 항목 1: «표시 옵션» 머리글 아래 4px→1px. */}
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '1px' }}>표시 옵션</Text>
             <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: '1px solid #2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
             <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
             <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>

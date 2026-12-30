@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDateTime } from '@/src/lib/datetime';
 
 import MigrationStatusPage from './page';
+import { SCREEN19_MOCK_AFTER_STRUCTURE } from '@/src/lib/mock/screen-19';
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -545,5 +546,54 @@ describe('지시 357 — 화면 19 보정', () => {
     await waitFor(() => expect(screen.getAllByTestId('step-track').length).toBeGreaterThan(0));
     const track = screen.getAllByTestId('step-track')[0];
     expect((track.parentElement as HTMLElement).style.marginTop).toBe('8px');
+  });
+});
+
+// 지시 369 — 화면 19 보정: 진행 막대 폭 940·채움 862·«92%» 막대 끝 겹침,
+// «병합 완료 후 구조» 카드 패딩 «16px 24px»·간격 4px·알약 위 8px.
+describe('지시 369 — 화면 19 보정', () => {
+  /** 무한 RUNNING 스텁 — 위 지시 318 describe와 같은 방식. */
+  function stubRunning369() {
+    global.fetch = vi.fn(async () =>
+      new Response(JSON.stringify(RUNNING), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  }
+
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it('진행 막대 «940px»·채움 «862px», «92%»는 막대 위에 겹쳐 (absolute) (항목 1)', async () => {
+    stubRunning369();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 진행 상태')).toBeInTheDocument());
+    // 막대 껍데기(목 자료) — 폭 940px.
+    const bar = document.querySelector('div[data-mock="true"]') as HTMLElement;
+    expect(bar).toHaveStyle({ width: '940px' });
+    // 채움 — 폭 862px (막대 안).
+    const fill = bar.firstElementChild as HTMLElement;
+    expect(fill).toHaveStyle({ width: '862px' });
+    // «92%» — 막대 오른쪽 끝에 겹침 (absolute).
+    const label = screen.getByText('92%');
+    expect(label).toHaveStyle({ position: 'absolute', right: '0px', top: '50%', transform: 'translateY(-50%)' });
+  });
+
+  it('«병합 완료 후 구조» 카드 — 패딩 «16px 24px»·간격 4px, 알약 위 8px (항목 2)', async () => {
+    stubRunning369();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 완료 후 구조')).toBeInTheDocument());
+    // 왼쪽(활성) 카드 — 패딩 «16px 24px», 간격 4px.
+    const name = screen.getByText(SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.name);
+    let card: HTMLElement | null = name.parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ gap: '4px' });
+    // 알약 — 위 여백 8px. 두 카드 모두.
+    const pill = screen.getByText(SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.pill);
+    expect(pill).toHaveStyle({ marginTop: '8px' });
+    const pill2 = screen.getByText(SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.pill);
+    expect(pill2).toHaveStyle({ marginTop: '8px' });
   });
 });

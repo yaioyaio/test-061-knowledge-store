@@ -488,3 +488,47 @@ describe('지시 348 — 화면 20 보정', () => {
     }
   });
 });
+
+// 지시 369 — 화면 20 보정: 단추 줄 위 여백 8px, 카드 아래 안내 글은 화면 맨
+// 아래(품질 게이트 상자 뒤)로 — 목록 구역을 밀지 않는다.
+describe('지시 369 — 화면 20 보정', () => {
+  function stubBase369() {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/ingest/repos'), response: json(202, { jobId: 'job-30', status: 'queued', kind: 'repository' }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+  }
+
+  it('«저장소 연결» 단추 줄에 위 여백 8px (항목 1)', async () => {
+    stubBase369();
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    const row = screen.getByRole('button', { name: '저장소 연결' }).parentElement as HTMLElement;
+    expect(row).toHaveStyle({ marginTop: '8px' });
+    // 같은 줄에 각주 «연결 시 자동 인제스트 + 변경 감시 시작»이 그대로 있다.
+    expect(screen.getByText('연결 시 자동 인제스트 + 변경 감시 시작')).toBeInTheDocument();
+  });
+
+  it('안내 글은 «인제스트 품질 게이트» 상자 뒤(화면 맨 아래)에 있다 (항목 2)', async () => {
+    stubBase369();
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    const notice = screen.getByText(/먼저 Graphify로 산출물을 만들어 두세요/);
+    // 연결 카드 — 바로 뒤 형제가 안내 글이 아니고 목록 제목 구역이다
+    // (안내 글이 카드·목록 사이에 끼지 않는다).
+    const connectButton = screen.getByRole('button', { name: '저장소 연결' });
+    let card: HTMLElement | null = connectButton;
+    while (card && !(card.getAttribute('style') ?? '').includes('min-height: 150px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    const afterCard = card!.nextElementSibling;
+    expect(afterCard).not.toBeNull();
+    expect(afterCard!.contains(notice)).toBe(false);
+    // 문서 순서: 목록 제목 «연결된 저장소» → 품질 게이트 → 안내 글(맨 아래).
+    const listTitle = screen.getByText(/연결된 저장소 \(/);
+    const gate = screen.getByText(/인제스트 품질 게이트 \(R-ING-1\)/);
+    const all = Array.from(document.querySelectorAll('*')) as HTMLElement[];
+    expect(all.indexOf(listTitle)).toBeLessThan(all.indexOf(gate));
+    expect(all.indexOf(gate)).toBeLessThan(all.indexOf(notice));
+  });
+});

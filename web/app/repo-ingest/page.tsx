@@ -164,8 +164,9 @@ export default function RepoIngestPage() {
 
           {/* 저장소 연결 폼 (목업 그대로) — 지시 42 D-34: 제출 활성화.
               지시 336 항목 3: 입력 620 폭 + «백엔드 선택» 라벨 + 라디오 2개가 한 줄,
-              다음 줄에 단추 + 각주 (목업 SCREEN-20 :52-63). 실제 제약 안내 글은 카드 밖
-              아래로 내린다 (문서 «지휘자 판단» — 카드 높이를 목업 150 에 가깝게). */}
+              다음 줄에 단추 + 각주 (목업 SCREEN-20 :52-63). 실제 제약 안내 글은
+              카드 밖 아래로 내린다 — 지시 369: 화면 맨 아래(품질 게이트 뒤)로
+              (문서 «지휘자 판단» — 카드 높이를 목업 150 에 가깝게). */}
           <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '150px' }}>
             <Stack gap={2}>
               <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>저장소 연결</Text>
@@ -201,7 +202,9 @@ export default function RepoIngestPage() {
                   ))}
                 </Stack>
               </Stack>
-              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              {/* 지시 369 화면 20 항목 1: 단추 줄 위 여백 8px — 목업 입력·단추 사이
+                  16px에 가깝게 (단추 248~277 예상). */}
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginTop: '8px' }}>
                 <Button label="저장소 연결" isDisabled={submitting || repoPath.trim() === ''} style={{ width: '100px', height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleConnect()} />
                 <Text style={{ color: '#9ca3af', fontSize: '11px' }}>연결 시 자동 인제스트 + 변경 감시 시작</Text>
               </Stack>
@@ -212,11 +215,8 @@ export default function RepoIngestPage() {
               )}
             </Stack>
           </Card>
-          <Text color="secondary" size="xsm" role="status">
-            로컬 저장소 폴더 안의 graphify-out/graph.json (Graphify 산출물)을 읽어
-            적재합니다. 원격 주소는 지원하지 않고, 실시간 감시·Graphify 자동
-            실행은 하지 않습니다 — 먼저 Graphify로 산출물을 만들어 두세요.
-          </Text>
+          {/* 지시 369 화면 20 항목 2: 카드 아래 안내 글은 목업 영역(목록 구역)을
+              33px 밀어서 «인제스트 품질 게이트» 상자 뒤(화면 맨 아래)로 옮긴다. */}
 
           {/* 연결된 저장소 목록 (목업) — 저장소 목록 전용 API가 없어 저장소 인제스트 잡으로 표시.
               진행률 바·상세 세부는 API가 없어 비활성+보고. 지시 336 항목 8: 제목과 폼 카드 사이
@@ -301,6 +301,14 @@ export default function RepoIngestPage() {
           </Stack>
 
           <NoticeBox title="인제스트 품질 게이트 (R-ING-1)" body="빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일(.env, .pem 등)은 자동 스킵 · 미지원 언어는 .graphifyrc 매핑 또는 수동 노트화" />
+
+          {/* 지시 369 화면 20 항목 2: 카드 아래이던 안내 글 — 목업 목록 구역을
+              밀지 않도록 화면 맨 아래(품질 게이트 상자 뒤)로 옮긴 글. */}
+          <Text color="secondary" size="xsm" role="status">
+            로컬 저장소 폴더 안의 graphify-out/graph.json (Graphify 산출물)을 읽어
+            적재합니다. 원격 주소는 지원하지 않고, 실시간 감시·Graphify 자동
+            실행은 하지 않습니다 — 먼저 Graphify로 산출물을 만들어 두세요.
+          </Text>
         </>
       )}
     </Stack>

@@ -169,7 +169,9 @@ function LoginForm() {
         as="form"
         onSubmit={handleSubmit}
         gap={4}
-        style={{ width: '400px', minHeight: '480px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '14px', padding: '40px' }}
+        // 지시 369 화면 30: 실패 상태에서 카드 아랫변이 목업보다 약 20px 아래
+        // (y≈641, 목업 620) — 아래 안쪽 여백만 20px 줄인다 (띠 자리 변경 없음).
+        style={{ width: '400px', minHeight: '480px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '14px', padding: '40px 40px 20px' }}
       >
         <Heading level={1} style={{ color: '#111827', fontSize: '22px', fontWeight: 700, textAlign: 'center' }}>지식 스튜디오</Heading>
         <Text style={{ color: '#6b7280', fontSize: '13px', textAlign: 'center', marginBottom: '-4px' }}>로컬 서버에 로그인합니다</Text>
