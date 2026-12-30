@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Button, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
 import { search, graph, ApiError, NodeDetail, NodeLinkItem, SearchItem } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
@@ -148,7 +148,9 @@ export default function LinkCreatePage() {
   return (
     // 지시 340 항목 1·3: 본문 폭 988 (x=252~1240), 첫 줄 y=72 — 최상위 패딩
     // 8px 16px 16px. 제목·부제는 공용 ScreenHeader(20px 700 / 13px #6b7280).
-    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
+    // 지시 349 화면 23 항목 1: maxWidth 1020px — 안내 상자와 아래 단추 2개가
+    // 카드(1240)와 같은 오른쪽 끝에 닿는다 (화면 22 항목 1과 같은 원인).
+    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
       <ScreenHeader
         title="수동 링크 생성"
         subtitle="자동 추출 외 경로 (Q5 확정: 수동 생성 포함) · gid 참조로 버킷 간 링크 — 링크 스토어(F3)에 기록"
@@ -173,11 +175,13 @@ export default function LinkCreatePage() {
           </Stack>
           {/* 지시 340 항목 5: 고르기 상자 모양(436×36 · 바탕 #f9fafb · 테두리
               #d1d5db · 반지름 6) 안에 이름 13px #111827 + 오른쪽 «▾». 유형은
-              이름 앞 글자(Badge 는 목업에 없음). */}
+              이름 앞 글자(Badge 는 목업에 없음). 지시 349 화면 23 항목 2: 줄 간격 —
+              제목 아래 6px, gid 아래 6px, 검색 안내까지 (목업 +55/+112/+137/+167). */}
           <Stack
             direction="horizontal"
             hAlign="between"
             style={{
+              marginTop: '6px',
               height: '36px',
               background: '#f9fafb',
               border: '1px solid #d1d5db',
@@ -192,18 +196,21 @@ export default function LinkCreatePage() {
             {/* «▾» — 고르기 상자 모양 장식 (목업 그대로, data-mock). */}
             <span data-mock="true" style={{ color: '#9ca3af', fontSize: '12px' }}>▾</span>
           </Stack>
-          {/* 지시 340 항목 5: gid 12px 모노 #6b7280 (긴 gid 는 …). */}
-          <Text style={{ fontSize: '12px', color: '#6b7280', fontFamily: 'var(--font-mono, monospace)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gid}</Text>
+          {/* 지시 340 항목 5: gid 12px 모노 #6b7280 (긴 gid 는 …). 지시 349 항목 2:
+              상자 아래 10px. */}
+          <Text style={{ marginTop: '10px', fontSize: '12px', color: '#6b7280', fontFamily: 'var(--font-mono, monospace)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gid}</Text>
           {/* 지시 326 (다): 목업 «현재 보고 있는 노드 — 클릭 변경으로 다른 노드
               시작도 가능»(:59)의 뒷부분 — 시작 노드 변경 검색은 지시 35 범위에서
-              비활성이라 클릭 변경 동작이 없고 목업 글자만 목 자료로 붙인다. */}
-          <Stack direction="horizontal" gap={1}>
+              비활성이라 클릭 변경 동작이 없고 목업 글자만 목 자료로 붙인다.
+              지시 349 화면 23 항목 2: 위 줄 아래 6px. */}
+          <Stack direction="horizontal" gap={1} style={{ marginTop: '6px' }}>
             <Text style={{ fontSize: '11px', color: '#9ca3af' }}>현재 보고 있는 노드</Text>
             <Text style={{ fontSize: '11px', color: '#9ca3af' }} data-mock="true">{SCREEN23_MOCK_SOURCE_HINT_SUFFIX}</Text>
           </Stack>
           {/* 지시 326 (다): 목업 시작 노드 칸의 검색 안내(:60) — 시작 노드 변경
-              검색이 없어 안내 글자만 목 자료로 그린다. */}
-          <Text style={{ fontSize: '11px', color: '#6b7280' }} data-mock="true">{SCREEN23_MOCK_SOURCE_SEARCH_HINT}</Text>
+              검색이 없어 안내 글자만 목 자료로 그린다. 지시 349 항목 2: 위 줄
+              아래 10px. */}
+          <Text style={{ marginTop: '10px', fontSize: '11px', color: '#6b7280' }} data-mock="true">{SCREEN23_MOCK_SOURCE_SEARCH_HINT}</Text>
         </Stack>
 
         {/* ② 관계 타입 — 스키마 §5.5 목록 (서버는 유형 미검증 — 보고) */}
@@ -243,11 +250,12 @@ export default function LinkCreatePage() {
             <span data-mock="true" style={{ display: 'inline-flex', alignItems: 'center', width: '176px', height: '36px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '0 16px', fontSize: '13px', color: '#111827' }}>단방향 →</span>
           </Stack>
           {/* 지시 340 항목 7: 머리글 11px 700 #6b7280, 관계 두 줄 12px #374151,
-              마지막 줄 11px #9ca3af. */}
-          <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>사용 가능 관계 (스키마 §5.5)</Text>
-          <Text style={{ fontSize: '12px', color: '#374151' }}>USES · DECIDES · DOCUMENTS · ABOUT · OWNED_BY</Text>
-          <Text style={{ fontSize: '12px', color: '#374151' }}>IMPLEMENTS · CALLS · IMPORTS · REFERENCES · SIMILAR_TO</Text>
-          <Text style={{ fontSize: '11px', color: '#9ca3af' }}>스키마 외 관계는 확장 시 정의 필요</Text>
+              마지막 줄 11px #9ca3af. 지시 349 화면 23 항목 5: 줄 간격 20px (목업)
+              — 머리글 위 8px, 글자 줄간격 16px. */}
+          <Text style={{ marginTop: '8px', fontSize: '11px', fontWeight: 700, color: '#6b7280', lineHeight: '16px' }}>사용 가능 관계 (스키마 §5.5)</Text>
+          <Text style={{ fontSize: '12px', color: '#374151', lineHeight: '16px' }}>USES · DECIDES · DOCUMENTS · ABOUT · OWNED_BY</Text>
+          <Text style={{ fontSize: '12px', color: '#374151', lineHeight: '16px' }}>IMPLEMENTS · CALLS · IMPORTS · REFERENCES · SIMILAR_TO</Text>
+          <Text style={{ fontSize: '11px', color: '#9ca3af', lineHeight: '16px' }}>스키마 외 관계는 확장 시 정의 필요</Text>
         </Stack>
 
         {/* ③ 대상 노드 — 검색 제안 목록 (통합 검색으로 해소) */}
@@ -260,14 +268,17 @@ export default function LinkCreatePage() {
             <Text style={stepTitleStyle}>대상 노드</Text>
           </Stack>
           {/* 지시 340 항목 8: 목업은 입력만(436×36 · #f9fafb · 안내 글자 13px) —
-              입력 위 글자 없음 (라벨 숨김, 접근 이름은 유지). */}
-          <TextInput
-            label="대상 노드 검색"
-            isLabelHidden
-            controlStyle={{ height: '36px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}
+              입력 위 글자 없음 (라벨 숨김, 접근 이름은 유지). 지시 349 화면 23
+              항목 3: TextInput 부품의 controlStyle fontSize 가 입력 글자에 안
+              먹어(부품 내부 스타일) 문서대로 직접 input 으로 바꾼다 — 접근 이름
+              은 aria-label 로 유지한다. 안내 글자 색은 전역 ::placeholder 규칙이
+              없으면 브라우저 기본 회색(문서 지시). */}
+          <input
+            aria-label="대상 노드 검색"
             value={targetQuery}
-            onChange={(v) => void handleTargetSearch(v)}
+            onChange={(e) => void handleTargetSearch(e.target.value)}
             placeholder="대상 노드 검색… (이름 / gid)"
+            style={{ height: '36px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px', padding: '0 16px', color: '#111827' }}
           />
           {searching && <Text color="secondary" size="xsm">검색 중…</Text>}
           {!searching && targetQuery.trim().length > 0 && targets.length === 0 && (
@@ -339,14 +350,16 @@ export default function LinkCreatePage() {
             <Text style={stepTitleStyle}>메모 + 확인</Text>
           </Stack>
           {/* 지시 340 항목 9: 메모 입력 436×56 (두 줄 높이) — 위에 글자 없음
-              (라벨 숨김, 접근 이름은 유지). */}
-          <TextInput
-            label="링크 메모"
-            isLabelHidden
-            controlStyle={{ height: '56px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }}
+              (라벨 숨김, 접근 이름은 유지). 지시 349 화면 23 항목 3: 메모는 두 줄
+              상자가 필요해 직접 textarea 로 바꾼다 (TextInput 은 한 줄 input 만
+              그리고 controlStyle fontSize 가 입력 글자에 안 먹음 — 위 ③과 같은
+              이유). 안내 글자는 상자 위쪽에서 시작(resize 없음). */}
+          <textarea
+            aria-label="링크 메모"
             value={note}
-            onChange={setNote}
+            onChange={(e) => setNote(e.target.value)}
             placeholder="링크 메모 (선택) — 왜 이 관계인지 근거 기록"
+            style={{ height: '56px', resize: 'none', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px', padding: '10px 16px', color: '#111827', fontFamily: 'inherit' }}
           />
           {/* 지시 340 항목 9: «미리보기» 12px 700 #6b7280, 미리보기 줄 13px
               #111827 (관계 부분 파랑 굵게), 신뢰도 줄 11px #9ca3af. 대상 선택
@@ -360,7 +373,8 @@ export default function LinkCreatePage() {
                 {sourceNode ? formatNodeLabel(sourceNode.label) : gid} <span style={{ color: '#2563eb', fontWeight: 700 }}>—{linkType}→</span> {target.label ? formatNodeLabel(target.label) : target.gid}
               </>
             ) : (
-              <Text color="secondary">대상을 선택하면 미리보기가 표시됩니다.</Text>
+              // 지시 349 화면 23 항목 4: 미리보기 자리 안내 글자 13px (목업).
+              <Text color="secondary" style={{ fontSize: '13px' }}>대상을 선택하면 미리보기가 표시됩니다.</Text>
             )}
           </Text>
           <Text style={{ fontSize: '11px', color: '#9ca3af' }}>신뢰도: MANUAL 1.0 (사용자 직접 지정 — 추출 신뢰도와 분리)</Text>
