@@ -204,14 +204,14 @@ describe('지시 313 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
     expect(screen.getByText('내보내기 형식은 Graphify의 GRAPH_REPORT.md와 동일한 구조를 따릅니다.').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — 실제 목록 옆에도 붙는 목 자료까지 세면 9개', async () => {
+  it('전체 목 요소 개수 — 실제 목록 옆에도 붙는 목 자료까지 세면 11개 (지시 347)', async () => {
     stubFull();
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
     // 지시 335: 통계 각주 3 + 안내 카드 목 줄2 1 + 목 줄3 1 = 5. 실제 목록이 있어도
     // 핵심 개념 행의 막대·수 2개와 서브시스템 행의 노드 수·내부 엣지 수 2개는
     // 응답에 없는 값이라 목 자료로 붙는다 (이름만 실제).
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(11);
   });
   it('실제 목록 옆 목업 예시 행은 섞지 않는다 (규칙 6)', async () => {
     stubFull();
@@ -273,5 +273,15 @@ describe('지시 335 — 화면 10 보정', () => {
     expect(screen.queryByText('마')).not.toBeInTheDocument();
     // 수·막대는 응답에 없는 값 — 목 자료로 붙는다.
     expect(screen.getByText('38').getAttribute('data-mock')).toBe('true');
+  });
+});
+
+describe('지시 347 — 화면 10 보정', () => {
+  it('실제 놀라운 연결은 3개만 두 줄로 그린다', async () => {
+    stubReport({ keyConcepts: ['A'], subsystems: ['S'], surprisingLinks: ['링크1', '링크2', '링크3', '링크4'], questions: ['질문1'], meta: { nodeCount: 1, edgeCount: 1, communityCount: 1, orphanCount: 1 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('링크1')).toBeInTheDocument());
+    expect(screen.queryByText('링크4')).not.toBeInTheDocument();
+    expect(screen.getByText('개인 노트 ↔ 지식 버킷 · 크로스 버킷 · 확인 필요')).toBeInTheDocument();
   });
 });
