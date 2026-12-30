@@ -176,7 +176,7 @@ export default function OverviewPage() {
       {bucketError && (
         <Text color="accent" role="alert">{bucketError}</Text>
       )}
-      <Grid columns={3} style={{ gridTemplateColumns: 'repeat(3, 316px)', columnGap: '20px', rowGap: '24px', width: '988px' }}>
+      <Grid columns={3} style={{ gridTemplateColumns: 'repeat(3, 316px)', columnGap: '20px', rowGap: '24px', width: '988px', marginTop: '9px' }}>
         {bucketList.map((b) => (
           <Card key={b.id} width={316} height={200} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
             <Stack style={{ height: '100%', gap: 0 }}>
@@ -185,7 +185,7 @@ export default function OverviewPage() {
               <Text data-testid="overview-bucket-counts" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{countsByBucket[b.id] ? `노드 ${formatCount(countsByBucket[b.id].nodeCount)} · 엣지 ${formatCount(countsByBucket[b.id].relCount)}` : '노드 — · 엣지 —'}</Text>
               <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{MOCK_SCREEN_01_STORE}</Text>
               <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{MOCK_SCREEN_01_BACKEND}</Text>
-              <Link href="/dashboard" style={{ marginTop: 'auto', paddingBottom: '4px' }}>
+              <Link href="/dashboard" style={{ marginTop: 'auto', paddingBottom: '0' }}>
                 <Text style={{ color: '#2563eb', fontSize: '12px' }}>버킷 대시보드 →</Text>
               </Link>
             </Stack>
@@ -206,7 +206,7 @@ export default function OverviewPage() {
                 <button
                   type="button"
                   data-mock="true"
-                  style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontSize: '12px', cursor: 'pointer', textAlign: 'left', marginTop: 'auto', paddingBottom: '4px' }}
+                  style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontSize: '12px', cursor: 'pointer', textAlign: 'left', marginTop: 'auto', paddingBottom: '0' }}
                 >
                   {card.link}
                 </button>
