@@ -641,3 +641,30 @@ describe('지시 370 — 화면 28 보정', () => {
     expect(card).not.toBeNull();
   });
 });
+
+// 지시 375 — 화면 28 보정: 경로 뷰 요약 묶음을 아래로 9px (position relative —
+// 양 분기共用 부품 PathViewCard).
+describe('지시 375 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
+
+  it('경로 뷰 요약 묶음 내림 9px — 목 자료 분기 (항목 1)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeInTheDocument());
+    const group = screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0]).parentElement as HTMLElement;
+    expect(group).toHaveStyle({ position: 'relative', top: '9px' });
+  });
+
+  it('경로 뷰 요약 묶음 내림 9px — 심볼 분기 (항목 1)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeInTheDocument());
+    const group = screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0]).parentElement as HTMLElement;
+    expect(group).toHaveStyle({ position: 'relative', top: '9px' });
+  });
+});
