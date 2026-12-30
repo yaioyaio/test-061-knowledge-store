@@ -577,6 +577,6 @@ describe('지시 387 — 화면 09 보정', () => {
     expect(input.style.width).toBe('100%');
     const row = screen.getAllByText('스토어 분할 규칙')[0];
     expect(row.closest('button')?.style.width).toBe('100%');
-    expect(row.closest('button')?.style.background).toBe('#eff6ff');
+    expect(row.closest('button')?.style.background).toBe('rgb(239, 246, 255)');
   });
 });
