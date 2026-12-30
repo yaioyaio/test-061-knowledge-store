@@ -219,7 +219,7 @@ describe('지시 378 — 화면 15 보정', () => {
     // 기본 공급자 'ollama' — 알약은 «로컬 Ollama» 옆에 있다.
     expect(screen.getByTestId('llm-status-pill')).toBeInTheDocument();
     const ollama = screen.getByLabelText('로컬 Ollama');
-    let ollamaGroup = radiogroupOf(ollama);
+    const ollamaGroup = radiogroupOf(ollama);
     expect(ollamaGroup).toContainElement(screen.getByTestId('llm-status-pill'));
     // 아래 줄 «사용 안 함» 클릭 — 고른 공급자가 바뀌고 알약이 그쪽으로 이동한다
     // (알약은 고른 공급자에게만 붙는다 — 지시 339 동작 그대로, 저장 값 유지).
