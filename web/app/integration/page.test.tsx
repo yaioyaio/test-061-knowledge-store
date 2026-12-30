@@ -488,3 +488,14 @@ describe('지시 353 — 화면 18 보정', () => {
     await waitFor(() => expect(document.body.textContent).toContain('버킷 예외 — 항상 별도 스토어 유지'));
   });
 });
+
+describe('지시 357 — 화면 18 보정', () => {
+  it('선택 카드 제목 폭이 134·118px이다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(document.body.textContent).toContain('논리적 통합'));
+    const logical = screen.getByText('논리적 통합');
+    expect(logical).toHaveStyle({ minWidth: '134px' });
+    expect(screen.getByText('물리적 통합')).toHaveStyle({ minWidth: '118px' });
+  });
+});
