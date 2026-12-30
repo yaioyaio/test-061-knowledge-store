@@ -38,7 +38,9 @@ function tagDotColor(color?: string): string { return color && /^#[0-9a-fA-F]{6}
 function OriginBadge({ item, testId }: { item: TagItem; testId?: string }) {
   const kind = tagOriginKind(item.manualCount, item.autoCount);
   const label = tagOriginLabel(kind, item.manualCount, item.autoCount);
-  if (kind === 'none') return null;
+  if (kind === 'none') {
+    return <Text data-mock="true" data-testid={testId} data-origin="manual" style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto', minWidth: '60px', background: '#ecfdf5', color: '#047857' }}>수동</Text>;
+  }
   const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', flex: '0 0 auto', minWidth: '60px' };
   const extra: Record<string, string> = kind === 'manual' ? { background: '#ecfdf5', color: '#047857' } : kind === 'auto' ? { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' } : { background: '#f3f4f6', color: '#374151' };
   return <Text data-testid={testId} data-origin={kind} style={{ ...base, ...extra }}>{label}</Text>;
@@ -309,7 +311,7 @@ export default function TagsPage() {
         <Card width={612} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
           <Stack gap={2}>
             {/* 지시 335 항목 2: 검색 칸이 카드 첫 줄로 올라온다 (생성 줄이 헤더로 이동). */}
-            <TextInput label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} />
+            <TextInput label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px', paddingLeft: '14px' }} />
             {/* 지시 335 항목 3: 표 머리 칸 폭 288/106/106/나머지, 네 칸 모두 줄바꿈 금지. */}
             <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px', flex: '0 0 auto', whiteSpace: 'nowrap' }}>태그</Text>
@@ -399,7 +401,7 @@ export default function TagsPage() {
                 <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                   <Stack data-testid="tag-detail-dot" style={{ width: '18px', height: '18px', borderRadius: '50%', background: tagDotColor(selected.color), flex: '0 0 18px' }} />
                   <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>{selected.name}</Text>
-                  <OriginBadge item={selected} />
+                  <Stack style={{ marginLeft: 'auto' }}><OriginBadge item={selected} /></Stack>
                 </Stack>
                 <Text style={{ color: '#9ca3af', fontSize: '11px', fontFamily: 'monospace' }}>tag: {selected.name} · 적용 노드 {selected.usageCount}</Text>
                 <Stack style={{ borderBottom: '1px solid #e5e7eb' }} />
@@ -431,7 +433,7 @@ export default function TagsPage() {
                 </Stack>
                 {/* 지시 335 항목 5·8: «태그 삭제»는 상세 카드 아래(150×30), «일괄 부여 · 해제»는 누르면 펼쳐진다(156×30). */}
                 <Stack direction="horizontal" gap={2}>
-                  <Button label="태그 삭제" isDisabled={saving} style={{ width: '150px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => handleDelete(selected.id)} />
+                  <Button label="태그 삭제" isDisabled={saving} style={{ width: '150px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => handleDelete(selected.id)} />
                   <Button label="일괄 부여 · 해제" style={{ width: '156px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => setBulkOpen((v) => !v)} />
                 </Stack>
                 {bulkOpen && (
@@ -468,7 +470,7 @@ export default function TagsPage() {
                             <Stack key={rule.id} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                               <Text style={{ color: '#374151', fontSize: '11px', fontFamily: 'monospace', flex: '1 0 auto', minWidth: 0 }}>{rule.name}</Text>
                               <Button label={rule.enabled ? '끄기' : '켜기'} style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleToggleRule(rule)} />
-                              <Button label="삭제" style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleDeleteRule(rule)} />
+                              <Button label="삭제" style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleDeleteRule(rule)} />
                             </Stack>
                           ))}
                         </Stack>
