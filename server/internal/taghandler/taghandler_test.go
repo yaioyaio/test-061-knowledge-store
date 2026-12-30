@@ -605,3 +605,122 @@ func TestRecalculateIdempotent(t *testing.T) {
 		}
 	}
 }
+
+// TestTagListOriginCounts는 태그 목록의 수동·자동 부여 건수를 확인한다 (지시 280).
+// 태그 하나에 manual 2건·auto 1건 → usageCount 3·manualCount 2·autoCount 1,
+// 부여가 없는 태그는 0·0·0.
+func TestTagListOriginCounts(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+	bucketID := "bkt-RTAGC000000000000000000005"
+
+	// 격리 스키마의 워크스페이스·버킷 (다른 재계산 시험과 같은 방식).
+	var wsID string
+	if err := pool.QueryRow(ctx, "SELECT id FROM workspace ORDER BY created_at ASC LIMIT 1").Scan(&wsID); err != nil {
+		t.Skipf("워크스페이스 없음 (스킵): %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO bucket (id, workspace_id, name, state, sort_order) VALUES ($1, $2, '건수 테스트', 'active', 905) "+
+			"ON CONFLICT (id) DO NOTHING", bucketID, wsID); err != nil {
+		t.Fatalf("버킷 보장 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM bucket WHERE id = $1", bucketID)
+	})
+
+	// 부여가 있는 태그 (manual 2건 + auto 1건).
+	tagID := "tag-" + ulid.New()
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO tag (id, name, color) VALUES ($1, $2, '#123456')", tagID, "건수있는"); err != nil {
+		t.Fatalf("태그 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM tag WHERE id = $1", tagID)
+	})
+
+	// auto 부여는 규칙이 있어야 한다 (CHECK) — 규칙을 만들고 쓴다.
+	ruleID := "trr-" + ulid.New()
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO tag_rule (id, name, expression, tag_id, enabled) VALUES ($1, $2, 'kind=concept', $3, true)",
+		ruleID, "건수규칙", tagID); err != nil {
+		t.Fatalf("규칙 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM tag_rule WHERE id = $1", ruleID)
+	})
+
+	gids := []string{bucketID + ":g1:node", bucketID + ":g2:node", bucketID + ":g3:node"}
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO tag_assignment (id, tag_id, target_gid, origin) VALUES ($1, $2, $3, 'manual')",
+		"tga-"+ulid.New(), tagID, gids[0]); err != nil {
+		t.Fatalf("manual 부여1 생성 실패: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO tag_assignment (id, tag_id, target_gid, origin) VALUES ($1, $2, $3, 'manual')",
+		"tga-"+ulid.New(), tagID, gids[1]); err != nil {
+		t.Fatalf("manual 부여2 생성 실패: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO tag_assignment (id, tag_id, target_gid, origin, rule_id) VALUES ($1, $2, $3, 'auto', $4)",
+		"tga-"+ulid.New(), tagID, gids[2], ruleID); err != nil {
+		t.Fatalf("auto 부여 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM tag_assignment WHERE tag_id = $1", tagID)
+	})
+
+	// 부여가 없는 태그.
+	emptyTagID := "tag-" + ulid.New()
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO tag (id, name, color) VALUES ($1, $2, '#654321')", emptyTagID, "건수없는"); err != nil {
+		t.Fatalf("빈 태그 생성 실패: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM tag WHERE id = $1", emptyTagID)
+	})
+
+	rec := do(t, h, "GET", "/tags", "", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Items []struct {
+			ID          string `json:"id"`
+			UsageCount  int    `json:"usageCount"`
+			ManualCount int    `json:"manualCount"`
+			AutoCount   int    `json:"autoCount"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+
+	var found, empty *struct {
+		ID          string `json:"id"`
+		UsageCount  int    `json:"usageCount"`
+		ManualCount int    `json:"manualCount"`
+		AutoCount   int    `json:"autoCount"`
+	}
+	for i := range resp.Items {
+		if resp.Items[i].ID == tagID {
+			found = &resp.Items[i]
+		}
+		if resp.Items[i].ID == emptyTagID {
+			empty = &resp.Items[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("부여가 있는 태그가 목록에 없음 (목록 수: %d)", len(resp.Items))
+	}
+	if found.UsageCount != 3 || found.ManualCount != 2 || found.AutoCount != 1 {
+		t.Errorf("부여 있는 태그 = usage %d / manual %d / auto %d, 기대 3 / 2 / 1",
+			found.UsageCount, found.ManualCount, found.AutoCount)
+	}
+	if empty == nil {
+		t.Fatalf("부여가 없는 태그가 목록에 없음 (목록 수: %d)", len(resp.Items))
+	}
+	if empty.UsageCount != 0 || empty.ManualCount != 0 || empty.AutoCount != 0 {
+		t.Errorf("부여 없는 태그 = usage %d / manual %d / auto %d, 기대 모두 0",
+			empty.UsageCount, empty.ManualCount, empty.AutoCount)
+	}
+}

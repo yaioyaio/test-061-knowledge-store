@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.95
+- 문서 버전: 0.96
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -899,7 +899,7 @@ POST /api/v1/migration/physical
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/tags` | 태그 목록 (사용 수 포함) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-TAG-1 |
+| GET | `/tags` | 태그 목록 (사용 수 usageCount · 수동 부여 수 manualCount · 자동 부여 수 autoCount 포함) — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-TAG-1 |
 | POST | `/tags` | 태그 정의 | R-TAG-1 |
 | PATCH | `/tags/{tagId}` | 이름·색 변경 | |
 | DELETE | `/tags/{tagId}` | 태그 삭제 (노드 부여는 해제) | R-TAG-3 |
@@ -1838,3 +1838,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.93 | 2026-12-30 | 지시 222 — 경로 매개변수 퍼센트 인코딩 풀기. §2.2 식별자 규칙에 «경로 매개변수는 퍼센트 인코딩해 보낼 수 있다(예: gid의 콜론을 %3A). 서버는 푼다» 한 줄을 더했다. 응답 모양·경로·DB·엔드포인트 수 변경 없음 |
 | 0.94 | 2026-12-30 | 지시 245 — GET /graph/explore 에 §2.3 쪽 나눔(cursor·nextCursor·hasMore)·meta.totalNodes·노드 source 를 더했다. cursor 가 없으면 기존과 같다. 엔드포인트 수 87 유지 |
 | 0.95 | 2026-12-30 | 지시 277 — GET /graph/report 의 meta 에 edgeTotal·communityCount·orphanCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
+| 0.96 | 2026-12-30 | 지시 280 — GET /tags 의 항목에 manualCount·autoCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |

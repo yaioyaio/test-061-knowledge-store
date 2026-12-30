@@ -883,6 +883,10 @@ export interface TagItem {
   color?: string;
   description?: string;
   usageCount: number;
+  /** 수동 부여 건수 (지시 280 — 부여가 없으면 서버가 0). 선택: 구버전 서버 호환. */
+  manualCount?: number;
+  /** 자동 부여 건수 (지시 280 — 부여가 없으면 서버가 0). 선택: 구버전 서버 호환. */
+  autoCount?: number;
 }
 
 /** 태그 규칙 항목 (GET /tags/rules 응답의 rules[] — 지시 30 D-18). */
