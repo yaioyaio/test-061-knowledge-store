@@ -131,8 +131,10 @@ export default function NodeContextPage() {
   return (
     // 지시 340 항목 3: 목업 본문은 폭 988 (x=252~1240), 첫 줄 y=72 — 최상위
     // 패딩 8px 16px 16px 로 맞춘다. 제목·부제는 공용 ScreenHeader(20px 700 /
-    // 13px #6b7280) 로 그린다.
-    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
+    // 13px #6b7280) 로 그린다. 지시 349 화면 22 항목 1: maxWidth 1020px — 좌우
+    // 여백 16px 을 포함해 안쪽 폭이 988px 이 되어 머리 상자가 아래 두 카드
+    // (1240)와 같은 끝에 닿는다 (화면 17 에서 고친 것과 같은 원인).
+    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px' }}>
       <ScreenHeader
         title="노드 맥락 뷰 — 검수 컨텍스트"
         subtitle="검수 판정(N5)을 위한 원문 맥락 + 추정 근거 표시 — &quot;왜 INFERRED로 추정됐는가&quot;"
@@ -215,6 +217,17 @@ export default function NodeContextPage() {
               clickAction={() => void judge('reject')}
               style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}
             />
+          </Stack>
+        )}
+        {/* 지시 349 화면 22 항목 2: EXTRACTED 노드라도 목업대로 «승인» «거부» 자리는
+            그린다 — 검수 판정 API 를 쓰는 위 단추와 달리 눌러도 아무 일 하지 않는
+            목 조작부 (지휘자 결정: 이미 승인·거부 함수가 연결돼 있으면 그것을
+            쓰고, 없는 상태는 목 조작부. 새 요청은 추가하지 않는다). 지시 229
+            «INFERRED만» 규칙과 충돌하지만 목업 복제가 우선이다. */}
+        {confidenceTag === 'EXTRACTED' && (
+          <Stack direction="horizontal" gap={2} data-mock="true" aria-hidden="true" style={{ flex: '0 0 auto', opacity: 0.5 }}>
+            <button type="button" disabled style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff', border: 'none' }}>승인</button>
+            <button type="button" disabled style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}>거부</button>
           </Stack>
         )}
       </Stack>
@@ -363,9 +376,13 @@ export default function NodeContextPage() {
             <div style={{ width: SCREEN22_MOCK_RUBRIC.fillPercent, height: '8px', borderRadius: '4px', background: '#ef4444' }} />
           </div>
           <span data-mock="true" style={{ color: '#b91c1c', fontSize: '12px' }}>{SCREEN22_MOCK_RUBRIC.value}</span>
-          {SCREEN22_MOCK_RUBRIC.scale.map((line) => (
-            <span key={line} data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
-          ))}
+          {/* 지시 349 화면 22 항목 3: 눈금 설명 두 줄 간격 16px (목업 355/371) —
+              두 줄을 한 묶음으로 감싸고 줄간격 16px 을 준다. */}
+          <div data-mock="true" style={{ display: 'flex', flexDirection: 'column' }}>
+            {SCREEN22_MOCK_RUBRIC.scale.map((line) => (
+              <span key={line} data-mock="true" style={{ color: '#6b7280', fontSize: '11px', lineHeight: '16px' }}>{line}</span>
+            ))}
+          </div>
           {/* 지시 340 항목 9: «검수 체크리스트» 11px 700 #6b7280. */}
           <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>검수 체크리스트</Text>
           {/* 지시 303 (다): 목업 체크 상자 3개 — 글자는 기존 화면 그대로(가), 상자 모양만

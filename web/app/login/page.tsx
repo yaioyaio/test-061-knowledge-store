@@ -160,12 +160,15 @@ function LoginForm() {
       <div data-mock="true" style={{ background: '#111827', height: '48px', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 20px' }}>
         <span data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>{SCREEN30_MOCK_TOPBAR_SUBTITLE}</span>
       </div>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-4)', padding: 'var(--spacing-4)' }}>
+      {/* 지시 349 화면 30 항목 1: 카드 위치 — 세로 가운데 정렬은 내용 높이에
+          따라 카드가 움직인다(오류 상자 유무). 목업대로 위쪽 140px(상단 바 48
+          + 92)에 고정하고 카드 높이는 최소 480px 로 한다. */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', gap: 'var(--spacing-4)', padding: '92px 16px 16px' }}>
       <Stack
         as="form"
         onSubmit={handleSubmit}
         gap={4}
-        style={{ width: '400px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '14px', padding: '40px' }}
+        style={{ width: '400px', minHeight: '480px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '14px', padding: '40px' }}
       >
         <Heading level={1} style={{ color: '#111827', fontSize: '22px', fontWeight: 700, textAlign: 'center' }}>지식 스튜디오</Heading>
         <Text style={{ color: '#6b7280', fontSize: '13px', textAlign: 'center', marginBottom: '-4px' }}>로컬 서버에 로그인합니다</Text>

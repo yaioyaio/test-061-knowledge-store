@@ -14,7 +14,7 @@ import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Stack, Text } from '@astryxdesign/core';
 import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
-import { shellTitle, shellStatus } from '@/src/lib/mock/shell';
+import { shellTitle, shellStatus, BUCKET_SIDEBAR_COUNTS } from '@/src/lib/mock/shell';
 
 export interface NavItemDef {
   group: string;
@@ -54,9 +54,23 @@ export function isShellHidden(pathname: string): boolean {
   return pathname === '/login' || pathname === '/setup' || pathname === '/onboarding';
 }
 
+/** 지시 346 — 하위 경로가 속한 목업 고른 줄 (문서별 화면 대응).
+ *  /browser → 그래프, /nodes/…/context → 검수 큐, 그 밖의 /nodes/… → 통합 검색,
+ *  /integration·/migration → 설정, /repo-ingest → 인제스트. */
+const SUBPATH_SELECTION: Array<[RegExp, string]> = [
+  [/^\/browser\/?$/, '/graph'],
+  [/^\/nodes\/[^/]+\/context\/?$/, '/review'],
+  [/^\/nodes\/[^/]+(\/link)?\/?$/, '/search'],
+  [/^\/integration\/?$/, '/settings'],
+  [/^\/migration\/?$/, '/settings'],
+  [/^\/migration\/[^/]+\/?$/, '/settings'],
+  [/^\/repo-ingest\/?$/, '/ingest'],
+];
+
 function isSelected(pathname: string, href: string): boolean {
   if (href === '/') return pathname === '/';
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (pathname === href || pathname.startsWith(`${href}/`)) return true;
+  return SUBPATH_SELECTION.some(([re, target]) => target === href && re.test(pathname));
 }
 
 export function GlobalShell({ children }: { children: React.ReactNode }) {
@@ -103,17 +117,17 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         contentPadding={pathname === '/notes' ? 0 : 4}
         topNav={
           <TopNav
-            style={{ background: '#111827', height: '48px', color: '#ffffff' }}
+            style={{ background: '#111827', height: '48px', color: '#ffffff', padding: '0 20px' }}
             heading={<TopNavHeading heading="지식 스튜디오" data-testid="top-nav-heading" />}
             startContent={
-              <Stack direction="horizontal" gap={2}>
+              <Stack direction="horizontal" gap={2} style={{ marginLeft: '8px' }}>
                 <Text data-testid="top-nav-title" data-mock={shellTitle(pathname) ? 'true' : undefined} style={{ color: '#9ca3af', fontSize: '13px' }}>
                   {shellTitle(pathname) ?? `워크스페이스: ${wsName}`}
                 </Text>
               </Stack>
             }
             endContent={
-              <Text style={{ background: '#1f2937', border: '1px solid #374151', borderRadius: '12px', color: '#93c5fd', fontSize: '12px', padding: '4px 12px' }}>
+              <Text style={{ background: '#1f2937', border: '1px solid #374151', borderRadius: '12px', color: '#93c5fd', fontSize: '12px', minWidth: '172px', height: '24px', lineHeight: '22px', padding: '0 12px', textAlign: 'center', marginRight: '12px' }}>
                 통합 모드: {integrationMode === 'logical' ? '논리적 (기본)' : integrationMode}
               </Text>
             }
@@ -121,7 +135,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         }
         sideNav={isNavHidden(pathname) ? undefined : (
           <SideNav
-            style={{ background: '#ffffff', borderRight: '1px solid #d1d5db', width: '220px' }}
+            style={{ background: '#ffffff', borderRight: '1px solid #d1d5db', width: '220px', padding: '0 4px' }}
             resizable={{ defaultWidth: 220, minWidth: 220, maxWidth: 220 }}
           >
             {groups.map((group, groupIndex) => (
@@ -129,12 +143,15 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                 key={group}
                 title={group}
                 isHeaderHidden={group === '알림'}
-                style={groupIndex > 0 ? { borderTop: '1px solid #e5e7eb' } : undefined}
+                style={{
+                  ...(groupIndex > 0 ? { borderTop: '1px solid #e5e7eb', marginTop: '20px', paddingTop: '20px' } : {}),
+                }}
               >
                 {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
                   const count =
                     item.badgeKey === 'review' ? reviewCount :
                     item.badgeKey === 'notifications' ? notificationCount : null;
+                  const bucketCount = BUCKET_SIDEBAR_COUNTS[item.href];
                   return (
                     <SideNavItem
                       key={item.href}
@@ -142,18 +159,29 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                       href={item.href}
                       data-testid="nav-item"
                       isSelected={isSelected(pathname, item.href)}
-                      style={isSelected(pathname, item.href)
-                        ? { background: '#eff6ff', color: '#1d4ed8', borderLeft: '3px solid #2563eb', borderRadius: '6px', height: '28px', fontSize: '13px', fontWeight: 600 }
-                        : { color: '#374151', height: '28px', fontSize: '13px', fontWeight: 400 }}
-                      endContent={count !== null && count > 0 ? (
-                        <Badge variant="red" label={String(count)} style={{ background: '#fef2f2', color: '#b91c1c', height: '16px', borderRadius: '8px' }} />
-                      ) : undefined}
+                      style={{
+                        ...(isSelected(pathname, item.href)
+                          ? { background: '#eff6ff', color: '#1d4ed8', borderLeft: '3px solid #2563eb', borderRadius: '6px' }
+                          : { color: '#374151', borderLeft: '3px solid transparent' }),
+                        height: '28px',
+                        minHeight: '28px',
+                        margin: '1px 0',
+                        fontSize: '13px',
+                        fontWeight: isSelected(pathname, item.href) ? 600 : 400,
+                      }}
+                      endContent={
+                        count !== null && count > 0 ? (
+                          <Badge variant="red" label={String(count)} style={{ background: '#fef2f2', color: '#b91c1c', height: '16px', minHeight: '16px', fontSize: '10px', borderRadius: '8px', padding: '0 6px' }} />
+                        ) : bucketCount ? (
+                          <span data-mock="true" data-testid={`nav-count-${item.href}`} style={{ color: '#9ca3af', fontSize: '11px' }}>{bucketCount}</span>
+                        ) : undefined
+                      }
                     />
                   );
                 })}
                 {group === '버킷' && (
-                  <Link href="/buckets">
-                    <Text style={{ color: '#2563eb', fontSize: '12px', paddingLeft: '14px' }}>+ 버킷 추가</Text>
+                  <Link href="/buckets" style={{ display: 'block', padding: '6px 14px 30px' }}>
+                    <Text style={{ color: '#2563eb', fontSize: '12px' }}>+ 버킷 추가</Text>
                   </Link>
                 )}
               </SideNavSection>
@@ -172,9 +200,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
           {shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`}
         </Text>
         <Stack direction="horizontal" gap={2}>
-          <span data-mock="true" data-testid="status-doc-link" style={{ color: '#2563eb', fontSize: '11px', marginRight: '48px' }}>근거 문서 ↗</span>
-          <Text style={{ color: '#10b981', fontSize: '11px' }}>●</Text>
+          <span data-mock="true" data-testid="status-doc-link" style={{ color: '#1d4ed8', fontSize: '11px', marginRight: '21px' }}>근거 문서 ↗</span>
           <Text style={{ color: '#6b7280', fontSize: '11px' }}>연결됨</Text>
+          <Text style={{ color: '#10b981', fontSize: '11px' }}>●</Text>
         </Stack>
       </Stack>
     </>

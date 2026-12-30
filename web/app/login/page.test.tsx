@@ -558,3 +558,27 @@ describe('지시 343 — 화면 30 보정', () => {
     expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)').style.whiteSpace).toBe('nowrap');
   });
 });
+
+// 지시 349 — 화면 30 보정: 카드 위치(세로 정렬)와 최소 높이.
+describe('지시 349 — 화면 30 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('카드 묶음은 세로 가운데가 아니라 위쪽 정렬 + 상단 92px (항목 1)', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    // 카드(form)를 감싼 묶음 — 위쪽 정렬, 상단 패딩 92px (상단 바 48 + 92 = 140).
+    const form = document.querySelector('form') as HTMLElement;
+    const wrap = form.parentElement as HTMLElement;
+    expect(wrap).toHaveStyle({ justifyContent: 'flex-start', padding: '92px 16px 16px' });
+  });
+
+  it('카드 최소 높이 480px (항목 1)', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    const form = document.querySelector('form') as HTMLElement;
+    expect(form).toHaveStyle({ minHeight: '480px' });
+  });
+});

@@ -252,13 +252,15 @@ describe('지시 303 — 목업 복제', () => {
     expect(screen.getByText('에이전트 지침: 낮은 신뢰도 노드는 근거 먼저 제시 (R-SEA-4)')).toBeInTheDocument();
   });
 
-  it('전체 목 요소 개수 — 원문 5 + 루브릭 5 + 체크 3 + 주석 2 + 점수 줄 1 + 신뢰도 알약 1 = 17개', async () => {
+  it('전체 목 요소 개수 — 원문 5 + 루브릭 5 + 체크 3 + 주석 2 + 점수 줄 1 + 신뢰도 알약 1 + 눈금 묶음 1 = 18개', async () => {
     // 지시 340 항목 4: 머리 상자의 점수 줄(data-mock)과 신뢰도 알약(태그를 못
     // 읽으면 목업 예시 «AMBIGUOUS», data-mock)이 추가돼 15 → 17이 됐다.
+    // 지시 349 화면 22 항목 3: 눈금 설명 두 줄을 감싼 묶음 div(data-mock)가
+    // 하나 더 돼 17 → 18이 됐다.
     stubFetch(CONTEXT);
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(17);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(18);
   });
 });
 
@@ -395,3 +397,78 @@ describe('지시 340 — 화면 22 보정', () => {
     expect(reject.getAttribute('style')).toContain('color: rgb(185, 28, 28)');
   });
 });
+
+// 지시 349 — 화면 22 보정: 머리 상자 폭, EXTRACTED일 때 목업 «승인» «거부»
+// 자리, 눈금 설명 두 줄 간격.
+describe('지시 349 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('최상위 폭 maxWidth 1020px (항목 1)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    // 최상위 Stack — 페이지 자체의 폭 제한.
+    const top = document.querySelector('.astryx-stack[style*="max-width: 1020px"]');
+    expect(top).not.toBeNull();
+    // 예전 값 1004px 은 없다.
+    expect(document.querySelector('.astryx-stack[style*="max-width: 1004px"]')).toBeNull();
+  });
+
+  it('EXTRACTED여도 목업 «승인» «거부» 자리가 목 조작부로 보인다 — 눌러도 요청이 없다 (항목 2)', async () => {
+    stubByUrl349({ tag: 'EXTRACTED' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    // 목업 그대로 — 묶음(data-mock, aria-hidden) 안의 비활성 단추 2개.
+    const group = document.querySelector('[data-mock="true"][aria-hidden="true"]');
+    expect(group).not.toBeNull();
+    const buttons = Array.from(group!.querySelectorAll('button'));
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toBe('승인');
+    expect(buttons[1].textContent).toBe('거부');
+    expect((buttons[0] as HTMLButtonElement).disabled).toBe(true);
+    expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
+    // 누르면 아무 일도 하지 않는다 (요청·화면 이동 없음).
+    const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    fireEvent.click(buttons[0]);
+    fireEvent.click(buttons[1]);
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('INFERRED이면 기존 판정 단추(검수 큐 API)가 그대로다 (항목 2)', async () => {
+    stubByUrl349({ tag: 'INFERRED' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '거부' })).toBeInTheDocument();
+    // 목업 자리용 묶음(aria-hidden)은 INFERRED에 없다.
+    expect(document.querySelector('[data-mock="true"][aria-hidden="true"]')).toBeNull();
+  });
+
+  it('눈금 설명 두 줄 — 묶음 안, 줄간격 16px (항목 3)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const first = screen.getByText('0.95 명시적 참조 → 0.85 강한 근거 → 0.75 합리적');
+    const second = screen.getByText('→ 0.65 이름 유사만 → 0.55 추측');
+    expect(first).toHaveStyle({ lineHeight: '16px' });
+    expect(second).toHaveStyle({ lineHeight: '16px' });
+    // 두 줄이 한 묶음 div(data-mock) 안에 있다.
+    const box = first.parentElement;
+    expect(box).toBe(second.parentElement);
+    expect(box!.getAttribute('data-mock')).toBe('true');
+    expect(box!.getAttribute('style')).toContain('flex-direction: column');
+  });
+});
+
+// 지시 349 시험용 — 노드 태그를 정하는 스텁 (지시 229 절의 helper와 같은 꼴).
+function stubByUrl349(opts: { tag: string }) {
+  const body = { gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: opts.tag, confidence: 0.75, source: 'x', excerpt: '', createdAt: null };
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  global.fetch = fn;
+  return fn;
+}

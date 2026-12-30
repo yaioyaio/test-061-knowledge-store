@@ -1,4 +1,11 @@
 /** 공통 틀(상단 바 글자·상태 줄) 목업 글자 — 지시 329. 서버 값이 없는 곳은 목 자료. */
+
+/** 사이드바 버킷 항목 수 (SCREEN-01 목업) — 버킷별 노드 수는 워크스페이스 통계에 없어 목 자료. 지시 346. */
+export const BUCKET_SIDEBAR_COUNTS: Record<string, string> = {
+  '/code-bucket': '1,204',
+  '/knowledge-bucket': '356',
+  '/notes': '89',
+};
 type ShellEntry = { title: string | null; status: string | null };
 const SHELL_ENTRIES: Record<string, ShellEntry> = {
   '/code-bucket': { title: '코드 / 프로젝트 버킷', status: '코드 / 프로젝트 버킷 (N22) · 스토어: ws-local/code.rl · 자동 인제스트' },

@@ -313,7 +313,7 @@ export default function SettingsPage() {
 
   return (
     <Stack gap={5} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}><Button label="마이그레이션" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
+      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}><Button label="마이그레이션" style={{ width: '96px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ width: '110px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
       {/* 지시 339 항목 1: LLM 카드 한 줄 구성 — 목업 SCREEN-15 :57-71.
           라디오 줄(지름 16) + 고른 공급자 옆 상태 알약(60×18) + 엔드포인트/모델
           입력 한 줄(280/200) + «연결 테스트» 단추(100×30). 카드 패딩 20px 24px. */}
@@ -379,9 +379,11 @@ export default function SettingsPage() {
           })}
         </SelectableCardGroup>
         {/* 지시 339 항목 1: 엔드포인트·모델 입력과 «연결 테스트» 단추를 한 줄로 —
-            목업 SCREEN-15 :65-69 (입력 280×30 · 200×30, 단추 100×30). */}
+            목업 SCREEN-15 :65-69 (입력 280×30 · 200×30, 단추 100×30).
+            지시 348 화면 15 항목 2: 라벨 폭(72/32)과 «모델»·단추 왼쪽 여백 16px,
+            입력 글자 고정폭 12px — 목업 가로 위치 맞춤. */}
         <Stack direction="horizontal" gap={3} style={{ alignItems: 'center' }}>
-          <Text style={{ color: '#6b7280', fontSize: '12px', flex: '0 0 auto' }}>엔드포인트</Text>
+          <Text style={{ color: '#6b7280', fontSize: '12px', width: '72px', flex: '0 0 72px' }}>엔드포인트</Text>
           <div style={{ width: '280px' }}>
             <TextInput
               label="엔드포인트"
@@ -393,10 +395,10 @@ export default function SettingsPage() {
                   llmBackend: { ...cfg.llmBackend, endpoint: value },
                 })
               }
-              controlStyle={{ background: '#f9fafb' }}
+              controlStyle={{ background: '#f9fafb', height: '30px', fontFamily: 'monospace', fontSize: '12px' }}
             />
           </div>
-          <Text style={{ color: '#6b7280', fontSize: '12px', flex: '0 0 auto' }}>모델</Text>
+          <Text style={{ color: '#6b7280', fontSize: '12px', marginLeft: '16px', width: '32px', flex: '0 0 32px' }}>모델</Text>
           <div style={{ width: '200px' }}>
             {/* 모델명 — 지시 38 D-31. 안내 문구는 공급자별로 다르다 (지시 117 결정 4):
                 Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116).
@@ -412,7 +414,7 @@ export default function SettingsPage() {
                   llmBackend: { ...cfg.llmBackend, model: value },
                 })
               }
-              controlStyle={{ background: '#f9fafb' }}
+              controlStyle={{ background: '#f9fafb', height: '30px', fontFamily: 'monospace', fontSize: '12px' }}
             />
           </div>
           {/* 연결 테스트 (지시 39 H6) — 지시 339 항목 1: 글자를 목업대로 «연결 테스트».
@@ -421,7 +423,7 @@ export default function SettingsPage() {
           <Button
             label={llmTesting ? '확인 중…' : '연결 테스트'}
             isDisabled={llmTesting || cfg.llmBackend.provider === 'none'}
-            style={{ width: '100px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', height: '30px', color: '#374151', fontSize: '12px', flex: '0 0 100px' }}
+            style={{ marginLeft: '16px', width: '100px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', height: '30px', color: '#374151', fontSize: '12px', flex: '0 0 100px' }}
             clickAction={handleLlmTest}
           />
         </Stack>
@@ -485,13 +487,15 @@ export default function SettingsPage() {
           지웠다(오른쪽 위 «통합 모드 설정» 단추가 같은 일을 한다). 실제 기능
           카드(인제스트 제외 패턴·모호 노드 검색 제외·온보딩 다시 보기)는
           «저장» 단추 아래 «고급» 구역으로 내린다 (지시 339 본문). */}
-      <Stack direction="horizontal" gap={5}>
+      {/* 지시 348 화면 15 항목 1(가): 세로 정렬 — 가장 높은 카드에 맞춰 늘리지 않는다. */}
+      <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
       {/* 지시 314 (다): 목업 «표시» 카드 (SCREEN-15 :89-97) — 테마·검색 정렬은 주는 API 가
-          없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
-          지시 339 항목 2: 둘째 줄 라벨 폭 82px → 첫 줄 «테마»는 54px. */}
+           없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
+           지시 339 항목 2: 둘째 줄 라벨 폭 82px → 첫 줄 «테마»는 54px. */}
       <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
-      <Stack gap={2}>
-        <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
+      {/* 지시 348 화면 15 항목 1(나): 카드 안 줄 간격 5px, 제목 아래 3px — 목업 높이 110. */}
+      <Stack style={{ gap: '5px' }}>
+        <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '3px' }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '54px' }}>{SCREEN15_MOCK_DISPLAY_CARD.themeLabel}</Text>
           <button
@@ -518,8 +522,9 @@ export default function SettingsPage() {
       {/* 지시 339 항목 2 ②: «알림» 카드 — 제목 «알림»(13px 700), 한 줄에
           «이력 보관 기간» 라벨 + 폭 104·높이 24 입력(값 뒤 «일»). 각주 2줄 그대로. */}
       <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
-      <Stack gap={2}>
-        <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>알림</Text>
+      {/* 지시 348 화면 15 항목 1(나): 카드 안 줄 간격 5px, 제목 아래 3px — 목업 높이 110. */}
+      <Stack style={{ gap: '5px' }}>
+        <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '3px' }}>알림</Text>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
           <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>이력 보관 기간</Text>
           <div style={{ width: '104px' }}>
@@ -536,7 +541,7 @@ export default function SettingsPage() {
                   });
                 }
               }}
-              controlStyle={{ background: '#f9fafb', height: '24px' }}
+              controlStyle={{ background: '#f9fafb', height: '24px', fontSize: '11px', padding: '0 8px' }}
             />
           </div>
           <Text style={{ color: '#374151', fontSize: '10px', flex: '0 0 auto' }}>일</Text>
@@ -551,8 +556,10 @@ export default function SettingsPage() {
           «계정» 카드를 합친다 (만료 입력 + «변경하기»(비밀번호 입력 2칸 펼침) +
           «로그아웃»). 목업에 없는 안내 글(«로그인 후 이 시간…»)은 지운다. */}
       <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
-      <Stack gap={2}>
-        <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>세션 · 계정</Text>
+      {/* 지시 348 화면 15 항목 1(나): 세션 카드 줄 간격 0 + 제목 아래 8px + 각주 첫 줄
+          위 8px, 각주 줄 간격 18px — 목업 높이 164. */}
+      <Stack style={{ gap: '0px' }}>
+        <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>세션 · 계정</Text>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
           <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>만료 (미활동 후)</Text>
           <div style={{ width: '104px' }}>
@@ -576,7 +583,7 @@ export default function SettingsPage() {
                   ? { type: 'error', message: '미활동 만료 한도는 1~1440분 사이여야 합니다.' }
                   : undefined
               }
-              controlStyle={{ background: '#f9fafb', height: '24px' }}
+              controlStyle={{ background: '#f9fafb', height: '24px', fontSize: '11px', padding: '0 8px' }}
             />
           </div>
           <Text style={{ color: '#374151', fontSize: '10px', flex: '0 0 auto' }}>분</Text>
@@ -626,9 +633,10 @@ export default function SettingsPage() {
             }}
           />
         </Stack>
-        {/* 지시 314 (다): 목업 세션·계정 카드 각주 2줄 (SCREEN-15 :116-117) — 정적 문구. */}
-        {SCREEN15_MOCK_ACCOUNT_NOTES.map((note) => (
-          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px' }}>{note}</Text>
+        {/* 지시 314 (다): 목업 세션·계정 카드 각주 2줄 (SCREEN-15 :116-117) — 정적 문구.
+            지시 348 화면 15 항목 1(나): 첫 줄 위 8px, 각주 줄 간격 18px. */}
+        {SCREEN15_MOCK_ACCOUNT_NOTES.map((note, i) => (
+          <Text key={note} data-mock="true" style={{ color: '#9ca3af', fontSize: '9px', lineHeight: '18px', ...(i === 0 ? { marginTop: '8px' } : {}) }}>{note}</Text>
         ))}
       </Stack>
       </Card>

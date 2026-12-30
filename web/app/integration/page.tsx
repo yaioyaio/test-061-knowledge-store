@@ -349,14 +349,15 @@ export default function IntegrationSettingsPage() {
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>
           버킷 예외 — 항상 별도 스토어 유지
         </Text>
+        {/* 지시 348 화면 18 항목 1: 카드 높이 180 — 패딩 아래 24px, 안쪽 간격 27px. */}
         <Stack
           style={{
             width: '988px',
             background: '#ffffff',
             border: '1px solid #d1d5db',
             borderRadius: '10px',
-            padding: '20px 24px',
-            gap: '12px',
+            padding: '20px 24px 24px',
+            gap: '27px',
           }}
         >
           <Stack

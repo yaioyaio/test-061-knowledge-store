@@ -235,11 +235,14 @@ describe('지시 211 CD — 선택 노드 카드', () => {
       '/graph/communities': { status: 200, body: { items: communities } },
     });
   }
-  it('처음에는 선택 카드가 없다', async () => {
+  it('처음에는 목업 예시 선택 카드가 목 자료로 보인다', async () => {
     stubGraph([node]);
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
-    expect(screen.queryByText(/선택:/)).toBeNull();
+    // 지시 349 화면 08 항목 2: 아무 노드도 고르지 않은 처음 상태에서 목업 예시
+    // «선택: Decision — 스토어 분할 규칙» 카드를 목 자료로 그린다 (지휘자 결정).
+    const mockTitle = screen.getByText('선택: Decision — 스토어 분할 규칙');
+    expect(mockTitle.closest('[data-mock="true"]')).not.toBeNull();
   });
   it('노드 줄을 누르면 선택 카드가 보인다', async () => {
     stubGraph([node]);
@@ -263,7 +266,7 @@ describe('지시 211 CD — 선택 노드 카드', () => {
     fireEvent.click(screen.getByRole('button', { name: '맥락 보기' }));
     expect(routerStub.push).toHaveBeenCalledWith(expect.stringContaining('/nodes/ws1%3Abkt-1%3An1/context'));
   });
-  it('같은 줄을 다시 누르면 카드가 사라진다', async () => {
+  it('같은 줄을 다시 누르면 실제 카드는 사라지고 목업 예시 카드로 돌아간다', async () => {
     stubGraph([node]);
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
@@ -271,7 +274,9 @@ describe('지시 211 CD — 선택 노드 카드', () => {
     fireEvent.click(row);
     await waitFor(() => expect(screen.getAllByText(/선택:/).length).toBeGreaterThanOrEqual(1));
     fireEvent.click(row);
-    await waitFor(() => expect(screen.queryByText(/선택:/)).toBeNull());
+    // 지시 349 화면 08 항목 2: 선택 해제면 목업 예시 카드가 다시 보인다.
+    await waitFor(() => expect(screen.getByText('선택: Decision — 스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.queryByText(/선택: Concept/)).toBeNull();
   });
   it('communityId가 communities에 있으면 커뮤니티가 보이고 없으면 안 보인다', async () => {
     stubGraph([nodeWithCommunity], [{ id: 'comm-1', label: '아키텍처 규칙', color: '#2563eb' }]);
@@ -342,7 +347,9 @@ describe('지시 221 JA — 선택 카드 연결 수', () => {
     fireEvent.click(selectNode());
     await waitFor(() => expect(screen.getByText('연결 3')).toBeInTheDocument());
     fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
-    await waitFor(() => expect(screen.queryByText(/선택:/)).toBeNull());
+    // 지시 349 화면 08 항목 2: 해제하면 실제 카드(«연결 3») 대신 목업 예시 카드가 보인다.
+    await waitFor(() => expect(screen.getByText('선택: Decision — 스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.queryByText('연결 3')).toBeNull();
     expect(calls.filter((c) => c.includes('/graph/neighbors'))).toHaveLength(1);
   });
 });
@@ -595,5 +602,62 @@ describe('지시 341 — 화면 08 보정', () => {
     expect(filter).toBeTruthy();
     // 노드 목록 카드(노드마다 Card)는 지웠다 — gid 텍스트가 목록 줄에 없다.
     expect(screen.queryByText('ws1:bkt-1:n1')).not.toBeInTheDocument();
+  });
+});
+
+// 지시 349 — 화면 08 보정: 포스 레이아웃 단추 잘림, 목업 예시 선택 카드, 필터 카드 줄 간격.
+describe('지시 349 — 화면 08 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubOne349() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+
+  it('«포스 레이아웃 ▾»는 직접 단추 — 안쪽 여백 0 (항목 1)', async () => {
+    stubOne349();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    const force = screen.getByRole('button', { name: '포스 레이아웃 ▾' });
+    expect(force).toHaveStyle({ width: '88px', height: '24px', padding: '0px' });
+    expect(force.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('아무 노드도 고르지 않으면 목업 예시 선택 카드가 목 자료로 보인다 — 단추는 무동작 (항목 2)', async () => {
+    stubOne349();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    const title = screen.getByText('선택: Decision — 스토어 분할 규칙');
+    expect(title.closest('[data-mock="true"]')).not.toBeNull();
+    expect(screen.getByText('ws-local:personal:node-0042')).toBeInTheDocument();
+    expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
+    expect(screen.getByText('연결 6 · 커뮤니티: 아키텍처 규칙')).toBeInTheDocument();
+    expect(screen.getByText('경로 모드: 이 노드에서 2홉 경로 표시 중')).toBeInTheDocument();
+    // 단추 2개 — 눌러도 화면 이동이 없다 (목 조작부).
+    const detail = screen.getByRole('button', { name: '상세 보기' });
+    const context = screen.getByRole('button', { name: '맥락 보기' });
+    expect(detail.getAttribute('data-mock')).toBe('true');
+    expect(context.getAttribute('data-mock')).toBe('true');
+    fireEvent.click(detail);
+    fireEvent.click(context);
+    expect(routerStub.push).not.toHaveBeenCalled();
+  });
+
+  it('필터 카드 «노드 유형» 줄 간격 — 머리글 아래 8px, 글자 줄간격 18px (항목 3)', async () => {
+    stubOne349();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    const heading = screen.getByText('노드 유형');
+    expect(heading).toHaveStyle({ marginBottom: '8px' });
+    expect(screen.getByText('Decision · Concept · Symbol')).toHaveStyle({ lineHeight: '18px' });
+    // 맨 아래 두 줄 — 줄간격 16px, 한 묶음 형제(간격 0).
+    const countLine = screen.getByText('노드 1 · 엣지 0');
+    expect(countLine).toHaveStyle({ lineHeight: '16px' });
+    const zoomLine = screen.getByText('표시 중 1 (줌 100%)');
+    expect(zoomLine).toHaveStyle({ lineHeight: '16px' });
+    expect(zoomLine.parentElement).toBe(countLine.parentElement);
   });
 });
