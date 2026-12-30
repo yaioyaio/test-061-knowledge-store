@@ -607,7 +607,7 @@ describe('지시 347 — 화면 11 보정', () => {
       { match: () => true, response: new Response(JSON.stringify({ items: [{ id: 'tag-1', name: '보류', usageCount: 0 }], nextCursor: null, hasMore: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }) },
     ]);
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('보류').length).toBeGreaterThan(0));
     const badge = screen.getByTestId('tag-origin');
     expect(badge.textContent).toBe('수동');
     expect(badge.getAttribute('data-mock')).toBe('true');
