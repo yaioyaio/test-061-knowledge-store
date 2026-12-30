@@ -13,6 +13,14 @@ import { Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, review, ApiError, NodeContextResponse } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
+import {
+  SCREEN22_MOCK_INFERRED_SENTENCE,
+  SCREEN22_MOCK_RELATED_NODES,
+  SCREEN22_MOCK_ORIGINAL_NOTE,
+  SCREEN22_MOCK_RUBRIC,
+  SCREEN22_MOCK_BULK_NOTE,
+  SCREEN22_MOCK_AGENT_NOTE,
+} from '@/src/lib/mock/screen-22';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -202,9 +210,41 @@ export default function NodeContextPage() {
             {context.reason || '원문 맥락을 사용할 수 없습니다.'}
           </Text>
         )}
+        {/* 지시 303 (다): 목업 «추정 관계가 발견된 문장…» 2줄 — 추정 문장 식별은
+            API에 없어 목업 그대로. */}
+        <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          {SCREEN22_MOCK_INFERRED_SENTENCE.map((line) => (
+            <span key={line} style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
+          ))}
+        </div>
+        {/* 지시 303 (다): 목업 «관련 원문 노드» 행 2개 — 관련 노드 목록 API가 없어
+            목업 그대로 (목록 행이 아니라 카드 안 정적 섹션이라 평시 표시). */}
+        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
+        {SCREEN22_MOCK_RELATED_NODES.nodes.map((n) => (
+          <div
+            key={n.title}
+            data-mock="true"
+            style={{
+              border: '1px solid #e5e7eb',
+              borderRadius: '6px',
+              background: '#ffffff',
+              padding: 'var(--spacing-2) var(--spacing-3)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '2px',
+            }}
+          >
+            <span style={{ color: '#111827', fontSize: '12px' }}>{n.title}</span>
+            <span style={{ color: '#9ca3af', fontSize: '10px' }}>{n.meta}</span>
+          </div>
+        ))}
+        {/* 지시 303 (다): 목업 카드 하단 안내 줄. */}
+        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_ORIGINAL_NOTE}</span>
       </Stack>
 
-      {/* 우측: 추정 근거 — 목업 문구 (정적 설명). 신뢰도 루브릭 바는 API 데이터가 없어 미표시 (보고) */}
+      {/* 우측: 추정 근거 — 목업 문구 (정적 설명). 지시 303: 신뢰도 루브릭 바도
+          API 데이터가 없어 목업 모양 그대로 목 자료로 그린다 (기존 «미표시» 방침은
+          새 방침이 대신한다). */}
       <Stack
         gap={2}
         style={{
@@ -214,13 +254,62 @@ export default function NodeContextPage() {
         }}
       >
         <Text weight="semibold">추정 근거 (왜 INFERRED인가)</Text>
+        {/* 지시 303 (다): 목업 «신뢰도 루브릭 (Graphify)» — 바·값·스케일 목업 그대로. */}
+        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RUBRIC.title}</span>
+        <div
+          data-mock="true"
+          style={{ width: '100%', maxWidth: '360px', height: '8px', borderRadius: '4px', background: '#e5e7eb' }}
+        >
+          <div style={{ width: SCREEN22_MOCK_RUBRIC.fillPercent, height: '8px', borderRadius: '4px', background: '#ef4444' }} />
+        </div>
+        <span data-mock="true" style={{ color: '#b91c1c', fontSize: '12px' }}>{SCREEN22_MOCK_RUBRIC.value}</span>
+        {SCREEN22_MOCK_RUBRIC.scale.map((line) => (
+          <span key={line} data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
+        ))}
         <Text color="secondary" size="xsm" weight="semibold">검수 체크리스트</Text>
-        <Text size="xsm">두 개념이 실제로 관련 있는가?</Text>
-        <Text size="xsm">관계 방향이 맞는가? (A→B vs B→A)</Text>
-        <Text size="xsm">관계 타입이 적절한가? (REFERENCES 외)</Text>
+        {/* 지시 303 (다): 목업 체크 상자 3개 — 글자는 기존 화면 그대로(가), 상자 모양만
+            목 자료 (type="button", 눌러도 아무 일도 하지 않는다). 체크된 2개는 목업 모양. */}
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            data-mock="true"
+            aria-label="두 개념이 실제로 관련 있는가?"
+            style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
+            </svg>
+          </button>
+          <Text size="xsm">두 개념이 실제로 관련 있는가?</Text>
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            data-mock="true"
+            aria-label="관계 방향이 맞는가? (A→B vs B→A)"
+            style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
+            </svg>
+          </button>
+          <Text size="xsm">관계 방향이 맞는가? (A→B vs B→A)</Text>
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            data-mock="true"
+            aria-label="관계 타입이 적절한가? (REFERENCES 외)"
+            style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          />
+          <Text size="xsm">관계 타입이 적절한가? (REFERENCES 외)</Text>
+        </span>
         <Text color="secondary" size="xsm" weight="semibold">판정 결과</Text>
         <Text size="xsm">승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)</Text>
         <Text size="xsm">거부 → 큐 제외, 원본 데이터는 보존 (F6)</Text>
+        {/* 지시 303 (다): 목업 카드 아래 주석 2줄. */}
+        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
+        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_AGENT_NOTE}</span>
       </Stack>
 
       <Stack direction="horizontal" gap={2}>

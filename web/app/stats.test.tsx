@@ -376,10 +376,15 @@ describe('화면 01 목업 (지시 130)', () => {
     await waitFor(() => expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument());
     expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능').closest('a')?.getAttribute('href')).toBe('/buckets');
   });
-  it('버킷 0개면 + 버킷 추가 카드만 나온다', async () => {
+  it('버킷 0개면 목업 예시 카드 3장이 목 자료로 나온다 (지시 315·328)', async () => {
     stubFetch({ '/auth/session': { status: 200, body: session }, '/workspace/stats': { status: 200, body: statsOk }, '/workspace': { status: 200, body: { id: 'ws', name: '워크스페이스', integrationMode: 'logical' } }, '/buckets': { status: 200, body: { items: [], count: 0 } } });
     render(<OverviewPage />);
     await waitFor(() => expect(screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능')).toBeInTheDocument());
-    expect(screen.queryByText('자동 인제스트')).not.toBeInTheDocument();
+    // 예전 확인 «자동 인제스트 부재»는 지시 328方针(목업 디자인 전부 복제)과 정면
+    // 어긋나 새 방침대로 교체 — 빈 상태에 목업 예시 카드가 목 자료로 보인다.
+    const pill = screen.getByText('자동 인제스트');
+    expect(pill.getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('코드 / 프로젝트').getAttribute('data-mock')).toBe('true');
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBeGreaterThanOrEqual(3);
   });
 });

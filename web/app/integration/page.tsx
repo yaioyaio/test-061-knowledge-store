@@ -25,6 +25,7 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { ScreenHeader } from '@/src/components/bucket-screen';
+import { SCREEN18_MOCK_EXCEPTION_ROWS, SCREEN18_MOCK_SEARCH_NOTE } from '@/src/lib/mock/screen-18';
 
 /** 확인 대화 상태 — 물리적 통합 2단계용. */
 interface ConfirmState {
@@ -283,7 +284,13 @@ export default function IntegrationSettingsPage() {
             </Stack>
             <Stack style={{ height: '1px', background: '#e5e7eb' }} />
             {mode === 'logical' && (
-              <Text style={{ color: '#047857', fontSize: '12px' }}>현재 사용 중</Text>
+              <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
+                <Text style={{ color: '#047857', fontSize: '12px' }}>현재 사용 중</Text>
+                {/* 지시 325 (다): 목업 «현재 사용 중 · 검색 42ms (스토어 3개 병렬)»
+                    (:62)의 검색 각주 — 검색 시간·병렬 스토어 수를 주는 API 가 없어
+                    목업 글자 그대로 목 자료로 붙인다. */}
+                <Text data-mock="true" style={{ color: '#047857', fontSize: '12px' }}>{SCREEN18_MOCK_SEARCH_NOTE}</Text>
+              </Stack>
             )}
           </Stack>
         </SelectableCard>
@@ -370,6 +377,26 @@ export default function IntegrationSettingsPage() {
                 onChange={(checked) => void handleToggleException(b, checked)}
               />
             ))}
+            {/* 지시 325 (다): 빈 상태에서만 목업 «버킷 예외» 체크 행 예시 3개를
+                목 자료로 그린다 (SCREEN-18 :78-84, 지시 6 — 실제 목록 행이 있는
+                자리에는 섞지 않는다). 체크 상자는 목업 모양(16x16 · rx3)이고
+                눌러도 아무 일도 하지 않는다. */}
+            {bucketItems.length === 0 &&
+              SCREEN18_MOCK_EXCEPTION_ROWS.map((row) => (
+                <Stack key={row.label} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                  <span
+                    data-mock="true"
+                    style={
+                      row.checked
+                        ? { width: '16px', height: '16px', borderRadius: '3px', background: '#2563eb', color: '#ffffff', fontSize: '11px', lineHeight: '16px', textAlign: 'center', flexShrink: 0 }
+                        : { width: '16px', height: '16px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af', flexShrink: 0 }
+                    }
+                  >
+                    {row.checked ? '✓' : ''}
+                  </span>
+                  <Text data-mock="true" style={{ color: row.checked ? '#111827' : '#374151', fontSize: '13px' }}>{row.label}</Text>
+                </Stack>
+              ))}
           </Stack>
           <Text style={{ color: '#9ca3af', fontSize: '11px' }}>
             예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)

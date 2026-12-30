@@ -33,6 +33,7 @@ import { userMessage } from '@/src/lib/user-message';
 import { storeStatusText } from '@/src/lib/store-status';
 import { loadBucketGraphCounts, formatCount, GraphCounts } from '@/src/lib/bucket-graph-counts';
 import { INGEST_LABEL } from '@/src/lib/ingest-pill';
+import { SCREEN12_MOCK_ROW_ACTIONS, SCREEN12_MOCK_ROWS } from '@/src/lib/mock/screen-12';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
 interface PurgeConfirm {
@@ -246,7 +247,36 @@ export default function BucketManagePage() {
       </Stack>
 
       {items.length === 0 ? (
-        <Text color="secondary">활성 버킷이 없습니다.</Text>
+        <>
+          <Text color="secondary">활성 버킷이 없습니다.</Text>
+          {/* 지시 324 (다): 빈 상태에서만 목업 «버킷» 열 예시 행 3개를 목 자료로
+              그린다 (SCREEN-12 :63-104, 지시 6 — 실제 목록 행이 있는 자리에는
+              섞지 않는다). 행 모양은 실제 행과 같고, «작업» 단추는 눌러도 아무
+              일도 하지 않는 목 자료 조작부다. */}
+          {SCREEN12_MOCK_ROWS.map((row) => (
+            <Stack key={row.name} direction="horizontal" gap={0} style={{ width: '988px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', height: '76px' }}>
+              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+                <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.caption}</Text>
+              </Stack>
+              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+                <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{row.storePath}</Text>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.storeStatus}</Text>
+              </Stack>
+              <Stack style={{ width: '160px', padding: '12px 16px' }}>
+                <Text data-mock="true" style={{ color: '#374151', fontSize: '13px' }}>{row.counts}</Text>
+              </Stack>
+              <Stack style={{ width: '140px', padding: '12px 16px' }}>
+                <Text data-mock="true" style={{ background: row.pillBg, color: row.pillColor, fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>{row.pillLabel}</Text>
+              </Stack>
+              <Stack direction="horizontal" gap={2} style={{ width: '184px', padding: '12px 8px' }}>
+                {SCREEN12_MOCK_ROW_ACTIONS.map((action) => (
+                  <button key={action.label} type="button" data-mock="true" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: action.color, fontSize: '12px', cursor: 'pointer' }}>{action.label}</button>
+                ))}
+              </Stack>
+            </Stack>
+          ))}
+        </>
       ) : (
         <Stack gap={2} style={{ width: '988px' }}>
           {items.map((item) => (

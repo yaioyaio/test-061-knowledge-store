@@ -32,6 +32,13 @@ import { formatDateTime } from '@/src/lib/datetime';
 import { ScreenHeader, BucketSelector, NoticeBox, ProgressBar } from '@/src/components/bucket-screen';
 import { userMessage } from '@/src/lib/user-message';
 import { lastPathSegment } from '@/src/lib/path-leaf';
+import {
+  SCREEN20_MOCK_BACKEND_LABEL,
+  SCREEN20_MOCK_BACKEND_OPTIONS,
+  SCREEN20_MOCK_DETAIL_LABEL,
+  SCREEN20_MOCK_PROGRESS_NOTE,
+  SCREEN20_MOCK_REPO2_NOTE,
+} from '@/src/lib/mock/screen-20';
 
 export default function RepoIngestPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -168,9 +175,28 @@ export default function RepoIngestPage() {
                 onChange={setRepoPath}
                 placeholder="저장로 경로 또는 Git URL 입력…"
               />
-              <Stack direction="horizontal" gap={2}>
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                 <Button label="저장소 연결" isDisabled={submitting || repoPath.trim() === ''} style={{ width: '100px', height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleConnect()} />
                 <Text style={{ color: '#9ca3af', fontSize: '11px' }}>연결 시 자동 인제스트 + 변경 감시 시작</Text>
+                {/* 지시 319 (다): 목업 «백엔드 선택» 라디오 2개 (SCREEN-20 :55-60) —
+                    백엔드 선택을 주는 API 가 없어 목업 모양 그대로 무동작. 입력줄과
+                    단추 줄 사이가 아니라 단추 줄 오른쪽 (목업은 같은 y 줄). */}
+                <Stack direction="horizontal" gap={3} style={{ marginLeft: 'auto', alignItems: 'center' }}>
+                  <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN20_MOCK_BACKEND_LABEL}</Text>
+                  {SCREEN20_MOCK_BACKEND_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      data-mock="true"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                    >
+                      <span style={{ width: '16px', height: '16px', borderRadius: '50%', border: opt.selected ? '2px solid #2563eb' : '2px solid #9ca3af', background: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 16px' }}>
+                        {opt.selected && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }} />}
+                      </span>
+                      <Text data-mock="true" style={{ color: opt.selected ? '#111827' : '#374151', fontSize: '12px' }}>{opt.label}</Text>
+                    </button>
+                  ))}
+                </Stack>
               </Stack>
               <Text color="secondary" size="xsm" role="status">
                 로컬 저장소 폴더 안의 graphify-out/graph.json (Graphify 산출물)을 읽어
@@ -196,19 +222,35 @@ export default function RepoIngestPage() {
               <Stack gap={2}>
                 {repoJobs.map((job) => {
                   const pill = job.state === 'running' ? { label: '인제스트 중', bg: '#eff6ff', color: '#1d4ed8', pct: 50, bar: '#2563eb' } : job.state === 'committed' ? { label: '완료', bg: '#ecfdf5', color: '#047857', pct: 100, bar: '#10b981' } : job.state === 'failed' ? { label: '실패', bg: '#fef2f2', color: '#b91c1c', pct: 100, bar: '#f59e0b' } : job.state === 'preview_ready' ? { label: '미리보기 준비', bg: '#eff6ff', color: '#1d4ed8', pct: 50, bar: '#2563eb' } : job.state === 'cancelled' ? { label: '취소됨', bg: '#f3f4f6', color: '#4b5563', pct: 0, bar: '#2563eb' } : { label: '대기', bg: '#f3f4f6', color: '#4b5563', pct: 0, bar: '#2563eb' };
+                  // 지시 319 (다): 진행 중 행은 목업 «인제스트 중 62%» 각주, 그 외 행은
+                  // 목업 저장소 2 «Graphify 스냅샷 · 노드 …» 각주 (줄 끝자리 — 목업 순서).
+                  const note = pill.label === '인제스트 중' ? SCREEN20_MOCK_PROGRESS_NOTE : SCREEN20_MOCK_REPO2_NOTE;
                   return (
                     <Card key={job.id} width={988} height={104} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                       <Stack gap={1}>
                         <Stack direction="horizontal" gap={2}>
                           <span title={job.sourceRef ?? job.id}><Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{job.sourceRef ? lastPathSegment(job.sourceRef) : job.id}</Text></span>
                           <Text style={{ background: pill.bg, color: pill.color, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px', whiteSpace: 'nowrap', flexShrink: 0 }}>{pill.label}</Text>
+                          {/* 지시 319 (다): 목업 행 «상세» 단추 (SCREEN-20 :74-75·:85-86 —
+                              모든 행) — 저장소 상세 API 가 없어 목업 모양 그대로 무동작. */}
+                          <button
+                            type="button"
+                            data-mock="true"
+                            style={{ marginLeft: 'auto', width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 72px' }}
+                          >
+                            {SCREEN20_MOCK_DETAIL_LABEL}
+                          </button>
                           {(job.state === 'queued' || job.state === 'running') && job.sourceRef && (
-                            <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto' }}>
+                            <Stack direction="horizontal" gap={2}>
                               <Button label="해제" isDisabled={disconnectingId === job.id} style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDisconnect(job)} />
                             </Stack>
                           )}
                         </Stack>
                         <Text style={{ color: '#6b7280', fontSize: '12px' }}>저장소 인제스트 · {formatDateTime(job.createdAt)}</Text>
+                        {/* 지시 319 (다): 목업 행 설명 각주 (진행 중 «인제스트 중 62%»
+                            SCREEN-20 :70, 그 외 «Graphify 스냅샷 · 노드 …» :83) — 진행
+                           률 숫자·노드 수를 주는 API 가 없어 목업 글자 그대로. */}
+                        <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{note}</Text>
                         <ProgressBar pct={pill.pct} color={pill.bar} />
                       </Stack>
                     </Card>

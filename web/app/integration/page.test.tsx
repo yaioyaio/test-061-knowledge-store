@@ -347,3 +347,96 @@ describe('통합 모드 설정 화면 (18)', () => {
     (window as { location?: Location }).location = originalLocation;
   });
 });
+
+// 지시 325 — 화면 18 목업 복제: 검색 각주(목 자료)와 빈 상태 예시 체크 행 3개(목 자료).
+describe('지시 325 — 목업 복제', () => {
+  // 이 describe는 첫 describe 밖에 있어 그 afterEach(cleanup) 적용이 안 된다 —
+  // 시험 사이에 렌더가 남지 않게 직접 정리한다.
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  /** 버킷 목록이 빈 화면 진입 스텁 — 빈 상태 예시 행 시험용. */
+  function stubEmptyBuckets(mode = 'logical') {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/workspace/integration-mode')) {
+        return new Response(JSON.stringify({ mode }), { status: 200 });
+      }
+      if (url.includes('/buckets')) {
+        return new Response(JSON.stringify({ items: [], count: 0 }), { status: 200 });
+      }
+      return new Response(null, { status: 404 });
+    });
+    global.fetch = fn;
+    return { fetchMock: fn };
+  }
+
+  it('«현재 사용 중» 줄에 목업 검색 각주가 목 자료로 붙는다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByText('현재 사용 중')).toBeInTheDocument());
+    const note = screen.getByText('· 검색 42ms (스토어 3개 병렬)');
+    expect(note.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('버킷이 없으면 목업 예시 체크 행 3개가 목 자료로 보인다 (빈 상태)', async () => {
+    stubEmptyBuckets();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('개인 노트 — 프라이버시 격리 (권장)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('코드 / 프로젝트 — 실시간 갱신 특성상 별도 유지 권장').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('지식 / 문서 — 병합 대상 가능').getAttribute('data-mock')).toBe('true');
+    // 고른 행의 체크 상자(목업 모양)도 목 자료 — «✓» 가 든 16x16 상자.
+    const boxes = document.querySelectorAll('[data-mock="true"]');
+    const checkedBox = Array.from(boxes).find((el) => el.textContent === '✓');
+    expect(checkedBox).toBeDefined();
+  });
+
+  it('전체 목 요소 개수 — 검색 각주 1 + 예시 행 (행당 상자·글자 2개) ×3 = 7개 (빈 상태)', async () => {
+    stubEmptyBuckets();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument(),
+    );
+    // 각주 1 + 행 3개 × (체크 상자 1 + 글자 1) = 7.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
+  });
+
+  it('실제 버킷 행이 있으면 목업 예시 행을 섞지 않는다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByText('코드')).toBeInTheDocument());
+    expect(screen.queryByText('개인 노트 — 프라이버시 격리 (권장)')).not.toBeInTheDocument();
+    expect(screen.queryByText('코드 / 프로젝트 — 실시간 갱신 특성상 별도 유지 권장')).not.toBeInTheDocument();
+    expect(screen.queryByText('지식 / 문서 — 병합 대상 가능')).not.toBeInTheDocument();
+    // 검색 각주만 목 자료 — 예시 체크 행은 없다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+
+  it('물리적 통합이 현재 모드면 논리 카드에 «현재 사용 중» 줄(각주 포함)이 없다', async () => {
+    stubFetch();
+    // 모드 GET 이 physical 를 주도록 다시 스텁 — 기존 stubFetch 는 항상 logical 이라
+    // 이 시험만 직접 조립한다.
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/workspace/integration-mode')) {
+        return new Response(JSON.stringify({ mode: 'physical' }), { status: 200 });
+      }
+      if (url.includes('/buckets')) {
+        return baseRoutes().bucketsRes;
+      }
+      return new Response(null, { status: 404 });
+    });
+    render(<IntegrationSettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument(),
+    );
+    // 물리 카드의 «현재 사용 중» 배지(:331)는 보인다 — 검색 각주는 논리 카드 전용이라 없다.
+    expect(screen.getByText('현재 사용 중')).toBeInTheDocument();
+    expect(screen.queryByText('· 검색 42ms (스토어 3개 병렬)')).not.toBeInTheDocument();
+  });
+});

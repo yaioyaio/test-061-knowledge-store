@@ -190,6 +190,76 @@ describe('노드 맥락 뷰 화면 (22)', () => {
   });
 });
 
+describe('지시 303 — 목업 복제', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('원문 카드에 «추정 관계가 발견된 문장…» 2줄과 «관련 원문 노드» 행 2개가 보인다', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    expect(screen.getByText('추정 관계가 발견된 문장 — 두 개념(파사드, 스토어 분할 규칙)이')).toBeInTheDocument();
+    expect(screen.getByText('같은 문맥에서 언급되어 REFERENCES 관계로 추정됨')).toBeInTheDocument();
+    expect(screen.getByText('관련 원문 노드')).toBeInTheDocument();
+    expect(screen.getByText('Concept: 통합 모드 파사드')).toBeInTheDocument();
+    expect(screen.getByText('이 문서에서 추출 · INFERRED 0.85')).toBeInTheDocument();
+    expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument();
+    expect(screen.getByText('개인 노트에서 추출 · EXTRACTED 1.0')).toBeInTheDocument();
+    expect(screen.getByText('원문 클릭 시 해당 위치로 이동 · 원본 PDF는 보존')).toBeInTheDocument();
+    // 개수 확인 — 원문 카드 목 요소: 문장 묶음 1 + «관련 원문 노드» 제목 1 + 행 2 + 하단 안내 1 = 5개.
+    const card = screen.getByText('원문 맥락 (출처 문서)').closest('div[class]') as HTMLElement;
+    expect(card.querySelectorAll('[data-mock="true"]').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('추정 근거 카드에 «신뢰도 루브릭 (Graphify)» 바·값·스케일이 보인다', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    expect(screen.getByText('신뢰도 루브릭 (Graphify)')).toBeInTheDocument();
+    expect(screen.getByText('0.55 — speculative (추정)')).toBeInTheDocument();
+    expect(screen.getByText('0.95 명시적 참조 → 0.85 강한 근거 → 0.75 합리적')).toBeInTheDocument();
+    expect(screen.getByText('→ 0.65 이름 유사만 → 0.55 추측')).toBeInTheDocument();
+    // 개수 확인 — 루브릭 목 요소: 제목 1 + 바 1 + 값 1 + 스케일 2 = 5개.
+    const rubricTitle = screen.getByText('신뢰도 루브릭 (Graphify)');
+    expect(rubricTitle.getAttribute('data-mock')).toBe('true');
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('체크 상자 3개가 목업 모양(체크 2·빈 1)이고 눌러도 아무 일도 하지 않는다', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const boxes = Array.from(document.querySelectorAll('button[data-mock="true"]'));
+    // 체크 상자만 목 자료 단추다 — «검수 큐로»·«노드 상세로» 등 기존 단추와 구분.
+    expect(boxes).toHaveLength(3);
+    expect(boxes[0].getAttribute('type')).toBe('button');
+    const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    fireEvent.click(boxes[0]);
+    fireEvent.click(boxes[2]);
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+    // 글자는 기존 그대로 보인다.
+    expect(screen.getByText('두 개념이 실제로 관련 있는가?')).toBeInTheDocument();
+    expect(screen.getByText('관계 타입이 적절한가? (REFERENCES 외)')).toBeInTheDocument();
+  });
+
+  it('추정 근거 카드 아래 «일괄 승인…» «에이전트 지침…» 주석 2줄이 보인다', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    expect(screen.getByText('일괄 승인 시 체크리스트 생략 — 신중 사용 권장')).toBeInTheDocument();
+    expect(screen.getByText('에이전트 지침: 낮은 신뢰도 노드는 근거 먼저 제시 (R-SEA-4)')).toBeInTheDocument();
+  });
+
+  it('전체 목 요소 개수 — 원문 5 + 루브릭 5 + 체크 3 + 주석 2 = 15개', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(15);
+  });
+});
+
 describe('지시 229 — 판정 단추 조건', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });

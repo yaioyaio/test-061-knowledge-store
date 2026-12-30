@@ -28,6 +28,10 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import {
+  SCREEN03_MOCK_DOC_ROWS,
+  SCREEN03_MOCK_UPLOAD_CAPTION,
+} from '@/src/lib/mock/screen-03';
 import { StatCard, SourceRow, NoticeBox, QuickLink, BucketSelector, ScreenHeader } from '@/src/components/bucket-screen';
 
 /** 최종 업로드 표시 — 커밋된 문서 업로드 잡의 끝난 시각 중 최신. */
@@ -129,14 +133,38 @@ export default function KnowledgeBucketPage() {
               <Stack direction="horizontal" gap={3} style={{ gap: '20px' }}>
                 <StatCard label="노드" value={stats.graph?.available ? String(stats.graph.nodeCount ?? 0) : '—'} caption="개념 · 결정 · 문서" captionColor="#047857" />
                 <StatCard label="엣지" value={stats.graph?.available ? String(stats.graph.relCount ?? 0) : '—'} caption="REFERENCES · DECIDES 등" captionColor="#047857" />
-                <StatCard label="최종 업로드" value={formatLastUpload(jobs)} caption="" captionColor="#6b7280" />
+                {/* 지시 323 (다): 목업 «최종 업로드» 카드 각주 «문서 2건 · 이미지 1건
+                    대기» (SCREEN-03 :62) — 대기 건수를 세는 칸이 없어 목업 글자 그대로.
+                    StatCard 는 공용 컴포넌트(고치지 않음)라 목업과 같은 모양으로 인라인. */}
+                <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+                  <Stack gap={1}>
+                    <Text style={{ color: '#6b7280', fontSize: '12px' }}>최종 업로드</Text>
+                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>{formatLastUpload(jobs)}</Text>
+                    <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN03_MOCK_UPLOAD_CAPTION}</Text>
+                  </Stack>
+                </Card>
               </Stack>
 
               <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                 <Stack gap={2}>
                   <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>최근 문서 ({docJobs.length})</Text>
                   {docJobs.length === 0 ? (
-                    <Text style={{ color: '#6b7280', fontSize: '13px' }}>업로드된 문서가 없습니다.</Text>
+                    <>
+                      <Text style={{ color: '#6b7280', fontSize: '13px' }}>업로드된 문서가 없습니다.</Text>
+                      {/* 지시 323 (다): 빈 상태에서만 목업 «최근 문서» 예시 행 2개를
+                          목 자료로 그린다 (SCREEN-03 :66-77, 지시 6 — 실제 목록 행이
+                          있는 자리에는 섞지 않는다). 행 모양은 SourceRow 와 같다. */}
+                      {SCREEN03_MOCK_DOC_ROWS.map((row) => (
+                        <Stack key={row.name} direction="horizontal" gap={3} hAlign="between" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px' }}>
+                          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{row.prefix}</Text>
+                          <Stack gap={0}>
+                            <Text data-mock="true" style={{ color: '#111827', fontSize: '13px' }}>{row.name}</Text>
+                            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.caption}</Text>
+                          </Stack>
+                          <Text data-mock="true" style={{ background: row.stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px' }}>{row.stateLabel}</Text>
+                        </Stack>
+                      ))}
+                    </>
                   ) : docJobs.map((job, i) => (
                     <SourceRow key={job.id} prefix={'문서 ' + (i + 1)} name={job.sourceRef ?? job.id} caption={'1:1:1 격리 · 스토어 재구축 없음 (R-BKT-1)'} stateLabel={job.state === 'committed' ? '추출 완료' : job.state === 'failed' ? '실패' : '추출 중'} stateBg={job.state === 'committed' ? '#059669' : job.state === 'failed' ? '#b91c1c' : '#2563eb'} />
                   ))}

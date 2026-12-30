@@ -773,3 +773,112 @@ describe('지시 276 — 검수 대기 줄', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('지시 308 — 목업 복제', () => {
+  it('«시맨틱 추출 실행 (선택 파일)» 단추가 파일 목록 아래 보인다 (무동작)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('upload-dropzone')).toBeInTheDocument());
+    const btn = screen.getByRole('button', { name: '시맨틱 추출 실행 (선택 파일)' });
+    expect(btn).toBeInTheDocument();
+    expect(btn.getAttribute('data-mock')).toBe('true');
+    // 눌러도 아무 일도 하지 않는다 — 새 API 호출을 만들지 않는다.
+    fireEvent.click(btn);
+    expect(screen.getByText('이 버킷에 잡이 없습니다.')).toBeInTheDocument();
+  });
+
+  it('«제외» 단추가 미리보기 단추 줄에 보이고 목 자료다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/preview': { status: 200, body: previewBody } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    const btn = screen.getByRole('button', { name: '제외' });
+    expect(btn.getAttribute('data-mock')).toBe('true');
+    // 눌러도 아무 일도 하지 않는다 — 확인 대화도 안 열린다.
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(btn);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  it('«적재 시 gid 부여(F1)…» 각주가 미리보기 하단에 보인다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/preview': { status: 200, body: previewBody } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    const note = screen.getByText('적재 시 gid 부여(F1) 후 지식 버킷 스토어에 기록 — 원본 PDF는 보존');
+    expect(note.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('«적재 대상» 줄에 엣지 수가 붙고 «적재 전 검수» 문구가 목업 전체문이다 (지시 308 나)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/preview': { status: 200, body: previewBody } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    // 미리보기에 노드 2개·엣지 0개 (previewBody) — 실제 계산값.
+    expect(screen.getByText('적재 대상: 노드 2 · 엣지 0')).toBeInTheDocument();
+    expect(screen.getByText('적재 전 검수 — 체크 해제 시 제외됨 · AMBIGUOUS는 검수 큐로 (R-SEA-4)')).toBeInTheDocument();
+  });
+
+  it('전체 목 요소 개수 — 시맨틱 단추 1 + 제외 단추 1 + 각주 1 + 재색인 단추 1 + 로그 제목 1 + 로그 줄 5 = 10개', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/preview': { status: 200, body: previewBody } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('미리보기'));
+    await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    // 지시 316: 버킷 행 «재색인» 단추 1개와 로그 콘솔(제목 1 + 줄 5)이 추가돼 10개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(10);
+  });
+
+  it('파일 목록이 있어도 목업 예시 행(아키텍처-결정서.pdf 등)은 섞지 않는다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    // 실제 목록(row 1건) 옆에 목업 예시 행 글자가 없다 (규칙 6).
+    expect(screen.queryByText('아키텍처-결정서.pdf')).toBeNull();
+    expect(screen.queryByText('릴리즈-가이드.docx')).toBeNull();
+    expect(screen.queryByText('조직도.png')).toBeNull();
+    expect(screen.queryByText('노드 9 · 엣지 14 · 시맨틱 패스 1회')).toBeNull();
+  });
+});
+
+describe('지시 316 — 목업 복제', () => {
+  it('버킷 카드 행에 «재색인» 단추가 무동작 목 자료로 보인다', async () => {
+    const { calls } = stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } } });
+    render(<IngestPage />);
+    // 버킷명은 선택 상자에도 있어 카드 행이 렌더된 뒤를 «미리보기»로 기다린다.
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    const btn = screen.getByRole('button', { name: '재색인' });
+    expect(btn.getAttribute('data-mock')).toBe('true');
+    expect(btn.getAttribute('type')).toBe('button');
+    // 눌러도 아무 일도 하지 않는다 — 확인 대화도 API 호출도 없다.
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const before = calls.length;
+    fireEvent.click(btn);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(calls.length).toBe(before);
+    confirmSpy.mockRestore();
+  });
+
+  it('«인제스트 로그 (콘솔)» 카드의 제목과 로그 줄 5개가 목 자료로 보인다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('인제스트 로그 (콘솔)')).toBeInTheDocument());
+    expect(screen.getByText('인제스트 로그 (콘솔)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('[14:02:11] code: extract 12 files → 34 nodes, 51 edges (EXTRACTED)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('[14:02:13] knowledge: 2 edges AMBIGUOUS → review queue').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('[14:02:16] store: WAL checkpoint ok · snapshot parquet').getAttribute('data-mock')).toBe('true');
+    expect(screen.getAllByText(/^\[14:02:\d\d\]/)).toHaveLength(5);
+  });
+
+  it('잡이 없어도 로그 콘솔은 보인다 — 목 요소는 시맨틱 단추 1(지시 308) + 로그 제목 1 + 줄 5 = 7개', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('진행 중이거나 끝난 인제스트가 없습니다.')).toBeInTheDocument());
+    expect(screen.getByText('인제스트 로그 (콘솔)')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
+  });
+});

@@ -171,3 +171,49 @@ describe('지시 282 — 카드 잘림 보정', () => {
     expect(screen.getByText('자동 클러스터링 결과').style.lineHeight).toBe('14px');
   });
 });
+
+describe('지시 313 — 목업 복제', () => {
+  // 실제 자료 스텁 — 목업 예시 행 글자와 겹치지 않게 별도 값으로 둔다.
+  const mockMeta = { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 };
+  function stubFull() {
+    stubReport({ keyConcepts: ['실제 핵심 개념'], subsystems: ['실제 서브시스템'], surprisingLinks: ['실제 놀라운 연결'], questions: ['실제 추천 질문'], meta: mockMeta });
+  }
+  it('노드·엣지·고아 노드 카드 각주가 목 자료로 보인다 (지시 313 (다))', async () => {
+    stubFull();
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(screen.getByText('EXTRACTED 1,382 · INFERRED 245').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('결정적 3,914 · 추론 1,009').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('문서 추출 8 · 코드 4 — 연결 검토 필요').getAttribute('data-mock')).toBe('true');
+  });
+  it('«자동 클러스터링 결과» 각주는 기존 각주라 목 자료가 아니다', async () => {
+    stubFull();
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(screen.getByText('자동 클러스터링 결과').getAttribute('data-mock')).toBeNull();
+  });
+  it('안내 카드 줄2 «내보내기 형식은 …»가 목 자료로 보인다 (지시 313 (다))', async () => {
+    stubFull();
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(screen.getByText('내보내기 형식은 Graphify의 GRAPH_REPORT.md와 동일한 구조를 따릅니다.').getAttribute('data-mock')).toBe('true');
+  });
+  it('전체 목 요소 개수 — 통계 각주 3 + 안내 줄2 1 = 4개', async () => {
+    stubFull();
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+  });
+  it('실제 목록 옆 목업 예시 행은 섞지 않는다 (규칙 6)', async () => {
+    stubFull();
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    expect(screen.queryByText('통합 검색 파사드')).toBeNull();
+    expect(screen.queryByText('검색 파사드')).toBeNull();
+    expect(screen.queryByText('노트 원본')).toBeNull();
+    expect(screen.queryByText('링크 / 식별자')).toBeNull();
+    expect(screen.queryByText('RelateStoreRule —DECIDES→ 통합 모드 파사드')).toBeNull();
+    expect(screen.queryByText('릴리즈-가이드.docx 버전 정책 —REFERENCES→ 스토어 분할 규칙')).toBeNull();
+    expect(screen.queryByText('· 고아 노드 12개 중 문서 추출분은?')).toBeNull();
+  });
+});

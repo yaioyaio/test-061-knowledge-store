@@ -22,6 +22,11 @@ import {
 import Link from 'next/link';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import {
+  SCREEN16_MOCK_CHANNELS,
+  SCREEN16_MOCK_CHANNELS_NOTES,
+  SCREEN16_MOCK_CHANNELS_TITLE,
+} from '@/src/lib/mock/screen-16';
 
 /**
  * 알림의 targetScreen 값 → 웹 경로 표 (지시 154 다).
@@ -186,6 +191,9 @@ export default function NotificationsPage() {
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
+        {/* 지시 307: 좌측 열 — «필터» 카드와 «알림 채널» 카드(목 자료)를 세로로 묶는다
+            (목업에서 같은 x 줄에 위아래로 놓인 것과 같은 묶음). */}
+        <Stack gap={4} style={{ flex: '0 0 300px' }}>
         <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
           <Stack gap={2}>
             <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>필터</Text>
@@ -197,6 +205,30 @@ export default function NotificationsPage() {
             <Text style={{ width: '252px', height: '20px', borderRadius: '10px', background: '#f9fafb', color: '#9ca3af', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>로컬 이벤트만 — 원격 알림 없음 (§6 보류)</Text>
           </Stack>
         </Card>
+        {/* 지시 307 (다): 목업 «알림 채널» 카드 (SCREEN-16 :65-79) — 화면에 없고
+            채널 설정 API 가 없어 목업 모양 그대로 목 자료로 그린다. 토글은 무동작. */}
+        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+          <Stack gap={3}>
+            <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN16_MOCK_CHANNELS_TITLE}</Text>
+            {SCREEN16_MOCK_CHANNELS.map((channel) => (
+              <Stack key={channel.label} direction="horizontal" gap={2} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{channel.label}</Text>
+                <button
+                  type="button"
+                  data-mock="true"
+                  aria-label={channel.label}
+                  style={{ width: '36px', height: '20px', borderRadius: '10px', background: channel.on ? '#2563eb' : '#d1d5db', border: 'none', padding: '2px', display: 'flex', justifyContent: channel.on ? 'flex-end' : 'flex-start', alignItems: 'center', cursor: 'default' }}
+                >
+                  <span style={{ width: '14px', height: '14px', borderRadius: '50%', background: '#ffffff', display: 'block' }} />
+                </button>
+              </Stack>
+            ))}
+            {SCREEN16_MOCK_CHANNELS_NOTES.map((line) => (
+              <Text key={line} data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{line}</Text>
+            ))}
+          </Stack>
+        </Card>
+        </Stack>
         <Card width={668} padding={4} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px' }}>
           {filtered.length === 0 ? (<Text color="secondary">알림이 없습니다.</Text>) : (
             <Stack gap={2}>

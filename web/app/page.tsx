@@ -32,6 +32,7 @@ import { loadBucketGraphCounts, formatCount, GraphCounts } from '@/src/lib/bucke
 import { formatDateTime } from '@/src/lib/datetime';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { ScreenHeader } from '@/src/components/bucket-screen';
+import { SCREEN01_MOCK_BUCKET_CARDS } from '@/src/lib/mock/screen-01';
 
 /** 인제스트 모드 표기 (버킷 카드 알약). */
 const INGEST_LABEL: Record<string, string> = { manual: '수동', semi_auto: '반자동', auto: '자동 인제스트' };
@@ -189,6 +190,28 @@ export default function OverviewPage() {
             </Stack>
           </Card>
         ))}
+        {/* 지시 315 (다): 실제 버킷 목록이 없을 때(빈 상태)만 목업 SCREEN-01 의 예시
+            버킷 카드 3장을 목 자료로 그린다 (규칙 6 — 지시 294 의 화면 27 과 같은 꼴).
+            조작부 링크는 눌러도 아무 일도 하지 않는다. 실제 카드 옆에는 섞지 않는다. */}
+        {bucketsLoaded && !bucketError && bucketList.length === 0 &&
+          SCREEN01_MOCK_BUCKET_CARDS.map((card) => (
+            <Card key={card.name} width={316} height={200} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+              <Stack gap={2}>
+                <Text data-mock="true" style={{ color: '#111827', fontSize: '16px', fontWeight: 700 }}>{card.name}</Text>
+                <Text data-mock="true" style={{ display: 'inline-block', width: 'fit-content', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px', lineHeight: '22px', textAlign: 'center', background: card.pill.fill, color: card.pill.color }}>{card.pill.label}</Text>
+                <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{card.counts}</Text>
+                <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{card.store}</Text>
+                <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{card.backend}</Text>
+                <button
+                  type="button"
+                  data-mock="true"
+                  style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontSize: '12px', cursor: 'pointer', textAlign: 'left' }}
+                >
+                  {card.link}
+                </button>
+              </Stack>
+            </Card>
+          ))}
         <Link href="/buckets">
           <Card width={316} height={120} padding={6} style={{ background: 'transparent', border: '1px dashed #9ca3af', borderRadius: '10px' }}>
             <Stack gap={1} hAlign="center">

@@ -26,6 +26,7 @@ import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatDateTime } from '@/src/lib/datetime';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
+import { SCREEN06_MOCK_APPROVAL_RATE } from '@/src/lib/mock/screen-06';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
 interface EditDraft {
@@ -159,9 +160,19 @@ export default function ReviewQueuePage() {
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="검수 큐" subtitle="신뢰도 게이트 (R-SEA-4) · AMBIGUOUS/INFERRED 노드는 승인 후 기본 그래프에 포함" right={stats && stats.overThreshold ? <Badge label={`임계 초과 (${stats.pending}/${stats.threshold})`} /> : undefined} />
       {error && (<Text color="accent" role="alert">{error}</Text>)}
-      <Stack direction="horizontal" hAlign="between">
-        <Text style={{ background: '#111827', color: '#ffffff', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '28px' }}>전체 {items.length}</Text>
-        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>검수 대기 {items.length}건</Text>
+      {/* 지시 309: 목업 필터 칩 줄 (SCREEN-06 :51-57) — «전체» 칩은 기존 그대로,
+          «AMBIGUOUS»·«INFERRED» 칩은 실제 카운트(promotedTag)로 붙인다 (지시 309 (나)).
+          오른쪽 «승인률 91%»는 주는 API 가 없어 목업 글자 그대로 목 자료다 (지시 309 (다)). */}
+      <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text style={{ background: '#111827', color: '#ffffff', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '28px' }}>전체 {items.length}</Text>
+          <Text data-testid="chip-ambiguous" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b91c1c', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px' }}>AMBIGUOUS {items.filter((item) => item.promotedTag === 'AMBIGUOUS').length}</Text>
+          <Text data-testid="chip-inferred" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b45309', fontSize: '12px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px' }}>INFERRED {items.filter((item) => item.promotedTag === 'INFERRED').length}</Text>
+        </Stack>
+        <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>검수 대기 {items.length}건</Text>
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>· {SCREEN06_MOCK_APPROVAL_RATE}</Text>
+        </Stack>
       </Stack>
       {items.length === 0 ? (
         <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
