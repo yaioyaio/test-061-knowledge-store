@@ -3,7 +3,7 @@
  * 놀라운 연결 표시·추천 질문 미지원 안내를 검증한다. fetch 는 전부 가짜.
  */
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ReportPage from '../../app/report/page';
@@ -117,5 +117,24 @@ describe('지시 174 B', () => {
     stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 2, nodeTotal: 12, questionsSupported: false } });
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('12')).toBeInTheDocument());
+  });
+});
+
+describe('지시 257 — 리포트 내보내기', () => {
+  it('자료가 있으면 GRAPH_REPORT.md 내보내기 단추가 있고 누르면 한 번 불린다', async () => {
+    stubReport({ keyConcepts: ['아키텍처 규칙'], subsystems: ['Concept'], surprisingLinks: ['연결'], questions: ['질문'], meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 4, questionsSupported: true } });
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test'); const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'GRAPH_REPORT.md 내보내기' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'GRAPH_REPORT.md 내보내기' }));
+    expect(createSpy).toHaveBeenCalledTimes(1); expect((createSpy.mock.calls[0][0] as Blob).type).toBe('text/markdown;charset=utf-8');
+    createSpy.mockRestore(); revokeSpy.mockRestore();
+  });
+  it('응답이 없으면 단추가 없다', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 0, wikiCount: 0, nodeTotal: 0, questionsSupported: false } });
+    // fetch가 404가 아니므로 데이터가 오는 경우만 확인한다 — 여기서는 404 스텁으로 단추 없음 확인
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'GRAPH_REPORT.md 내보내기' })).not.toBeInTheDocument());
   });
 });
