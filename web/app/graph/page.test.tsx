@@ -647,12 +647,14 @@ describe('지시 349 — 화면 08 보정', () => {
     expect(routerStub.push).not.toHaveBeenCalled();
   });
 
-  it('필터 카드 «노드 유형» 줄 간격 — 머리글 아래 8px, 글자 줄간격 18px (항목 3)', async () => {
+  // 지시 370 화면 08 항목 1: «노드 유형» 머리글 아래가 8px → 4px 로 줄었다
+  // (필터 카드 아래쪽 밀림 ±5px 이내). 글자 줄간격 18px 와 맨 아래 두 줄은 그대로.
+  it('필터 카드 «노드 유형» 줄 간격 — 머리글 아래 4px, 글자 줄간격 18px (지시 370)', async () => {
     stubOne349();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
     const heading = screen.getByText('노드 유형');
-    expect(heading).toHaveStyle({ marginBottom: '8px' });
+    expect(heading).toHaveStyle({ marginBottom: '4px' });
     expect(screen.getByText('Decision · Concept · Symbol')).toHaveStyle({ lineHeight: '18px' });
     // 맨 아래 두 줄 — 줄간격 16px, 한 묶음 형제(간격 0).
     const countLine = screen.getByText('노드 1 · 엣지 0');
@@ -692,5 +694,42 @@ describe('지시 356 — 화면 08 보정', () => {
     const card = screen.getByText(MOCK_SCREEN_08_SELECTED.title).closest('[data-mock="true"][style]') as HTMLElement;
     expect(card).not.toBeNull();
     expect(card).toHaveStyle({ padding: '12px 20px 20px', bottom: '22px' });
+  });
+});
+
+// 지시 370 — 화면 08 보정: 필터 카드 아래쪽 밀림 — 머리글 아래 간격·묶음 간격·
+// 고르기 상자 높이 («경로 모드» 단추 가로 위치는 지시문대로 그대로).
+describe('지시 370 — 화면 08 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubOne370() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+
+  it('«버킷»·«표시 옵션» 머리글 아래 1px, «노드 유형» 4px (항목 1)', async () => {
+    stubOne370();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    expect(screen.getByText('버킷')).toHaveStyle({ marginBottom: '1px' });
+    expect(screen.getByText('표시 옵션')).toHaveStyle({ marginBottom: '1px' });
+    expect(screen.getByText('노드 유형')).toHaveStyle({ marginBottom: '4px' });
+  });
+
+  it('신뢰도 고르기 상자 높이 26px — 신뢰도·커뮤니티 묶음 간격 4px (항목 1)', async () => {
+    stubOne370();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    const select = screen.getByTestId('graph-confidence-select');
+    expect(select).toHaveStyle({ height: '26px' });
+    // 신뢰도 묶음 — 머리글과 고르기 상자의 형제(묶음 간격 4px = data-gap 1).
+    const confidenceBox = screen.getByText('신뢰도').parentElement as HTMLElement;
+    expect(confidenceBox.getAttribute('data-gap')).toBe('1');
+    expect(confidenceBox.contains(select)).toBe(true);
+    const communityBox = screen.getByText('커뮤니티 (서브시스템)').parentElement as HTMLElement;
+    expect(communityBox.getAttribute('data-gap')).toBe('1');
   });
 });
