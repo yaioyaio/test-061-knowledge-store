@@ -176,8 +176,10 @@ describe('지시 323 — 목업 복제', () => {
     stubFetch(routes({ items: [], count: 0 }));
     render(<KnowledgeBucketPage />);
     await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
-    // 빈 상태 글은 그대로 — 예시 행은 그 아래.
-    expect(screen.getByText('업로드된 문서가 없습니다.')).toBeInTheDocument();
+    // 빈 상태 글은 없다 — 제목은 목업 값 (3)이고 최종 업로드는 목업 «어제»이다.
+    expect(screen.queryByText('업로드된 문서가 없습니다.')).not.toBeInTheDocument();
+    expect(screen.getByText('최근 문서 (3)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('어제').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('아키텍처-결정서.pdf').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('추출 완료').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('릴리즈-가이드.docx').getAttribute('data-mock')).toBe('true');
@@ -196,12 +198,12 @@ describe('지시 323 — 목업 복제', () => {
     expect(screen.queryByText('릴리즈-가이드.docx')).not.toBeInTheDocument();
   });
 
-  it('전체 목 요소 개수 — 각주 1 + 예시 행 (행당 접두·이름·설명·알약 4개) ×2 = 9개 (빈 상태)', async () => {
+  it('전체 목 요소 개수 — 각주 1 + 제목 1 + 최종 업로드 1 + 예시 행 (행당 접두·이름·설명·알약 4개) ×2 = 11개 (빈 상태)', async () => {
     stubFetch(routes({ items: [], count: 0 }));
     render(<KnowledgeBucketPage />);
     await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
     // 각주 1 + 행 2개 × (접두 1 + 이름 1 + 설명 1 + 알약 1) = 9.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(11);
   });
 
   it('전체 목 요소 개수 — 실제 행이 있으면 각주 1개만 (빈 상태 예시 행 없음)', async () => {
@@ -209,5 +211,20 @@ describe('지시 323 — 목업 복제', () => {
     render(<KnowledgeBucketPage />);
     await waitFor(() => expect(screen.getByText('선별적 시맨틱 추출 (R-ING-1)')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+});
+
+describe('지시 333 — 화면 03 보정', () => {
+  it('부제가 스토어 경로와 시맨틱 추출을 적는다', async () => {
+    stubFetch(routes(ingestStatus));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('스토어: ws-local/knowledge.rl · 반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)')).toBeInTheDocument());
+  });
+  it('값이 없으면 최종 업로드가 목업 «어제»이고 제목이 (3)이다', async () => {
+    stubFetch(routes({ items: [], count: 0 }));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('최근 문서 (3)')).toBeInTheDocument());
+    expect(screen.getByText('어제').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('업로드된 문서가 없습니다.')).not.toBeInTheDocument();
   });
 });
