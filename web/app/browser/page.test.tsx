@@ -197,3 +197,73 @@ describe('지시 174 D', () => {
     expect(screen.getAllByText('데이터 브라우저').length).toBe(1);
   });
 });
+
+const exploreNode = { gid: 'ws1:bkt-1:n1', label: '스토어 분할 규칙', type: 'Concept', bucketId: 'bkt-1', bucketName: '지식 / 문서', confidenceTag: 'EXTRACTED', confidence: 0.9 };
+const exploreEdge = { gid: 'e1', sourceGid: 'ws1:bkt-1:n1', targetGid: 'ws1:bkt-1:n2', type: 'REFERENCES' };
+function stubExplore(calls: string[], pages: Record<string, unknown>) {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input); calls.push(url);
+    if (url.includes('/graph/explore')) {
+      const cur = new URL(url, 'http://x').searchParams.get('cursor');
+      const body = pages[cur ?? 'first'] ?? pages['first'];
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('{}', { status: 404 });
+  });
+}
+describe('지시 247 — 테이블·쪽·CSV', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('열리면 explore가 (undefined,100,all,undefined)로 불리고 노드 줄이 보인다', async () => {
+    const calls: string[] = []; vi.stubGlobal('fetch', stubExplore(calls, { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: 'c2', hasMore: true, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 1, totalNodes: 1649 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    const exploreCall = calls.find((c) => c.includes('/graph/explore'))!; expect(exploreCall).toContain('limit=100'); expect(exploreCall).toContain('confidence=all'); expect(exploreCall).not.toContain('cursor=');
+    expect(screen.getByText('총 1,649노드 · 페이지 1 / 17')).toBeInTheDocument();
+    expect(screen.getAllByText('gid').length).toBeGreaterThanOrEqual(1);
+  });
+  it('다음 ›은 nextCursor로, 이전은 undefined로 다시 부른다', async () => {
+    const calls: string[] = []; vi.stubGlobal('fetch', stubExplore(calls, { first: { nodes: [exploreNode], edges: [], nextCursor: 'c2', hasMore: true, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1649 } }, c2: { nodes: [exploreNode], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1649 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('총 1,649노드 · 페이지 1 / 17')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '다음 ›' }));
+    await waitFor(() => expect(screen.getByText('총 1,649노드 · 페이지 2 / 17')).toBeInTheDocument());
+    expect(calls[calls.length - 1]).toContain('cursor=c2');
+    expect(screen.getByRole('button', { name: '다음 ›' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '‹ 이전' }));
+    await waitFor(() => expect(screen.getByText('총 1,649노드 · 페이지 1 / 17')).toBeInTheDocument());
+    expect(calls[calls.length - 1]).not.toContain('cursor=');
+  });
+  it('쪽 크기를 50으로 바꾸면 explore가 (undefined,50,all,undefined)로 불린다', async () => {
+    const calls: string[] = []; vi.stubGlobal('fetch', stubExplore(calls, { first: { nodes: [], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 0, nodeCount: 0, edgeCount: 0, totalNodes: 0 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('노드가 없습니다.')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('쪽 크기'), { target: { value: '50' } });
+    await waitFor(() => expect(calls[calls.length - 1]).toContain('limit=50'));
+  });
+  it('엣지 탭을 누르면 엣지 줄이 보이고 explore는 더 불리지 않는다', async () => {
+    const calls: string[] = []; vi.stubGlobal('fetch', stubExplore(calls, { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 1, totalNodes: 1 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    const before = calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '엣지' }));
+    await waitFor(() => expect(screen.getByText('이 쪽의 노드들 사이 엣지만 표시합니다 (1건)')).toBeInTheDocument());
+    expect(screen.getByText('REFERENCES')).toBeInTheDocument();
+    expect(calls.length).toBe(before);
+  });
+  it('CSV 내보내기를 누르면 text/csv Blob으로 한 번 불린다', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [exploreNode], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1 } } }));
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test'); const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CSV 내보내기' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'CSV 내보내기' }));
+    expect(createSpy).toHaveBeenCalledTimes(1); expect((createSpy.mock.calls[0][0] as Blob).type).toBe('text/csv;charset=utf-8');
+    createSpy.mockRestore(); revokeSpy.mockRestore();
+  });
+  it('explore가 실패하면 role="alert"가 보이고 gid 조회 카드는 그대로 쓸 수 있다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByLabelText('GID')).toBeInTheDocument();
+  });
+});
