@@ -563,3 +563,20 @@ describe('지시 378 — 화면 09 보정', () => {
     expect(scroller).toContainElement(pageBtn);
   });
 });
+
+describe('지시 387 — 화면 09 보정', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('목록 패널 안쪽 여백은 12px이고 검색 칸·선택 줄은 폭 100%(216px)이다', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 1} } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
+    const card = screen.getByTestId('wiki-page-list');
+    expect(card.style.padding).toBe('20px 12px');
+    const input = screen.getByLabelText('페이지 검색') as HTMLElement;
+    expect(input.style.width).toBe('100%');
+    const row = screen.getAllByText('스토어 분할 규칙')[0];
+    expect(row.closest('button')?.style.width).toBe('100%');
+    expect(row.closest('button')?.style.background).toBe('rgb(239, 246, 255)');
+  });
+});
