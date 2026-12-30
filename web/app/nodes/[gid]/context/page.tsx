@@ -253,9 +253,18 @@ export default function NodeContextPage() {
             padding: '24px',
           }}
         >
-          {/* 지시 340 항목 5: 제목 14px 700 #111827, 출처 11px #9ca3af, 가로줄. */}
+          {/* 지시 340 항목 5: 제목 14px 700 #111827, 출처 11px #9ca3af, 가로줄.
+              지시 370 화면 22 항목 1: 안내 글은 세로 흐름에서 빼고 출처 글자와
+              같은 줄 오른쪽에 둔다 — 인용 상자가 한 줄 내려가지 않게. */}
           <Text style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>원문 맥락 (출처 문서)</Text>
-          <Text style={{ fontSize: '11px', color: '#9ca3af' }}>{context.source}</Text>
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+            <Text style={{ fontSize: '11px', color: '#9ca3af' }}>{context.source}</Text>
+            {!context.contextAvailable && (
+              <Text color="secondary" size="xsm" role="status">
+                {context.reason || '원문 맥락을 사용할 수 없습니다.'}
+              </Text>
+            )}
+          </Stack>
           <Stack style={{ borderTop: '1px solid #e5e7eb' }} />
 
           {context.contextAvailable ? (
@@ -285,27 +294,27 @@ export default function NodeContextPage() {
             </Stack>
           ) : (
             <>
-              <Text color="secondary" size="xsm" role="status">
-                {context.reason || '원문 맥락을 사용할 수 없습니다.'}
-              </Text>
-              {/* 지시 340 항목 6: 원문을 읽지 못하면 안내 글 아래 목업 인용 상자
-                  (512×88, #f9fafb, 반지름 6, 글자 12px #374151 세 줄 — «파사드»·
-                  «재정렬» 파랑 굵게)를 목 자료로 그린다. */}
+              {/* 지시 340 항목 6: 원문을 읽지 못하면 목업 인용 상자(512×88, #f9fafb,
+                  반지름 6, 글자 12px #374151 세 줄 — «파사드»·«재정렬» 파랑 굵게)를
+                  목 자료로 그린다.
+                  지시 370 화면 22 항목 1: 안내 글은 위 출처 줄 옆으로 옮겼다 —
+                  상자 윗변이 목업 위치(308)가 된다. 인용 상자는 목업대로 높이 88,
+                  패딩 «15px 16px», 줄 간격 20 (줄 간격 2 + 줄간격 18). */}
               <div
                 data-mock="true"
                 style={{
                   background: '#f9fafb',
                   borderRadius: '6px',
-                  padding: '16px',
+                  padding: '15px 16px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '6px',
+                  gap: '2px',
                   width: '512px',
                   minHeight: '88px',
                 }}
               >
                 {SCREEN22_MOCK_QUOTE_LINES.map((line, li) => (
-                  <div key={li} style={{ fontSize: '12px', color: '#374151' }}>
+                  <div key={li} style={{ fontSize: '12px', color: '#374151', lineHeight: '18px' }}>
                     {line.map((seg, si) =>
                       seg.strong ? (
                         <span key={si} style={{ color: '#2563eb', fontWeight: 700 }}>{seg.text}</span>
@@ -326,8 +335,9 @@ export default function NodeContextPage() {
             ))}
           </div>
           {/* 지시 303 (다): 목업 «관련 원문 노드» 행 2개 — 관련 노드 목록 API가 없어
-              목업 그대로 (목록 행이 아니라 카드 안 정적 섹션이라 평시 표시). */}
-          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
+              목업 그대로 (목록 행이 아니라 카드 안 정적 섹션이라 평시 표시).
+              지시 370 화면 22 항목 1: 위 변경으로 17px 올라간 자리 보정 — 위 여백 14px. */}
+          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginTop: '14px' }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
           {SCREEN22_MOCK_RELATED_NODES.nodes.map((n) => (
             <div
               key={n.title}

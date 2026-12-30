@@ -316,8 +316,9 @@ export default function SettingsPage() {
       <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}><Button label="마이그레이션" style={{ width: '96px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ width: '110px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
       {/* 지시 339 항목 1: LLM 카드 한 줄 구성 — 목업 SCREEN-15 :57-71.
           라디오 줄(지름 16) + 고른 공급자 옆 상태 알약(60×18) + 엔드포인트/모델
-          입력 한 줄(280/200) + «연결 테스트» 단추(100×30). 카드 패딩 20px 24px. */}
-      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
+          입력 한 줄(280/200) + «연결 테스트» 단추(100×30). 카드 패딩 20px 24px.
+          지시 369 화면 15 항목 1: 패딩 «14px 24px 20px» (제목 161, 부제 190 예상). */}
+      <Card data-testid="settings-card" width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '14px 24px 20px' }}>
         <Stack gap={2}>
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>LLM 백엔드</Text>
         <Text style={{ color: '#6b7280', fontSize: '12px' }}>문서·이미지 시맨틱 추출에만 사용 — 코드 파싱은 로컬 AST로 처리 (R-ING-2)</Text>
@@ -444,8 +445,9 @@ export default function SettingsPage() {
             {llmError}
           </Text>
         )}
-        {/* 지시 314 (다): 목업 LLM 카드 아래 각주 (SCREEN-15 :71) — 정적 경고 문구. */}
-        <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_LLM_API_KEY_NOTE}</Text>
+        {/* 지시 314 (다): 목업 LLM 카드 아래 각주 (SCREEN-15 :71) — 정적 경고 문구.
+            지시 369 화면 15 항목 1: 각주 위 여백 8px (목업 각주 297~306). */}
+        <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', marginTop: '8px' }}>{SCREEN15_MOCK_LLM_API_KEY_NOTE}</Text>
         </Stack>
       </Card>
       {/* 지시 314 (다): 목업 «저장소 / 데이터 위치»·«에이전트 연동 (MCP)» 행 (SCREEN-15 :73-87) —
@@ -466,7 +468,9 @@ export default function SettingsPage() {
           <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_MCP_CARD.title}</Text>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_MCP_CARD.endpointLabel}</Text>
-            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', height: '24px' }}>
+            {/* 지시 369 화면 15 항목 2: 안쪽 주소 상자가 36px 라 24px 로 묶으면
+                각주가 딸려 올라온다 — 묶음 높이를 36px 로 (각주 468 예상). */}
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', height: '36px' }}>
               <span style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '7px 14px', width: '340px' }}>
                 <Text data-mock="true" style={{ color: '#111827', fontSize: '12px', fontFamily: 'monospace' }}>{SCREEN15_MOCK_MCP_CARD.endpointValue}</Text>
               </span>

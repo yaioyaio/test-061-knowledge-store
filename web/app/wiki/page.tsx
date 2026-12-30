@@ -326,8 +326,10 @@ export default function WikiPage() {
                   })()}
                 </ul>
               )}
-              {/* 지시 340 항목 9: 카드 합침 자리 — 가로줄. */}
-              <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '8px 0' }} />
+              {/* 지시 340 항목 9: 카드 합침 자리 — 가로줄.
+                  지시 370 화면 09 항목 1: 위 여백을 줄인다 — 가로줄 232→220,
+                  «위키 작업» 251→235, 단추 272·308→256·292 (목업 위치). */}
+              <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '-4px 0 4px' }} />
               {/* 지시 340 항목 9: «위키 작업» 11px 700 #6b7280, 단추 200×28. */}
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>위키 작업</Text>
               <Button label={generating ? '생성 중…' : '위키 전체 재생성'} isDisabled={generating} style={{ height: '28px', width: '200px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px' }} clickAction={handleGenerate} />

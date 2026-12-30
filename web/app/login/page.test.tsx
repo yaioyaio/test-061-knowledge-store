@@ -590,3 +590,28 @@ describe('지시 357 — 화면 30 보정', () => {
     expect(screen.getAllByText('지식 스튜디오').length).toBe(2);
   });
 });
+
+// 지시 369 — 화면 30 보정: 실패 상태에서 카드 아랫변이 목업(620)보다 약 20px
+// 아래(y≈641)였던 것 — 카드 아래 안쪽 여백만 20px 줄임 (띠 자리 변경 없음).
+describe('지시 369 — 화면 30 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('로그인 카드 아래 안쪽 여백 20px — «40px 40px 20px»', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeInTheDocument());
+    // 카드는 비밀번호 입력을 감싼 폼(테두리 1px #d1d5db, 반지름 14).
+    let card: HTMLElement | null = screen.getByLabelText('비밀번호');
+    while (card && !(card.getAttribute('style') ?? '').includes('border-radius: 14px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ padding: '40px 40px 20px' });
+  });
+
+  it('실패 띠(역할 alert) 자리는 그대로 — 빈 자리 변경 없음', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeInTheDocument());
+    // 실패 전에는 alert 글이 없다 — 띠 자리를 늘 비워 두는 변경을 하지 않았다.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
