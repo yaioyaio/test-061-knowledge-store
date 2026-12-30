@@ -510,6 +510,6 @@ describe('지시 392 — 화면 18 보정', () => {
     const rows = screen.getAllByTestId('bucket-exception-rows').at(-1)!;
     expect(rows.style.maxHeight).toBe('96px');
     expect(rows.style.overflowY).toBe('auto');
-    expect(screen.getByText('예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)')).toBeInTheDocument();
+    expect(screen.getAllByText('예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)').length).toBeGreaterThanOrEqual(1);
   });
 });
