@@ -754,3 +754,19 @@ describe('지시 337 — 화면 26 보정', () => {
     expect(screen.getByText('설정은 이 후 [설정] 화면(N4)에서 언제든 변경할 수 있습니다.')).toBeInTheDocument();
   });
 });
+
+describe('지시 343 — 화면 26 보정', () => {
+  it('모델 입력이 단추 줄 앞 280px 묶음에 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기'));
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드'));
+    await waitFor(() => expect(screen.getByLabelText('모델')).toBeInTheDocument());
+    let el: HTMLElement | null = screen.getByLabelText('모델');
+    let found = '';
+    while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('flex: 0 0 280px')) { found = s; break; } el = el.parentElement; }
+    expect(found).toContain('flex: 0 0 280px');
+  });
+});

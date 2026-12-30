@@ -593,10 +593,6 @@ export default function OnboardingWizardPage() {
                     placeholder="예: 로컬 Ollama 주소"
                   />
                 </Stack>
-                <Stack direction="horizontal" style={{ width: '280px', alignItems: 'center', gap: '8px' }}>
-                  <Text style={{ fontSize: '12px', color: '#6b7280' }}>모델</Text>
-                  <span style={{ width: '280px' }}><TextInput label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" /></span>
-                </Stack>
               </Stack>
             )}
           </Stack>
@@ -624,6 +620,12 @@ export default function OnboardingWizardPage() {
             순서: 연결 확인(LLM 전용) → 건너뛰기 → 다음…/버킷 만들기. 결과 글자는 왼쪽 끝.
             label·isDisabled·clickAction·단계별 조건은 그대로. */}
         <Stack direction="horizontal" style={{ gap: '12px', alignItems: 'center' }}>
+          {currentStep === 'llm' && provider !== 'none' && (
+            <Stack direction="horizontal" style={{ alignItems: 'center', gap: '8px', flex: '0 0 auto' }}>
+              <Text style={{ fontSize: '12px', color: '#6b7280' }}>모델</Text>
+              <span style={{ width: '280px', flex: '0 0 280px' }}><TextInput label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" /></span>
+            </Stack>
+          )}
           {currentStep === 'llm' && llmTestResult && (
             <Text style={{ fontSize: '12px', color: '#6b7280' }}>{llmTestResult}</Text>
           )}
