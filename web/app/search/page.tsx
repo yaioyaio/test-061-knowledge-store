@@ -6,16 +6,18 @@
  * 결과: 점수순 (서버 재정렬), 신뢰도 태그·버킷·출처 표시.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Button,
   Link,
+  Selector,
   Stack,
   Text,
   TextInput,
 } from '@astryxdesign/core';
-import { search, ApiError } from '@/src/lib/api';
+import type { SelectorRenderTriggerProps } from '@astryxdesign/core';
+import { search, buckets, ApiError, SearchFilters } from '@/src/lib/api';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
@@ -47,18 +49,35 @@ export default function SearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [bucketList, setBucketList] = useState<Array<{ id: string; name: string }>>([]);
+  const [bucketFilter, setBucketFilter] = useState('');
+  const [confidenceFilter, setConfidenceFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const router = useRouter();
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    if (query.trim().length === 0) return;
+  useEffect(() => {
+    buckets.list().then((res) => setBucketList(res.items.map((b) => ({ id: b.id, name: b.name })))).catch((err) => {
+      if (err instanceof ApiError && err.problem.status === 401) router.replace('/login');
+    });
+  }, []);
 
+  function buildFilters(b: string, c: string, ty: string): SearchFilters | undefined {
+    if (!b && !c && !ty) return undefined;
+    const f: SearchFilters = {};
+    if (b) f.buckets = [b];
+    if (c) f.confidence = c;
+    if (ty) f.types = [ty];
+    return f;
+  }
+
+  async function doSearch(q: string, b: string, c: string, ty: string) {
+    if (q.trim().length === 0) return;
     setSearching(true);
     setError(null);
     setHasSearched(true);
 
     try {
-      const res = await search.query(query.trim());
+      const res = await search.query(q.trim(), 50, buildFilters(b, c, ty));
       setItems(
         res.items.map((item) => ({
           gid: item.gid,
@@ -93,6 +112,28 @@ export default function SearchPage() {
     }
   }
 
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    void doSearch(query, bucketFilter, confidenceFilter, typeFilter);
+  }
+
+  function onFilterChange(kind: 'bucket' | 'confidence' | 'type', value: string) {
+    const b = kind === 'bucket' ? value : bucketFilter;
+    const c = kind === 'confidence' ? value : confidenceFilter;
+    const ty = kind === 'type' ? value : typeFilter;
+    if (kind === 'bucket') setBucketFilter(value);
+    if (kind === 'confidence') setConfidenceFilter(value);
+    if (kind === 'type') setTypeFilter(value);
+    if (query.trim().length > 0) void doSearch(query, b, c, ty);
+  }
+
+  const NODE_TYPES = ['Concept', 'Decision', 'Symbol', 'Document', 'Person', 'System', 'Note', 'Task', 'Topic', 'Resource'];
+  function pillTrigger(label: string) {
+    return function PillTrigger(props: SelectorRenderTriggerProps) {
+      return <button type="button" {...props} style={{ height: '28px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '14px', color: '#1d4ed8', fontSize: '12px', padding: '0 12px', whiteSpace: 'nowrap' }}>{label} ▾</button>;
+    };
+  }
+
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="통합 검색" subtitle="워크스페이스 파사드 — 버킷 스토어 fan-out → 결과 병합 + 재정렬 (R-SEA-1/2)" />
@@ -101,11 +142,14 @@ export default function SearchPage() {
         <TextInput label="검색어" isLabelHidden value={query} onChange={(value) => setQuery(value)} placeholder="노드 이름으로 검색" containerStyle={{ width: '860px' }} controlStyle={{ height: '48px', borderRadius: '10px', border: '1px solid #2563eb', fontSize: '15px', color: '#111827', paddingLeft: '24px' }} />
         <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching || query.trim().length === 0} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
       </Stack>
-      {hasSearched && meta && (
-        <Stack direction="horizontal" hAlign="end">
-          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>스토어 {meta.storesQueried}개 쿼리 · {meta.tookMs}ms</Text>
+      <Stack direction="horizontal" hAlign="between">
+        <Stack direction="horizontal" gap={2}>
+          <Selector isLabelHidden label="버킷" options={[{ value: '', label: '전체' }, ...bucketList.map((b) => ({ value: b.id, label: b.name }))]} value={bucketFilter} onChange={(v) => onFilterChange('bucket', v)} renderTrigger={pillTrigger(`버킷: ${bucketFilter ? (bucketList.find((b) => b.id === bucketFilter)?.name ?? bucketFilter) : '전체'}`)} />
+          <Selector isLabelHidden label="신뢰도" options={[{ value: '', label: '전체' }, { value: 'extracted', label: 'EXTRACTED' }, { value: 'inferred', label: 'INFERRED' }, { value: 'all', label: 'AMBIGUOUS 포함' }]} value={confidenceFilter} onChange={(v) => onFilterChange('confidence', v)} renderTrigger={pillTrigger(`신뢰도: ${confidenceFilter === 'extracted' ? 'EXTRACTED' : confidenceFilter === 'inferred' ? 'INFERRED' : confidenceFilter === 'all' ? 'AMBIGUOUS 포함' : '전체'}`)} />
+          <Selector isLabelHidden label="유형" options={[{ value: '', label: '전체' }, ...NODE_TYPES.map((ty) => ({ value: ty, label: ty }))]} value={typeFilter} onChange={(v) => onFilterChange('type', v)} renderTrigger={pillTrigger(`유형: ${typeFilter || '전체'}`)} />
         </Stack>
-      )}
+        {hasSearched && meta && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>스토어 {meta.storesQueried}개 쿼리 · {meta.tookMs}ms</Text>)}
+      </Stack>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {hasSearched && !error && (
         <Stack gap={3}>
