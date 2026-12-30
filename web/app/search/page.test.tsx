@@ -207,3 +207,13 @@ describe('지시 334 — 화면 07 보정', () => {
     expect(screen.queryByText(/AMBIGUOUS 1건 제외/)).not.toBeInTheDocument();
   });
 });
+
+describe('지시 347 — 화면 07 보정', () => {
+  it('목 카드 높이가 96px이다', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 1, transitioning: false } });
+    render(<SearchPage />);
+    const card = document.querySelectorAll('div[data-mock="true"]')[0];
+    expect(card.style.height).toBe('96px');
+    expect(card.style.padding).toBe('13px 24px 11px');
+  });
+});
