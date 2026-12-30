@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BacklinksPage from './page';
+import { SCREEN27_MOCK_DASHED } from '@/src/lib/mock/screen-27';
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -439,5 +440,31 @@ describe('지시 356 — 화면 27 보정', () => {
     expect(heads.length).toBeGreaterThanOrEqual(2);
     expect(heads[0]).toHaveStyle({ marginTop: '6px', marginBottom: '4px' });
     expect(heads[1]).toHaveStyle({ marginTop: '2px', marginBottom: '4px' });
+  });
+});
+
+// 지시 375 — 화면 27 보정: 맨 아래 점선 카드 위아래 패딩 14→8 («8px 24px») —
+// 카드 아랫변을 목업(644~700, 높이 56)에 묶는다.
+describe('지시 375 — 화면 27 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  function stubEmptyWithNode375() {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/backlinks')) return new Response(JSON.stringify({ items: [], count: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes(`/nodes/${ENCODED_GID}`)) return new Response(JSON.stringify({ gid: GID, label: '스토어 분할 규칙', type: 'Decision', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '개인 노트' }], count: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response('{}', { status: 404 });
+    });
+  }
+
+  it('점선 카드 패딩 «8px 24px», minHeight 56 유지 (항목 1)', async () => {
+    stubEmptyWithNode375();
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    const line1 = screen.getByText(SCREEN27_MOCK_DASHED.line1);
+    const dashed = line1.parentElement as HTMLElement;
+    expect(dashed).toHaveStyle({ padding: '8px 24px', 'min-height': '56px' });
   });
 });
