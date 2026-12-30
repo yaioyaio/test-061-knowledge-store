@@ -209,3 +209,72 @@ describe('지시 187 AF — 그래프 틀', () => {
     expect(routerStub.push).toHaveBeenCalledWith('/code-graph');
   });
 });
+
+describe('지시 211 CD — 선택 노드 카드', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+  const nodeWithCommunity = { ...node, communityId: 'comm-1' };
+  function stubGraph(nodes: unknown[], communities: unknown[] = []) {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes, meta: { storesQueried: 1, nodeCount: nodes.length } } },
+      '/graph/communities': { status: 200, body: { items: communities } },
+    });
+  }
+  it('처음에는 선택 카드가 없다', async () => {
+    stubGraph([node]);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText(/선택:/)).toBeNull();
+  });
+  it('노드 줄을 누르면 선택 카드가 보인다', async () => {
+    stubGraph([node]);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
+    await waitFor(() => expect(screen.getAllByText(/선택: Concept — 스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    expect(screen.getAllByText('ws1:bkt-1:n1').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('EXTRACTED').length).toBeGreaterThanOrEqual(2);
+  });
+  it('상세·맥락 보기 단추가 맞는 경로로 간다', async () => {
+    stubGraph([node]);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
+    await waitFor(() => expect(screen.getAllByText(/선택:/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByRole('button', { name: '상세 보기' }));
+    expect(routerStub.push).toHaveBeenCalledWith(expect.stringContaining('/nodes/ws1%3Abkt-1%3An1'));
+    fireEvent.click(screen.getByRole('button', { name: '맥락 보기' }));
+    expect(routerStub.push).toHaveBeenCalledWith(expect.stringContaining('/nodes/ws1%3Abkt-1%3An1/context'));
+  });
+  it('같은 줄을 다시 누르면 카드가 사라진다', async () => {
+    stubGraph([node]);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    const row = screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement;
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.getAllByText(/선택:/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.queryByText(/선택:/)).toBeNull());
+  });
+  it('communityId가 communities에 있으면 커뮤니티가 보이고 없으면 안 보인다', async () => {
+    stubGraph([nodeWithCommunity], [{ id: 'comm-1', label: '아키텍처 규칙', color: '#2563eb' }]);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
+    await waitFor(() => expect(screen.getByText(/커뮤니티: 아키텍처 규칙/)).toBeInTheDocument());
+  });
+  it('communityId가 communities에 없으면 커뮤니티가 안 보인다', async () => {
+    stubGraph([nodeWithCommunity], []);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
+    await waitFor(() => expect(screen.getAllByText(/선택:/).length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText(/커뮤니티:/)).toBeNull();
+  });
+});
