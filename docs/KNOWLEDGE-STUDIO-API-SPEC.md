@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.97
+- 문서 버전: 0.98
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -1845,3 +1845,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.95 | 2026-12-30 | 지시 277 — GET /graph/report 의 meta 에 edgeTotal·communityCount·orphanCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 0.96 | 2026-12-30 | 지시 280 — GET /tags 의 항목에 manualCount·autoCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 0.97 | 2026-12-30 | 지시 283·284 — GET /graph/explore 의 meta 에 truncated, GET /search 의 meta 에 transitionMigrationId 를 더했다. 지시 285 — 검색 절의 meta.transitioning 표기를 응답과 맞췄다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
+| 0.98 | 2026-12-30 | 지시 292 — 위키 페이지 응답(목록·상세)에 communityId 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
