@@ -28,6 +28,7 @@ function formatSize(sizeBytes: number | null): string {
 
 export default function BackupsPage() {
   const [items, setItems] = useState<BackupItem[]>([]);
+  const [visibleCount, setVisibleCount] = useState(50);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,9 +133,10 @@ export default function BackupsPage() {
       {items.length === 0 ? (
         <Text color="secondary">백업이 없습니다.</Text>
       ) : (
+        <>
         <Stack gap={2}>
           <TableHeaderBand cols={[{ label: '백업', width: 360 }, { label: '상태', width: 120 }, { label: '크기', width: 100 }, { label: '생성 시각', width: 160 }, { label: '작업', width: 160 }]} />
-          {items.map((item) => (
+          {items.slice(0, visibleCount).map((item) => (
             <Card key={item.id} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
                 <Stack data-testid="backup-col-target" gap={1} style={colStyle(360)}>
@@ -158,6 +160,10 @@ export default function BackupsPage() {
             </Card>
           ))}
         </Stack>
+        {items.length > visibleCount && (
+          <Button label={`더 보기 (남은 ${items.length - visibleCount}건)`} style={{ height: '28px', padding: '0 12px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => setVisibleCount((v) => v + 50)} />
+        )}
+        </>
       )}
       <Stack gap={4}>
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>아카이브 (읽기 전용)</Text>
