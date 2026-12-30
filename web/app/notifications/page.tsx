@@ -186,7 +186,7 @@ export default function NotificationsPage() {
 
   const filtered = filter === 'action' ? items.filter((i) => i.severity === 'action-required') : filter === 'unread' ? items.filter((i) => !i.read) : items;
   return (
-    <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
+    <Stack gap={4} style={{ padding: '16px 16px 16px' }}>
       <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" style={{ gap: '12px' }}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleMarkAllRead} />)}<Button label="설정" style={{ width: '80px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => router.push('/settings')} /></Stack>} />
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
@@ -210,7 +210,7 @@ export default function NotificationsPage() {
         {/* 지시 307 (다): 목업 «알림 채널» 카드 (SCREEN-16 :65-79) — 화면에 없고
             채널 설정 API 가 없어 목업 모양 그대로 목 자료로 그린다. 토글은 무동작.
             지시 374 화면 16 항목 1: 토글 줄 높이 24px (줄 간격 28→32px — 목업). */}
-        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
+        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px 7px' }}>
           <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN16_MOCK_CHANNELS_TITLE}</Text>
             {SCREEN16_MOCK_CHANNELS.map((channel) => (
