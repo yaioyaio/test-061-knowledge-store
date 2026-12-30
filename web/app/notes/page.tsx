@@ -209,7 +209,7 @@ export default function NotesPage() {
     <Stack direction="horizontal" gap={0} style={{ padding: '0', minHeight: 'calc(100vh - 80px)', alignItems: 'flex-start' }}>
       <Stack gap={3} style={{ width: '280px', flex: '0 0 280px', background: '#ffffff', borderRight: '1px solid #d1d5db', padding: '16px', minHeight: 'calc(100vh - 80px)' }}>
         {bucketList.length > 0 && (<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />)}
-        <TextInput label="노트 검색" isLabelHidden value={query} onChange={setQuery} placeholder="노트 검색…" controlStyle={{ height: '32px', background: '#f3f4f6', borderRadius: '6px', fontSize: '12px', border: 'none', paddingLeft: '14px' }} />
+        <TextInput controlClassName="ks-search-control" label="노트 검색" isLabelHidden value={query} onChange={setQuery} placeholder="노트 검색…" controlStyle={{ height: '32px', background: '#f3f4f6', borderRadius: '6px', fontSize: '12px', border: 'none', paddingLeft: '14px' }} />
         {items.length === 0 ? (
           <Stack gap={0}>
             {/* 지시 317 (다): 실제 노트 목록이 없을 때(빈 상태)만 목업 SCREEN-04 의

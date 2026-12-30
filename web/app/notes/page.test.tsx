@@ -610,3 +610,12 @@ describe('지시 347 — 화면 04 보정', () => {
     expect(firstLine.style.marginBottom).toBe('16px');
   });
 });
+
+describe('지시 353 — 화면 04 보정', () => {
+  it('노트 검색 입력에 ks-search-control 클래스가 있다', async () => {
+    stubFetch({ state: 'done' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByLabelText('노트 검색')).toBeInTheDocument());
+    expect(document.querySelector('.ks-search-control')).not.toBeNull();
+  });
+});

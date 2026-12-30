@@ -311,7 +311,7 @@ export default function TagsPage() {
         <Card width={612} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
           <Stack gap={2}>
             {/* 지시 335 항목 2: 검색 칸이 카드 첫 줄로 올라온다 (생성 줄이 헤더로 이동). */}
-            <TextInput label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px', paddingLeft: '14px' }} />
+            <TextInput controlClassName="ks-search-control" label="태그 검색" isLabelHidden placeholder="태그 검색…" value={tagQuery} onChange={(v) => setTagQuery(v)} controlStyle={{ height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px', paddingLeft: '14px' }} />
             {/* 지시 335 항목 3: 표 머리 칸 폭 288/106/106/나머지, 네 칸 모두 줄바꿈 금지. */}
             <Stack direction="horizontal" style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: '288px', flex: '0 0 auto', whiteSpace: 'nowrap' }}>태그</Text>
