@@ -509,3 +509,37 @@ describe('지시 343 — 화면 17 보정', () => {
     expect(found).toContain('padding-top: 20px');
   });
 });
+
+// 지시 349 — 화면 17 보정: 연결 카드 높이 82px (목업) — 패딩·줄간격·제목 줄간격.
+describe('지시 349 — 화면 17 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('연결 카드 — 패딩 «10px 24px», 묶음 간격 4px (항목 1)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByTestId('link-card').length).toBeGreaterThan(0));
+    const cards = screen.getAllByTestId('link-card'); const card = cards[0];
+    expect(card).toHaveStyle({ padding: '10px 24px', gap: '4px' });
+  });
+
+  it('연결 카드 제목 줄간격 20px, 관계 글자 줄간격 16px (항목 1)', async () => {
+    stubFetch({
+      links: {
+        items: [
+          { gid: 'ws-01:test:node-0117', label: 'Concept: 버킷 = 스토어 = 프로세스', type: 'Concept', edgeType: 'DECIDES' },
+        ],
+        count: 1,
+      },
+    });
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByTestId('link-card').length).toBeGreaterThan(0));
+    const cards = screen.getAllByTestId('link-card'); const card = cards[0];
+    const title = screen.getByText(/Concept: 버킷 = 스토어 = 프로세스/);
+    expect(title).toHaveStyle({ lineHeight: '20px' });
+    const rel = screen.getByText('관계: DECIDES');
+    expect(rel).toHaveStyle({ lineHeight: '16px' });
+    // 관계 글자는 카드 안에 있다.
+    expect(card.contains(rel)).toBe(true);
+  });
+});
