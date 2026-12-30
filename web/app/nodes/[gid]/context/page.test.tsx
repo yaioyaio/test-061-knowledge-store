@@ -241,7 +241,7 @@ describe('지시 229 — 판정 단추 조건', () => {
     stubByUrl({
       [`/nodes/${ENCODED_GID}`]: { status: 200, body: nodeBody('INFERRED') },
       [`/nodes/${ENCODED_GID}/context`]: { status: 200, body: CONTEXT },
-      [`/review/items/${ENCODED_GID}/approve`]: { status: 404, body: { type: 'about:blank', title: 'node-not-found', status: 404, detail: '검수 큐에 없습니다' } },
+      [`/review/items/${GID}/approve`]: { status: 404, body: { type: 'about:blank', title: 'node-not-found', status: 404, detail: '검수 큐에 없습니다' } },
     });
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
