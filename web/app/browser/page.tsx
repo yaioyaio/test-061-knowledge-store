@@ -19,6 +19,7 @@ import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { bucketsArg, sortBucketEntries } from '@/src/lib/browser-buckets';
+import { MOCK_SCREEN_24_PANEL_LINES, MOCK_SCREEN_24_NODE_ROWS, MOCK_SCREEN_24_MORE_ROW, MOCK_SCREEN_24_CONSOLE_QUERY, MOCK_SCREEN_24_CONSOLE_ROWS, MOCK_SCREEN_24_CONSOLE_STATUS, MOCK_SCREEN_24_CONSOLE_NOTES } from '@/src/lib/mock/screen-24';
 
 export default function DataBrowserPage() {
   const [gid, setGid] = useState('');
@@ -95,6 +96,7 @@ export default function DataBrowserPage() {
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>버킷 {sortBucketEntries(bucketNames).length}개</Text>
           <button type="button" aria-pressed={bucketFilter === null} data-testid="browser-bucket-item" data-bucket-id="all" onClick={() => selectBucket(null)} title="전체 버킷" style={{ display: 'block', width: '100%', textAlign: 'left', background: bucketFilter === null ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: bucketFilter === null ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === null ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>전체 버킷</button>
           {sortBucketEntries(bucketNames).map((e) => (<button key={e.id} type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: bucketFilter === e.id ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</button>))}
+          {MOCK_SCREEN_24_PANEL_LINES.map((l) => (<Text key={l.label} data-mock="true" style={{ color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.startsWith('▾') || l.label.startsWith('▸') ? '16px' : l.label.includes('.rl') ? '32px' : '0px' }}>{l.label}</Text>))}
         </Stack>
         <Stack style={{ flex: '1 1 0', minWidth: 0 }}>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
@@ -102,12 +104,13 @@ export default function DataBrowserPage() {
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', height: '40px', padding: '0 8px' }}>
             <Button label="노드" aria-pressed={tab === 'node'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'node' ? '#111827' : '#f9fafb', border: tab === 'node' ? 'none' : '1px solid #d1d5db', color: tab === 'node' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('node')} />
             <Button label="엣지" aria-pressed={tab === 'edge'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'edge' ? '#111827' : '#f9fafb', border: tab === 'edge' ? 'none' : '1px solid #d1d5db', color: tab === 'edge' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('edge')} />
+            <button type="button" data-mock="true" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 12px' }}>가져오기</button>
             <span style={{ flex: 1 }} />
             <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={handleCsv} />
           </Stack>
           {tableLoading && <Text style={{ color: '#6b7280', fontSize: '11px' }}>불러오는 중…</Text>}
           {tableError && <Text role="alert" color="accent">{tableError}</Text>}
-          {explore && tab === 'node' && (explore.nodes.length === 0 ? <Text style={{ color: '#6b7280', fontSize: '11px' }}>노드가 없습니다.</Text> : (
+          {explore && tab === 'node' && (explore.nodes.length === 0 ? (<Stack gap={2}><Text style={{ color: '#6b7280', fontSize: '11px' }}>노드가 없습니다.</Text><table aria-label="목업 노드 행" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{MOCK_SCREEN_24_NODE_ROWS.map((r) => (<tr key={r.gid} style={{ height: '36px', background: '#ffffff', border: '1px solid #e5e7eb' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.gid}</td><td style={{ fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.label}</td><td style={{ fontSize: '11px', color: '#6b7280', padding: '8px' }}>{r.type}</td><td style={{ fontSize: '11px', color: '#6b7280', padding: '4px 8px' }}>{r.bucket}</td><td><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: r.tagBg, color: r.tagColor }}>{r.tag}</span></td><td style={{ fontSize: '10px', color: '#9ca3af', padding: '4px 8px' }}>{r.source}</td></tr>))}</tbody></table><Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{MOCK_SCREEN_24_MORE_ROW}</Text></Stack>) : (
             <table aria-label="노드 목록" style={{ borderCollapse: 'collapse', width: '100%' }}>
               <thead><tr style={{ background: '#f3f4f6' }}>
                 <th scope="col" style={{ color: '#6b7280', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>gid</th>
@@ -160,6 +163,21 @@ export default function DataBrowserPage() {
       </Card>
         </Stack>
       </Stack>
+      <Card padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack gap={3}>
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)</Text>
+          <Stack gap={1}>
+            {MOCK_SCREEN_24_CONSOLE_QUERY.map((q) => (<Text key={q} data-mock="true" style={{ color: '#6ee7b7', fontSize: '12px', fontFamily: 'monospace' }}>{q}</Text>))}
+          </Stack>
+          <button type="button" data-mock="true" style={{ height: '28px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', padding: '0 12px' }}>실행 ⌘↵</button>
+          <table aria-label="콘솔 결과" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead><tr style={{ background: '#1f2937' }}><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>결정</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>개념</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>신뢰도</th></tr></thead>
+            <tbody>{MOCK_SCREEN_24_CONSOLE_ROWS.map((r) => (<tr key={r.decision} style={{ height: '24px' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.decision}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.concept}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: r.color, padding: '4px 8px' }}>{r.confidence}</td></tr>))}</tbody>
+          </table>
+          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{MOCK_SCREEN_24_CONSOLE_STATUS}</Text>
+          {MOCK_SCREEN_24_CONSOLE_NOTES.map((n) => (<Text key={n} data-mock="true" style={{ color: '#4b5563', fontSize: '10px' }}>{n}</Text>))}
+        </Stack>
+      </Card>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={2}>
           <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>노드 GID</Text>

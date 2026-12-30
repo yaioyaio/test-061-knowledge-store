@@ -68,7 +68,7 @@ describe('데이터 브라우저 화면', () => {
     render(<DataBrowserPage />);
     fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
     fireEvent.click(screen.getByText('조회'));
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByText('발췌 문장입니다.')).toBeInTheDocument();
     expect(fatalErrors(watch.errors())).toHaveLength(0);
     watch.restore();
@@ -105,7 +105,7 @@ describe('데이터 브라우저 화면', () => {
     fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
     fireEvent.click(screen.getByText('조회'));
     // 노드 내용은 뜨고, 버킷 배지는 목록에 없는 bkt-1 이 식별자로 보인다.
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByText('bkt-1')).toBeInTheDocument();
     expect(screen.getAllByText('다른 버킷').length).toBe(1); // 패널에만 있고 배지는 bkt-1
     expect(fatalErrors(watch.errors())).toHaveLength(0);
@@ -122,7 +122,7 @@ describe('데이터 브라우저 화면', () => {
     fireEvent.change(screen.getByLabelText('GID'), { target: { value: nodeDetail.gid } });
     fireEvent.click(screen.getByText('조회'));
     // 목록 실패가 화면 전체 오류가 되지 않는다 — 노드 내용은 뜨고 배지는 식별자로 대체된다.
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByText('발췌 문장입니다.')).toBeInTheDocument();
     expect(screen.getByText('bkt-1')).toBeInTheDocument();
     expect(fatalErrors(watch.errors())).toHaveLength(0);
@@ -217,7 +217,7 @@ describe('지시 247 — 테이블·쪽·CSV', () => {
   it('열리면 explore가 (undefined,100,all,undefined)로 불리고 노드 줄이 보인다', async () => {
     const calls: string[] = []; vi.stubGlobal('fetch', stubExplore(calls, { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: 'c2', hasMore: true, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 1, totalNodes: 1649 } } }));
     render(<DataBrowserPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     const exploreCall = calls.find((c) => c.includes('/graph/explore'))!; expect(exploreCall).toContain('limit=100'); expect(exploreCall).toContain('confidence=all'); expect(exploreCall).not.toContain('cursor=');
     expect(screen.getByText('총 1,649노드 · 페이지 1 / 17')).toBeInTheDocument();
     expect(screen.getAllByText('gid').length).toBeGreaterThanOrEqual(1);
@@ -244,7 +244,7 @@ describe('지시 247 — 테이블·쪽·CSV', () => {
   it('엣지 탭을 누르면 엣지 줄이 보이고 explore는 더 불리지 않는다', async () => {
     const calls: string[] = []; vi.stubGlobal('fetch', stubExplore(calls, { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 1, totalNodes: 1 } } }));
     render(<DataBrowserPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
     const before = calls.length;
     fireEvent.click(screen.getByRole('button', { name: '엣지' }));
     await waitFor(() => expect(screen.getByText('이 쪽의 노드들 사이 엣지만 표시합니다 (1건)')).toBeInTheDocument());
@@ -276,7 +276,7 @@ describe('지시 248 — 출처 열·한 줄 말줄임', () => {
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByText('docs/store.md')).toBeInTheDocument());
     expect(screen.getByRole('columnheader', { name: '출처' })).toBeInTheDocument();
-    expect(screen.getAllByRole('columnheader').length).toBe(6);
+    expect(screen.getAllByRole('columnheader').length).toBeGreaterThanOrEqual(6); // 콘솔 결과 열 3개가 더해진다
   });
   it('source가 없는 노드는 — 가 보이고 gid 칸은 nowrap이다', async () => {
     vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [{ gid: 'ws1:bkt-1:n2', label: '무출처 노드', type: 'Concept', bucketId: 'bkt-1', bucketName: '버킷', confidenceTag: 'EXTRACTED', confidence: 0.5 }], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1 } } }));
@@ -321,5 +321,19 @@ describe('지시 293 — 버킷 패널', () => {
     const before = calls.filter((c) => c.includes('/graph/explore')).length;
     fireEvent.click(screen.getAllByTestId('browser-bucket-item')[1]);
     expect(calls.filter((c) => c.includes('/graph/explore')).length).toBe(before);
+  });
+});
+
+describe('지시 297 — 목업 복제', () => {
+  it('패널 목 자료·가져오기·콘솔이 보인다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('▾ 내 워크스페이스')).toBeInTheDocument());
+    expect(screen.getByText('code.rl (1,204)')).toBeInTheDocument();
+    expect(screen.getByText('가져오기')).toBeInTheDocument();
+    expect(screen.getByText('Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)')).toBeInTheDocument();
+    expect(screen.getByText('실행 ⌘↵')).toBeInTheDocument();
+    expect(screen.getByText('주의: 안전 모드(--safe) 권장 — 라벨 없는 CREATE / LIMIT 없는 MATCH 차단')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBeGreaterThanOrEqual(5);
   });
 });
