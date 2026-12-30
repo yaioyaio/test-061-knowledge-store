@@ -13,3 +13,22 @@ export const MOCK_SCREEN_08_COMMUNITIES = [
   { label: '검수 대기', color: '#9ca3af' },
 ] as const;
 export const MOCK_SCREEN_08_EDGE_TAG_LABEL = '엣지 신뢰도 태그 표시';
+
+/**
+ * 지시 349 화면 08 항목 2: 선택 카드 목업 예시 — 아무 노드도 고르지 않은 처음
+ * 상태에서 목업 «선택: Decision — 스토어 분할 규칙» 카드(300×160)를 목 자료로
+ * 그린다. 노드를 고르면 실제 내용을 그린다 (기존 동작). 조작부 단추 2개는
+ * 눌러도 아무 일 하지 않는다 (목업 «상세 보기 (화면 17)» «맥락 보기 (화면 22)»의
+ * «(화면 NN)»는 설계 주석 — 붙이지 않는다).
+ */
+export const MOCK_SCREEN_08_SELECTED = {
+  title: '선택: Decision — 스토어 분할 규칙',
+  gid: 'ws-local:personal:node-0042',
+  tag: 'EXTRACTED',
+  tagBg: '#ecfdf5',
+  tagColor: '#047857',
+  meta: '연결 6 · 커뮤니티: 아키텍처 규칙',
+  pathNote: '경로 모드: 이 노드에서 2홉 경로 표시 중',
+  detailLabel: '상세 보기',
+  contextLabel: '맥락 보기',
+} as const;

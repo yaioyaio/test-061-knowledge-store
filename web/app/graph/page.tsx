@@ -18,7 +18,7 @@ import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
-import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
+import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL, MOCK_SCREEN_08_SELECTED } from '@/src/lib/mock/screen-08';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체 (AMBIGUOUS 포함)' },
@@ -142,9 +142,11 @@ export default function GraphExplorerPage() {
               </Stack>
             )}
           </Stack>
-          <Stack gap={2}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 유형</Text>
-            {MOCK_SCREEN_08_NODE_TYPES.map((l) => (<Text key={l} data-mock="true" style={{ color: '#374151', fontSize: '11px' }}>{l}</Text>))}
+          {/* 지시 349 화면 08 항목 3: «노드 유형» 두 줄 간격 18px (목업 452/470) —
+              묶음 간격 0, 머리글 아래 8px, 글자 줄간격 18px. */}
+          <Stack gap={0}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>노드 유형</Text>
+            {MOCK_SCREEN_08_NODE_TYPES.map((l) => (<Text key={l} data-mock="true" style={{ color: '#374151', fontSize: '11px', lineHeight: '18px' }}>{l}</Text>))}
           </Stack>
           <Stack gap={0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>표시 옵션</Text>
@@ -152,8 +154,11 @@ export default function GraphExplorerPage() {
             <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
             <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>
           </Stack>
-          <Text style={{ color: '#9ca3af', fontSize: '10px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
-          <Text style={{ color: '#9ca3af', fontSize: '10px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
+          {/* 지시 349 화면 08 항목 3: 맨 아래 두 줄 간격 16px (목업 618/634). */}
+          <Stack gap={0}>
+            <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
+            <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
+          </Stack>
           {/* 지시 341 항목 9: 카드 맨 아래 «노드 N개 · 간선 N개 · 스토어 N개 조회» 메타
               줄은 위 두 줄과 같은 수가 두 번이라 지웠다 — 잘림 경고만 남긴다. */}
           {!loading && meta?.truncated && (
@@ -169,8 +174,10 @@ export default function GraphExplorerPage() {
             <Heading level={1} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>그래프 탐색기</Heading>
             <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flex: 1 }}>
               {/* 지시 341 항목 2: 포스 레이아웃 — 목업대로 «▾» 포함, 선택 강조 없음
-                  (상태 구분을요하면 aria-pressed만 유지). */}
-              <Button label="포스 레이아웃 ▾" aria-pressed={layoutMode === 'force'} style={{ height: '24px', width: '88px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('force')} />
+                  (상태 구분을요하면 aria-pressed만 유지). 지시 349 화면 08 항목 1:
+                  Button 부품 안쪽 좌우 여백 때문에 «포스 레이아…»로 잘린다 — 문서
+                  대체안대로 직접 button 으로 바꾼다 (정렬 단추와 같은 꼴). */}
+              <button type="button" aria-pressed={layoutMode === 'force'} onClick={() => setLayoutMode('force')} style={{ width: '88px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: 0 }}>포스 레이아웃 ▾</button>
               <Button label="반경형" aria-pressed={layoutMode === 'radial'} style={{ height: '24px', width: '60px', borderRadius: '6px', background: layoutMode === 'radial' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'radial' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'radial' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('radial')} />
               {/* 지시 341 항목 2: 줌 — «줌 − 40% +» 한 줄 글자(12px #6b7280),
                   −·+ 단추는 테두리 없는 글자 모양. */}
@@ -267,6 +274,26 @@ export default function GraphExplorerPage() {
                   </Card>
                 );
               })()}
+              {/* 지시 349 화면 08 항목 2: 아무 노드도 고르지 않은 처음 상태 —
+                  목업 예시 선택 카드를 목 자료로 그린다 (노드를 고르면 위 실제
+                  카드가 그린다). 단추 2개는 무동작 목 조작부. */}
+              {!selectedGid && (
+                <Card width={300} padding={6} data-mock="true" style={{ position: 'absolute', left: '24px', bottom: '24px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '20px' }}>
+                  <Stack gap={2} data-mock="true">
+                    <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{MOCK_SCREEN_08_SELECTED.title}</Text>
+                    <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{MOCK_SCREEN_08_SELECTED.gid}</Text>
+                    <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '86px', height: '18px', borderRadius: '9px', background: MOCK_SCREEN_08_SELECTED.tagBg, color: MOCK_SCREEN_08_SELECTED.tagColor, fontSize: '9px' }}>{MOCK_SCREEN_08_SELECTED.tag}</span>
+                      <Text style={{ color: '#6b7280', fontSize: '10px' }}>{MOCK_SCREEN_08_SELECTED.meta}</Text>
+                    </Stack>
+                    <Text style={{ color: '#f97316', fontSize: '11px', fontWeight: 600 }}>{MOCK_SCREEN_08_SELECTED.pathNote}</Text>
+                    <Stack direction="horizontal" gap={2}>
+                      <button type="button" data-mock="true" style={{ width: '120px', height: '28px', background: '#2563eb', color: '#ffffff', fontSize: '11px', borderRadius: '6px', border: 'none', cursor: 'pointer' }}>{MOCK_SCREEN_08_SELECTED.detailLabel}</button>
+                      <button type="button" data-mock="true" style={{ width: '120px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', borderRadius: '6px', cursor: 'pointer' }}>{MOCK_SCREEN_08_SELECTED.contextLabel}</button>
+                    </Stack>
+                  </Stack>
+                </Card>
+              )}
             </Stack>
           )}
         </Card>
