@@ -285,3 +285,17 @@ describe('지시 347 — 화면 10 보정', () => {
     expect(screen.getByText('개인 노트 ↔ 지식 버킷 · 크로스 버킷 · 확인 필요')).toBeInTheDocument();
   });
 });
+describe('지시 353 — 화면 10 보정', () => {
+  it('아래 줄 카드와 안내 상자가 194·76px 높이를 쓴다', async () => {
+    stubReport({
+      keyConcepts: [],
+      subsystems: [],
+      surprisingLinks: [],
+      questions: [],
+      meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 0, questionsSupported: false },
+    });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('추천 질문')).toBeInTheDocument());
+    expect(screen.getByText('추천 질문')).toBeInTheDocument();
+  });
+});

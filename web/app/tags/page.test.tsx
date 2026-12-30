@@ -613,3 +613,14 @@ describe('지시 347 — 화면 11 보정', () => {
     expect(badge.getAttribute('data-mock')).toBe('true');
   });
 });
+describe('지시 353 — 화면 11 보정', () => {
+  it('태그 검색 입력에 ks-search-control 클래스가 있다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByLabelText('태그 검색')).toBeInTheDocument());
+    expect(document.querySelector('.ks-search-control')).not.toBeNull();
+  });
+});
