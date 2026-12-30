@@ -361,7 +361,43 @@ describe('지시 339 — 화면 14 보정', () => {
     render(<BackupsPage />);
     await waitFor(() => expect(screen.getByTestId('backup-list')).toBeInTheDocument());
     const list = screen.getByTestId('backup-list') as HTMLElement;
-    expect(list.style.maxHeight).toBe('236px');
+    // 지시 348 화면 14 항목 1: 행 3개(220) + 머리(36) + 간격(8) = 264px — 236px 였을 때
+    // 셋째 행이 잘려 264px 로 올랐다.
+    expect(list.style.maxHeight).toBe('264px');
     expect(list.style.overflowY).toBe('auto');
+  });
+});
+
+// 지시 348 — 화면 14 보정: 목록 높이, «더 보기» 폭, 정책 카드 여백.
+describe('지시 348 — 화면 14 보정', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('«더 보기» 단추가 폭 988px 이다 (항목 2)', async () => {
+    const many = Array.from({ length: 51 }, (_, i) => ({ ...backupItem, id: `bkp-${i}` }));
+    stubFetch({ '/backups/archives': { status: 200, body: { items: [], count: 0 } }, '/backups': { status: 200, body: { items: many, count: 51 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 1건)' })).toBeInTheDocument(), { timeout: 15000 });
+    expect(screen.getByRole('button', { name: '더 보기 (남은 1건)' })).toHaveStyle({ width: '988px' });
+  });
+
+  it('복원 정책 카드 여백이 14px 24px 이다 (항목 3)', async () => {
+    stubFetch({ '/backups/archives': { status: 200, body: { items: [], count: 0 } }, '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('복원 정책')).toBeInTheDocument());
+    // 파란 바탕(#eff6ff) 카드가 복원 정책 카드다.
+    const card = Array.from(document.querySelectorAll('div[style]')).find(
+      (el) => (el as HTMLElement).style.background === 'rgb(239, 246, 255)',
+    ) as HTMLElement;
+    expect(card).toBeDefined();
+    expect(card).toHaveStyle({ padding: '14px 24px' });
   });
 });
