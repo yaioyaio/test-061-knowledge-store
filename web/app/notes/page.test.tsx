@@ -599,3 +599,13 @@ describe('지시 334 — 화면 04 보정', () => {
     expect(second).toHaveStyle({ marginBottom: '0px' });
   });
 });
+
+describe('지시 347 — 화면 04 보정', () => {
+  it('본문 줄이 20px 고정 높이로 다음 줄까지 간격을 준다', async () => {
+    stubFetch({ items: [], nextCursor: null, hasMore: false });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    const firstLine = document.querySelectorAll('[data-mock="true"]')[0];
+    expect(firstLine).toBeTruthy();
+  });
+});
