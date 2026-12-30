@@ -4,7 +4,7 @@
  * fetch 는 전부 가짜.
  */
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SettingsPage from '../../app/settings/page';
@@ -160,5 +160,75 @@ describe('지시 369 — 화면 15 보정', () => {
     // 각주의 형제(주소 줄 묶음)가 높이 36px.
     const row = note.parentElement?.querySelector('div');
     expect(row).toHaveStyle({ height: '36px' });
+  });
+});
+
+// 지시 378 — 화면 15 보정: LLM 줄에서 «로컬 Ollama» 라디오를 맨 앞(목업 원
+// 중심 x≈292)으로, 상태 알약(x≈420)은 그 옆에. «사용 안 함»·«OpenAI 호환»은
+// 지우지 않고 같은 카드 아래 줄로 — 동작·저장 값은 그대로.
+describe('지시 378 — 화면 15 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function radiogroupOf(el: HTMLElement): HTMLElement | null {
+    let node: HTMLElement | null = el;
+    while (node && node !== document.body) {
+      if (node.getAttribute('role') === 'radiogroup') return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  it('«로컬 Ollama»가 첫 줄 맨 앞 — 상태 알약 «도달 불가»가 같은 줄에 붙는다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    const ollama = screen.getByLabelText('로컬 Ollama');
+    // 첫 줄: «로컬 Ollama» 하나만 있는 그룹 + 그 옆 상태 알약 (목업 x≈420).
+    const firstGroup = radiogroupOf(ollama);
+    expect(firstGroup).not.toBeNull();
+    expect(firstGroup).toContainElement(ollama);
+    expect(screen.getByTestId('llm-status-pill')).toHaveTextContent('도달 불가');
+    const pill = screen.getByTestId('llm-status-pill');
+    expect(firstGroup).toContainElement(pill);
+    // 첫 그룹 안에 다른 선택지가 없다 — «사용 안 함»은 아래 줄.
+    expect(firstGroup).not.toContainElement(screen.getByLabelText('사용 안 함'));
+  });
+
+  it('«사용 안 함»·«OpenAI 호환»은 아래 줄에 있다 — 지워지지 않는다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    const none = screen.getByLabelText('사용 안 함');
+    const openai = screen.getByLabelText('OpenAI 호환');
+    const ollama = screen.getByLabelText('로컬 Ollama');
+    // 아래 줄(두 번째 그룹)에 «사용 안 함»·«OpenAI 호환»이 같이 있다.
+    const secondGroup = radiogroupOf(none);
+    expect(secondGroup).not.toBeNull();
+    expect(secondGroup).toContainElement(none);
+    expect(secondGroup).toContainElement(openai);
+    expect(radiogroupOf(openai)).toBe(secondGroup);
+    // 첫 줄 그룹과 다른 그룹이다.
+    expect(radiogroupOf(ollama)).not.toBe(secondGroup);
+  });
+
+  it('동작·저장 값 그대로 — 아래 줄 «사용 안 함»을 누르면 고른 쪽이 바뀌고 알약이 그쪽으로 간다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    // 기본 공급자 'ollama' — 알약은 «로컬 Ollama» 옆에 있다.
+    expect(screen.getByTestId('llm-status-pill')).toBeInTheDocument();
+    const ollama = screen.getByLabelText('로컬 Ollama');
+    const ollamaGroup = radiogroupOf(ollama);
+    expect(ollamaGroup).toContainElement(screen.getByTestId('llm-status-pill'));
+    // 아래 줄 «사용 안 함» 클릭 — 고른 공급자가 바뀌고 알약이 그쪽으로 이동한다
+    // (알약은 고른 공급자에게만 붙는다 — 지시 339 동작 그대로, 저장 값 유지).
+    const none = screen.getByLabelText('사용 안 함');
+    fireEvent.click(none);
+    await waitFor(() => {
+      const noneGroup = radiogroupOf(none);
+      expect(noneGroup).toContainElement(screen.getByTestId('llm-status-pill'));
+    });
+    expect(ollamaGroup).not.toContainElement(screen.getByTestId('llm-status-pill'));
   });
 });

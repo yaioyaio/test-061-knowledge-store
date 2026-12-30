@@ -186,18 +186,27 @@ export default function GraphExplorerPage() {
               <button type="button" aria-pressed={layoutMode === 'force'} onClick={() => setLayoutMode('force')} style={{ width: '88px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: 0 }}>포스 레이아웃 ▾</button>
               <Button label="반경형" aria-pressed={layoutMode === 'radial'} style={{ height: '24px', width: '60px', borderRadius: '6px', background: layoutMode === 'radial' ? '#eff6ff' : '#f9fafb', border: layoutMode === 'radial' ? '1px solid #2563eb' : '1px solid #d1d5db', color: layoutMode === 'radial' ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setLayoutMode('radial')} />
               {/* 지시 341 항목 2: 줌 — «줌 − 40% +» 한 줄 글자(12px #6b7280),
-                  −·+ 단추는 테두리 없는 글자 모양. */}
-              <Text style={{ color: '#6b7280', fontSize: '12px', marginLeft: '19px' }}>줌</Text>
-              <Button label="−" isDisabled={zoom <= 40} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
-              <Text style={{ color: '#6b7280', fontSize: '12px' }}>{zoom}%</Text>
-              <Button label="+" isDisabled={zoom >= 200} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
-              <Button label={pathMode ? '경로 모드: 켜기' : '경로 모드: 끄기'} aria-pressed={pathMode} style={{ width: '120px', height: '24px', borderRadius: '6px', background: pathMode ? '#eff6ff' : '#f9fafb', border: pathMode ? '1px solid #2563eb' : '1px solid #d1d5db', color: pathMode ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setPathMode((v) => !v)} />
-            </Stack>
-            <Stack direction="horizontal" gap={2}>
+                  −·+ 단추는 테두리 없는 글자 모양. 지시 378 화면 08: 기호 사이
+                  간격을 8→4px(안쪽 묶음 gap 1)로 줄여 폭을 목업(약 58px)에
+                  가깝게 — «100%» 값 자체는 실제 자료. 예상 659~738. */}
+              <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                <Text style={{ color: '#6b7280', fontSize: '12px', marginLeft: '19px' }}>줌</Text>
+                <Button label="−" isDisabled={zoom <= 40} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.max(40, z - 20))} />
+                <Text style={{ color: '#6b7280', fontSize: '12px' }}>{zoom}%</Text>
+                <Button label="+" isDisabled={zoom >= 200} style={{ background: 'transparent', border: 'none', padding: '0 2px', color: '#6b7280', fontSize: '12px' }} clickAction={() => setZoom((z) => Math.min(200, z + 20))} />
+              </Stack>
+              {/* 지시 378 화면 08: «경로 모드» 왼쪽 변을 목업 x=780(±8)으로 —
+                  예상 772~892 (줌 묶음 끝 738 + 묶음 간격 8 + 26). */}
+              <Button label={pathMode ? '경로 모드: 켜기' : '경로 모드: 끄기'} aria-pressed={pathMode} style={{ marginLeft: '26px', width: '120px', height: '24px', borderRadius: '6px', background: pathMode ? '#eff6ff' : '#f9fafb', border: pathMode ? '1px solid #2563eb' : '1px solid #d1d5db', color: pathMode ? '#1d4ed8' : '#374151', fontSize: '11px' }} clickAction={() => setPathMode((v) => !v)} />
               {/* 지시 341 항목 3: «데이터 브라우저» «코드 그래프» 단추는 목업 SVG에서
-                  가려져 보이지만 실제 이동 기능 — 지우지 않고 유지한다(기록). */}
+                  가려져 보이지만 실제 이동 기능 — 지우지 않고 유지한다(기록).
+                  지시 378 화면 08: «경로 모드» 오른쪽 900~1080 빈 공간으로 —
+                  예상 «데이터 브라우저» 900~996 · «코드 그래프» 1004~1080
+                  («정렬» 시작 1080에 붙음 — 목업 좌표끼리 겨우 들어가는 폭). */}
               <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
               <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
+            </Stack>
+            <Stack direction="horizontal" gap={2}>
               <button type="button" data-mock="true" style={{ width: '80px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: 0 }}>정렬</button>
               <Button label="내보내기" isDisabled={nodes.length === 0} style={{ width: '76px', height: '24px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} clickAction={handleExport} />
             </Stack>

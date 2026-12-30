@@ -19,6 +19,7 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { formatDateTime } from '@/src/lib/datetime';
+import { setShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 import {
   SCREEN19_MOCK_AFTER_STRUCTURE,
   SCREEN19_MOCK_PROGRESS_LABEL,
@@ -130,6 +131,18 @@ export default function MigrationStatusPage() {
     };
   }, [migrationId, router]);
 
+  /* 지시 378 화면 19: 예시(목업 본문)일 동안만 공통 틀 «전환 중» 표시 —
+     shell-state.ts 기존 통로 (화면 25와 같은 방법). 실제 자료가 오거나
+     화면을 떠나면(언마운트) 끈다. 예시 본문이 계속 보이는 동안은 켜진 채로 둔다.
+     조기 반환(마이그레이션 없음·로딩) 뒤에 두면 훅 개수가 렌더마다 바뀌어
+     깨지므로 최상부에 둔다 — 예시 여부는 status 로부터 같은 식으로 계산한다. */
+  useEffect(() => {
+    const example = !(status && statusBadge(status.status));
+    if (!example) return;
+    setShellTransitioning();
+    return () => { clearShellTransitioning(); };
+  }, [status]);
+
   /** 지시 35 R1 — 되돌리기 1단계: 미리보기 요청 (확인 토큰 없는 호출 → 422 미리보기). */
   async function handleRestorePreview() {
     if (!migrationId || restoring) return;
@@ -206,8 +219,11 @@ export default function MigrationStatusPage() {
 
   /* 지시 336 항목 1: 조회 실패(error)·빈 상태에서도 목업 예시 화면 전체를 그린다 —
      실제 자료(단계·값)가 없으면 목업 글자·모양 그대로가 빈 화면보다 낫다(지시 규칙).
-     오류 글(«불러오지 못했습니다»)은 제목 줄 아래에 그대로 둔다. 실제 자료(status)가
-     있으면 아래 실제 렌더를 쓴다 — 두 화면을 섞지 않는다. */
+     지시 378 화면 19: 예시일 때(실제 자료 없음) 오류 문구«불러오지 못했습니다»는
+     제목 줄 오른쪽이 아니라 목업 영역 아래(취소·되돌리기 단추 줄 아래)로 옮긴다 —
+     목업에 없는 요소를 제목 줄에 두지 않는다. 실제 자료(status)가 있으면 아래
+     실제 렌더를 쓴다 — 두 화면을 섞지 않는다. */
+  const isExample = !(status && badge);
   const steps: Array<{ label: string; desc: string; state: 'done' | 'running' | 'todo' }> = status && badge
     ? status.steps.map((s) => ({
         label: STEP_LABELS[s.name] ?? s.name,
@@ -229,11 +245,13 @@ export default function MigrationStatusPage() {
     /* 지시 348 화면 19 항목 6: 카드 사이 24px, 본문 여백은 공통 틀과 같은 8px 시작. */
     <Stack style={{ gap: '24px', padding: '8px 16px 16px' }}>
       {/* 지시 336 항목 6: 제목·부제를 공용 ScreenHeader 로 (버킷 상세 등 다른 화면과 동일 틀).
-          지시 348 화면 19 항목 6: 오류 글은 제목 줄 오른쪽(right)으로 옮긴다. */}
+          지시 348 화면 19 항목 6: 오류 글은 제목 줄 오른쪽(right)으로 옮긴다.
+          지시 378 화면 19: 예시 본문(목업)일 때의 오류 문구는 여기 두지 않는다 —
+          취소·되돌리기 단추 줄 아래로 옮긴다 (아래). 실제 자료일 때만 배지. */}
       <ScreenHeader
         title="마이그레이션 실행 + 상태"
         subtitle="논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증"
-        right={status && badge ? <Badge label={badge.label} variant={badge.variant} /> : error ? <Text color="accent" role="alert" style={{ fontSize: '12px', alignSelf: 'flex-end' }}>{error}</Text> : undefined}
+        right={status && badge ? <Badge label={badge.label} variant={badge.variant} /> : undefined}
       />
 
       {/* 지시 336 항목 2: 단계 표시 — 목업대로 가로 한 줄, 원(번호) + 이름이 원 오른쪽
@@ -455,6 +473,12 @@ export default function MigrationStatusPage() {
           clickAction={() => void handleRestorePreview()}
         />
       </Stack>
+
+      {/* 지시 378 화면 19: 예시 본문(목업)일 때의 오류 문구 — 목업 영역 아래
+          (취소·되돌리기 단추 줄 아래)로. 제목 줄 오른쪽에는 두지 않는다. */}
+      {isExample && error && (
+        <Text color="accent" role="alert" style={{ fontSize: '12px', width: '988px', textAlign: 'right' }}>{error}</Text>
+      )}
 
       {/* 지시 35 R1: 되돌리기 확인 패널 — 미리보기 안내 + 확인/취소.
           지시 348 화면 19 항목 6: 폭 988 (본문 카드와 같은 폭). */}
