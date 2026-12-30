@@ -402,6 +402,12 @@ var graphListCursorKeys = []pagination.Key{
 	{Column: "gid"},
 }
 
+// 그래프 탐색 커서 열 — gid 오름차순 (지시 245, 명세 §2.3). gid 는 유일해서
+// 둘째 열이 필요 없다. 열 이름은 메모리 비교용이다 — SQL 에 들어가지 않는다.
+var exploreCursorKeys = []pagination.Key{
+	{Column: "gid"},
+}
+
 // scoreKey 는 점수를 커서에 싣는 문자열로 바꾼다.
 //
 // 'g' 형식은 최단 왕복 표현이다 — 파싱하면 원래 값과 같은 실수가 된다
@@ -566,9 +572,8 @@ type NodeResponse struct {
 	CreatedAt *string `json:"createdAt"`
 }
 
-// GetNode는 노드 상세를 반환한다 (GET /nodes/{gid}).
-// Explore는 그래프 탐색 데이터를 반환한다 (GET /graph/explore — 화면 08).
-// 버킷 목록의 노드와 간선을 모아 반환 (지시 17-A: 간선 뷰 포함).
+// ExploreEdge는 그래프 탐색 응답의 간선이다 — 이번 쪽에 돌려준 노드들 사이의
+// 간선 (지시 17-A: 간선 뷰 포함).
 type ExploreEdge struct {
 	GID       string `json:"gid"`
 	SourceGID string `json:"sourceGid"`
@@ -576,12 +581,27 @@ type ExploreEdge struct {
 	Type      string `json:"type"`
 }
 
+// Explore는 그래프 탐색 데이터를 반환한다 (GET /graph/explore — 화면 08·24).
+// 버킷 목록의 노드와 간선을 모아 반환 (지시 17-A: 간선 뷰 포함).
+// 쪽 나누기는 명세 §2.3 커서 규칙 (지시 245) — 순서는 gid 오름차순이고,
+// 같은 조건의 전체 노드 수는 meta.totalNodes, 노드의 source 는 스토어 속성 그대로다.
 func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
-	limit := 200
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	// limit — 정수가 아니거나 1 미만이면 400, 200을 넘으면 200 (명세 §2.3, 기존 도우미).
+	// 기본값은 이 엔드포인트의 기존 값 200 유지 — 기존 호출자는 그대로 동작한다 (지시 245).
+	limit, err := pagination.ParseLimit(r)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+	if r.URL.Query().Get("limit") == "" {
+		limit = 200
+	}
+
+	// cursor — 기존 커서 도우미의 형식을 그대로 쓴다 (지시 245). 해석하지 못하면 400.
+	page, err := pagination.ParseCursorWithLimit(r.URL.Query().Get("cursor"), limit, exploreCursorKeys)
+	if err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
 	}
 
 	confidence := r.URL.Query().Get("confidence")
@@ -611,13 +631,17 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 		buckets = filtered
 	}
 
-	nodes := []SearchItem{}
+	// 노드 수집 — 스토어마다 창만큼 읽고 병합한다 (지시 102 D-88 창, 검색 fan-out 과 동일).
+	// 쪽 자르기는 병합·정렬 뒤에 한다 — gid 는 버킷을 넘나드는 전역 순서라서
+	// 버킷별로 자르면 쪽 경계가 어긋난다.
+	fetched := []SearchItem{}
 	storesQueried := 0
+	totalNodes := int64(0)
 	for _, bk := range buckets {
 		results, err := h.stores.Query(r.Context(), bk.ID, "all_nodes", map[string]any{
 			"confidence": confidence,
 			"offset":     0,
-			"limit":      limit,
+			"limit":      h.storeWindow,
 		})
 		if err != nil {
 			// 스토어 오류는 로그만 — 부분 결과 반환 (검색과 동일 정책)
@@ -625,8 +649,18 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		storesQueried++
+		// 지시 102 D-88: 창이 가득 찼으면 잘렸을 수 있다 — warn 로그.
+		if len(results) >= h.storeWindow {
+			h.log.Warn("스토어 조회 창 초과 가능: 그래프 탐색, 버킷 " + bk.ID + ", 창 " + strconv.Itoa(h.storeWindow))
+		}
+		// 전체 노드 수 — 노드 목록과 같은 조건 (지시 245). 오류는 로그만 (부분 결과 정책과 동일).
+		if cnt, err := h.stores.QueryCount(r.Context(), bk.ID, "all_nodes_count", map[string]any{
+			"confidence": confidence,
+		}); err == nil {
+			totalNodes += cnt
+		}
 		for _, item := range results {
-			nodes = append(nodes, SearchItem{
+			fetched = append(fetched, SearchItem{
 				GID:           item.GID,
 				Label:         item.Label,
 				Type:          item.Type,
@@ -634,12 +668,21 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 				BucketName:    bk.Name,
 				ConfidenceTag: item.ConfidenceTag,
 				Confidence:    item.Confidence,
+				// 지시 245 — 노드 상세(GET /nodes/{gid})와 같은 속성 (n.source).
+				// 노드에 그 속성이 없으면 빈 글자 그대로다.
+				Source: item.Source,
 			})
 		}
 	}
 
+	// 결정적 순서 — gid 오름차순 (유일키, 명세 §2.3).
+	sort.Slice(fetched, func(i, j int) bool { return fetched[i].GID < fetched[j].GID })
+
+	// 한 쪽 자르기 — 이번 쪽 노드, 다음 쪽 커서, 더 있음 여부.
+	nodes, next, hasMore := pageExploreItems(fetched, page)
+
 	// 간선 수집 — 응답에 포함 (지시 17-A)
-	// 노드 집합 내의 양 끝점을 가진 간선만 반환 (limit으로 잘린 노드로 향하는 간선 제외)
+	// 노드 집합 내의 양 끝점을 가진 간선만 반환 (이번 쪽에 없는 노드로 향하는 간선 제외)
 	nodeGIDSet := make(map[string]bool)
 	for _, n := range nodes {
 		nodeGIDSet[n.GID] = true
@@ -706,14 +749,41 @@ func (h *Handler) Explore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"nodes": nodes,
-		"edges": exploreEdges,
+		"nodes":      nodes,
+		"edges":      exploreEdges,
+		"nextCursor": pagination.NilIfEmpty(next),
+		"hasMore":    hasMore,
 		"meta": map[string]any{
 			"storesQueried": storesQueried,
 			"nodeCount":     len(nodes),
 			"edgeCount":     len(exploreEdges),
+			// 지시 245 — 같은 조건(buckets·confidence·외부 참조 제외)의 전체 노드 수.
+			"totalNodes": totalNodes,
 		},
 	})
+}
+
+// pageExploreItems 는 정렬된 그래프 탐색 결과를 한 쪽으로 자른다 (지시 245).
+// 입력은 gid 오름차순으로 정렬돼 있어야 한다. 자른 쪽의 마지막 행으로 다음
+// 커서를 만들고, 더 없으면 빈 문자열을 돌려준다 — 이웃 쪽 나누기
+// (pageNodeResults) 와 같은 방식이다.
+func pageExploreItems(items []SearchItem, page pagination.Page) (cut []SearchItem, next string, hasMore bool) {
+	kept := make([]SearchItem, 0, len(items))
+	for _, it := range items {
+		if !page.After([]string{it.GID}) {
+			continue
+		}
+		kept = append(kept, it)
+	}
+	hasMore = page.HasMore(len(kept))
+	if len(kept) > page.Limit() {
+		kept = kept[:page.Limit()]
+	}
+	if hasMore && len(kept) > 0 {
+		last := kept[len(kept)-1]
+		next = pagination.CursorOf(exploreCursorKeys, []string{last.GID}, []bool{false})
+	}
+	return kept, next, hasMore
 }
 
 // GetNode는 노드 상세를 반환한다 (GET /graph/nodes/{gid}).

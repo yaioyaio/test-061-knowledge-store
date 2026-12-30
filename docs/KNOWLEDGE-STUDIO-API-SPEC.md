@@ -130,6 +130,7 @@ OpenAPI JSON: https://{host}/api/v1/openapi.json
 - `limit`은 정수가 아니거나 1 미만이면 400(validation-failed), 200을 넘으면 200으로 낮춘다(오류 아님). `cursor`는 서버가 준 불투명 문자열이고 해석할 수 없으면 400.
 - 정렬 순서는 예전 그대로이고, 정렬 키가 유일하지 않으면 식별자를 결정 키로 덧붙인다. 초과분 대신 쪽의 마지막 행으로 커서를 만든다.
 - 쪽을 자를 수 있는 열(버킷·스토어·태그·스냅숏·아카이브·커뮤니티 목록과 앞의 여섯)은 커서로 나눈다. 커뮤니티는 계산 결과를 식별자로 자르고, 폴백 경로의 순서는 유형 이름 오름차순으로 고정했다.
+- 그래프 탐색(`/graph/explore`)도 지시 245로 커서로 나눈다 — 순서는 `gid` 오름차순이고, 같은 조건의 전체 노드 수는 `meta.totalNodes`에 담는다. `limit`의 기본값은 이 엔드포인트만 200이고(기존 호출 유지), 나머지 규칙은 위와 같다.
 - 스토어 조회 넷(`/search`·`/graph/neighbors`·`/nodes/{gid}/backlinks`·`/nodes/{gid}/links`)도 지시 101 D-87로 쪽을 나눈다. 순서는 고정했다 — 검색은 점수 내림차순·동점이면 `gid` 오름차순, 이웃·역링크·나가는 링크는 라벨 오름차순·동점이면 `gid` 오름차순(라벨이 없는 행은 빈 문자열로 앞쪽에 선다). 정렬은 핸들러가 스토어 결과를 받아 메모리에서 하고, 커서는 `internal/pagination` 의 정렬 키 배열 형식을 그대로 쓴다. 검색 점수는 실수라 커서에 문자열로 싣는다 — 왕복해도 값이 같으므로 동점 판정이 쪽 사이에서 흔들리지 않는다. 지시 102 D-88: 스토어마다 한 번에 읽는 창을 **5000건**으로 정했다(응답 쪽 크기와는 별개) — 대상이 그보다 많으면 잘렸을 수 있고, 이때 warn 로그를 남긴다. 여러 스토어를 합치는 연산(검색·역링크)은 스토어마다 창을 적용한 뒤 합쳐 정렬한다.
 
 ### 2.4 에러 응답 (RFC 9457 Problem Details)
@@ -548,16 +549,24 @@ POST /api/v1/buckets
 **그래프 탐색 응답 (화면 08 대응)**
 
 ```
-GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&depth=2&confidence=all&limit=200
+GET /api/v1/graph/explore?buckets=bkt-a,bkt-b&confidence=all&limit=200&cursor={opaque}
 ```
 
 ```json
 {
-  "nodes": [ { "gid": "...", "type": "Concept", "label": "...", "confidenceTag": "EXTRACTED", "communityId": "c1" } ],
+  "nodes": [ { "gid": "...", "type": "Concept", "label": "...", "confidenceTag": "EXTRACTED", "source": "원본.md", "communityId": "c1" } ],
   "edges": [ { "gid": "...", "sourceGid": "...", "targetGid": "...", "type": "DECIDES" } ],
-  "communities": [ { "id": "c1", "label": "아키텍처 규칙", "color": "#2563eb", "size": 34 } ]
+  "nextCursor": "...",
+  "hasMore": true,
+  "meta": { "storesQueried": 2, "nodeCount": 200, "edgeCount": 340, "totalNodes": 1649 }
 }
 ```
+
+- 쿼리 인자: `buckets`(쉼표로 구분 — 없으면 전체 버킷), `confidence`(`all` 또는 그 외), `limit`(한 쪽 건수 — 이 엔드포인트의 기본값은 200이고 200을 넘으면 200으로 낮춘다, 상한은 §2.3), `cursor`(선택 — 이전 응답의 `nextCursor`이고 서버가 준 불투명 문자열이며 해석하지 않는다. 없으면 첫 쪽, 지시 245).
+- 순서는 `gid` 오름차순이고 쪽은 §2.3 커서 규칙으로 나눈다(지시 245). 같은 조건의 전체 노드 수는 `meta.totalNodes`에 담는다 — `buckets`·`confidence`·외부 참조 제외 조건이 노드 목록과 같다.
+- 노드의 `source`는 스토어에 든 원본 참조다 (노드 상세 `GET /nodes/{gid}`와 같은 속성). 노드에 그 속성이 없으면 빈 글자다.
+- 엣지는 이번 쪽에 돌려준 노드들 사이의 것만 담는다 — 쪽 밖 노드로 향하는 간선은 제외한다.
+- `meta`의 다른 칸: `storesQueried`(조회한 버킷 스토어 수), `nodeCount`(이번 쪽 노드 수), `edgeCount`(이번 쪽 엣지 수).
 
 > 노드의 `communityId`는 선택 필드다 — Louvain 클러스터링 결과(지시 13)의 커뮤니티 번호(`c1`, `c2`, …)를 담는다.
 > 클러스터링을 대체한 경우(노드 수 상한 초과)에는 생략될 수 있다. 화면은 이 값으로 커뮤니티 색을 칠한다(R-VIS-1).
@@ -1599,7 +1608,7 @@ pnpm exec openapi-typescript http://localhost:8080/api/v1/openapi.json -o src/ap
 | 16 알림 | `GET /notifications`, `GET /notifications/unread-count` |
 | 08 그래프 탐색기 | `GET /graph/explore`, `GET /graph/communities` |
 | 10 그래프 리포트 | `GET /graph/report` |
-| 24 데이터 브라우저 | `GET /nodes/{gid}`, Cypher 콘솔은 별도 (아래 주석) |
+| 24 데이터 브라우저 | `GET /nodes/{gid}`, `GET /graph/explore`, Cypher 콘솔은 별도 (아래 주석) |
 | 09 위키 뷰 | `GET /wiki/pages`, `GET /wiki/pages/{slug}`, `POST /wiki/generate` |
 | 26 온보딩 | `POST /auth/setup` (1단계 계정 생성, §5) |
 | 30 로그인 | `POST /auth/login`, `POST /auth/logout`, `POST /auth/password`, `GET /auth/session` (§5) |
