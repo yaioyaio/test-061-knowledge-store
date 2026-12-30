@@ -772,12 +772,14 @@ var allowedViews = map[string]string{
 	"node_detail":     `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt`,
 	// 지시 37 D-27: links/backlinks/neighbors는 대상이 외부 참조여도 보여준다 —
 	// 대상 버킷 스토어에서 정보를 읽어 채우거나 dangling으로 표시한다 (제외 대상 아님).
-	"neighbors": `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
-	"backlinks": `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
-	"links":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
-	// 지시 18-6: 유형 필터 있는 간선 뷰 (코드 심볼)
-	"backlinks_typed": `MATCH (m)-[r]->(n) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
-	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND type(r) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	// 지시 225: 엣지 유형은 속성 r.edgeType에 있다 (MERGE 시 라벨은 RELATED 고정).
+	// 속성이 없으면 라벨(RELATED)로 폴백 — 기존 자료(속성 없는 엣지) 호환.
+	"neighbors": `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, coalesce(r.edgeType, type(r)) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	"backlinks": `MATCH (m)-[r]->(n) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, coalesce(r.edgeType, type(r)) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	"links":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, coalesce(r.edgeType, type(r)) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	// 지시 18-6: 유형 필터 있는 간선 뷰 (코드 심볼) — 지시 225: 속성으로 필터·읽기.
+	"backlinks_typed": `MATCH (m)-[r]->(n) WHERE n.gid = $gid AND coalesce(r.edgeType, type(r)) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, coalesce(r.edgeType, type(r)) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
+	"links_typed":     `MATCH (n)-[r]->(m) WHERE n.gid = $gid AND coalesce(r.edgeType, type(r)) = $type RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, coalesce(r.edgeType, type(r)) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
 	"graph_stats":     `MATCH (n) WHERE n.external IS NULL RETURN count(n) AS nodeCount`,
 	// 그래프 탐색기 (화면 08) — 노드 전체 목록. 화이트리스트 원칙 유지 (고정 쿼리).
 	// 지시 118 D-104: 오프셋 지원 — 위키 재생성이 끝까지 따라 읽을 수 있게 한다.
