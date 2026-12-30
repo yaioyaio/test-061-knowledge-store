@@ -55,17 +55,17 @@ afterEach(() => {
 describe('위키 화면 (지시 39 H7)', () => {
   it('페이지 목록과 재생성 버튼을 표시한다', async () => {
     stubFetch({
-      '/wiki/pages': { status: 200, body: pageList },
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList },
     });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
     expect(screen.getByText('위키 전체 재생성')).toBeInTheDocument();
   });
 
   it('재생성 클릭 시 POST /wiki/generate 가 나가고 생성 수를 표시한다', async () => {
     const { calls } = stubFetch({
       '/wiki/generate': { status: 200, body: { generated: 5, pages: [], meta: {} } },
-      '/wiki/pages': { status: 200, body: pageList },
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList },
     });
     render(<WikiPage />);
     await waitFor(() => expect(screen.getByText('위키 전체 재생성')).toBeInTheDocument());
@@ -90,7 +90,7 @@ describe('위키 화면 (지시 39 H7)', () => {
           detail: '그래프 스토어 미연동 — 위키를 생성할 수 없습니다.',
         },
       },
-      '/wiki/pages': { status: 200, body: pageList },
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList },
     });
     render(<WikiPage />);
     await waitFor(() => expect(screen.getByText('위키 전체 재생성')).toBeInTheDocument());
@@ -107,10 +107,10 @@ describe('지시 172 V', () => {
   it('재생성 버튼 한 번, 고른 행 aria-current, 정책 제목', async () => {
     stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
     expect(screen.getAllByText('위키 전체 재생성').length).toBe(1);
     expect(screen.getByText('위키 정책')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('스토어 분할 규칙'));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
     await waitFor(() => expect(screen.getByText('페이지 본문')).toBeInTheDocument());
     const row = screen.getAllByText('스토어 분할 규칙')[0];
     expect(row.closest('button')).toHaveAttribute('aria-current', 'true');
@@ -121,42 +121,39 @@ describe('지시 257 — 위키 검색·목차·내보내기', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   it('검색어를 넣으면 일치하는 제목만 남고 건수 글이 페이지 1 / 2다', async () => {
-    stubFetch({ '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} } });
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} } });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
     fireEvent.change(screen.getByLabelText('페이지 검색'), { target: { value: '통합' } });
     await waitFor(() => expect(screen.getByText('페이지 1 / 2')).toBeInTheDocument());
-    expect(screen.queryByText('스토어 분할 규칙')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wiki-page-list').querySelectorAll('button')).toHaveLength(1); // 목록에 일치하는 버튼 1개
   });
   it('일치가 없으면 일치하는 페이지가 없습니다', async () => {
-    stubFetch({ '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} } });
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} } });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
     fireEvent.change(screen.getByLabelText('페이지 검색'), { target: { value: '없는것' } });
     await waitFor(() => expect(screen.getByText('일치하는 페이지가 없습니다')).toBeInTheDocument());
   });
   it('페이지를 고르면 목차에 본문 제목이 나온다', async () => {
-    stubFetch({ '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} }, '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n## 세부\n본문', updatedAt: '2026-12-28T00:00:00Z' } } });
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n## 세부\n본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }, { id: '2', slug: 'page-2', title: '통합 모드', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 2 } } });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('스토어 분할 규칙'));
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
     await waitFor(() => expect(screen.getByText('· 세부')).toBeInTheDocument());
   });
-  it('고르기 전에는 마크다운 내보내기가 비활성이고 고른 뒤에는 활성이다', async () => {
-    stubFetch({ '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} }, '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 제목', updatedAt: '2026-12-28T00:00:00Z' } } });
+  it('처음 자동 선택되면 마크다운 내보내기가 활성이다', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 제목', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }, { id: '2', slug: 'page-2', title: '통합 모드', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 2 } } });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: '마크다운 내보내기' })).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '마크다운 내보내기' }).getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByText('스토어 분할 규칙'));
     await waitFor(() => expect(screen.getByText('· 제목')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: '마크다운 내보내기' }).getAttribute('aria-disabled')).toBeNull();
   });
   it('내보내기를 누르면 URL.createObjectURL이 한 번 불린다', async () => {
-    stubFetch({ '/wiki/pages': { status: 200, body: {"items": [{"id": "1", "slug": "page-1", "title": "스토어 분할 규칙", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}, {"id": "2", "slug": "page-2", "title": "통합 모드", "bucketId": "bkt-1", "updatedAt": "2026-12-28T00:00:00Z"}], "count": 2} }, '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 제목', updatedAt: '2026-12-28T00:00:00Z' } } });
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 제목', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }, { id: '2', slug: 'page-2', title: '통합 모드', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 2 } } });
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test'); const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('스토어 분할 규칙'));
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
     await waitFor(() => expect(screen.getByText('· 제목')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '마크다운 내보내기' }));
     expect(createSpy).toHaveBeenCalledTimes(1); expect((createSpy.mock.calls[0][0] as Blob).type).toBe('text/markdown;charset=utf-8');
@@ -166,7 +163,7 @@ describe('지시 257 — 위키 검색·목차·내보내기', () => {
 
 describe('지시 263 — 위키 왼쪽 카드 폭', () => {
   it('카드의 style.flex가 0 0 240px이다', async () => {
-    stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
     render(<WikiPage />);
     await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
     expect(screen.getByTestId('wiki-page-list').style.flex).toBe('0 0 240px');
@@ -176,7 +173,7 @@ describe('지시 263 — 위키 왼쪽 카드 폭', () => {
 describe('지시 296 — 목업 복제', () => {
   /** 목록 비어 있음 + 본문 없음 — 왼쪽 트리의 목업 예시행이 보이는 상태. */
   it('빈 상태에서 목업 예시 트리와 «생성: 그래프 → 위키 변환»이 보인다', async () => {
-    const { fn } = stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    const { fn } = stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
     render(<WikiPage />);
     await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
     // 대표 글자 — 그룹 제목과 페이지 행 (목업 그대로).
@@ -195,12 +192,13 @@ describe('지시 296 — 목업 복제', () => {
 
   it('페이지를 고르면 브레드크럼·신뢰도 알약·본문 아래 블록이 보인다', async () => {
     stubFetch({
-      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+
       '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
     });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('스토어 분할 규칙'));
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
     await waitFor(() => expect(screen.getByText('아키텍처 규칙 › 스토어 분할 규칙')).toBeInTheDocument());
     expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
     expect(screen.getByText('관련 개념')).toBeInTheDocument();
@@ -217,12 +215,13 @@ describe('지시 296 — 목업 복제', () => {
 
   it('«원본 노트 열기»·«그래프에서 보기»는 type="button"이고 눌러도 아무 일도 하지 않는다', async () => {
     const { fn } = stubFetch({
-      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+
       '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
     });
     render(<WikiPage />);
-    await waitFor(() => expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('스토어 분할 규칙'));
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
     await waitFor(() => expect(screen.getByRole('button', { name: '원본 노트 열기' })).toBeInTheDocument());
     const openNote = screen.getByRole('button', { name: '원본 노트 열기' });
     const viewGraph = screen.getByRole('button', { name: '그래프에서 보기' });
@@ -238,7 +237,7 @@ describe('지시 296 — 목업 복제', () => {
 
   it('(나) «· 커뮤니티 N개»는 목록 응답의 communityId 실제 값이다', async () => {
     stubFetch({
-      '/wiki/pages': {
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': {
         status: 200,
         body: {
           items: [
@@ -254,5 +253,21 @@ describe('지시 296 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('· 커뮤니티 2개')).toBeInTheDocument());
     // 중복 communityId는 하나만 센다 — 페이지 수는 기존 글대로.
     expect(screen.getByText('페이지 3')).toBeInTheDocument();
+  });
+});
+
+describe('지시 320 — 화면 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('목록이 있으면 처음에 첫 페이지 본문 요청이 한 번 나가고 본문이 보인다', async () => {
+    const { calls } = stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('페이지 본문')).toBeInTheDocument());
+    expect(calls.filter((u) => u.includes('/wiki/pages/page-1'))).toHaveLength(1);
+  });
+  it('목록이 비면 요청이 없고 고르라는 글이 보인다', async () => {
+    const { calls } = stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('왼쪽에서 페이지를 고르세요.')).toBeInTheDocument());
+    expect(calls.filter((u) => u.includes('/wiki/pages/'))).toHaveLength(0);
   });
 });

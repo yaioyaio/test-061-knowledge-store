@@ -92,11 +92,9 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(
-        screen.getByText('이 노드를 참조하는 역링크가 없습니다.'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument();
     });
-    expect(screen.getByText(/역링크 0건/)).toBeInTheDocument();
+    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
   });
 
   it('항목의 이동 → 클릭 시 그 노드 상세로 간다', async () => {
@@ -210,9 +208,8 @@ describe('지시 226 — 역링크 머리 실제 유형·버킷 이름', () => {
       '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '개인 노트' }, { id: 'bkt-2', name: '비교 노트' }], count: 2 } },
     });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('System')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/System: 스토어 분할 규칙/)).toBeInTheDocument());
     expect(screen.queryByText('Decision')).toBeNull();
-    expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument();
     expect(screen.getByText(GID)).toBeInTheDocument();
     expect(screen.getByText('개인 노트 버킷 (1)')).toBeInTheDocument();
     expect(screen.getAllByText('EXTRACTED').length).toBeGreaterThanOrEqual(2); // 머리 알약 + 항목 알약
@@ -341,8 +338,8 @@ describe('지시 294 — 목업 복제', () => {
     expect(screen.getByText('confidence 0.85 · "보류 결정의 근거 문서"')).toBeInTheDocument();
     expect(screen.getByText('코드 / 프로젝트 버킷 (1) — Symbol: RelateStoreRule · IMPLEMENTS (역방향)')).toBeInTheDocument();
     expect(screen.getByText('크로스 버킷 링크는 gid 참조로 해석 — 버킷 재배치·모드 전환에도 생존 (R-ID-1)')).toBeInTheDocument();
-    // 빈 상태 글은 그대로 있다 (지시 294 규칙 6).
-    expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument();
+    // 지시 320 B4: 목 예시 행을 그릴 때는 빈 상태 글은 그리지 않는다.
+    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
   });
 
   it('(다) 목 자료 요소에 data-mock="true" 가 있고 목 «이동 →» 단추는 아무 일도 하지 않는다', async () => {
@@ -369,5 +366,25 @@ describe('지시 294 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
     expect(container.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
     expect(screen.queryByText('아키텍처 결정록.md — 본 노드의 원본 위치')).not.toBeInTheDocument();
+  });
+});
+
+describe('지시 320 — 화면 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('머리 카드 안에 정방향·역링크 단추와 유형: 라벨이 있다', async () => {
+    stubBacklinksWithNode({ gid: GID, label: '스토어 분할 규칙', type: 'Decision', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getAllByText(/Decision: 스토어 분할 규칙/)).toHaveLength(1));
+    const head = screen.getByTestId('backlinks-head');
+    expect(head.textContent).toContain('Decision: 스토어 분할 규칙');
+    expect(head.textContent).toContain('정방향');
+    expect(head.textContent).toContain('역링크');
+  });
+  it('역링크 0건이면 예시 행은 보이고 빈 상태 글은 없다', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
   });
 });
