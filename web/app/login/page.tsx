@@ -158,6 +158,7 @@ function LoginForm() {
           카드 제목과 같은 글자가 이미 화면에 있고 «제목이 한 번만 있다» 시험
           (지시 179 AC)이 두 번째를 금지하므로 부제만 목업 모양으로 그린다. */}
       <div data-mock="true" style={{ background: '#111827', height: '48px', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 20px' }}>
+        <span aria-hidden="true" data-mock="true" style={{ color: '#ffffff', fontSize: '15px', fontWeight: 700, flex: '0 0 110px' }}>지식 스튜디오</span>
         <span data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>{SCREEN30_MOCK_TOPBAR_SUBTITLE}</span>
       </div>
       {/* 지시 349 화면 30 항목 1: 카드 위치 — 세로 가운데 정렬은 내용 높이에
