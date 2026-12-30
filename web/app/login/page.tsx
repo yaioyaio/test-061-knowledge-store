@@ -53,9 +53,12 @@ export function resolvePostLoginPath(
   return '/onboarding';
 }
 
+// 로컬 테스트용 임시 비밀번호 — 사용자 지시로 비밀번호 칸을 미리 채운다(지시 242). 운영 배포 전에 지운다.
+const LOCAL_TEST_PASSWORD = 'studio-local-1229';
+
 /** 로그인 폼 본문 — useSearchParams 는 Suspense 경계 안에서만 쓴다 (정적 프리렌더링 요구). */
 function LoginForm() {
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(LOCAL_TEST_PASSWORD);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();

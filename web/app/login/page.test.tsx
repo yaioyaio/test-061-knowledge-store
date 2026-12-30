@@ -100,6 +100,7 @@ afterEach(() => {
 /** 로그인 폼을 채우고 제출한다. */
 async function submitLogin() {
   const input = screen.getByLabelText('비밀번호');
+  fireEvent.change(input, { target: { value: '' } });
   fireEvent.change(input, { target: { value: 'test-password' } });
   fireEvent.click(screen.getByText('로그인'));
 }
@@ -464,5 +465,14 @@ describe('지시 179 AC — 로그인 카드 모양', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     const btn = screen.getByRole('button', { name: /로그인|확인 중/ });
     expect(btn.compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('지시 242 — 비밀번호 칸 미리 채우기', () => {
+  it('화면이 열리면 비밀번호 칸이 이미 채워져 있고 로그인 단추가 활성이다', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    await waitFor(() => expect((screen.getByLabelText('비밀번호') as HTMLInputElement).value.length).toBeGreaterThan(0));
+    expect(screen.getByRole('button', { name: '로그인' }).getAttribute('disabled')).toBeNull();
   });
 });
