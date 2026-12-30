@@ -89,7 +89,7 @@ function providerCardStyle(picked: boolean): React.CSSProperties {
     background: picked ? '#eff6ff' : '#ffffff',
     border: picked ? '2px solid #2563eb' : '1px solid #d1d5db',
     borderRadius: '10px',
-    padding: '12px 20px',
+    padding: picked ? '9px 20px' : '6px 20px',
     '--_card-ring': '0 0 transparent',
   } as React.CSSProperties;
 }
@@ -119,6 +119,7 @@ const ghostButtonStyle: React.CSSProperties = {
   height: '34px',
   color: '#374151',
   fontSize: '13px',
+  minWidth: '100px',
 };
 
 /** 주 버튼 (지시 173 W-8): 바탕 #2563eb · 흰 글자 13 · 반지름 6 · 높이 34 · 테두리 없음. */
@@ -129,6 +130,7 @@ const primaryButtonStyle: React.CSSProperties = {
   height: '34px',
   color: '#ffffff',
   fontSize: '13px',
+  minWidth: '126px',
 };
 
 export default function OnboardingWizardPage() {
@@ -359,7 +361,7 @@ export default function OnboardingWizardPage() {
         }}
       >
         {/* 제목 (지시 173 W-3): 22·700·#111827 */}
-        <Heading level={1} style={{ fontSize: '22px', fontWeight: 700, color: '#111827', marginBottom: '-10px' }}>
+        <Heading level={1} style={{ fontSize: '22px', fontWeight: 700, color: '#111827', marginBottom: '-10px', lineHeight: '22px' }}>
           지식 스튜디오 시작하기
         </Heading>
         {/* 부제 (지시 173 W-3): 13·#6b7280 */}
@@ -456,7 +458,7 @@ export default function OnboardingWizardPage() {
         {/* ② 워크스페이스 */}
         {currentStep === 'workspace' && (
           <Stack gap={3}>
-            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827', lineHeight: '20px' }}>
               워크스페이스
             </Heading>
             <Text style={{ fontSize: '12px', color: '#6b7280' }}>
@@ -475,7 +477,7 @@ export default function OnboardingWizardPage() {
             서버에 '초기화 실행' 동작이 없으므로 만들지 않는다 (버킷 생성 시 스토어가 함께 생긴다). */}
         {currentStep === 'store' && (
           <Stack gap={3}>
-            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827', lineHeight: '20px' }}>
               스토어 초기화
             </Heading>
             {bucketCount === null ? (
@@ -495,11 +497,11 @@ export default function OnboardingWizardPage() {
 
         {/* ④ LLM 백엔드 — 주소·키는 상태에만 두고 저장하지 않는다. */}
         {currentStep === 'llm' && (
-          <Stack gap={3}>
-            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+          <Stack style={{ gap: '8px' }}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827', lineHeight: '20px' }}>
               LLM 백엔드 설정
             </Heading>
-            <Text style={{ fontSize: '12px', color: '#6b7280' }}>
+            <Text style={{ fontSize: '12px', color: '#6b7280', lineHeight: '16px', marginBottom: '8px' }}>
               문서·이미지 시맨틱 추출에만 사용됩니다. 코드 파싱은 로컬 AST(tree-sitter)로 처리되며 외부로 전송되지 않습니다 (R-ING-2).
             </Text>
             {/* LLM 선택지 (지시 173 W-6) — 세로 카드 셋. 그리는 순서만 목업대로(PROVIDERS 는 그대로). */}
@@ -537,13 +539,14 @@ export default function OnboardingWizardPage() {
                       )}
                       style={providerCardStyle(picked)}
                     >
-                      <Stack gap={2}>
+                      <Stack style={{ gap: '4px' }}>
                         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                           <Text
                             style={{
                               fontSize: '14px',
                               fontWeight: picked ? 700 : 600,
                               color: picked ? '#111827' : '#374151',
+                              minWidth: '110px',
                             }}
                           >
                             {card.title}
@@ -560,6 +563,8 @@ export default function OnboardingWizardPage() {
                                 alignItems: 'center',
                                 padding: '0 8px',
                                 whiteSpace: 'nowrap',
+                                minWidth: '150px',
+                                justifyContent: 'center',
                               }}
                             >
                               {card.pill}
@@ -579,26 +584,13 @@ export default function OnboardingWizardPage() {
                   );
                 })}
             </SelectableCardGroup>
-            {/* 엔드포인트·모델 (지시 173 W-7): 그대로 두고 가로 한 줄(각각 flex 1, 간격 12). */}
-            {provider !== 'none' && (
-              <Stack direction="horizontal" style={{ gap: '12px' }}>
-                <Stack style={{ flex: 1, minWidth: 0 }}>
-                  <TextInput
-                    label="엔드포인트"
-                    value={endpoint}
-                    onChange={setEndpoint}
-                    placeholder="예: 로컬 Ollama 주소"
-                  />
-                </Stack>
-              </Stack>
-            )}
           </Stack>
         )}
 
         {/* ⑤ 첫 버킷 추가 */}
         {currentStep === 'bucket' && (
           <Stack gap={3}>
-            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+            <Heading level={2} style={{ fontSize: '16px', fontWeight: 700, color: '#111827', lineHeight: '20px' }}>
               첫 버킷 추가
             </Heading>
             <Text style={{ fontSize: '12px', color: '#6b7280' }}>
@@ -619,7 +611,7 @@ export default function OnboardingWizardPage() {
         <Stack direction="horizontal" style={{ gap: '12px', alignItems: 'center' }}>
           {currentStep === 'llm' && provider !== 'none' && (
             <Stack direction="horizontal" style={{ alignItems: 'center', gap: '8px', flex: '0 0 auto' }}>
-              <Text style={{ fontSize: '12px', color: '#6b7280' }}>모델</Text>
+              <Text style={{ fontSize: '12px', color: '#6b7280', flex: '0 0 32px' }}>모델</Text>
               <span style={{ width: '280px', flex: '0 0 280px' }}><TextInput controlClassName="ks-input-model-onboarding" label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" controlStyle={{ height: '34px', background: '#f9fafb', borderRadius: '6px' }} /></span>
             </Stack>
           )}
@@ -681,9 +673,21 @@ export default function OnboardingWizardPage() {
             {SCREEN26_MOCK_ACCOUNT_NOTE}
           </Text>
         </Stack>
+        {provider !== 'none' && (
+          <Stack direction="horizontal" style={{ gap: '12px' }}>
+            <Stack style={{ flex: 1, minWidth: 0 }}>
+              <TextInput
+                label="엔드포인트"
+                value={endpoint}
+                onChange={setEndpoint}
+                placeholder="예: 로컬 Ollama 주소"
+              />
+            </Stack>
+          </Stack>
+        )}
       </Stack>
       </div>
-      <div data-mock="true" style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', minHeight: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-2)', padding: '0 20px' }}>
+      <div data-mock="true" style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', minHeight: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-2)', padding: '0 20px', position: 'sticky', bottom: 0 }}>
         <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN26_MOCK_STATUS}</span>
         <button type="button" data-mock="true" style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0 }}>{SCREEN26_MOCK_DOC_LINK}</button>
       </div>
