@@ -652,3 +652,17 @@ describe('지시 373 — 화면 11 보정', () => {
     expect(warn.style.lineHeight).toBe('12px');
   });
 });
+
+describe('지시 379 — 화면 11 보정', () => {
+  it('상세 카드 머리의 부여 알약 오른쪽에 12px 여백이 있다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByTestId('tag-detail-dot')).toBeInTheDocument());
+    const wrappers = [...document.querySelectorAll('div')].filter((el) => el.style.marginRight === '12px' && el.style.marginLeft === 'auto');
+    expect(wrappers.length).toBe(1);
+    expect(wrappers[0].querySelector('[data-origin]')).toBeTruthy();
+  });
+});
