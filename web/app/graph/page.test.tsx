@@ -278,3 +278,60 @@ describe('지시 211 CD — 선택 노드 카드', () => {
     expect(screen.queryByText(/커뮤니티:/)).toBeNull();
   });
 });
+
+describe('지시 221 JA — 선택 카드 연결 수', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  function stubWithNeighbors(neighbors: { status: number; body: unknown }, communities: unknown[] = [], nodes: unknown[] = [node]) {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes, meta: { storesQueried: 1, nodeCount: nodes.length } } },
+      '/graph/communities': { status: 200, body: { items: communities } },
+      '/graph/neighbors': neighbors,
+    });
+  }
+  function selectNode() {
+    return screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement;
+  }
+  it('노드를 고르면 neighbors가 gid와 limit=200으로 나가고 연결 3이 보인다', async () => {
+    const { calls } = stubWithNeighbors({ status: 200, body: { items: [{}, {}, {}], count: 3 } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(selectNode());
+    await waitFor(() => expect(screen.getByText('연결 3')).toBeInTheDocument());
+    expect(calls.filter((c) => c.includes('/graph/neighbors') && c.includes('gid=ws1%3Abkt-1%3An1') && c.includes('limit=200'))).toHaveLength(1);
+  });
+  it('커뮤니티가 있으면 한 줄로 보인다', async () => {
+    const { calls } = stubWithNeighbors({ status: 200, body: { items: [{}, {}, {}], count: 3 } }, [{ id: 'comm-1', label: '아키텍처 규칙', color: '#2563eb', size: 1 }], [{ ...node, communityId: 'comm-1' }]);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(selectNode());
+    await waitFor(() => expect(screen.getByText(/연결 3 · 커뮤니티:/)).toBeInTheDocument());
+    expect(calls.filter((c) => c.includes('/graph/neighbors'))).toHaveLength(1);
+  });
+  it('items가 200개면 연결 200+이다', async () => {
+    stubWithNeighbors({ status: 200, body: { items: Array.from({ length: 200 }), count: 200 } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(selectNode());
+    await waitFor(() => expect(screen.getByText('연결 200+')).toBeInTheDocument());
+  });
+  it('이웃 조회가 실패하면 연결 글자가 없고 카드가 그대로다', async () => {
+    stubWithNeighbors({ status: 500, body: { type: 'about:blank', title: 'Error', status: 500 } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(selectNode());
+    await waitFor(() => expect(screen.getAllByText(/선택:/).length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText(/연결 /)).toBeNull();
+    expect(screen.getByRole('button', { name: '상세 보기' })).toBeInTheDocument();
+  });
+  it('선택을 해제하면 요청이 더 나가지 않는다', async () => {
+    const { calls } = stubWithNeighbors({ status: 200, body: { items: [{}, {}, {}], count: 3 } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(selectNode());
+    await waitFor(() => expect(screen.getByText('연결 3')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
+    await waitFor(() => expect(screen.queryByText(/선택:/)).toBeNull());
+    expect(calls.filter((c) => c.includes('/graph/neighbors'))).toHaveLength(1);
+  });
+});
