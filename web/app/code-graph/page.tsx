@@ -19,8 +19,6 @@ import {
   Button,
   Card,
   Stack,
-  Tab,
-  TabList,
   Text,
 } from '@astryxdesign/core';
 import {
@@ -111,8 +109,9 @@ function CodeGraphContent() {
     return (
       <Stack gap={4} style={{ padding: '8px 4px', background: '#eef1f5', gap: '18px' }}>
         {/* 머리 카드 (목업 :10-20 — 흰 카드 1240×76 rx10). 지시 352 항목 1: 패딩
-            «16px 24px» — 높이 73px (목업). */}
-        <div data-mock="true" style={{ ...PANEL_STYLE, padding: '16px 24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            «16px 24px» — 높이 73px (목업). 지시 356 항목 1: 세로 14px — 카드
+            높이 73→목업 대로 (머리 카드 +4px 쌓인 것 반영). */}
+        <div data-mock="true" style={{ ...PANEL_STYLE, padding: '14px 24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
             {/* 지시 352 화면 28 항목 3: 이름과 «Symbol · 코드 / 프로젝트 버킷» 사이
                 36px (목업 «Symbol» x=240). */}
@@ -125,8 +124,9 @@ function CodeGraphContent() {
             <span style={{ color: '#6b7280', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>{SCREEN28_MOCK_SOURCE_META}</span>
           </div>
           {/* 지시 352 화면 28 항목 3: 가운데 묶음 왼쪽 여백 16px — 목업 «EXTRACTED»
-              알약 x=560 위치. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '16px' }}>
+              알약 x=560 위치. 지시 356 항목 2: 간격 12px, 왼쪽 여백 26px (알약
+              x=550→560). */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0, marginLeft: '26px' }}>
             <span
               style={{
                 display: 'inline-flex',
@@ -174,8 +174,9 @@ function CodeGraphContent() {
             지시 352 화면 28 항목 2: 두 카드를 같은 높이로 (stretch) — 목업 아래
             변 둘 다 y=548~549. */}
         <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch' }}>
-          {/* 지시 352 항목 2: 왼쪽 카드 — 패딩 «20px 24px 16px», 간격 8px. */}
-          <div data-mock="true" style={{ ...PANEL_STYLE, padding: '20px 24px 16px', flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {/* 지시 352 항목 2: 왼쪽 카드 — 지시 356 항목 1: 세로 패딩 «16px 24px
+              12px» (카드 8px 낮아짐, 제목 4px 위로). */}
+          <div data-mock="true" style={{ ...PANEL_STYLE, padding: '16px 24px 12px', flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>호출자 — 이 심볼을 사용하는 곳</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {SCREEN28_MOCK_CALLER_ROWS.map((row) => (
@@ -312,8 +313,8 @@ function CodeGraphContent() {
             </span>
           </Stack>
           {/* 지시 349 화면 28 항목 6: 가운데 묶음 왼쪽 여백 16px — 목업 «EXTRACTED»
-              알약 x=560 위치. */}
-          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '16px' }}>
+              알약 x=560 위치. 지시 356 항목 2: 26px (머리 카드와 같은 값으로). */}
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '26px' }}>
             {/* 지시 298 (다): 목업 신뢰도 알약 — 심볼 응답에 없다. */}
             <span
               data-mock="true"
@@ -361,11 +362,15 @@ function CodeGraphContent() {
 
       {/* 탭 (지시 331 3 — 목업 :22-34 알약 단추 모양). 고르기·비활성 판정·aria 는
           기존 그대로, 모양과 글자 꼴(괄호 안 수)만 목업대로. 실제 값이 있는 탭은
-          실제 수, 없는 탭(경로·테스트·계약)은 목업 수 (data-mock). */}
-      <TabList
-        value={tab}
-        onChange={(v) => setTab(v as TabKey)}
-        style={{ ...PANEL_STYLE, padding: '8px 12px', gap: '8px' }}
+          실제 수, 없는 탭(경로·테스트·계약)은 목업 수 (data-mock).
+          지시 356 화면 28 항목 3: 부품의 «고른 탭 밑줄»이 알약 아래 검은 띠로
+          삐져나와 보여 — 부품 속성으로 끌 수 없어 같은 모양의 직접 tablist 버튼으로
+          그린다 (height 24, 폭은 목업 SCREEN28_MOCK_TABS 값). 탭 고르기·비활성
+          판정·aria 는 그대로. */}
+      <div
+        role="tablist"
+        aria-label="심볼 탭"
+        style={{ ...PANEL_STYLE, padding: '8px 12px', gap: '8px', display: 'flex' }}
       >
         {(Object.keys(TAB_LABELS) as TabKey[]).map((key) => {
           const disabled = key === 'path' || key === 'tests' || key === 'contracts';
@@ -374,22 +379,28 @@ function CodeGraphContent() {
           const label = count === null
             ? SCREEN28_MOCK_TABS.find((t) => t.key === key)?.label ?? TAB_LABELS[key]
             : `${TAB_LABELS[key]} (${count})`;
+          const width = SCREEN28_MOCK_TABS.find((t) => t.key === key)?.width;
           return (
-            <Tab
+            <button
               key={key}
-              value={key}
-              label={label}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
               aria-disabled={disabled || undefined}
               data-mock={mockCount ? 'true' : undefined}
+              disabled={disabled}
+              onClick={() => { if (!disabled) setTab(key); }}
               style={
                 tab === key
-                  ? { background: '#111827', color: '#ffffff', borderRadius: '6px', border: 'none', fontSize: '11px' }
-                  : { background: '#f9fafb', color: '#374151', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '11px' }
+                  ? { minWidth: width, height: '24px', background: '#111827', color: '#ffffff', borderRadius: '6px', border: 'none', fontSize: '11px' }
+                  : { minWidth: width, height: '24px', background: '#f9fafb', color: '#374151', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '11px' }
               }
-            />
+            >
+              {label}
+            </button>
           );
         })}
-      </TabList>
+      </div>
 
       {/* 본문 — 지시 331 4: 호출자 탭(처음 상태)은 왼쪽 «호출자» 카드(600)와 오른쪽
           «영향 범위» 카드(620)가 나란히. 다른 탭은 기존 동작 유지 + 같은 왼쪽
@@ -642,8 +653,10 @@ function countFor(
  * 그래프 그림은 화면에 없어 목업의 원·선을 같은 viewBox 의 svg 한 개로 옮긴다
  * (좌표는 목업 값에서 카드 배경 rect 의 x·y(20, 566) 를 뺀 값 — screen-28.ts). */
 function PathViewCard() {
+  // 지시 356 화면 28 항목 1: 위 여백 «16px 24px 32px» — 제목이 위 변에서 25px
+  // (목업), 카드 높이는 그대로.
   return (
-    <Card data-testid="path-view-card" style={PANEL_STYLE}>
+    <Card data-testid="path-view-card" style={{ ...PANEL_STYLE, padding: '16px 24px 32px' }}>
       <Stack gap={2}>
         <span data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN28_MOCK_PATH_TITLE}</span>
         {/* 지시 349 화면 28 항목 1: 그림은 실제 크기(716×92)로 — viewBox 와 같은

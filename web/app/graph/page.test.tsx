@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GraphExplorerPage from './page';
+import { MOCK_SCREEN_08_SELECTED } from '@/src/lib/mock/screen-08';
 import { fatalErrors, watchUnhandledErrors } from '@/src/test-utils/unhandled';
 
 const replaceMock = vi.fn();
@@ -659,5 +660,37 @@ describe('지시 349 — 화면 08 보정', () => {
     const zoomLine = screen.getByText('표시 중 1 (줌 100%)');
     expect(zoomLine).toHaveStyle({ lineHeight: '16px' });
     expect(zoomLine.parentElement).toBe(countLine.parentElement);
+  });
+});
+
+// 지시 356 — 화면 08 보정: 작은 노드 글자 두 줄 나누기, 선택 카드 위 여백.
+describe('지시 356 — 화면 08 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('반지름 15 노드도 두 줄 — «저장소 ETL»은 «저장소» «ETL…»로 실린다 (항목 1)', async () => {
+    const { splitNodeLabel } = await import('@/src/lib/graph-label');
+    // 예전 규칙이면 «저장…»(2자+…)으로 잘렸을 이름 — 이제 «저장소» «ETL» 두 줄에
+    // 한 줄 4자 (ETL 은 3자라 말줄임 없음).
+    expect(splitNodeLabel('저장소 ETL', 15)).toEqual({ lines: ['저장소', 'ETL'], fontSize: 7 });
+    // 공백 없는 8자는 한 줄 4자씩 두 줄.
+    expect(splitNodeLabel('abcdefg', 15)).toEqual({ lines: ['abcd', 'efg'], fontSize: 7 });
+    // 반지름 22 — 한 줄 5자 (예전 4자)라 «아키텍처» 한 줄에 온전하다.
+    expect(splitNodeLabel('아키텍처', 22)).toEqual({ lines: ['아키텍처'], fontSize: 9 });
+  });
+
+  it('선택 카드 — 위 여백 12px, 아래 22px (항목 선택 2)', async () => {
+    stubFetch({
+      '/graph/explore': {
+        status: 200,
+        body: { nodes: [node], meta: { storesQueried: 1, nodeCount: 1 } },
+      },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    // 고른 노드 없음 → 목 자료 카드가 뜬다 (지시 349 항목 2).
+    await waitFor(() => expect(screen.getByText(MOCK_SCREEN_08_SELECTED.title)).toBeInTheDocument());
+    const card = screen.getByText(MOCK_SCREEN_08_SELECTED.title).closest('[data-mock="true"][style]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ padding: '12px 20px 20px', bottom: '22px' });
   });
 });
