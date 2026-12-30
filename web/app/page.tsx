@@ -139,7 +139,7 @@ export default function OverviewPage() {
 
   if (checking) {
     return (
-      <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
         <Text color="secondary">확인 중…</Text>
       </Stack>
     );
@@ -170,22 +170,22 @@ export default function OverviewPage() {
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
+    <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
       <ScreenHeader title="버킷 개요" subtitle="버킷 = 스토어 = 프로세스 (1:1:1) · 프로젝트당 Relate 스토어 1개" />
 
       {bucketError && (
         <Text color="accent" role="alert">{bucketError}</Text>
       )}
-      <Grid columns={3} style={{ columnGap: '20px', rowGap: '24px' }}>
+      <Grid columns={3} style={{ gridTemplateColumns: 'repeat(3, 316px)', columnGap: '20px', rowGap: '24px', width: '988px' }}>
         {bucketList.map((b) => (
           <Card key={b.id} width={316} height={200} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-            <Stack gap={2} style={{ height: '100%' }}>
-              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, lineHeight: '22px' }}>{b.name}</Text>
-              <Text style={{ ...ingestPillStyle(b.ingestMode), lineHeight: '22px' }}>{INGEST_LABEL[b.ingestMode] ?? b.ingestMode}</Text>
+            <Stack style={{ height: '100%', gap: 0 }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, lineHeight: '22px', marginBottom: '6px' }}>{b.name}</Text>
+              <Text style={{ ...ingestPillStyle(b.ingestMode), lineHeight: '22px', marginBottom: '10px' }}>{INGEST_LABEL[b.ingestMode] ?? b.ingestMode}</Text>
               <Text data-testid="overview-bucket-counts" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{countsByBucket[b.id] ? `노드 ${formatCount(countsByBucket[b.id].nodeCount)} · 엣지 ${formatCount(countsByBucket[b.id].relCount)}` : '노드 — · 엣지 —'}</Text>
               <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{MOCK_SCREEN_01_STORE}</Text>
               <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{MOCK_SCREEN_01_BACKEND}</Text>
-              <Link href="/dashboard" style={{ marginTop: 'auto' }}>
+              <Link href="/dashboard" style={{ marginTop: 'auto', paddingBottom: '4px' }}>
                 <Text style={{ color: '#2563eb', fontSize: '12px' }}>버킷 대시보드 →</Text>
               </Link>
             </Stack>
@@ -197,16 +197,16 @@ export default function OverviewPage() {
         {bucketsLoaded && !bucketError && bucketList.length === 0 &&
           SCREEN01_MOCK_BUCKET_CARDS.map((card) => (
             <Card key={card.name} width={316} height={200} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-              <Stack gap={2} style={{ height: '100%' }}>
+              <Stack style={{ height: '100%', gap: 0 }}>
                 <Text data-mock="true" style={{ color: '#111827', fontSize: '16px', fontWeight: 700, lineHeight: '22px' }}>{card.name}</Text>
-                <Text data-mock="true" style={{ display: 'inline-block', width: 'fit-content', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px', lineHeight: '22px', textAlign: 'center', background: card.pill.fill, color: card.pill.color }}>{card.pill.label}</Text>
+                <Text data-mock="true" style={{ display: 'inline-block', width: 'fit-content', height: '22px', borderRadius: '11px', fontSize: '11px', padding: '0 12px', lineHeight: '22px', textAlign: 'center', background: card.pill.fill, color: card.pill.color, marginBottom: '10px' }}>{card.pill.label}</Text>
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{card.counts}</Text>
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{card.store}</Text>
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{card.backend}</Text>
                 <button
                   type="button"
                   data-mock="true"
-                  style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontSize: '12px', cursor: 'pointer', textAlign: 'left', marginTop: 'auto' }}
+                  style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontSize: '12px', cursor: 'pointer', textAlign: 'left', marginTop: 'auto', paddingBottom: '4px' }}
                 >
                   {card.link}
                 </button>

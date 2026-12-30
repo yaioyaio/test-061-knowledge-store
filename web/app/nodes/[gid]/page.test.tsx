@@ -497,3 +497,15 @@ describe('지시 338 — 화면 17 보정', () => {
     expect(screen.queryByText(`노드 ${GID}`)).not.toBeInTheDocument();
   });
 });
+
+describe('지시 343 — 화면 17 보정', () => {
+  it('본문 폭이 1020px이고 오른쪽 칸이 20px 아래에서 시작한다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByText(/연결 노드/).length).toBeGreaterThan(0));
+    let el: HTMLElement | null = screen.getAllByText(/연결 노드/)[0];
+    let found = '';
+    while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('padding-top: 20px')) { found = s; break; } el = el.parentElement; }
+    expect(found).toContain('padding-top: 20px');
+  });
+});

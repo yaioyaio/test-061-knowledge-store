@@ -19,13 +19,13 @@ export function StatCard({ label, value, caption, captionColor }: { label: strin
 /** 소스/문서 행 (목업 02·03 공통): 높이 52, 상태 알약 100x24. */
 export function SourceRow({ prefix, name, caption, stateLabel, stateBg }: { prefix: string; name: string; caption: string; stateLabel: string; stateBg: string }) {
   return (
-    <Stack direction="horizontal" gap={3} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+    <Stack direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
       <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{prefix}</Text>
       <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
         <Text style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Text>
         <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{caption}</Text>
       </Stack>
-      <Text style={{ background: stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px', flex: '0 0 100px' }}>{stateLabel}</Text>
+      <Text style={{ background: stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px', flex: '0 0 100px', marginLeft: '12px' }}>{stateLabel}</Text>
     </Stack>
   );
 }
@@ -46,7 +46,7 @@ export function TableHeaderBand({ cols }: { cols: Array<{ label: string; width: 
 export function NoticeBox({ title, body, tone }: { title: string; body: string; tone?: 'blue' | 'yellow' }) {
   const yellow = tone === 'yellow';
   return (
-    <Card width={988} height={72} padding={6} style={{ background: yellow ? '#fffbeb' : '#eff6ff', border: `1px solid ${yellow ? '#fde68a' : '#bfdbfe'}`, borderRadius: '10px' }}>
+    <Card width={988} height={72} padding={6} style={{ background: yellow ? '#fffbeb' : '#eff6ff', border: `1px solid ${yellow ? '#fde68a' : '#bfdbfe'}`, borderRadius: '10px', padding: '14px 24px' }}>
       <Stack gap={1}>
         <Text style={{ color: yellow ? '#b45309' : '#1d4ed8', fontSize: '12px', fontWeight: 700 }}>{title}</Text>
         <Text style={{ color: yellow ? '#b45309' : '#1e40af', fontSize: '11px' }}>{body}</Text>
@@ -78,7 +78,7 @@ export function BucketSelector({ items, selected, onChange }: { items: Array<{ i
 /** 화면 머리 (지시 139): 제목·부제 왼쪽, 오른쪽 요소 한 줄. */
 export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle: string; right?: React.ReactNode }) {
   return (
-    <Stack direction="horizontal" hAlign="between" gap={3}>
+    <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px' }}>
       <Stack gap={1}>
         <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{title}</Text>
         <Text style={{ color: '#6b7280', fontSize: '13px' }}>{subtitle}</Text>

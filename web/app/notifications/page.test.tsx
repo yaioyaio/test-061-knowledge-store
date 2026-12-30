@@ -394,3 +394,15 @@ describe('지시 337 — 화면 16 보정', () => {
     expect(screen.getByText('설정')).toBeInTheDocument();
   });
 });
+
+describe('지시 343 — 화면 16 보정', () => {
+  it('알림 항목 안쪽 여백이 10px 16px이다', async () => {
+    stubFetch({ '/notifications': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } } });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    let el: HTMLElement | null = screen.getByText('알림 n1');
+    let found = '';
+    while (el) { const s = el.getAttribute('style') ?? ''; if (s.includes('padding: 10px 16px')) { found = s; break; } el = el.parentElement; }
+    expect(found).toContain('padding: 10px 16px');
+  });
+});

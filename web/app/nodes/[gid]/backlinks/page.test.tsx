@@ -403,3 +403,16 @@ describe('지시 338 — 화면 27 보정', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: '이동 →' }).length).toBeGreaterThan(0));
   });
 });
+
+describe('지시 343 — 화면 27 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('검색 칸이 직접 입력이고 가운데 정렬 12px이다', async () => {
+    stubFetch({ items: ITEMS, count: 2 });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByLabelText('역링크 내 검색')).toBeInTheDocument());
+    const input = screen.getByLabelText('역링크 내 검색') as HTMLElement;
+    expect(input.style.textAlign).toBe('center');
+    expect(input.style.fontSize).toBe('12px');
+  });
+});

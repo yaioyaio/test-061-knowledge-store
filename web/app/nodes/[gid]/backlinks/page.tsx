@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Button, Card, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, ApiError, NodeDetail, NodeLinkItem } from '@/src/lib/api';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { formatNodeLabel } from '@/src/lib/node-label';
@@ -149,7 +149,7 @@ export default function BacklinksPage() {
   return (
     <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px', marginLeft: '220px' }}>
       <Heading level={1} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>역링크</Heading>
-      <Card data-testid="backlinks-head" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '76px' }}>
+      <Card data-testid="backlinks-head" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 8px 16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '76px' }}>
         <Stack gap={1}>
           {nodeDetail?.type && nodeDetail?.label ? (
             <>
@@ -188,7 +188,7 @@ export default function BacklinksPage() {
           {edgeTypes.map((t) => (<option key={t} value={t}>관계: {t}</option>))}
         </select>
         <div style={{ marginLeft: 'auto', width: '260px' }}>
-          <TextInput label="역링크 내 검색" isLabelHidden value={innerQuery} onChange={setInnerQuery} placeholder="역링크 내 검색…" controlStyle={{ height: '28px', borderRadius: '14px', fontSize: '12px', textAlign: 'center', background: '#ffffff', border: '1px solid #d1d5db' }} />
+          <input aria-label="역링크 내 검색" value={innerQuery} onChange={(e) => setInnerQuery(e.target.value)} placeholder="역링크 내 검색…" style={{ marginLeft: 'auto', width: '260px', height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '12px', textAlign: 'center', color: '#374151', padding: '0 12px' }} />
         </div>
       </div>
 
@@ -263,7 +263,8 @@ export default function BacklinksPage() {
                     background: '#ffffff',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
-                    padding: 'var(--spacing-3)',
+                    padding: '16px 24px',
+                    minHeight: '80px',
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-1)', flex: 1, minWidth: 0 }}>

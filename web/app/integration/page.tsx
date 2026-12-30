@@ -362,9 +362,9 @@ export default function IntegrationSettingsPage() {
           <Stack
             data-testid="bucket-exception-rows"
             style={{
-              maxHeight: '104px',
+              maxHeight: '92px',
               overflowY: 'auto',
-              gap: '12px',
+              gap: '16px',
             }}
           >
             {bucketItems.map((b) => (

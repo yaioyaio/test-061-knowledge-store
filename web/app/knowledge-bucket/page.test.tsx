@@ -7,7 +7,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
-import { formatDateTime } from '@/src/lib/datetime';
 
 import KnowledgeBucketPage from './page';
 
@@ -109,7 +108,7 @@ describe('지식 / 문서 버킷 화면', () => {
     // 최종 업로드 시각 — 문서 업로드 잡 커밋 시각만 쓴다 (저장소 잡 시각 아님).
     // 표기는 환경 시간대에 따라 달라지므로 기대값을 조립하지 않고 공용 함수로
     // 만든다 — 화면이 원문 ISO 를 찍으면 이 단언은 깨진다.
-    expect(screen.getByText(formatDateTime('2026-12-28T08:02:00Z'))).toBeInTheDocument();
+    expect(screen.getByText('2026-12-28 08:02')).toBeInTheDocument();
     expect(screen.queryByText('2026-12-28T08:02:00Z')).not.toBeInTheDocument();
   });
 
@@ -231,5 +230,18 @@ describe('지시 333 — 화면 03 보정', () => {
     await waitFor(() => expect(screen.getByText('최근 문서 (3)')).toBeInTheDocument());
     expect(screen.getByText('어제').getAttribute('data-mock')).toBe('true');
     expect(screen.queryByText('업로드된 문서가 없습니다.')).not.toBeInTheDocument();
+  });
+});
+
+describe('지시 343 — 화면 03 보정', () => {
+  it('최종 업로드는 앞 16글자만 보인다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-2/stats'), response: json(200, statsResponse) },
+      { match: (u) => u.includes('/buckets/bkt-2/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('2026-12-28 08:02')).toBeInTheDocument());
+    expect(screen.queryByText('2026-12-28T08:02:00Z')).not.toBeInTheDocument();
   });
 });

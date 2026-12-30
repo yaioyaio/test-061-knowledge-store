@@ -286,7 +286,7 @@ describe('통합 모드 설정 화면 (18)', () => {
       expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument();
     });
     const rows = screen.getByTestId('bucket-exception-rows');
-    expect(rows.style.maxHeight).toBe('104px');
+    expect(rows.style.maxHeight).toBe('92px');
     expect(rows.style.overflowY).toBe('auto');
   });
 
@@ -446,7 +446,7 @@ describe('지시 337 — 화면 18 보정', () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument());
-    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('104px');
+    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('92px');
   });
   it('모드 제목이 146px 고정 폭이다', async () => {
     stubFetch();
@@ -455,5 +455,16 @@ describe('지시 337 — 화면 18 보정', () => {
     const els = screen.getAllByText('논리적 통합');
     const found = els.some((el) => { let n: HTMLElement | null = el; while (n) { if ((n.getAttribute('style') ?? '').includes('min-width: 146px')) return true; n = n.parentElement; } return false; });
     expect(found).toBe(true);
+  });
+});
+
+describe('지시 343 — 화면 18 보정', () => {
+  it('버킷 예외 줄 묶음이 92px이고 줄 간격 16px이다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('bucket-exception-rows').length).toBeGreaterThan(0));
+    const rows = screen.getAllByTestId('bucket-exception-rows')[0];
+    expect(rows.style.maxHeight).toBe('92px');
+    expect(rows.style.gap).toBe('16px');
   });
 });
