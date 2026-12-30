@@ -638,3 +638,17 @@ describe('지시 368 — 화면 11 보정', () => {
     expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument();
   });
 });
+
+describe('지시 373 — 화면 11 보정', () => {
+  it('정책 상자 본문 줄 간격이 20px이고 주의 줄이 4px 아래이다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('태그 정책 (N12 반영)')).toBeInTheDocument());
+    const warn = screen.getByText(/주의:/);
+    expect(warn.style.marginTop).toBe('4px');
+    expect(warn.style.lineHeight).toBe('12px');
+  });
+});

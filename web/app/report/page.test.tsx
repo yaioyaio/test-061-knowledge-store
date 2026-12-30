@@ -301,11 +301,24 @@ describe('지시 353 — 화면 10 보정', () => {
 });
 
 describe('지시 368 — 화면 10 보정', () => {
-  it('첫 목업 추천 질문만 200px 최대 폭이다', async () => {
+  it('첫 목업 추천 질문만 212px 최대 폭이다', async () => {
     stubReport({ surprisingLinks: [], orphanCount: 0, questions: [], meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 4, questionsSupported: false } });
     render(<ReportPage />);
     await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
-    const first = screen.getAllByText(/스토어 분할 규칙/).find((el) => el.style.maxWidth === '200px');
+    const first = screen.getAllByText(/스토어 분할 규칙/).find((el) => el.style.maxWidth === '212px');
     expect(first).toBeTruthy();
+  });
+});
+
+describe('지시 373 — 화면 10 보정', () => {
+  it('첫 목업 추천 질문은 낱말 사이에서 줄이 바뀌고 둘째 줄이 12px 들여쓰기이다', async () => {
+    stubReport({ surprisingLinks: [], orphanCount: 0, questions: [], meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 4, questionsSupported: false } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    const first = screen.getAllByText(/스토어 분할 규칙/).find((el) => el.style.wordBreak === 'keep-all');
+    expect(first).toBeTruthy();
+    expect(first!.style.paddingLeft).toBe('12px');
+    expect(first!.style.textIndent).toBe('-12px');
+    expect(first!.style.maxWidth).toBe('212px');
   });
 });
