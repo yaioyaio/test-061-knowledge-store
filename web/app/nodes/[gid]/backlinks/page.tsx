@@ -315,13 +315,15 @@ export default function BacklinksPage() {
               ))}
             </div>
           ))}
+          {/* 지시 375 화면 27 항목 1: 위아래 패딩 14→8 — 점선 카드 아랫변을
+              목업(644~700)에 묶는다 (안쪽 내용 약 40 + 8 + 8 = 56 = minHeight). */}
           <div
             data-mock="true"
             style={{
               background: '#ffffff',
               border: '1px dashed #e5e7eb',
               borderRadius: '8px',
-              padding: '14px 24px',
+              padding: '8px 24px',
               minHeight: '56px',
               display: 'flex',
               flexDirection: 'column',

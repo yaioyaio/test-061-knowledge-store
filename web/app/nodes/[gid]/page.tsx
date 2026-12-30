@@ -280,9 +280,11 @@ export default function NodeDetailPage() {
         }
       />
 
-      {/* 두 칸 (지시 166): 왼쪽 노드 카드 460 · 간격 32 · 오른쪽 연결 노드 496 — 위쪽 맞춤 */}
-      <Stack direction="horizontal" style={{ gap: '32px', alignItems: 'flex-start' }}>
-        {/* 왼쪽: 노드 카드 */}
+      {/* 두 칸 (지시 166): 왼쪽 노드 카드 460 · 간격 32 · 오른쪽 연결 노드 496 — 위쪽 맞춤.
+          지시 375 화면 17 항목 1: 위 여백 -8px — «수동 링크 생성» 단추(marginTop 35px)
+          때문에 두 칸이 148에서 시작하던 것을 목업 카드 윗변(140)으로 올린다. */}
+      <Stack direction="horizontal" style={{ gap: '32px', alignItems: 'flex-start', marginTop: '-8px' }}>
+        {/* 왼쪽: 노드 카드 — 지시 375 화면 17 항목 1: 위 패딩 24→18 (목업 제목까지 21). */}
         <Stack
           style={{
             width: '460px',
@@ -290,7 +292,7 @@ export default function NodeDetailPage() {
             background: '#ffffff',
             border: '1px solid #d1d5db',
             borderRadius: '10px',
-            padding: '24px',
+            padding: '18px 24px 24px',
             gap: '12px',
             minHeight: '600px',
           }}

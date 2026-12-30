@@ -532,3 +532,26 @@ describe('지시 369 — 화면 20 보정', () => {
     expect(all.indexOf(gate)).toBeLessThan(all.indexOf(notice));
   });
 });
+
+// 지시 374 — 화면 20 보정: 연결 카드 아래 여백 14px («24px 24px 14px») —
+// 카드 아랫변을 목업 높이(150)에 가깝게.
+describe('지시 374 — 화면 20 보정', () => {
+  function stubBase374() {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/ingest/repos'), response: json(202, { jobId: 'job-30', status: 'queued', kind: 'repository' }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+  }
+
+  it('연결 카드 패딩 «24px 24px 14px» — minHeight 150 유지', async () => {
+    stubBase374();
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    const button = screen.getByRole('button', { name: '저장소 연결' });
+    let card: HTMLElement | null = button;
+    while (card && !(card.getAttribute('style') ?? '').includes('min-height: 150px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ padding: '24px 24px 14px', 'min-height': '150px' });
+  });
+});

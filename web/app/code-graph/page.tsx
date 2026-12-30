@@ -710,8 +710,10 @@ function PathViewCard() {
           {/* 지시 349 화면 28 항목 2: 요약 묶음 — 남은 폭을 쓰고 줄바꿈 없이 한 줄
               (넷째 줄 «…갱신 보장» 접힘 해제). 그림(716) 오른쪽 x=760 에서 시작.
               지시 370 화면 28 항목 2: 묶음 간격 5px + 넷째 줄만 위 여백 6px
-              (넷째 줄 684→693 — 목업 y=697). */}
-          <div data-mock="true" style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              (넷째 줄 684→693 — 목업 y=697). 지시 375 화면 28 항목 1: 묶음을
+              아래로 9px (position relative — 가운데 맞춤 때문에 marginTop 은
+              절반만 움직여 쓰지 않는다). 양 분기共用 부품이라 같은 값. */}
+          <div data-mock="true" style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px', position: 'relative', top: '9px' }}>
             {SCREEN28_MOCK_PATH_SUMMARY.map((line, i) => (
               <span
                 key={line}

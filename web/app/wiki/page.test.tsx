@@ -491,3 +491,21 @@ describe('지시 370 — 화면 09 보정', () => {
     expect(heading.nextElementSibling).toBe(regen);
   });
 });
+
+// 지시 375 — 화면 09 보정: «위키 정책» 카드 패딩 «20px» → «12px 20px 0» —
+// 카드 아랫변을 목업(392~588)에 가깝게 (안쪽 내용 183 + 위 12 = 195).
+describe('지시 375 — 화면 09 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('«위키 정책» 카드 패딩 «12px 20px 0», minHeight 196 유지 (항목 1)', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: pageList } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('위키 정책')).toBeInTheDocument());
+    const title = screen.getByText('위키 정책');
+    let card: HTMLElement | null = title;
+    while (card && !(card.getAttribute('style') ?? '').includes('min-height: 196px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ padding: '12px 20px 0', 'min-height': '196px' });
+  });
+});
