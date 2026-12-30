@@ -802,3 +802,36 @@ describe('지시 360 — 화면 26 엔드포인트 입력은 LLM 단계에만', 
     await waitFor(() => expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument());
   });
 });
+
+// 지시 361 — 화면 26 보정: «엔드포인트» 입력과 상태 줄 간격 (위 여백 -12px).
+describe('지시 361 — 화면 26 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('LLM 단계 «엔드포인트» 입력 묶음에 위 여백 -12px — 상태 줄과 12px 간격', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    // ② 워크스페이스 → ③ 스토어 → ④ LLM 단계로 이동.
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('건너뛰기'));
+    await waitFor(() => expect(screen.getByText('다음 — LLM 백엔드')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('다음 — LLM 백엔드'));
+    await waitFor(() => expect(screen.getByLabelText('엔드포인트')).toBeInTheDocument());
+    // 입력을 감싼 가로 묶음 — 위 여백 -12px (입력 아랫변이 상태 줄 윗선에
+    // 맞닿던 것 0px → 12px 간격).
+    let group: HTMLElement | null = screen.getByLabelText('엔드포인트');
+    while (group) {
+      const s = group.getAttribute('style') ?? '';
+      if (s.includes('margin-top: -12px')) break;
+      group = group.parentElement;
+    }
+    expect(group).not.toBeNull();
+  });
+
+  it('LLM 단계가 아니면 «엔드포인트» 입력은 그대로 안 그려진다 (조건 유지)', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    // ② 워크스페이스 단계 — 엔드포인트 입력 없음.
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    expect(screen.queryByLabelText('엔드포인트')).not.toBeInTheDocument();
+  });
+});

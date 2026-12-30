@@ -215,12 +215,15 @@ function CodeGraphContent() {
                 </div>
               ))}
             </div>
-            {/* 지시 352 화면 28 항목 2: 주석 두 줄 위 여백 4px (목업 간격). */}
-            <span style={{ color: '#9ca3af', fontSize: '11px', marginTop: '4px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
+            {/* 지시 352 화면 28 항목 2: 주석 두 줄 위 여백 4px (목업 간격). 지시 361
+                화면 28 항목 2: 첫 주석만 위 12px (목업 «호출 체인» y=504 — 셋째
+                상자 아래 변 476 에서 28px), 둘째는 그대로. */}
+            <span style={{ color: '#9ca3af', fontSize: '11px', marginTop: '12px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
             <span style={{ color: '#9ca3af', fontSize: '11px', marginTop: '4px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
           </div>
-          {/* 지시 352 항목 2: 오른쪽 카드 — 간격 12px. */}
-          <div data-mock="true" style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* 지시 352 항목 2: 오른쪽 카드 — 간격 12px. 지시 361 항목 1: 패딩
+              «16px 24px 12px» (제목이 왼쪽 카드와 같은 높이 — 목업 둘 다 247). */}
+          <div data-mock="true" style={{ ...PANEL_STYLE, padding: '16px 24px 12px', flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
             <div style={{ display: 'flex', gap: '16px' }}>
               {SCREEN28_MOCK_STATS.map((s) => (
@@ -231,7 +234,9 @@ function CodeGraphContent() {
                     background: s.fill,
                     border: `1px solid ${s.border}`,
                     borderRadius: '8px',
-                    padding: '12px 16px',
+                    // 지시 361 화면 28 항목 1: 위 여백 4px (숫자가 상자 위 변에서
+                    // 21px — 목업 19px±). 아래 12px.
+                    padding: '4px 16px 12px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '2px',
@@ -239,7 +244,8 @@ function CodeGraphContent() {
                 >
                   <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{s.value}</span>
                   <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
-                  <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
+                  {/* 지시 361 항목 1: 주석 줄 위 여백 4px (상자 높이 86 — 목업 88±). */}
+                  <span style={{ color: '#9ca3af', fontSize: '10px', marginTop: '4px' }}>{s.note}</span>
                 </div>
               ))}
             </div>
@@ -259,7 +265,9 @@ function CodeGraphContent() {
               <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
               <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {/* 지시 361 화면 28 항목 1: 변경 Previews 묶음 — 간격 4px, 위 여백 8px
+                (목업 제목 464, 세 줄 20px 간격). */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
               <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
               {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
                 <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
