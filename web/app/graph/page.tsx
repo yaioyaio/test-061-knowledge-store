@@ -12,6 +12,8 @@ import { Badge, Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, GraphNode, CommunityItem, ApiError } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
+import { nodePath } from '@/src/lib/gid';
+import { confidencePillStyle } from '@/src/lib/confidence-pill';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체' },
@@ -27,6 +29,7 @@ export default function GraphExplorerPage() {
     edgeCount?: number;
   } | null>(null);
   const [confidence, setConfidence] = useState('all');
+  const [selectedGid, setSelectedGid] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -36,6 +39,7 @@ export default function GraphExplorerPage() {
       try {
         const res = await graph.explore(undefined, 200, confidence);
         setNodes(res.nodes);
+        setSelectedGid((v) => (v && !res.nodes.some((n) => n.gid === v) ? null : v));
         setMeta(res.meta);
         // 커뮤니티 목록 로드 (화면 08 범례 — SDD §2.5)
         const commRes = await graph.communities();
@@ -128,19 +132,42 @@ export default function GraphExplorerPage() {
           ) : (
             <Stack gap={2}>
               {nodes.map((node) => (
-                <Stack key={node.gid} gap={1}>
-                  <Stack direction="horizontal" gap={2} hAlign="end">
-                    <Text weight="medium">{formatNodeLabel(node.label)}</Text>
-                    <Badge label={node.type} />
-                    <Badge label={node.confidenceTag} />
-                    <Badge label={node.bucketName} />
-                    {node.communityId && <Badge label={node.communityId} />}
+                <Card key={node.gid} role="button" aria-pressed={selectedGid === node.gid} tabIndex={0} onClick={() => setSelectedGid((v) => (v === node.gid ? null : node.gid))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGid((v) => (v === node.gid ? null : node.gid)); } }} style={{ background: selectedGid === node.gid ? '#eff6ff' : '#ffffff', border: selectedGid === node.gid ? '2px solid #2563eb' : '1px solid #e5e7eb', borderRadius: '6px', padding: '12px', cursor: 'pointer' }}>
+                  <Stack gap={1}>
+                    <Stack direction="horizontal" gap={2} hAlign="end">
+                      <Text weight="medium">{formatNodeLabel(node.label)}</Text>
+                      <Badge label={node.type} />
+                      <Badge label={node.confidenceTag} />
+                      <Badge label={node.bucketName} />
+                      {node.communityId && <Badge label={node.communityId} />}
+                    </Stack>
+                    <Text color="secondary" size="xsm" style={{ fontFamily: 'monospace' }}>
+                      {node.gid}
+                    </Text>
                   </Stack>
-                  <Text color="secondary" size="xsm">
-                    {node.gid}
-                  </Text>
-                </Stack>
+                </Card>
               ))}
+              {selectedGid && (() => {
+                const sel = nodes.find((n) => n.gid === selectedGid);
+                if (!sel) return null;
+                const comm = sel.communityId ? communities.find((c) => c.id === sel.communityId) : undefined;
+                return (
+                  <Card width={300} padding={6} style={{ background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '16px' }}>
+                    <Stack gap={2}>
+                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>선택: {sel.type} — {formatNodeLabel(sel.label)}</Text>
+                      <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{sel.gid}</Text>
+                      <Stack direction="horizontal" gap={2}>
+                        <Text style={confidencePillStyle(sel.confidenceTag)}>{sel.confidenceTag}</Text>
+                        {comm && (<Text style={{ color: '#6b7280', fontSize: '10px' }}>커뮤니티: {formatNodeLabel(comm.label)}</Text>)}
+                      </Stack>
+                      <Stack direction="horizontal" gap={2}>
+                        <Button label="상세 보기" style={{ width: '120px', height: '28px', background: '#2563eb', color: '#ffffff', fontSize: '11px', borderRadius: '6px' }} clickAction={() => router.push(nodePath(sel.gid))} />
+                        <Button label="맥락 보기" style={{ width: '120px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', borderRadius: '6px' }} clickAction={() => router.push(nodePath(sel.gid, 'context'))} />
+                      </Stack>
+                    </Stack>
+                  </Card>
+                );
+              })()}
             </Stack>
           )}
         </Card>
