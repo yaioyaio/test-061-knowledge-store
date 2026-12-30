@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { GraphNode, GraphExploreEdge, CommunityItem } from '@/src/lib/api';
 import { layoutGraph, LayoutMode } from '@/src/lib/graph-layout';
 import { formatNodeLabel } from '@/src/lib/node-label';
+import { splitNodeLabel } from '@/src/lib/graph-label';
 
 export interface GraphCanvasProps {
   nodes: GraphNode[];
@@ -15,10 +16,12 @@ export interface GraphCanvasProps {
   onOpen: (gid: string) => void;
   mode: LayoutMode;
   zoom: number;
+  showLabels?: boolean;
+  highlightEdgeIds?: Set<string>;
 }
 
 export default function GraphCanvas(props: GraphCanvasProps) {
-  const { nodes, edges, communities, selectedGid, onSelect, onOpen, mode, zoom } = props;
+  const { nodes, edges, communities, selectedGid, onSelect, onOpen, mode, zoom, showLabels = true, highlightEdgeIds = new Set<string>() } = props;
   const positions = useMemo(
     () => layoutGraph(nodes.map((n) => n.gid), edges.map((e) => ({ source: e.sourceGid, target: e.targetGid })), 800, 620, mode),
     [nodes, edges, mode],
@@ -42,14 +45,17 @@ export default function GraphCanvas(props: GraphCanvasProps) {
           const ambiguous = sa?.confidenceTag === 'AMBIGUOUS' || ta?.confidenceTag === 'AMBIGUOUS';
           const inferred = sa?.confidenceTag === 'INFERRED' || ta?.confidenceTag === 'INFERRED';
           const comm = sa?.communityId ? communities.find((c) => c.id === sa.communityId) : undefined;
+          const highlighted = highlightEdgeIds.has(e.gid);
           return (
             <line
               key={e.gid}
               data-testid="graph-edge"
+              data-highlight={highlighted ? 'true' : undefined}
               x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-              strokeWidth={1.5}
-              stroke={ambiguous ? '#9ca3af' : inferred ? '#f59e0b' : comm?.color ?? '#9ca3af'}
-              strokeDasharray={ambiguous ? '4 3' : inferred ? '5 3' : undefined}
+              strokeWidth={highlighted ? 4 : 1.5}
+              stroke={highlighted ? '#f97316' : ambiguous ? '#9ca3af' : inferred ? '#f59e0b' : comm?.color ?? '#9ca3af'}
+              opacity={highlighted ? 0.85 : undefined}
+              strokeDasharray={highlighted ? undefined : ambiguous ? '4 3' : inferred ? '5 3' : undefined}
             />
           );
         })}
@@ -61,7 +67,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
           const comm = node.communityId ? communities.find((c) => c.id === node.communityId) : undefined;
           const fill = ambiguous ? '#ffffff' : comm?.color ?? '#9ca3af';
           const label = formatNodeLabel(node.label);
-          const short = label.length > 6 ? label.slice(0, 6) + '…' : label;
+          const { lines, fontSize } = splitNodeLabel(label, r);
           const selected = selectedGid === node.gid;
           return (
             <g
@@ -86,9 +92,18 @@ export default function GraphCanvas(props: GraphCanvasProps) {
                 strokeDasharray={ambiguous ? '4 3' : undefined}
               />
               <title>{label}</title>
-              <text x={p.x} y={p.y} textAnchor="middle" dominantBaseline="middle" fontSize={9} fill={ambiguous ? '#6b7280' : '#ffffff'} pointerEvents="none">
-                {short}
-              </text>
+              {showLabels && (
+                <text x={p.x} textAnchor="middle" fontSize={fontSize} fontWeight={r >= 26 ? 700 : undefined} fill={ambiguous ? '#6b7280' : '#ffffff'} pointerEvents="none">
+                  {lines.length === 1 ? (
+                    <tspan x={p.x} y={p.y + fontSize * 0.35}>{lines[0]}</tspan>
+                  ) : (
+                    <>
+                      <tspan x={p.x} y={p.y - 2}>{lines[0]}</tspan>
+                      <tspan x={p.x} y={p.y + fontSize}>{lines[1]}</tspan>
+                    </>
+                  )}
+                </text>
+              )}
             </g>
           );
         })}

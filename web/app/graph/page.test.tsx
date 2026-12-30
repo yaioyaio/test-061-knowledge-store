@@ -382,3 +382,44 @@ describe('지시 234 — 그래프 그림', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '반경형' }).getAttribute('style')).toContain('rgb(239, 246, 255)'));
   });
 });
+
+describe('지시 238 — 표시 옵션·경로 모드', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  const n1 = { gid: 'g1', label: '연결 노드', type: 'Concept', confidenceTag: 'EXTRACTED', bucketName: '지식', confidence: 0.9 };
+  const n2 = { gid: 'g2', label: '연결 노드 2', type: 'Concept', confidenceTag: 'EXTRACTED', bucketName: '지식', confidence: 0.9 };
+  const n3 = { gid: 'g3', label: '고아 노드', type: 'Concept', confidenceTag: 'EXTRACTED', bucketName: '지식', confidence: 0.9 };
+  function stub() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [n1, n2, n3], edges: [{ gid: 'e1', sourceGid: 'g1', targetGid: 'g2', type: 'rel' }], meta: { storesQueried: 1, nodeCount: 3, edgeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+  it('고아 숨김을 켜면 graph-node 수가 줄고 표시 중이 바뀐다', async () => {
+    stub(); render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText(/노드 3 · 엣지 1/)).toBeInTheDocument());
+    expect(screen.getByText(/표시 중 3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('고아 노드 숨김'));
+    await waitFor(() => expect(screen.getByText(/표시 중 2/)).toBeInTheDocument());
+    expect(screen.getAllByTestId('graph-node')).toHaveLength(2);
+  });
+  it('레이블 표시를 끄면 svg 안 text가 없다', async () => {
+    stub(); render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByLabelText('레이블 표시'));
+    const svg = screen.getAllByRole('img', { name: '그래프' })[0] as unknown as HTMLElement;
+    await waitFor(() => expect(svg.querySelectorAll('text')).toHaveLength(0));
+  });
+  it('경로 모드를 켜고 노드를 고르면 2홉 표시 중이 보인다', async () => {
+    stub(); render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByRole('button', { name: '경로 모드: 끄기' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '경로 모드: 켜기' })).toBeInTheDocument());
+    fireEvent.click(screen.getAllByTestId('graph-node')[0]);
+    await waitFor(() => expect(screen.getByText('경로 모드: 이 노드에서 2홉 경로 표시 중')).toBeInTheDocument());
+  });
+  it('노드·엣지 건수가 준비한 자료와 같다', async () => {
+    stub(); render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText(/노드 3 · 엣지 1/)).toBeInTheDocument());
+  });
+});
