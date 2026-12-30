@@ -67,7 +67,7 @@ describe('지시 205 BB — 필터 셋', () => {
     render(<SearchPage />);
     fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
-    await waitFor(() => expect(urls.some((u) => u.endsWith('/search?q=%EB%85%B8%EB%8B%A4&limit=50'))).toBe(true));
+    await waitFor(() => expect(urls.some((u) => u.endsWith('/search?q=%EB%85%B8%EB%93%9C&limit=50'))).toBe(true));
   });
   it('검색한 뒤 필터를 바꾸면 다시 요청한다', async () => {
     const urls = stubRecorded();
