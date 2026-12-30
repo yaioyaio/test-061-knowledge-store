@@ -158,7 +158,8 @@ export default function BackupsPage() {
       <ScreenHeader title="백업 / 복원" subtitle="Relate clone 기반 스냅샷 백업 · 아카이브(버킷 삭제·물리 통합 원본) 조회 (N9)" right={<Button label={creating ? '생성 중…' : '+ 전체 백업 생성'} isDisabled={creating} style={{ width: '160px', height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px', padding: '0 16px' }} clickAction={handleCreate} />} />
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {message && (<Text color="primary" role="status">{message}</Text>)}
-      <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>백업 스냅샷 ({items.length})</Text>
+      {/* 지시 348 화면 14 항목 3: 아래 구역이 밀리지 않게 제목 줄 간격을 좁힌다. */}
+      <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: '-4px', marginBottom: '-6px' }}>백업 스냅샷 ({items.length})</Text>
       {items.length === 0 ? (
         /* 지시 339 항목 9: 백업 0건 — 표 머리 + 목업 예시 행 3개(전체/개인 노트/코드
            그래프 백업, 목업 SCREEN-14 :66-95)를 목 자료로 그린다. «백업이 없습니다.»
@@ -201,9 +202,10 @@ export default function BackupsPage() {
       ) : (
         <>
         {/* 지시 339 항목 10: 행이 50건이라도 구역(아카이브 표·복원 정책)이 첫 화면에서
-            밀리지 않게 목록 묶음 높이를 행 3개 분량(236px)으로 제한하고 스크롤한다.
-            «50건씩» 표시 동작(지시 231)은 그대로 둔다. */}
-        <Stack gap={2} data-testid="backup-list" style={{ maxHeight: '236px', overflowY: 'auto' }}>
+            밀리지 않게 목록 묶음 높이를 행 3개 분량으로 제한하고 스크롤한다.
+            지시 348 화면 14 항목 1: 236px 은 행 3개(220) + 머리(36) + 간격(8) = 264 —
+            셋째 행이 잘리므로 264px 로 늘린다. «50건씩» 표시 동작(지시 231)은 그대로 둔다. */}
+        <Stack gap={2} data-testid="backup-list" style={{ maxHeight: '264px', overflowY: 'auto' }}>
           {/* 지시 339 항목 1·2: 머리 열을 목업대로 — 백업/포함 스토어/크기/생성 시각/작업,
               칸 폭 284/200/120/160/176 (행과 동일, 행 간격 0). */}
           <TableHeaderBand cols={[{ label: '백업', width: 284 }, { label: '포함 스토어', width: 200 }, { label: '크기', width: 120 }, { label: '생성 시각', width: 160 }, { label: '작업', width: 176 }]} />
@@ -239,7 +241,9 @@ export default function BackupsPage() {
           ))}
         </Stack>
         {items.length > visibleCount && (
-          <Button label={`더 보기 (남은 ${items.length - visibleCount}건)`} style={{ height: '28px', padding: '0 12px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => setVisibleCount((v) => v + 50)} />
+          /* 지시 348 화면 14 항목 2: «더 보기»는 목업에 없는 실제 기능 — 그대로 두되
+             본문 카드 폭(988) 안에서만 쓰게 한다. */
+          <Button label={`더 보기 (남은 ${items.length - visibleCount}건)`} style={{ width: '988px', height: '28px', padding: '0 12px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => setVisibleCount((v) => v + 50)} />
         )}
         </>
       )}
@@ -307,7 +311,8 @@ export default function BackupsPage() {
             ))
           )}
         </Stack>
-        <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 24px' }}>
+        {/* 지시 348 화면 14 항목 3: 카드 패딩 14px 24px — 목업 카드 높이 88. */}
+        <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '14px 24px' }}>
           <Stack gap={1}>
             <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>복원 정책</Text>
             {/* 지시 306 (다): 목업 «복원 정책» 본문 줄 2개 — 첫 줄(복원은 대상 스토어를…)은

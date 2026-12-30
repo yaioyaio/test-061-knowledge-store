@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
 import { extractToc, filterPages } from '@/src/lib/wiki-toc';
 import { Card } from '@astryxdesign/core/Card';
 import {
@@ -167,8 +167,10 @@ export default function WikiPage() {
           <Stack gap={2} style={{ height: '100%' }}>
             <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>위키 페이지</Text>
             {/* 지시 340 항목 2: 검색 칸 — 216×26, 바탕 #f3f4f6, 테두리 없음,
-                반지름 6, 안내 글자 11px. */}
-            <TextInput label="페이지 검색" isLabelHidden placeholder="페이지 검색…" value={query} onChange={(v) => setQuery(v)} controlStyle={{ height: '26px', fontSize: '11px', background: '#f3f4f6', border: 'none', borderRadius: '6px' }} />
+                반지름 6, 안내 글자 11px. 지시 349 화면 09 항목 2: 부품 TextInput 의
+                controlStyle fontSize 가 입력 글자에 먹지 않아 직접 input 으로 바꾼다
+                (화면 27 과 같은 풀이). 안내 글자 색은 브라우저 기본 회색. */}
+            <input aria-label="페이지 검색" placeholder="페이지 검색…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: '100%', height: '26px', fontSize: '11px', background: '#f3f4f6', border: 'none', borderRadius: '6px', padding: '0 12px', color: '#374151', flex: '0 0 26px' }} />
             {items.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>위키 페이지가 없습니다. 그래프 커뮤니티에서 생성됩니다.</Text>) : filterPages(items, query).length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>일치하는 페이지가 없습니다</Text>) : (
               // 지시 340 항목 3: 커뮤니티별 묶음 — 묶음 머리글(11px 700 #6b7280)
               // 아래 페이지 줄(들여쓰기). 라벨이 목록 응답에 없어 묶음 이름은
@@ -178,13 +180,16 @@ export default function WikiPage() {
                 {(() => {
                   const groups = new Map<string, WikiPageListItem[]>();
                   for (const item of filterPages(items, query)) {
-                    const key = item.communityId ?? '기타';
+                    // 지시 349 화면 09 항목 1: 커뮤니티 페이지의 communityId 는 «c»+번호,
+                    // 개념 페이지는 대표 노드 gid 다 (api.ts 주석, 서버 wikihandler). gid 꼴
+                    // 이면 «개념 페이지» 한 묶음으로 모은다 — 긴 식별자가 머리글을 접지 않는다.
+                    const key = item.communityId && /^c\d+$/.test(item.communityId) ? item.communityId : '개념 페이지';
                     const list = groups.get(key);
                     if (list) list.push(item); else groups.set(key, [item]);
                   }
                   return [...groups.entries()].map(([communityId, pages]) => (
                     <div key={communityId} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginTop: '8px' }}>{communityId} ({pages.length})</span>
+                      <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginTop: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{/^c\d+$/.test(communityId) ? `커뮤니티 ${communityId.slice(1)}` : communityId} ({pages.length})</span>
                       {pages.map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '24px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '11px', fontWeight: selected?.slug === item.slug ? 600 : 400, justifyContent: 'flex-start', textAlign: 'left', marginLeft: '12px', width: 'calc(100% - 12px)' }} clickAction={() => openPage(item.slug)} />))}
                     </div>
                   ));
@@ -220,8 +225,9 @@ export default function WikiPage() {
           </Stack>
         </Card>
         {/* 지시 340 항목 8: 가운데 카드 — 여백 24px 28px (글자 시작 x=528),
-            높이 672px. */}
-        <Card padding={5} style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px 28px', minHeight: '672px' }}>
+            높이 672px. 지시 349 화면 09 항목 3: 카드가 상태 줄 밑으로 넘치지
+            않도록 높이를 고정하고 안쪽만 스크롤한다 (목업 y=72~744 고정). */}
+        <Card padding={5} style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px 28px', height: '672px', overflowY: 'auto' }}>
           {bodyLoading ? (<Text color="secondary">본문 불러오는 중…</Text>) : !selected ? (<Text style={{ color: '#9ca3af', fontSize: '13px' }}>왼쪽에서 페이지를 고르세요.</Text>) : (
             <Stack gap={2}>
               {/* 지시 296 (다): 목업 브레드크럼 — 실제 그룹 값이 없어 목업 그대로. */}
@@ -247,14 +253,15 @@ export default function WikiPage() {
                   표시라 지우지 않고 그대로 둔다 (지휘자 판단 — 보고 ⑤). */}
               <Text style={{ color: '#9ca3af', fontSize: '11px' }}>갱신: {formatDateTime(selected.updatedAt)}</Text>
               {/* 지시 296 (다): 목업 «관련 개념»·«이 페이지를 만든 결정» — 서버 본문
-                  빌더에 없는 블록, 실제 값도 없어 목업 그대로 (본문 아래 추가 구조). */}
-              <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: 'var(--spacing-2)' }} data-mock="true">{SCREEN09_MOCK_RELATED.title}</Text>
+                  빌더에 없는 블록, 실제 값도 없어 목업 그대로 (본문 아래 추가 구조).
+                  지시 349 화면 09 항목 3: 제목 위 여백 4px, 링크 줄간격 16px. */}
+              <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: '4px' }} data-mock="true">{SCREEN09_MOCK_RELATED.title}</Text>
               {SCREEN09_MOCK_RELATED.links.map((link) => (
-                <span key={link} data-mock="true" style={{ color: '#2563eb', fontSize: '13px' }}>{link}</span>
+                <span key={link} data-mock="true" style={{ color: '#2563eb', fontSize: '13px', lineHeight: '16px' }}>{link}</span>
               ))}
-              <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: 'var(--spacing-2)' }} data-mock="true">{SCREEN09_MOCK_DECISIONS.title}</Text>
+              <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: '4px' }} data-mock="true">{SCREEN09_MOCK_DECISIONS.title}</Text>
               {SCREEN09_MOCK_DECISIONS.links.map((link) => (
-                <span key={link} data-mock="true" style={{ color: '#2563eb', fontSize: '13px' }}>{link}</span>
+                <span key={link} data-mock="true" style={{ color: '#2563eb', fontSize: '13px', lineHeight: '16px' }}>{link}</span>
               ))}
               <Stack style={{ borderTop: '1px solid #e5e7eb', marginTop: 'var(--spacing-2)' }} />
               {/* 지시 296 (다): 목업 «이 페이지의 그래프 근거 (출처)» 박스. */}
@@ -326,19 +333,20 @@ export default function WikiPage() {
             </Stack>
           </Card>
           {/* 지시 340 항목 11: «위키 정책» 카드 — 제목 #b45309, 줄을 목업
-              줄바꿈대로(둘째 줄 12px 들여쓰기), 높이 196. */}
+              줄바꿈대로(둘째 줄 12px 들여쓰기), 높이 196. 지시 349 화면 09 항목 4:
+              항목 안 줄간격 16px, 항목 사이 4px (목업 16/20), 카드 높이 194. */}
           <Card padding={5} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '20px', minHeight: '196px' }}>
-            <Stack gap={1}>
-              <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 700 }}>위키 정책</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 위키는 그래프의 파생물 —</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>직접 편집하지 않음</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 내용 수정은 원본 노트에서</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>(P1 원칙)</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 그래프 갱신 시 자동 재생성</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· LLM Wiki: 커뮤니티별 페이지</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>+ 개념 페이지</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap' }}>· 위키 링크는 gid 참조 —</Text>
-              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap' }}>재배치에도 생존</Text>
+            <Stack gap={0}>
+              <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>위키 정책</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap', lineHeight: '16px' }}>· 위키는 그래프의 파생물 —</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap', lineHeight: '16px' }}>직접 편집하지 않음</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap', lineHeight: '16px', marginTop: '4px' }}>· 내용 수정은 원본 노트에서</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap', lineHeight: '16px' }}>(P1 원칙)</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap', lineHeight: '16px', marginTop: '4px' }}>· 그래프 갱신 시 자동 재생성</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap', lineHeight: '16px', marginTop: '4px' }}>· LLM Wiki: 커뮤니티별 페이지</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap', lineHeight: '16px' }}>+ 개념 페이지</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', whiteSpace: 'nowrap', lineHeight: '16px', marginTop: '4px' }}>· 위키 링크는 gid 참조 —</Text>
+              <Text style={{ color: '#92400e', fontSize: '11px', paddingLeft: '12px', whiteSpace: 'nowrap', lineHeight: '16px' }}>재배치에도 생존</Text>
             </Stack>
           </Card>
         </Stack>

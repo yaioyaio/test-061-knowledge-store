@@ -406,3 +406,51 @@ describe('지시 343 — 화면 16 보정', () => {
     expect(found).toContain('padding: 10px 16px');
   });
 });
+
+// 지시 348 — 화면 16 보정: 정책 카드 위치, 항목 시각 줄 높이.
+describe('지시 348 — 화면 16 보정', () => {
+  it('정책 카드에 marginTop -8px 가 있다 (항목 1)', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', true)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 정책 (N11 반영)')).toBeInTheDocument());
+    // 파란 바탕(#eff6ff) 카드가 정책 카드다.
+    const card = Array.from(document.querySelectorAll('div[style]')).find(
+      (el) => (el as HTMLElement).style.background === 'rgb(239, 246, 255)',
+    ) as HTMLElement;
+    expect(card).toBeDefined();
+    expect(card).toHaveStyle({ marginTop: '-8px' });
+  });
+
+  it('필터 카드 패딩이 16px 24px 이다 (항목 1)', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', true)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('필터')).toBeInTheDocument());
+    // «필터» 제목에서 올라가며 패딩 16px 24px 를 단 카드를 찾는다.
+    let el: HTMLElement | null = screen.getByText('필터').parentElement;
+    let card: HTMLElement | null = null;
+    while (el && !card) {
+      if (el.style.padding === '16px 24px') card = el;
+      el = el.parentElement;
+    }
+    expect(card).not.toBeNull();
+  });
+
+  it('항목의 시각·링크 줄에 높이 16px 가 있다 (항목 2)', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    // «읽음» 단추가 있는 미읽음 항목 — 시각 줄은 단추 줄과 다른 가로 줄이다.
+    const timeEl = screen.getByText(/2026/);
+    const timeRow = timeEl.parentElement as HTMLElement;
+    expect(timeRow).toHaveStyle({ height: '16px' });
+  });
+});

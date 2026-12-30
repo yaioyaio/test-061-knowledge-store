@@ -463,3 +463,49 @@ describe('지시 341 — 화면 24 보정', () => {
     expect(scroll.getAttribute('style')).toContain('max-height: 216px');
   });
 });
+
+// 지시 349 — 화면 24 보정: 실행 단추 높이, 콘솔 표 칸 폭, 탭 단추 한 덩어리.
+describe('지시 349 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubNodes349() {
+    return stubFetch({
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [{ gid: 'ws1:bkt-1:n1', label: '스토어 분할 규칙', type: 'Concept', bucketId: 'b1', bucketName: '가', confidenceTag: 'EXTRACTED', confidence: 1 }], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } },
+    });
+  }
+
+  it('«실행 ⌘↵» 단추는 높이 28px, 위 여백 6px (항목 1)', async () => {
+    stubNodes349();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('실행 ⌘↵')).toBeInTheDocument());
+    const run = screen.getByText('실행 ⌘↵');
+    expect(run).toHaveStyle({ height: '28px', marginTop: '6px', width: '96px' });
+  });
+
+  it('콘솔 결과 표는 고정 레이아웃 — 첫 칸 252px, 둘째 250px (항목 2)', async () => {
+    stubNodes349();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByLabelText('콘솔 결과')).toBeInTheDocument());
+    const table = screen.getByLabelText('콘솔 결과');
+    expect(table).toHaveStyle({ tableLayout: 'fixed' });
+    const cols = [...table.querySelectorAll('colgroup col')].map((c) => c.getAttribute('style'));
+    expect(cols).toEqual(['width: 252px;', 'width: 250px;', null]);
+  });
+
+  it('탭 단추 3개는 한 덩어리 — 폭 62/62/88, 경계 테두리 겹침 (항목 3)', async () => {
+    stubNodes349();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '노드' })).toBeInTheDocument());
+    const node = screen.getByRole('button', { name: '노드' });
+    const edge = screen.getByRole('button', { name: '엣지' });
+    const bring = screen.getByRole('button', { name: '가져오기' });
+    const group = node.parentElement as HTMLElement;
+    expect(group.style.display).toBe('inline-flex');
+    expect(edge.parentElement).toBe(group);
+    expect(bring.parentElement).toBe(group);
+    expect(node).toHaveStyle({ width: '62px', borderRadius: '6px 0 0 6px' });
+    expect(edge).toHaveStyle({ width: '62px', marginLeft: '-1px' });
+    expect(bring).toHaveStyle({ width: '88px', marginLeft: '-1px', borderRadius: '0 6px 6px 0' });
+  });
+});

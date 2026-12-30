@@ -102,6 +102,8 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
   const prefix = direction === 'out' ? '→' : '←';
   const ambiguous = item.confidenceTag === 'AMBIGUOUS';
   return (
+    // 지시 349 화면 17 항목 1: 카드 높이 82px (목업) — 패딩 «10px 24px», 줄간
+    // 격 4px, 제목 줄간격 20px, 관계 글자 줄간격 16px.
     <Stack
       data-testid={ambiguous ? 'link-card-ambiguous' : 'link-card'}
       style={{
@@ -109,8 +111,8 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
         background: '#ffffff',
         border: ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db',
         borderRadius: '10px',
-        padding: '16px 24px',
-        gap: '6px',
+        padding: '10px 24px',
+        gap: '4px',
       }}
     >
       {/* ① 대상 라벨 */}
@@ -119,6 +121,7 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
           color: ambiguous ? '#9ca3af' : '#111827',
           fontSize: '14px',
           fontWeight: 600,
+          lineHeight: '20px',
         }}
       >
         {prefix} {item.type && !(item.label || '').startsWith(`${item.type}:`) ? `${item.type}: ` : ''}{item.label || item.gid}
@@ -153,9 +156,9 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
           </span>
         )}
       </Stack>
-      {/* ③ 관계 */}
+      {/* ③ 관계 — 지시 349 화면 17 항목 1: 줄간격 16px. */}
       {item.edgeType && (
-        <Text style={{ color: '#6b7280', fontSize: '11px' }}>관계: {item.edgeType}</Text>
+        <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '16px' }}>관계: {item.edgeType}</Text>
       )}
       {item.dangling && (
         <Text style={{ color: '#6b7280', fontSize: '11px' }}>

@@ -94,8 +94,10 @@ export const SCREEN28_MOCK_PATH_TITLE = '경로 뷰 — 두 심볼 사이 연결
  * 좌표는 목업 값에서 경로 뷰 카드 배경 rect 의 x·y(20, 566) 를 뺀 값이다.
  */
 export const SCREEN28_MOCK_PATH_GRAPH = {
-  /** 카드 캔버스 전체 — 목업 카드 1240×176. */
-  viewBox: '0 0 1240 176',
+  /** 카드 캔버스 전체 — 지시 349 화면 28 항목 1: 목업에서 그림은 왼쪽 720px 만
+   *  쓴다 — viewBox 를 목업 그림 영역(카드 배경 rect 기준 x 24~740, y 52~144)으로
+   *  자른다 (이전엔 1240 폭을 880px 자리에 넣어 0.71배로 줄어 들었다). */
+  viewBox: '24 52 716 92',
   /** 원 4개 — 목업 circle (cx·cy·r·fill) 에서 카드 x·y 를 뺀 좌표. 원 안 글자 2줄 + 아래 파일 라벨. */
   nodes: [
     { cx: 100, cy: 90, r: 20, fill: '#2563eb', fontSize: 8, lines: ['fetch(', '"/api/stores")'], label: 'frontend.ts:88' },

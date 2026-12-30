@@ -432,10 +432,11 @@ describe('지시 336 — 화면 19 보정', () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    // 오류 글은 제목 아래 그대로.
+    // 지시 348 화면 19 항목 6: 오류 글은 제목 줄 오른쪽(role="alert")으로 갔다.
     expect(screen.getByRole('alert')).toHaveTextContent('불러오지 못했습니다');
+    // 지시 348 화면 19 항목 1: «단계 진행» 제목은 실제 자료가 있을 때만 그린다.
+    expect(screen.queryByText('단계 진행')).not.toBeInTheDocument();
     // 본문이 거의 빘지지 않는다 — 목업 예시 단계·설명이 목 자료로 그려진다.
-    expect(screen.getByText('단계 진행')).toBeInTheDocument();
     expect(screen.getAllByText('대상 선택')).toHaveLength(1);
     expect(screen.getByText('노드 1,432 / 1,560').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('대상 스토어: ws-local/merged.rl (신규 생성)').getAttribute('data-mock')).toBe('true');
@@ -468,5 +469,61 @@ describe('지시 336 — 화면 19 보정', () => {
     expect(screen.queryByText('전체 상태')).not.toBeInTheDocument();
     // 헤더 배지(«진행 중»)는 단계 상태 글과 따로 존재한다.
     expect(screen.getAllByText('진행 중').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// 지시 348 — 화면 19 보정: 단계 카드 목업 모양, 경고 상자 빈 상태에도, 단추 크기.
+describe('지시 348 — 화면 19 보정', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('조회 실패 시에도 경고 상자 «전환 중 검색 상태 (R-INT-4)»가 목 자료로 그려진다 (항목 3)', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    const warning = screen.getByText('전환 중 검색 상태 (R-INT-4)');
+    // 경고 상자는 목업 모양(노랑 바탕·옅노랑 테두리)이고 목 자료로 표시된다.
+    const box = warning.closest('div[style]') as HTMLElement;
+    expect(box).toHaveStyle({ background: '#fffbeb', border: '1px solid #fde68a', width: '988px' });
+    expect(warning).toHaveStyle({ color: '#b45309', fontSize: '13px', fontWeight: '700' });
+  });
+
+  it('단계 카드가 목업 모양이다 — 흰 바탕·폭 988·테두리 #d1d5db (항목 1)', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
+    const track = screen.getByTestId('step-track');
+    const card = track.parentElement as HTMLElement;
+    expect(card).toHaveStyle({ width: '988px', minHeight: '88px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' });
+  });
+
+  it('«단계 진행» 제목은 실제 자료일 때만 그려진다 (항목 1)', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    const { unmount } = render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
+    unmount();
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.queryByText('단계 진행')).not.toBeInTheDocument();
+  });
+
+  it('하단 단추 — 취소 100×34, 되돌리기 116×34 (항목 5)', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument());
+    const cancel = screen.getByRole('button', { name: '취소' });
+    const restore = screen.getByRole('button', { name: '되돌리기' });
+    expect(cancel).toHaveStyle({ width: '100px', height: '34px', fontSize: '13px' });
+    expect(restore).toHaveStyle({ width: '116px', height: '34px', fontSize: '13px' });
   });
 });

@@ -371,3 +371,69 @@ describe('지시 340 — 화면 23 보정', () => {
     expect(create.getAttribute('style')).toContain('background: rgb(37, 99, 235)');
   });
 });
+
+// 지시 349 — 화면 23 보정: 안내 상자 폭, ① 칸 줄 간격, ③·④ 직접 입력, 미리보기
+// 글자, ② 관계 목록 줄 간격.
+describe('지시 349 — 화면 23 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('최상위 폭 maxWidth 1020px (항목 1)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('수동 링크 생성')).toBeInTheDocument());
+    expect(document.querySelector('.astryx-stack[style*="max-width: 1020px"]')).not.toBeNull();
+    expect(document.querySelector('.astryx-stack[style*="max-width: 1004px"]')).toBeNull();
+  });
+
+  it('① 칸 줄 간격 — 상자 위 6px, gid 위 10px, 안내 줄 위 6px·10px (항목 2)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('시작 노드')).toBeInTheDocument());
+    // 고르기 상자(«▾» 장식) — 제목 아래 6px.
+    const caret = screen.getByText('▾');
+    const picker = caret.closest('div') as HTMLElement;
+    expect(picker).toHaveStyle({ marginTop: '6px' });
+    // gid 줄 — 상자 아래 10px.
+    const gidLine = screen.getByText(GID);
+    expect(gidLine).toHaveStyle({ marginTop: '10px' });
+    // «현재 보고 있는 노드» 묶음 — 6px, 검색 안내 — 10px.
+    expect(screen.getByText('현재 보고 있는 노드').parentElement).toHaveStyle({ marginTop: '6px' });
+    expect(screen.getByText(/버킷으로 노드 찾기/)).toHaveStyle({ marginTop: '10px' });
+  });
+
+  it('③ 대상 검색은 직접 input(13px) ④ 메모는 직접 textarea(12px) (항목 3)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('대상 노드')).toBeInTheDocument());
+    const search = screen.getByLabelText('대상 노드 검색');
+    expect(search.tagName).toBe('INPUT');
+    expect(search).toHaveStyle({ fontSize: '13px', height: '36px' });
+    const note = screen.getByLabelText('링크 메모');
+    expect(note.tagName).toBe('TEXTAREA');
+    expect(note).toHaveStyle({ fontSize: '12px', height: '56px', resize: 'none' });
+    // 동작 유지 — 입력이 먹는다.
+    fireEvent.change(search, { target: { value: '스토어' } });
+    expect((search as HTMLInputElement).value).toBe('스토어');
+    fireEvent.change(note, { target: { value: '메모' } });
+    expect((note as HTMLTextAreaElement).value).toBe('메모');
+  });
+
+  it('④ 미리보기 자리 안내 글자 13px (항목 4)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
+    expect(screen.getByText('대상을 선택하면 미리보기가 표시됩니다.')).toHaveStyle({ fontSize: '13px' });
+  });
+
+  it('② 관계 목록 줄 간격 — 머리글 위 8px, 줄간격 16px (항목 5)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('관계 타입')).toBeInTheDocument());
+    const heading = screen.getByText('사용 가능 관계 (스키마 §5.5)');
+    expect(heading).toHaveStyle({ marginTop: '8px', lineHeight: '16px' });
+    expect(screen.getByText('USES · DECIDES · DOCUMENTS · ABOUT · OWNED_BY')).toHaveStyle({ lineHeight: '16px' });
+    expect(screen.getByText('IMPLEMENTS · CALLS · IMPORTS · REFERENCES · SIMILAR_TO')).toHaveStyle({ lineHeight: '16px' });
+    expect(screen.getByText('스키마 외 관계는 확장 시 정의 필요')).toHaveStyle({ lineHeight: '16px' });
+  });
+});

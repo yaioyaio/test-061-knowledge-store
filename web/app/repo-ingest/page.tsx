@@ -184,7 +184,8 @@ export default function RepoIngestPage() {
                     백엔드 선택을 주는 API 가 없어 목업 모양 그대로 무동작. 지시 336 항목 3:
                     입력줄 같은 줄 (목업은 입력·라벨·라디오가 같은 y 줄). */}
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', flexShrink: 0 }}>{SCREEN20_MOCK_BACKEND_LABEL}</Text>
-                <Stack direction="horizontal" gap={3} style={{ alignItems: 'center', flexShrink: 0 }}>
+                {/* 지시 348 화면 20 항목 2: 라디오 2개 사이 35px — 목업 «Gortex 실시간» 위치. */}
+                <Stack direction="horizontal" style={{ alignItems: 'center', flexShrink: 0, gap: '35px' }}>
                   {SCREEN20_MOCK_BACKEND_OPTIONS.map((opt) => (
                     <button
                       key={opt.label}
@@ -230,13 +231,29 @@ export default function RepoIngestPage() {
               <Stack gap={2} data-testid="repo-mock-list" data-mock="true">
                 {SCREEN20_MOCK_EMPTY_ROWS.map((row) => (
                   <Card key={row.name} width={988} height={104} padding={6} data-testid="repo-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 24px', boxSizing: 'border-box' }}>
-                    <Stack style={{ gap: '10px' }}>
-                      <Stack direction="horizontal" gap={2}>
-                        <span style={{ minWidth: '170px' }}><Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text></span>
-                        <Text style={{ background: row.pillBg, color: row.pillColor, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px', whiteSpace: 'nowrap', minWidth: '72px', textAlign: 'center', flexShrink: 0, boxSizing: 'border-box' }}>{row.pillLabel}</Text>
+                    {/* 지시 348 화면 20 항목 3: 실제 행과 같은 가로 2칸 — 오른쪽에 «상세»·«해제»
+                        무동작 목 단추 2개 (목업은 두 행 모두 단추 2개가 있다). */}
+                    <Stack direction="horizontal" gap={2}>
+                      <Stack style={{ flex: 1, minWidth: 0, gap: '10px' }}>
+                        <Stack direction="horizontal" gap={2}>
+                          <span style={{ minWidth: '170px' }}><Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text></span>
+                          <Text style={{ background: row.pillBg, color: row.pillColor, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px', whiteSpace: 'nowrap', minWidth: '72px', textAlign: 'center', flexShrink: 0, boxSizing: 'border-box' }}>{row.pillLabel}</Text>
+                        </Stack>
+                        <Text style={{ color: '#6b7280', fontSize: '12px' }}>{row.desc}</Text>
+                        <ProgressBar pct={row.pct} color={row.bar} />
                       </Stack>
-                      <Text style={{ color: '#6b7280', fontSize: '12px' }}>{row.desc}</Text>
-                      <ProgressBar pct={row.pct} color={row.bar} />
+                      <Stack style={{ width: '72px', gap: '6px', marginRight: '64px', flex: '0 0 72px' }}>
+                        {['상세', '해제'].map((label) => (
+                          <button
+                            key={label}
+                            type="button"
+                            data-mock="true"
+                            style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </Stack>
                     </Stack>
                   </Card>
                 ))}
@@ -262,7 +279,8 @@ export default function RepoIngestPage() {
                           <Text style={{ color: '#6b7280', fontSize: '12px' }}>Graphify 스냅샷 · 마지막 인제스트 {formatDateTime(job.createdAt)}</Text>
                           <ProgressBar pct={pill.pct} color={pill.bar} />
                         </Stack>
-                        <Stack style={{ width: '72px', gap: '6px', marginRight: '88px', flex: '0 0 72px' }}>
+                        {/* 지시 348 화면 20 항목 1: marginRight 64px — 목업대로 25px 오른쪽. */}
+                        <Stack style={{ width: '72px', gap: '6px', marginRight: '64px', flex: '0 0 72px' }}>
                           {/* 지시 319 (다): 목업 행 «상세» 단추 (SCREEN-20 :74-75·:85-86 —
                               모든 행) — 저장소 상세 API 가 없어 목업 모양 그대로 무동작. */}
                           <button

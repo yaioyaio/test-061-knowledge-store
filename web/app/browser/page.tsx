@@ -121,9 +121,14 @@ export default function DataBrowserPage() {
       <Card padding={6} style={{ background: 'transparent', border: 'none', borderRadius: '10px', padding: 0 }}>
         <Stack gap={3}>
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', height: '40px', padding: '0 8px' }}>
-            <Button label="노드" aria-pressed={tab === 'node'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'node' ? '#111827' : '#f9fafb', border: tab === 'node' ? 'none' : '1px solid #d1d5db', color: tab === 'node' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('node')} />
-            <Button label="엣지" aria-pressed={tab === 'edge'} isDisabled={false} style={{ height: '24px', borderRadius: '6px', background: tab === 'edge' ? '#111827' : '#f9fafb', border: tab === 'edge' ? 'none' : '1px solid #d1d5db', color: tab === 'edge' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('edge')} />
-            <button type="button" data-mock="true" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 12px' }}>가져오기</button>
+            {/* 지시 349 화면 24 항목 3: 탭 단추 3개를 한 덩어리로 붙인다 — 목업
+                「노드」 490~552 · 「엣지」 552~614 · 「가져오기」 614~702 (높이 24).
+                경계는 테두리 겹침(marginLeft -1px)으로, 모서리는 양 끝만 둥글게. */}
+            <span style={{ display: 'inline-flex' }}>
+              <Button label="노드" aria-pressed={tab === 'node'} isDisabled={false} style={{ width: '62px', height: '24px', padding: 0, borderRadius: '6px 0 0 6px', background: tab === 'node' ? '#111827' : '#f9fafb', border: tab === 'node' ? 'none' : '1px solid #d1d5db', color: tab === 'node' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('node')} />
+              <Button label="엣지" aria-pressed={tab === 'edge'} isDisabled={false} style={{ width: '62px', height: '24px', padding: 0, marginLeft: '-1px', borderRadius: 0, background: tab === 'edge' ? '#111827' : '#f9fafb', border: tab === 'edge' ? 'none' : '1px solid #d1d5db', color: tab === 'edge' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('edge')} />
+              <button type="button" data-mock="true" style={{ width: '88px', height: '24px', padding: 0, marginLeft: '-1px', borderRadius: '0 6px 6px 0', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>가져오기</button>
+            </span>
             <span style={{ flex: 1 }} />
             <Button label="CSV 내보내기" isDisabled={!explore || (tab === 'node' ? explore.nodes.length === 0 : explore.edges.length === 0)} style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={handleCsv} />
           </Stack>
@@ -199,9 +204,12 @@ export default function DataBrowserPage() {
             <Stack gap={1}>
               {MOCK_SCREEN_24_CONSOLE_QUERY.map((q) => (<Text key={q} data-mock="true" style={{ color: '#6ee7b7', fontSize: '12px', fontFamily: 'monospace' }}>{q}</Text>))}
             </Stack>
-            <button type="button" data-mock="true" style={{ width: '96px', flex: '0 0 96px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', border: 'none', marginTop: '14px' }}>실행 ⌘↵</button>
+            <button type="button" data-mock="true" style={{ width: '96px', height: '28px', flex: '0 0 96px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', border: 'none', marginTop: '6px' }}>실행 ⌘↵</button>
           </Stack>
-          <table aria-label="콘솔 결과" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}>
+          {/* 지시 349 화면 24 항목 2: 콘솔 결과 표 칸 위치 — 고정 레이아웃과
+              칸 폭 (목업 「결정」 x=508 · 「개념」 760 · 「신뢰도」 1010). */}
+          <table aria-label="콘솔 결과" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+            <colgroup><col style={{ width: '252px' }} /><col style={{ width: '250px' }} /><col /></colgroup>
             <thead><tr style={{ background: '#1f2937' }}><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>결정</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>개념</th><th style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 700, textAlign: 'left', padding: '8px' }}>신뢰도</th></tr></thead>
             <tbody>{MOCK_SCREEN_24_CONSOLE_ROWS.map((r) => (<tr key={r.decision} style={{ height: '24px' }}><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.decision}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: '#e5e7eb', padding: '4px 8px' }}>{r.concept}</td><td style={{ fontFamily: 'monospace', fontSize: '11px', color: r.color, padding: '4px 8px' }}>{r.confidence}</td></tr>))}</tbody>
           </table>
