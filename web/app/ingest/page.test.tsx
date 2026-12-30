@@ -1036,3 +1036,36 @@ describe('지시 357 — 화면 21·05 보정', () => {
     expect(screen.getByTestId('preview-mock').textContent).toContain('… 외 10건');
   });
 });
+
+// 지시 361 — 화면 05 보정: 제목 줄 아래 카드가 16px 내려간 것 되돌림 —
+// 단추 위치 그대로, 제목 줄 높이만 4차 값으로 (카드 윗변 y=140, 목업 간격 8px).
+describe('지시 361 — 화면 05 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('제목 줄 오른쪽 묶음에 아래 여백 -16px (항목 1)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByLabelText('버킷 선택')).toBeInTheDocument());
+    // 제목 줄의 오른쪽 묶음 — 버킷 고르기와 단추 2개를 감싼 Stack.
+    const bucketSel = screen.getByLabelText('버킷 선택');
+    let group: HTMLElement | null = bucketSel;
+    while (group) {
+      const s = group.getAttribute('style') ?? '';
+      if (s.includes('margin-bottom: -16px')) break;
+      group = group.parentElement;
+    }
+    expect(group).not.toBeNull();
+    // 위 8px (단추 106~132 유지) 와 함께 있다.
+    expect(group).toHaveStyle({ marginTop: '8px', marginBottom: '-16px' });
+    // 단추 2개는 그대로 — «문서 업로드» «저장소 연결».
+    expect(screen.getByRole('button', { name: '문서 업로드' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument();
+  });
+
+  it('화면 21 구역 제목·미리보기 자리는 그대로 보인다 (구역 내부 배치 불변)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('문서 업로드 + 시맨틱 추출 미리보기')).toBeInTheDocument());
+    expect(screen.getByText('파일을 드래그&드롭 또는 클릭하여 업로드')).toBeInTheDocument();
+  });
+});
