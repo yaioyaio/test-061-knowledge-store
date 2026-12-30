@@ -184,6 +184,12 @@ function LoginForm() {
             {error}
           </Text>
         )}
+        <Stack gap={1} aria-label="로그인 정책 안내" style={{ marginTop: '8px' }}>
+          <Text style={{ color: '#6b7280', fontSize: '11px' }}>· 서버 세션 쿠키 (HttpOnly · Secure · SameSite=Strict)</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px' }}>· 미활동 30분 만료 — 설정에서 조정 (설정 · 세션)</Text>
+          <Text style={{ color: '#6b7280', fontSize: '11px' }}>· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)</Text>
+          <Text style={{ color: '#9ca3af', fontSize: '11px', textAlign: 'center', marginTop: '8px' }}>세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다</Text>
+        </Stack>
       </Stack>
     </Stack>
   );
