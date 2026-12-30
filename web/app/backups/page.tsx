@@ -146,7 +146,7 @@ export default function BackupsPage() {
           ))}
         </Stack>
       )}
-      <Stack gap={6}>
+      <Stack gap={4}>
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>아카이브 (읽기 전용)</Text>
         {archiveError && (<Text color="accent" role="alert">{archiveError}</Text>)}
         <Stack gap={2}>
