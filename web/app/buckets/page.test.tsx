@@ -470,7 +470,10 @@ describe('지시 337 — 화면 12 보정', () => {
     stubFetch(baseRoutes());
     render(<BucketManagePage />);
     await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
-    expect(screen.getByText('삭제').getAttribute('style')).toContain('flex: 0 0 64px');
+    let el: HTMLElement | null = screen.getByText('삭제');
+    let found = '';
+    while (el && !found) { found = el.getAttribute('style') ?? ''; el = el.parentElement; }
+    expect(found).toContain('flex: 0 0 64px');
   });
   it('새 버킷 카드에 입력 라벨이 숨겨져 있고 단추가 각주와 한 줄이다', async () => {
     stubFetch(baseRoutes());
