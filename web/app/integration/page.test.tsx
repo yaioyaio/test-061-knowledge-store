@@ -468,3 +468,15 @@ describe('지시 343 — 화면 18 보정', () => {
     expect(rows.style.gap).toBe('16px');
   });
 });
+
+// 지시 348 — 화면 18 보정: 버킷 예외 카드 높이 (목업 180).
+describe('지시 348 — 화면 18 보정', () => {
+  it('버킷 예외 카드의 안쪽 간격이 27px, 아래 여백 24px 이다 (항목 1)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('bucket-exception-rows').length).toBeGreaterThan(0));
+    const rows = screen.getAllByTestId('bucket-exception-rows')[0];
+    const card = rows.parentElement as HTMLElement;
+    expect(card).toHaveStyle({ padding: '20px 24px 24px', gap: '27px' });
+  });
+});
