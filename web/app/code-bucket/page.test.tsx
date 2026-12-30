@@ -255,3 +255,16 @@ describe('지시 343 — 화면 02 보정', () => {
     expect(screen.queryByText('2026-12-28T10:05:00Z')).not.toBeInTheDocument();
   });
 });
+
+describe('지시 368 — 화면 02 보정', () => {
+  it('목 자료 행이 좌우 24px 들여쓰기이다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
+      { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('연결 소스 (3)')).toBeInTheDocument());
+    expect(screen.getByText('연결 소스 (3)').style.paddingLeft).toBe('24px');
+  });
+});
