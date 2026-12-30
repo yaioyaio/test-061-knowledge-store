@@ -197,7 +197,8 @@ export default function NotificationsPage() {
         {/* 지시 348 화면 16 항목 1: 필터 카드 패딩 16px 24px — 목업 높이 188. */}
         <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
           <Stack gap={2}>
-            <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>필터</Text>
+            {/* 지시 374 화면 16 항목 2: 제목 아래 여백 4px — 알약들을 목업 위치로 내림. */}
+            <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, marginBottom: '4px' }}>필터</Text>
             <Stack gap={2}>
               <Button label={`전체 (${items.length})`} aria-pressed={filter === 'all'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'all' ? '#111827' : '#ffffff', color: filter === 'all' ? '#ffffff' : '#374151', fontSize: '12px', border: filter === 'all' ? 'none' : '1px solid #d1d5db' }} clickAction={() => setFilter('all')} />
               <Button label={`필요 조치 (${items.filter((i) => i.severity === 'action-required').length})`} aria-pressed={filter === 'action'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'action' ? '#111827' : '#fef2f2', color: filter === 'action' ? '#ffffff' : '#b91c1c', fontSize: '12px', border: 'none', justifyContent: 'flex-start', paddingLeft: '20px' }} clickAction={() => setFilter('action')} />
@@ -207,12 +208,13 @@ export default function NotificationsPage() {
           </Stack>
         </Card>
         {/* 지시 307 (다): 목업 «알림 채널» 카드 (SCREEN-16 :65-79) — 화면에 없고
-            채널 설정 API 가 없어 목업 모양 그대로 목 자료로 그린다. 토글은 무동작. */}
+            채널 설정 API 가 없어 목업 모양 그대로 목 자료로 그린다. 토글은 무동작.
+            지시 374 화면 16 항목 1: 토글 줄 높이 24px (줄 간격 28→32px — 목업). */}
         <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
           <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN16_MOCK_CHANNELS_TITLE}</Text>
             {SCREEN16_MOCK_CHANNELS.map((channel) => (
-              <Stack key={channel.label} direction="horizontal" gap={2} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+              <Stack key={channel.label} direction="horizontal" gap={2} style={{ alignItems: 'center', justifyContent: 'space-between', height: '24px' }}>
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{channel.label}</Text>
                 <button
                   type="button"
