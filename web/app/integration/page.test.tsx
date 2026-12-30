@@ -286,7 +286,7 @@ describe('통합 모드 설정 화면 (18)', () => {
       expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument();
     });
     const rows = screen.getByTestId('bucket-exception-rows');
-    expect(rows.style.maxHeight).toBe('92px');
+    expect(rows.style.maxHeight).toBe('96px');
     expect(rows.style.overflowY).toBe('auto');
   });
 
@@ -446,7 +446,7 @@ describe('지시 337 — 화면 18 보정', () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument());
-    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('92px');
+    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('96px');
   });
   it('모드 제목이 134px 고정 폭이다', async () => {
     stubFetch();
@@ -464,7 +464,7 @@ describe('지시 343 — 화면 18 보정', () => {
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getAllByTestId('bucket-exception-rows').length).toBeGreaterThan(0));
     const rows = screen.getAllByTestId('bucket-exception-rows')[0];
-    expect(rows.style.maxHeight).toBe('92px');
+    expect(rows.style.maxHeight).toBe('96px');
     expect(rows.style.gap).toBe('16px');
   });
 });
@@ -498,5 +498,18 @@ describe('지시 357 — 화면 18 보정', () => {
     expect(logicalEls.some((el) => (el.getAttribute('style') ?? '').includes('min-width: 134px'))).toBe(true);
     const physicalEls = screen.getAllByText('물리적 통합');
     expect(physicalEls.some((el) => (el.getAttribute('style') ?? '').includes('min-width: 118px'))).toBe(true);
+  });
+});
+
+describe('지시 392 — 화면 18 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('버킷 예외 목록 스크롤 영역은 최대 높이 96px로 세 줄이 온전히 보인다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('bucket-exception-rows').length).toBeGreaterThanOrEqual(1));
+    const rows = screen.getAllByTestId('bucket-exception-rows').at(-1)!;
+    expect(rows.style.maxHeight).toBe('96px');
+    expect(rows.style.overflowY).toBe('auto');
+    expect(screen.getAllByText('예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)').length).toBeGreaterThanOrEqual(1);
   });
 });

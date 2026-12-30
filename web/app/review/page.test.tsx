@@ -448,3 +448,14 @@ describe('지시 382 — 화면 06 보정', () => {
     expect(screen.getByTestId('review-bulk-actions').querySelector('button')?.hasAttribute('disabled')).toBe(false);
   });
 });
+
+describe('지시 392 — 화면 06 보정', () => {
+  it('목록 행의 신뢰도 배지는 최소 폭 86px이고 글자가 가운데 정렬이다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [{ ...itemA, promotedTag: 'INFERRED' }], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getAllByText('INFERRED').length).toBeGreaterThanOrEqual(1));
+    const pill = screen.getAllByText('INFERRED').find((el) => el.style.minWidth === '86px');
+    expect(pill).toBeTruthy();
+    expect(pill!.style.textAlign).toBe('center');
+  });
+});

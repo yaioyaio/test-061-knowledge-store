@@ -365,7 +365,7 @@ export default function IntegrationSettingsPage() {
           <Stack
             data-testid="bucket-exception-rows"
             style={{
-              maxHeight: '92px',
+              maxHeight: '96px',
               overflowY: 'auto',
               gap: '16px',
             }}
