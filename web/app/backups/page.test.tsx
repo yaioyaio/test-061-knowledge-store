@@ -199,3 +199,56 @@ describe('지시 215 DA — 백업 표 크기 열', () => {
     expect(screen.getByTestId('backup-col-size')).toHaveTextContent('—');
   });
 });
+
+describe('지시 231 — 백업 목록 50건씩', () => {
+  function manyItems(n: number) {
+    return Array.from({ length: n }, (_, i) => ({
+      id: `bkp-${i + 1}`,
+      kind: 'manual',
+      includesGraph: false,
+      path: `backups/bkp-${i + 1}`,
+      state: 'succeeded',
+      createdAt: '2026-12-28T00:00:00Z',
+      sizeBytes: null,
+    }));
+  }
+  function stubMany(n: number) {
+    return stubFetch({ '/backups': { status: 200, body: { items: manyItems(n), count: n } } });
+  }
+  function restoreCount() {
+    return screen.getAllByRole('button', { name: '복원' }).length;
+  }
+  it('120건이면 처음에 50건만 그리고 더 보기 (남은 70건)이 보인다', async () => {
+    stubMany(120);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (120)')).toBeInTheDocument());
+    expect(restoreCount()).toBe(50);
+    expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument();
+  });
+  it('한 번 누르면 100건과 더 보기 (남은 20건)', async () => {
+    stubMany(120);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 70건)' }));
+    await waitFor(() => expect(restoreCount()).toBe(100));
+    expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument();
+    expect(screen.getByText('백업 스냅샷 (120)')).toBeInTheDocument();
+  });
+  it('한 번 더 누르면 120건이고 단추가 없다', async () => {
+    stubMany(120);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 70건)' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 20건)' }));
+    await waitFor(() => expect(restoreCount()).toBe(120));
+    expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull();
+  });
+  it('50건 이하면 단추가 없다', async () => {
+    stubMany(50);
+    render(<BackupsPage />);
+    await waitFor(() => expect(restoreCount()).toBe(50));
+    expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull();
+    expect(screen.getByText('백업 스냅샷 (50)')).toBeInTheDocument();
+  });
+});
