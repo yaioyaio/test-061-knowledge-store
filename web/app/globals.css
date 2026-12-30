@@ -39,3 +39,8 @@
 [data-ellipsis] { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 [data-testid="notes-new-link"] { background: transparent; border: none; color: #2563eb; font-size: 12px; padding: 0; height: auto; align-self: flex-start; }
+
+input[aria-label="노트 검색"]::placeholder, input[aria-label="태그 검색"]::placeholder {
+  color: #9ca3af;
+  font-size: 12px;
+}

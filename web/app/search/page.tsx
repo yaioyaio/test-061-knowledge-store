@@ -144,18 +144,18 @@ export default function SearchPage() {
   const mockResultCards = (
     <Stack gap={3} style={{ marginTop: '4px' }}>
       {SCREEN07_MOCK_CARDS.map((card) => (
-        <div key={card.title} data-mock="true" style={{ width: '988px', minHeight: '96px', background: '#ffffff', border: card.ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db', borderRadius: '10px', padding: '24px', boxSizing: 'border-box' }}>
-          <Stack gap={2}>
+        <div key={card.title} data-mock="true" style={{ width: '988px', height: '96px', background: '#ffffff', border: card.ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db', borderRadius: '10px', padding: '13px 24px 11px', boxSizing: 'border-box' }}>
+          <Stack style={{ gap: '6px' }}>
             <Stack direction="horizontal" hAlign="between">
-              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#111827', fontSize: '15px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.title}</Text>
+              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#111827', fontSize: '15px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.title}</Text>
               <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#2563eb', fontSize: '14px', fontWeight: 700 }}>{card.score}</Text>
             </Stack>
             <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
               <Text data-mock="true" style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', width: '64px', height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' }}>{card.type}</Text>
               <Text data-mock="true" style={{ background: SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].background, color: SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].color, fontSize: '10px', width: `${SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].width}px`, height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' }}>{card.confidenceTag}</Text>
-              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '11px' }}>{card.meta}</Text>
+              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '11px', lineHeight: '20px' }}>{card.meta}</Text>
             </Stack>
-            <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.excerpt}</Text>
+            <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '12px', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.excerpt}</Text>
           </Stack>
         </div>
       ))}
@@ -200,10 +200,10 @@ export default function SearchPage() {
           ) : (
             <Stack gap={3}>
               {items.map((row) => (
-                <Card key={row.gid} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '96px' }}>
-                  <Stack gap={2}>
+                <Card key={row.gid} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '13px 24px 11px', minHeight: '96px' }}>
+                  <Stack style={{ gap: '6px' }}>
                     <Stack direction="horizontal" hAlign="between">
-                      <Link onClick={() => router.push(nodePath(row.gid))}><Text aria-label={row.label} style={{ color: '#111827', fontSize: '15px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatNodeLabel(row.label)}</Text></Link>
+                      <Link onClick={() => router.push(nodePath(row.gid))}><Text aria-label={row.label} style={{ color: '#111827', fontSize: '15px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatNodeLabel(row.label)}</Text></Link>
                       <Text style={{ color: '#2563eb', fontSize: '14px', fontWeight: 700 }}>{row.scoreText}</Text>
                     </Stack>
                     <Stack direction="horizontal" gap={2}>
@@ -212,9 +212,9 @@ export default function SearchPage() {
                       {/* 지시 310 (나): 목업 결과 행 «버킷명 · 소스 경로» (SCREEN-07 :70·80·90 —
                           행 3은 «버킷명 · 소스 · confidence») — 소스 경로는 응답에 있어 실제 값으로 붙인다.
                           지시 334 7: confidence 는 목업대로 INFERRED 행에만 붙인다 (:90). */}
-                      <Text style={{ color: '#6b7280', fontSize: '11px' }}>{row.bucketName}{row.source ? ` · ${row.source}` : ''}{row.confidenceTag === 'INFERRED' ? ` · confidence ${row.confidence.toFixed(2)}` : ''}</Text>
+                      <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '20px' }}>{row.bucketName}{row.source ? ` · ${row.source}` : ''}{row.confidenceTag === 'INFERRED' ? ` · confidence ${row.confidence.toFixed(2)}` : ''}</Text>
                     </Stack>
-                    {row.excerpt && (<Text style={{ color: '#6b7280', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String.fromCharCode(34)}{row.excerpt}{String.fromCharCode(34)}</Text>)}
+                    {row.excerpt && (<Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String.fromCharCode(34)}{row.excerpt}{String.fromCharCode(34)}</Text>)}
                   </Stack>
                 </Card>
               ))}

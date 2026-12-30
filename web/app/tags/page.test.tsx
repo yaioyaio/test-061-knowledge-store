@@ -444,7 +444,7 @@ describe('지시 282 — 수동/자동 배지 (지시 335 6·7 — 상세 머리
   it('manual 2·auto 0 → 수동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2, manualCount: 2, autoCount: 0 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('수동'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('manual'); });
   it('0·3 → 자동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 3, manualCount: 0, autoCount: 3 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('자동'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('auto'); });
   it('2·3 → 수동 2 · 자동 3', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 5, manualCount: 2, autoCount: 3 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('수동 2 · 자동 3'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('mixed'); });
-  it('값이 없으면 tag-origin이 없다', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1)); expect(screen.queryByTestId('tag-origin')).toBeNull(); });
+  it('값이 없으면 목 수동 tag-origin이 있다 (지시 347)', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1)); expect(screen.getByTestId('tag-origin').textContent).toBe('수동'); expect(screen.getByTestId('tag-origin').getAttribute('data-mock')).toBe('true'); });
 });
 
 describe('지시 312 — 목업 복제', () => {
@@ -597,5 +597,19 @@ describe('지시 335 — 화면 11 보정', () => {
     expect(screen.getAllByTestId('tag-mock-row')[0]).toHaveTextContent('설계 근거가 있는 노드 (Decision · ADR)');
     // 요약 «총 0개 태그»는 실제 값 그대로.
     expect(screen.getByText('총 0개 태그')).toBeInTheDocument();
+  });
+});
+
+describe('지시 347 — 화면 11 보정', () => {
+  it('사용 0인 태그 행에 목 수동 알약이 있다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: new Response(JSON.stringify({ rules: [], nextCursor: null, hasMore: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }) },
+      { match: () => true, response: new Response(JSON.stringify({ items: [{ id: 'tag-1', name: '보류', usageCount: 0 }], nextCursor: null, hasMore: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByText('보류').length).toBeGreaterThan(0));
+    const badge = screen.getByTestId('tag-origin');
+    expect(badge.textContent).toBe('수동');
+    expect(badge.getAttribute('data-mock')).toBe('true');
   });
 });

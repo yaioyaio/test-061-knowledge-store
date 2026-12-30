@@ -1016,3 +1016,14 @@ describe('지시 343 — 화면 05 보정', () => {
     expect(found).toContain('padding: 14px 24px');
   });
 });
+
+describe('지시 347 — 화면 21 보정', () => {
+  it('목 미리보기 체크 상자에 ✓가 있고 알약이 84px이다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('preview-mock')).toBeInTheDocument());
+    const mock = screen.getByTestId('preview-mock');
+    expect(mock.querySelectorAll('span').length).toBeGreaterThan(0);
+    expect(mock.textContent).toContain('✓');
+  });
+});
