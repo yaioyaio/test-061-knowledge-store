@@ -11,7 +11,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -195,58 +194,6 @@ func (s *Store) ListPaged(ctx context.Context, limit int, cursor string) ([]Back
 	return items, next, hasMore, nil
 }
 
-// PathSize는 백업 경로의 크기를 바이트로 되돌린다 (지시 213 — GET /backups 의 sizeBytes).
-//
-// 백업은 폴더다 (backupstore.go 의 path 가 "backups/<id>/", restore.go 의
-// MkdirAll 로 생성). 폴더면 안의 일반 파일 크기를 합치고, 파일이면 그 크기다.
-// 잴 수 없으면 (nil, false) — 호출자는 null 로 싣고 요청은 실패시키지 않는다.
-// 경로는 백업 뿌리(Scope.backupRoot) 밖을 가리키면 재지 않고 (nil, false) 로
-// 둔다 (underRoot — restore.go 의 경로 안전 검사와 같은 기준). 심볼릭 링크는
-// 따라가지 않는다 (복원과 같은 규칙 — restore.go 머리말 주석).
-func (s *Store) PathSize(backupPath string) (int64, bool) {
-	if backupPath == "" {
-		return 0, false
-	}
-	root := s.backupRoot
-	if root == "" {
-		root = "backups"
-	}
-	ok, err := underRoot(backupPath, root)
-	if err != nil || !ok {
-		return 0, false
-	}
-	info, err := os.Stat(backupPath)
-	if err != nil {
-		return 0, false
-	}
-	if !info.IsDir() {
-		return info.Size(), true
-	}
-	var total int64
-	werr := filepath.WalkDir(backupPath, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		// 일반 파일만 — 심볼릭 링크 등은 건너뛴다 (복원과 같은 규칙).
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		inf, err := d.Info()
-		if err != nil {
-			return err
-		}
-		total += inf.Size()
-		return nil
-	})
-	if werr != nil {
-		return 0, false
-	}
-	return total, true
-}
-
 // Get은 단일 백업을 반환한다.
 func (s *Store) Get(ctx context.Context, id string) (*Backup, error) {
 	var b Backup
@@ -317,10 +264,11 @@ func (s *Store) FindByKey(ctx context.Context, idemKey string) (*Backup, error) 
 		return nil, fmt.Errorf("backupstore: 빈 키는 찾을 수 없음")
 	}
 	var b Backup
+	// 지시 214 — 재전송 응답도 sizeBytes(=byte_size) 를 싣으므로 이 조회도 열을 읽는다.
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, kind::text, includes_graph, path, state::text, created_at
+		`SELECT id, kind::text, includes_graph, path, byte_size, state::text, created_at
 		 FROM backup WHERE idempotency_key = $1`, idemKey).
-		Scan(&b.ID, &b.Kind, &b.IncludesGraph, &b.Path, &b.State, &b.CreatedAt)
+		Scan(&b.ID, &b.Kind, &b.IncludesGraph, &b.Path, &b.ByteSize, &b.State, &b.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("backupstore: 멱등 키 조회 실패: %w", err)
 	}
