@@ -565,3 +565,38 @@ describe('지시 356 — 화면 24 보정', () => {
     expect(table.parentElement!.contains(notice)).toBe(false);
   });
 });
+
+// 지시 370 — 화면 24 보정: 콘솔 결과 행 높이 22·칸 패딩 «3px 8px», 안내 줄
+// 둘째 항목(«콘솔 쿼리는…» 줄)만 위 여백 30px.
+describe('지시 370 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubNodes370() {
+    return stubFetch({
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } },
+    });
+  }
+
+  it('콘솔 결과 행 높이 22px — 칸 패딩 «3px 8px» (항목 1)', async () => {
+    stubNodes370();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('실행 ⌘↵')).toBeInTheDocument());
+    const table = screen.getByLabelText('콘솔 결과');
+    const row = table.querySelector('tbody tr') as HTMLTableRowElement;
+    expect(row).toHaveStyle({ height: '22px' });
+    for (const td of Array.from(row.querySelectorAll('td'))) {
+      expect(td).toHaveStyle({ padding: '3px 8px' });
+    }
+  });
+
+  it('«콘솔 쿼리는…» 안내 줄만 위 여백 30px — 주의 줄은 그대로 (항목 1)', async () => {
+    stubNodes370();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('실행 ⌘↵')).toBeInTheDocument());
+    const warning = screen.getByText('주의: 안전 모드(--safe) 권장 — 라벨 없는 CREATE / LIMIT 없는 MATCH 차단');
+    expect(warning).toHaveStyle({ marginTop: '0px' });
+    const last = screen.getByText('콘솔 쿼리는 대상 버킷 스토어 1개에만 실행됨 — 워크스페이스 전체는 통합 검색(화면 07) 사용');
+    expect(last).toHaveStyle({ marginTop: '30px' });
+  });
+});
