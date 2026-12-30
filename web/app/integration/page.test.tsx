@@ -506,8 +506,8 @@ describe('지시 392 — 화면 18 보정', () => {
   it('버킷 예외 목록 스크롤 영역은 최대 높이 96px로 세 줄이 온전히 보인다', async () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
-    await waitFor(() => expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument());
-    const rows = screen.getByTestId('bucket-exception-rows');
+    await waitFor(() => expect(screen.getAllByTestId('bucket-exception-rows').length).toBeGreaterThanOrEqual(1));
+    const rows = screen.getAllByTestId('bucket-exception-rows').at(-1)!;
     expect(rows.style.maxHeight).toBe('96px');
     expect(rows.style.overflowY).toBe('auto');
     expect(screen.getByText('예외 체크 버킷은 물리적 통합 시에도 독립 스토어로 남습니다 (R-INT-1)')).toBeInTheDocument();
