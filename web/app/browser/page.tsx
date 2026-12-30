@@ -100,7 +100,7 @@ export default function DataBrowserPage() {
           </div>
           {MOCK_SCREEN_24_PANEL_LINES.map((l) => (<Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.startsWith('▾') || l.label.startsWith('▸') ? '16px' : l.label.includes('.rl') ? '32px' : '0px' }}>{l.label}</Text>))}
         </Stack>
-        <Stack style={{ flex: '1 1 0', minWidth: 0 }}>
+        <Stack gap={4} style={{ flex: '1 1 0', minWidth: 0 }}>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={3}>
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', height: '40px', padding: '0 8px' }}>
@@ -163,9 +163,7 @@ export default function DataBrowserPage() {
           </Stack>}
         </Stack>
       </Card>
-        </Stack>
-      </Stack>
-      <Card padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      <Card data-testid="browser-console" padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={3}>
           <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)</Text>
           <Stack gap={1}>
@@ -180,6 +178,8 @@ export default function DataBrowserPage() {
           {MOCK_SCREEN_24_CONSOLE_NOTES.map((n) => (<Text key={n} data-mock="true" style={{ color: '#4b5563', fontSize: '10px' }}>{n}</Text>))}
         </Stack>
       </Card>
+        </Stack>
+      </Stack>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={2}>
           <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>노드 GID</Text>

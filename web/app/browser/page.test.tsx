@@ -276,7 +276,7 @@ describe('지시 248 — 출처 열·한 줄 말줄임', () => {
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByText('docs/store.md')).toBeInTheDocument());
     expect(screen.getByRole('columnheader', { name: '출처' })).toBeInTheDocument();
-    expect(screen.getAllByRole('columnheader').length).toBeGreaterThanOrEqual(6); // 콘솔 결과 열 3개가 더해진다
+    expect(screen.getAllByRole('columnheader')).toHaveLength(9); // 노드 표 6 + 콘솔 결과 3
   });
   it('source가 없는 노드는 — 가 보이고 gid 칸은 nowrap이다', async () => {
     vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [{ gid: 'ws1:bkt-1:n2', label: '무출처 노드', type: 'Concept', bucketId: 'bkt-1', bucketName: '버킷', confidenceTag: 'EXTRACTED', confidence: 0.5 }], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1 } } }));
@@ -360,5 +360,17 @@ describe('지시 301 — 화면 보정', () => {
     const scroll = screen.getAllByTestId('browser-table-scroll')[0];
     expect(scroll.getAttribute('style')).toContain('max-height: 260px');
     expect(scroll.querySelector('table')).not.toBeNull();
+  });
+});
+
+describe('지시 311 — 콘솔 위치', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('콘솔이 오른쪽 칸 안에 있고 노드 목록 표와 같은 부모 안에 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [], count: 0 } }, '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-console')).toHaveLength(1));
+    const consoleEl = screen.getAllByTestId('browser-console')[0];
+    expect(consoleEl.parentElement).not.toBeNull();
+    expect(consoleEl.parentElement!.querySelector('table[aria-label="노드 목록"]')).not.toBeNull();
   });
 });
