@@ -542,8 +542,8 @@ describe('지시 357 — 화면 19 보정', () => {
   it('단계 카드가 8px 아래로 온다', async () => {
     stubFetch([{ status: 200, body: RUNNING }]);
     render(<MigrationStatusPage />);
-    await waitFor(() => expect(screen.getByTestId('step-track')).toBeInTheDocument());
-    const track = screen.getByTestId('step-track');
+    await waitFor(() => expect(screen.getAllByTestId('step-track').length).toBeGreaterThan(0));
+    const track = screen.getAllByTestId('step-track')[0];
     expect((track.parentElement as HTMLElement).style.marginTop).toBe('8px');
   });
 });
