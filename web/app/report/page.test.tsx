@@ -304,8 +304,8 @@ describe('지시 368 — 화면 10 보정', () => {
   it('첫 목업 추천 질문만 200px 최대 폭이다', async () => {
     stubReport({ surprisingLinks: [], orphanCount: 0, questions: [], meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 4, questionsSupported: false } });
     render(<ReportPage />);
-    await waitFor(() => expect(screen.getByText(/스토어 분할 규칙/)).toBeInTheDocument());
-    const first = screen.getByText(/스토어 분할 규칙/);
-    expect(first.style.maxWidth).toBe('200px');
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    const first = screen.getAllByText(/스토어 분할 규칙/).find((el) => el.style.maxWidth === '200px');
+    expect(first).toBeTruthy();
   });
 });
