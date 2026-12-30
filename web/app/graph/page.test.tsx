@@ -87,7 +87,7 @@ describe('그래프 탐색기 화면', () => {
     render(<GraphExplorerPage />);
     await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore'))).toHaveLength(1));
 
-    fireEvent.click(screen.getByText('모호 제외'));
+    fireEvent.change(screen.getByTestId('graph-confidence-select'), { target: { value: 'exclude-ambiguous' } });
     await waitFor(() =>
       expect(calls.filter((c) => c.includes('/graph/explore'))).toHaveLength(2),
     );
@@ -197,7 +197,7 @@ describe('지시 187 AF — 그래프 틀', () => {
     expect(screen.getByText('필터')).toBeTruthy();
     expect(screen.getByText('신뢰도')).toBeTruthy();
     expect(screen.getByText('커뮤니티 (서브시스템)')).toBeTruthy();
-    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1); // 커뮤니티 0개면 목 자료 5개가 보인다
   });
   it('이동 단추 둘이 각 경로로 간다', async () => {
     stubEmpty();
@@ -399,14 +399,14 @@ describe('지시 238 — 표시 옵션·경로 모드', () => {
     stub(); render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText(/노드 3 · 엣지 1/)).toBeInTheDocument());
     expect(screen.getByText(/표시 중 3/)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('고아 노드 숨김'));
+    fireEvent.click(screen.getByRole('checkbox', { name: '고아 노드 숨김' }));
     await waitFor(() => expect(screen.getByText(/표시 중 2/)).toBeInTheDocument());
     expect(screen.getAllByTestId('graph-node')).toHaveLength(2);
   });
   it('레이블 표시를 끄면 svg 안 text가 없다', async () => {
     stub(); render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getAllByRole('img', { name: '그래프' }).length).toBeGreaterThanOrEqual(1));
-    fireEvent.click(screen.getByLabelText('레이블 표시'));
+    fireEvent.click(screen.getByRole('checkbox', { name: '레이블 표시' }));
     const svg = screen.getAllByRole('img', { name: '그래프' })[0] as unknown as HTMLElement;
     await waitFor(() => expect(svg.querySelectorAll('text')).toHaveLength(0));
   });
@@ -468,5 +468,54 @@ describe('지시 286 — 잘림 알림', () => {
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText(/노드 1개/)).toBeInTheDocument());
     expect(screen.queryByTestId('graph-truncated')).toBeNull();
+  });
+});
+
+describe('지시 300 — 목업 복제', () => {
+  function stubEmpty() { return stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } }); }
+  it('버킷·신뢰도 선택·노드 유형·정렬·엣지 태그가 보인다', async () => {
+    stubEmpty();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
+    expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+    expect(screen.getByText('전체 (AMBIGUOUS 제외)')).toBeInTheDocument();
+    expect(screen.getByText('Decision · Concept · Symbol')).toBeInTheDocument();
+    expect(screen.getByText('엣지 신뢰도 태그 표시')).toBeInTheDocument();
+    expect(screen.getByText('정렬')).toBeInTheDocument();
+    expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(12); // 신뢰도 목 단추를 지시 302에서 지웠다
+  });
+});
+
+describe('지시 302 — 화면 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('신뢰도 선택이 하나이고 option이 둘이다', async () => {
+    cleanup();
+    stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByTestId('graph-confidence-select')).toHaveLength(1));
+    const select = screen.getAllByTestId('graph-confidence-select')[0];
+    expect(select.querySelectorAll('option')).toHaveLength(2);
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['전체 (AMBIGUOUS 포함)', '전체 (AMBIGUOUS 제외)']);
+  });
+  it('값을 바꾸면 explore가 그 신뢰도 값으로 다시 불린다', async () => {
+    const { calls } = stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(calls.filter((c) => c.includes('/graph/explore'))).toHaveLength(1));
+    fireEvent.change(screen.getAllByTestId('graph-confidence-select')[0], { target: { value: 'exclude-ambiguous' } });
+    await waitFor(() => expect(calls.filter((c) => c.includes('exclude-ambiguous'))).toHaveLength(1));
+  });
+  it('체크 상자 role 누르면 aria-checked가 바뀐다', async () => {
+    stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: '고아 노드 숨김' }).length).toBeGreaterThanOrEqual(1));
+    const orphan = screen.getAllByRole('checkbox', { name: '고아 노드 숨김' })[0];
+    expect(orphan.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(orphan);
+    expect(orphan.getAttribute('aria-checked')).toBe('true');
+    const label = screen.getAllByRole('checkbox', { name: '레이블 표시' })[0];
+    expect(label.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(label);
+    expect(label.getAttribute('aria-checked')).toBe('false');
   });
 });
