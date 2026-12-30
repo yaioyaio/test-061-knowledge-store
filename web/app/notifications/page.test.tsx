@@ -291,3 +291,91 @@ describe('지시 240 — 필요 조치 건수', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '필요 조치 (0)' })).toBeInTheDocument());
   });
 });
+
+describe('지시 307 — 목업 복제', () => {
+  it('«알림 채널» 카드의 제목과 채널 행 3개가 보인다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    expect(screen.getByText('알림 채널')).toBeInTheDocument();
+    expect(screen.getByText('인앱 알림 센터')).toBeInTheDocument();
+    expect(screen.getByText('데스크톱 알림 (로컬)')).toBeInTheDocument();
+    expect(screen.getByText('이메일')).toBeInTheDocument();
+  });
+
+  it('토글 3개가 목업 모양 그대로(type="button", 무동작)로 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    const toggles = screen.getAllByRole('button', { name: /인앱 알림 센터|데스크톱 알림|이메일/ });
+    expect(toggles).toHaveLength(3);
+    // 눌러도 아무 일도 하지 않는다 — 새 API 호출·화면 이동을 만들지 않는다.
+    fireEvent.click(toggles[0]);
+    expect(screen.getByText('알림 채널')).toBeInTheDocument();
+    expect(screen.getByText('알림 n1')).toBeInTheDocument();
+    // 토글 모양 — 인앱·데스크톱은 켜짐(#2563eb), 이메일은 꺼짐(#d1d5db).
+    expect(toggles[0].getAttribute('style')).toContain('rgb(37, 99, 235)');
+    expect(toggles[2].getAttribute('style')).toContain('rgb(209, 213, 219)');
+    // 비활성 모양(흐리게)으로 바꾸지 않았다.
+    expect(toggles[0].hasAttribute('disabled')).toBe(false);
+    expect(toggles[2].hasAttribute('disabled')).toBe(false);
+  });
+
+  it('카드 각주 3줄이 보인다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    expect(screen.getByText('원격 통합·싱크는 보류 범위 — 서버 발송 알림은')).toBeInTheDocument();
+    expect(screen.getByText('멀티유저 착수 시 재평가 (§6.1)')).toBeInTheDocument();
+    expect(screen.getByText('로그·트레이스는 별도 모니터링 앱에서 확인')).toBeInTheDocument();
+  });
+
+  it('«알림 채널» 카드의 목 요소에 data-mock="true" 가 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    expect(screen.getByText('알림 채널').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('인앱 알림 센터').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('원격 통합·싱크는 보류 범위 — 서버 발송 알림은').getAttribute('data-mock')).toBe('true');
+    // 제목 «필터» 와 정책 카드는 목 자료가 아니다.
+    expect(screen.getByText('필터').getAttribute('data-mock')).toBeNull();
+    expect(screen.getByText('알림 정책 (N11 반영)').getAttribute('data-mock')).toBeNull();
+  });
+
+  it('전체 목 요소 개수 — 제목 1 + 행 6(라벨 3 + 토글 3) + 각주 3 = 10개', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(10);
+  });
+
+  it('알림 목록이 있어도 목업 예시 행(검수 큐 적체 등)은 섞지 않는다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    // 실제 목록(row 1건) 옆에 목업 예시 행 글자가 없다 (규칙 6).
+    expect(screen.queryByText('검수 큐 적체 — 임계 초과')).toBeNull();
+    expect(screen.queryByText('스토어 프로세스 종료 감지')).toBeNull();
+    expect(screen.queryByText('문서 인제스트 완료')).toBeNull();
+    expect(screen.queryByText('자동 백업 완료')).toBeNull();
+    expect(screen.queryByText('위키 재생성 완료 — 페이지 12개 갱신')).toBeNull();
+  });
+});
