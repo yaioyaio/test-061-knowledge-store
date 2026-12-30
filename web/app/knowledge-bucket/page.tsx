@@ -26,7 +26,6 @@ import {
   IngestJob,
   ApiError,
 } from '@/src/lib/api';
-import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 import {
   SCREEN03_MOCK_LAST_UPLOAD,
