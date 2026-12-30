@@ -24,6 +24,21 @@ func newFakePool() *fakePool {
 	}
 }
 
+// 조건이 참이 될 때까지 짧은 간격으로 확인하고 제한 시간을 넘으면 거짓을 돌려준다.
+func waitUntil(t *testing.T, timeout time.Duration, cond func() bool) bool {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		if cond() {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func (p *fakePool) MarkFailed(_ context.Context, jobID, errorDetail string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -111,8 +126,11 @@ func TestExitCode1MarksFailed(t *testing.T) {
 	pool.SetState(jobID, "running")
 	runner.Start(jobID)
 
-	// 잠시 대기
-	time.Sleep(100 * time.Millisecond)
+	waitUntil(t, 5*time.Second, func() bool {
+		pool.mu.Lock()
+		defer pool.mu.Unlock()
+		return pool.states[jobID] == "failed" && len(notif.publishesSafe()) >= 1
+	})
 
 	pool.mu.Lock()
 	if pool.states[jobID] != "failed" {
@@ -158,8 +176,11 @@ func TestTimeoutMarksFailed(t *testing.T) {
 	pool.SetState(jobID, "running")
 	runner.Start(jobID)
 
-	// 제한 시간 + 여유
-	time.Sleep(2 * time.Second)
+	waitUntil(t, 5*time.Second, func() bool {
+		pool.mu.Lock()
+		defer pool.mu.Unlock()
+		return pool.states[jobID] == "failed"
+	})
 
 	pool.mu.Lock()
 	defer pool.mu.Unlock()
