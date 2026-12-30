@@ -543,3 +543,30 @@ describe('지시 349 — 화면 17 보정', () => {
     expect(card.contains(rel)).toBe(true);
   });
 });
+
+// 지시 370 — 화면 17 보정: 본문 컨테이너 위 여백 15px, «수동 링크 생성» 단추
+// 위 여백 35px (목업 단추 y=106).
+describe('지시 370 — 화면 17 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('본문 컨테이너 위 여백 15px (항목 2)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByTestId('link-card').length).toBeGreaterThan(0));
+    const heading = screen.getByText('노드 상세 + 링크');
+    // 본문 컨테이너 — 제목의 조상 중 최대 폭 1020px 컨테이너.
+    let box: HTMLElement | null = heading;
+    while (box && !(box.getAttribute('style') ?? '').includes('max-width: 1020px')) box = box.parentElement;
+    expect(box).not.toBeNull();
+    expect(box).toHaveStyle({ padding: '15px 16px 16px' });
+  });
+
+  it('«수동 링크 생성» 단추 위 여백 35px — 폭 110·높이 26 (항목 1)', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getAllByTestId('link-card').length).toBeGreaterThan(0));
+    const button = screen.getByRole('button', { name: '수동 링크 생성' });
+    expect(button).toHaveStyle({ marginTop: '35px', width: '110px', height: '26px' });
+  });
+});
