@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 describe('자동 부여 규칙 구역', () => {
-  it('규칙 목록을 표시한다', async () => {
+  it('규칙 목록을 «규칙 편집» 펼침 안에서 표시한다 (지시 335 6 — 목업 상세 카드에는 규칙 상자와 «규칙 편집»만 있고 편집 양식이 없다)', async () => {
     stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
       { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
@@ -97,17 +97,24 @@ describe('자동 부여 규칙 구역', () => {
 
     render(<TagsPage />);
 
+    // 규칙 목록은 상세 카드의 «규칙 편집» 펼침 안에 있다 (지시 335 항목 6).
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: '규칙 편집 열기' }));
+
     await waitFor(() => {
       expect(screen.getByText('보류 자동')).toBeInTheDocument();
     });
     expect(screen.getByText('.archived=true')).toBeInTheDocument();
     expect(screen.getByText('꺼진 규칙')).toBeInTheDocument();
-    // 켜짐/꺼짐 배지.
-    expect(screen.getByText('켜짐')).toBeInTheDocument();
-    expect(screen.getByText('꺼짐')).toBeInTheDocument();
+    // 지시 335: 목업 규칙 행에 켜짐/꺼짐 배지는 없다 — 상태는 켜기/끄기 단추로만 표시한다.
+    expect(screen.getByRole('button', { name: '끄기' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '켜기' })).toBeInTheDocument();
   });
 
-  it('잘못된 표현식은 400 문제 응답의 메시지를 표시한다', async () => {
+  it('잘못된 표현식은 400 문제 응답의 메시지를 표시한다 (지시 335 6 — «규칙 편집» 펼침에서)', async () => {
     stubFetch([
       {
         match: (u, init) => u.includes('/tags/rules') && init?.method === 'POST',
@@ -120,6 +127,12 @@ describe('자동 부여 규칙 구역', () => {
     render(<TagsPage />);
 
     const user = userEvent.setup();
+    // 규칙 폼은 «규칙 편집» 펼침 안에 있다 (지시 335 항목 6).
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: '규칙 편집 열기' }));
+
     await waitFor(() => {
       expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument();
     });
@@ -134,7 +147,7 @@ describe('자동 부여 규칙 구역', () => {
     });
   });
 
-  it('삭제 확인을 취소하면 DELETE 를 호출하지 않는다', async () => {
+  it('삭제 확인을 취소하면 DELETE 를 호출하지 않는다 (지시 335 5 — 행 «삭제» 제거, «삭제»는 규칙 목록 버튼)', async () => {
     const { calls } = stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
       { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
@@ -144,15 +157,19 @@ describe('자동 부여 규칙 구역', () => {
     render(<TagsPage />);
 
     const user = userEvent.setup();
-    // 목록 로드가 끝날 때까지 기다린 뒤 규칙 삭제 버튼을 클릭한다.
+    // 목록 로드가 끝날 때까지 기다린 뒤 «규칙 편집» 펼침을 열고 규칙 삭제 버튼을 클릭한다.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: '규칙 편집 열기' }));
     await waitFor(() => {
       expect(screen.getByText('보류 자동')).toBeInTheDocument();
     });
     const deleteButtons = screen.getAllByRole('button', { name: '삭제' });
-    // 규칙 구역의 삭제 버튼 (마지막 2개: 켜짐 규칙, 꺼진 규칙).
-    await user.click(deleteButtons[deleteButtons.length - 2]);
+    // 지시 335: 행 «삭제» 단추는 없다 — 남아 있는 «삭제»는 규칙 목록 버튼(켜짐 규칙, 꺼진 규칙).
+    await user.click(deleteButtons[0]);
 
-    // 확인 취소 → 규칙 경로 DELETE 없음 (태그 삭제 버튼과 구분: 태그 삭제는 /tags/{id}).
+    // 확인 취소 → 규칙 경로 DELETE 없음 (태그 «삭제»와 구분: 태그 삭제는 /tags/{id}).
     const ruleDeletes = calls.filter(
       (c) => c.init?.method === 'DELETE' && c.url.includes('/tags/rules'),
     );
@@ -162,7 +179,7 @@ describe('자동 부여 규칙 구역', () => {
 
 // 지시 39 H3: 규칙 재계산과 일괄 부여·해제.
 describe('재계산 · 일괄 구역 (지시 39)', () => {
-  it('규칙 재계산 — POST /tags/recalculate 후 서버가 준 수를 표시한다', async () => {
+  it('규칙 재계산 — POST /tags/recalculate 후 서버가 준 수를 표시한다 (지시 335 6 — «규칙 편집» 펼침에서)', async () => {
     const { calls } = stubFetch([
       {
         match: (u) => u.includes('/tags/rules'),
@@ -183,6 +200,9 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     ]);
 
     render(<TagsPage />);
+    // «규칙 재계산» 단추는 «규칙 편집» 펼침 안에 있다 (지시 335 항목 6).
+    await waitFor(() => expect(screen.getByRole('button', { name: '규칙 편집 열기' })).toBeInTheDocument());
+    await userEvent.setup().click(screen.getByRole('button', { name: '규칙 편집 열기' }));
     await waitFor(() => expect(screen.getByText('규칙 재계산')).toBeInTheDocument());
 
     await userEvent.setup().click(screen.getByText('규칙 재계산'));
@@ -197,7 +217,7 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     );
   });
 
-  it('일괄 부여 — 확인 후 POST /tags/bulk 가 나가고 반영 수를 표시한다', async () => {
+  it('일괄 부여 — «일괄 부여 · 해제» 단추로 펼친 뒤 확인하고 POST /tags/bulk 가 나간다 (지시 335 8)', async () => {
     const { calls } = stubFetch([
       {
         match: (u) => u.includes('/tags/rules'),
@@ -217,13 +237,15 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('일괄 부여')).toBeInTheDocument());
+    // 지시 335 항목 8: 일괄 칸은 «일괄 부여 · 해제» 단추를 누르면 펼쳐진다.
+    await waitFor(() => expect(screen.getByRole('button', { name: '일괄 부여 · 해제' })).toBeInTheDocument());
+    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
 
     // 태그 ID 와 대상 gid 입력 — 일괄 구역은 라벨이 '일괄 태그 ID' 로 구분된다.
     await userEvent.setup().type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
     await userEvent.setup().type(screen.getByLabelText('대상 gid'), 'g1, g2');
 
-    await userEvent.setup().click(screen.getByText('일괄 부여'));
+    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 부여' }));
 
     await waitFor(() => {
       const bulk = calls.find(
@@ -241,7 +263,7 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     );
   });
 
-  it('일괄 해제 — 확인을 취소하면 실제 bulk 호출이 없다', async () => {
+  it('일괄 해제 — 확인을 취소하면 실제 bulk 호출이 없다 (지시 335 8 — «일괄 부여 · 해제» 펼침에서)', async () => {
     const { calls } = stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
       { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
@@ -249,12 +271,14 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('일괄 해제')).toBeInTheDocument());
+    // 지시 335 항목 8: 일괄 칸은 «일괄 부여 · 해제» 단추를 누르면 펼쳐진다.
+    await waitFor(() => expect(screen.getByRole('button', { name: '일괄 부여 · 해제' })).toBeInTheDocument());
+    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
 
     await userEvent.setup().type(screen.getByLabelText('일괄 태그 ID'), 'tag-1');
     await userEvent.setup().type(screen.getByLabelText('대상 gid'), 'g1');
 
-    await userEvent.setup().click(screen.getByText('일괄 해제'));
+    await userEvent.setup().click(screen.getByRole('button', { name: '일괄 해제' }));
 
     // dryRun 확인 대화는 뜨지만 실제 실행 확인에서 취소됐으므로 본 호출은 없다.
     const realBulk = calls.filter(
@@ -265,15 +289,19 @@ describe('재계산 · 일괄 구역 (지시 39)', () => {
 });
 
 describe('지시 159 N', () => {
-  it('N-1 부제, N-2 태그 줄, N-3 규칙 카드가 있다', async () => {
+  it('N-1 부제, N-2 태그 줄, N-3 규칙 카드가 있다 (지시 335 6 — 규칙 카드는 «규칙 편집» 펼침)', async () => {
     stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
       { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
     ]);
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByText(/태그는 버킷과 별개인 분류 축/)).toBeInTheDocument());
-    expect(screen.getByText('보류')).toBeInTheDocument();
+    // 지시 335 6·7: 태그 1개면 행과 상세 카드 머리에 «보류»가 각각 보인다.
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
+    expect(screen.getByTestId('tag-row')).toHaveTextContent('보류');
     expect(screen.getByText('총 1개 태그')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '규칙 편집 열기' }));
     expect(screen.getByLabelText('규칙 이름')).toBeInTheDocument();
     expect(screen.getByText('규칙 재계산')).toBeInTheDocument();
   });
@@ -296,16 +324,17 @@ describe('지시 207 CA — 태그 이름 편집', () => {
     ]);
   }
   function editInput() { return screen.getAllByLabelText('태그 이름').find((el) => (el as HTMLInputElement).value !== '') as HTMLInputElement; }
-  it('행마다 편집 단추가 있다', async () => {
+  it('행마다 편집 단추가 있다 (지시 335 — 행 «삭제» 없이 «편집»만)', async () => {
     stubEdit();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    // 지시 335 6·7: 태그 1개면 행과 상세 카드 머리에 «보류»가 각각 보인다.
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument();
   });
   it('편집을 누르면 입력 칸에 지금 이름이 있고 저장·취소가 보인다', async () => {
     stubEdit();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
     await waitFor(() => expect(editInput()).toBeInTheDocument());
     expect(editInput().value).toBe('보류');
@@ -315,12 +344,13 @@ describe('지시 207 CA — 태그 이름 편집', () => {
   it('이름을 바꿔 저장하면 PATCH가 한 번 나가고 새 이름이 보인다', async () => {
     const { calls } = stubEdit();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
     await waitFor(() => expect(editInput()).toBeInTheDocument());
     fireEvent.change(editInput(), { target: { value: '검수' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    await waitFor(() => expect(screen.getByText('검수')).toBeInTheDocument());
+    // 지시 335 6·7: 행 «검수» — 상세 카드 머리도 선택 태그를 갱신해 «검수»를 보여 준다.
+    await waitFor(() => expect(screen.getByTestId('tag-row')).toHaveTextContent('검수'));
     const patches = calls.filter((c) => c.url.includes('/tags/tag-1') && c.init?.method === 'PATCH');
     expect(patches).toHaveLength(1);
     expect(JSON.parse(patches[0].init?.body as string)).toEqual({ name: '검수' });
@@ -328,7 +358,7 @@ describe('지시 207 CA — 태그 이름 편집', () => {
   it('이름이 같으면 요청이 나가지 않는다', async () => {
     const { calls } = stubEdit();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
     await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -338,18 +368,18 @@ describe('지시 207 CA — 태그 이름 편집', () => {
   it('취소는 요청 없이 원래 이름으로 돌아간다', async () => {
     const { calls } = stubEdit();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
     await waitFor(() => expect(editInput()).toBeInTheDocument());
     fireEvent.change(editInput(), { target: { value: '검수' } });
     fireEvent.click(screen.getByRole('button', { name: '취소' }));
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('tag-row')).toHaveTextContent('보류'));
     expect(calls.filter((c) => c.init?.method === 'PATCH')).toHaveLength(0);
   });
   it('실패(409)면 오류 글자가 보이고 편집이 닫히지 않는다', async () => {
     const { calls } = stubEdit(409);
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     fireEvent.click(screen.getByRole('button', { name: '편집' }));
     await waitFor(() => expect(editInput()).toBeInTheDocument());
     fireEvent.change(editInput(), { target: { value: '검수' } });
@@ -379,33 +409,37 @@ describe('지시 263 — 태그 색 점·검색', () => {
     await waitFor(() => expect(screen.getAllByTestId('tag-dot').length).toBe(2));
     expect(screen.getAllByTestId('tag-dot').every((d) => d.style.background === 'rgb(37, 99, 235)')).toBe(true);
   });
-  it('검색어를 넣으면 일치하는 줄만 남고 건수가 중 1개다', async () => {
+  it('검색어를 넣으면 일치하는 줄만 남고 건수가 중 1개다 (지시 335 6·7 — 행·상세 모두 «보류»)', async () => {
     stubTags([{ id: 't1', name: '보류', usageCount: 1 }, { id: 't2', name: '자동', usageCount: 1 }]);
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     fireEvent.change(screen.getByLabelText('태그 검색'), { target: { value: '보류' } });
     await waitFor(() => expect(screen.getByText('총 2개 태그 중 1개')).toBeInTheDocument());
+    // 지시 335 6·7: 선택 태그가 «보류»이면 행과 상세 카드 머리에 각각 «보류»가 보인다.
+    expect(screen.getAllByText('보류').length).toBe(2);
     expect(screen.queryByText('자동')).not.toBeInTheDocument();
   });
   it('일치가 없으면 일치하는 태그가 없습니다', async () => {
     stubTags([{ id: 't1', name: '보류', usageCount: 1 }]);
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
     fireEvent.change(screen.getByLabelText('태그 검색'), { target: { value: '없는것' } });
     await waitFor(() => expect(screen.getByText('일치하는 태그가 없습니다')).toBeInTheDocument());
   });
 });
 
-describe('지시 282 — 수동/자동 배지', () => {
+describe('지시 282 — 수동/자동 배지 (지시 335 6·7 — 상세 머리 배지와 중복되지 않게 행 배지 tag-origin으로 검사)', () => {
   function renderTags(items: unknown[]) { stubFetch([{ match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) }, { match: () => true, response: json(200, { items, count: items.length }) }]); render(<TagsPage />); }
-  it('manual 2·auto 0 → 수동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2, manualCount: 2, autoCount: 0 }]); await waitFor(() => expect(screen.getByText('수동')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('manual'); });
-  it('0·3 → 자동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 3, manualCount: 0, autoCount: 3 }]); await waitFor(() => expect(screen.getByText('자동')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('auto'); });
-  it('2·3 → 수동 2 · 자동 3', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 5, manualCount: 2, autoCount: 3 }]); await waitFor(() => expect(screen.getByText('수동 2 · 자동 3')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('mixed'); });
-  it('값이 없으면 tag-origin이 없다', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument()); expect(screen.queryByTestId('tag-origin')).toBeNull(); });
+  it('manual 2·auto 0 → 수동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2, manualCount: 2, autoCount: 0 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('수동'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('manual'); });
+  it('0·3 → 자동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 3, manualCount: 0, autoCount: 3 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('자동'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('auto'); });
+  it('2·3 → 수동 2 · 자동 3', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 5, manualCount: 2, autoCount: 3 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('수동 2 · 자동 3'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('mixed'); });
+  it('값이 없으면 tag-origin이 없다', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1)); expect(screen.queryByTestId('tag-origin')).toBeNull(); });
 });
 
 describe('지시 312 — 목업 복제', () => {
   // 수동 배지 1개 + 자동 배지 1개 태그 — 요약 «수동 1 / 자동 1» 계산 확인용.
+  // 규칙 목록(tagId 'tag-1')은 스텁 태그(t1·t2)와 매칭되지 않아 선택 태그의 규칙은 없다 —
+  // 지시 335: 이 경우 상세 규칙 상자에 목업 예시 3줄 + 각주가 목 자료로 그린다.
   function stubMockCopy() {
     stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
@@ -415,55 +449,142 @@ describe('지시 312 — 목업 복제', () => {
   it('«부여» 열 머리글이 있다 (지시 312 (나))', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     expect(screen.getByText('부여')).toBeInTheDocument();
   });
   it('요약 줄에 «· 수동 1 / 자동 1» 실제 배지 개수가 붙는다 (지시 312 (나))', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     expect(screen.getByText('총 2개 태그')).toBeInTheDocument();
     expect(screen.getByText('· 수동 1 / 자동 1')).toBeInTheDocument();
   });
   it('«적용 대상 버킷»·«전체 버킷»이 목 자료로 보인다 (지시 312 (다))', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     expect(screen.getByText('적용 대상 버킷').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('전체 버킷').getAttribute('data-mock')).toBe('true');
   });
   it('«버킷과의 관계» 머리글과 본문 줄이 목 자료로 보인다 (지시 312 (다))', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     expect(screen.getByText('버킷과의 관계').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('· 버킷은 격리(스토어 분리) — 태그는 격리에 영향 없음').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('· 태그는 크로스 버킷 조회에 사용 — 통합 검색 필터와 동일 축').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('· 버킷 삭제 시 태그 정의는 보존 — 아카이브 정책(Q1)과 동일').getAttribute('data-mock')).toBe('true');
   });
-  it('«태그 정책 (N12 반영)» 카드 제목과 본문 줄이 목 자료로 보인다 (지시 312 (다))', async () => {
+  it('«태그 정책 (N12 반영)» 카드 제목·본문 줄·«주의:» 줄이 목 자료로 보인다 (지시 312 (다), 지시 335 9 — «주의:» 줄 분리)', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     expect(screen.getByText('태그 정책 (N12 반영)').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('· 한 노드에 복수 태그를 부여할 수 있습니다. 태그는 메타데이터이므로 노드 삭제·버킷 재배치와 무관하게 정의가 남습니다.').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('주의: 버킷을 태그처럼 쓰지 마십시오 — 버킷은 스토어 분할(격리)에 영향을 줍니다. 분류는 태그, 격리는 버킷이 담당합니다.').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — 적용 대상 2 + 관계 4 + 정책 6 = 12개', async () => {
+  it('전체 목 요소 개수 — 적용 대상 2 + 관계 4 + 정책 6 + 규칙 예시 3 + 각주 1 = 16개 (지시 335: 상세 규칙 상자의 목업 예시 추가)', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(12);
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(16);
   });
   it('실제 태그 목록 옆 목업 예시 태그 행은 섞지 않는다 (규칙 6)', async () => {
     stubMockCopy();
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
     expect(screen.queryByText('아키텍처-결정')).toBeNull();
     expect(screen.queryByText('검수-대기')).toBeNull();
     expect(screen.queryByText('크로스-레포')).toBeNull();
     expect(screen.queryByText('민감')).toBeNull();
     expect(screen.queryByText('설계 근거가 있는 노드 (Decision · ADR)')).toBeNull();
     expect(screen.queryByText('검수 큐 노드 — 검수 결과와 자동 동기')).toBeNull();
+  });
+});
+
+// 지시 335 — 화면 11 보정: 헤더 «+ 태그 생성», 행 선택 상세, 일괄 펼침, 빈 상태 목업 예시.
+describe('지시 335 — 화면 11 보정', () => {
+  const twoTags = [
+    { id: 'tag-1', name: '보류', usageCount: 38, manualCount: 0, autoCount: 38 },
+    { id: 'tag-2', name: '민감', usageCount: 6, manualCount: 6, autoCount: 0 },
+  ];
+  function stubTwo() {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: (u) => u.includes('/tags'), response: json(200, { items: twoTags, count: 2 }) },
+    ]);
+  }
+
+  it('«+ 태그 생성» 단추가 헤더 오른쪽에 있고 누르면 이름 입력이 펼쳐진다 (지시 335 항목 1)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: twoTags, count: 2 }) },
+    ]);
+    render(<TagsPage />);
+    const user = userEvent.setup();
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
+    // 카드 안이 아니라 헤더의 «+ 태그 생성» 단추 (지시 335 항목 1).
+    const createButton = screen.getByRole('button', { name: '+ 태그 생성' });
+    expect(createButton).toBeInTheDocument();
+    // 누르기 전에는 이름 입력 칸이 없다.
+    expect(screen.queryByLabelText('새 태그 이름')).not.toBeInTheDocument();
+    await user.click(createButton);
+    await waitFor(() => expect(screen.getByLabelText('새 태그 이름')).toBeInTheDocument());
+    // «만들기»는 빈 이름이면 비활성이다 (기존 동작 유지).
+    expect(screen.getByRole('button', { name: '만들기' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('새 태그 이름'), '새 태그');
+    await user.click(screen.getByRole('button', { name: '만들기' }));
+  });
+
+  it('행을 클릭하면 선택되고 상세 카드가 그 태그를 보여 준다 (지시 335 항목 6·7)', async () => {
+    stubTwo();
+    render(<TagsPage />);
+    const user = userEvent.setup();
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
+    // 선택 전: 상세 카드 머리는 첫 태그 «보류».
+    expect(screen.getByTestId('tag-detail-dot')).toBeInTheDocument();
+    // 두 번째 행 «민감» 클릭 → 상세 카드가 «민감»을 보여 준다.
+    await user.click(screen.getAllByTestId('tag-row')[1]);
+    await waitFor(() => {
+      // 선택 상태 배경(#eff6ff)과 상세 머리 «민감»이 함께 보인다.
+      const selected = screen.getAllByTestId('tag-row')[1];
+      expect(selected.style.background).toBe('rgb(239, 246, 255)');
+      expect(screen.getAllByText('민감').length).toBeGreaterThan(0);
+    });
+    // 상세 머리 «tag: 민감 · 적용 노드 6» 고정폭 줄.
+    expect(screen.getByText('tag: 민감 · 적용 노드 6')).toBeInTheDocument();
+  });
+
+  it('«일괄 부여 · 해제» 단추를 누르면 일괄 패널이 펼쳐진다 (지시 335 항목 8)', async () => {
+    stubTwo();
+    render(<TagsPage />);
+    const user = userEvent.setup();
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
+    // 펼치기 전에는 일괄 입력 칸이 없다.
+    expect(screen.queryByLabelText('일괄 태그 ID')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
+    await waitFor(() => expect(screen.getByLabelText('일괄 태그 ID')).toBeInTheDocument());
+    expect(screen.getByLabelText('대상 gid')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '일괄 부여' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '일괄 해제' })).toBeInTheDocument();
+    // 지시 335 항목 8: 목업에 없던 하단 전체 폭 일괄 카드는 없다 — 카드 안 설명 글자가 더 없다.
+    expect(screen.queryByText('대상 노드 gid를 줄바꿈 또는 쉼표로 구분해 넣습니다. 실행 전 대상 수를 확인합니다.')).not.toBeInTheDocument();
+  });
+
+  it('태그 0건이면 목업 예시 행 5개가 목 자료로 그려진다 (빈 상태 «…없습니다» 글 없음)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, { rules: [] }) },
+      { match: (u) => u.includes('/tags'), response: json(200, { items: [], count: 0 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('tag-mock-row').length).toBe(5));
+    // 빈 상태 «정의된 태그가 없습니다.» 류 글은 쓰지 않는다.
+    expect(screen.queryByText('정의된 태그가 없습니다.')).not.toBeInTheDocument();
+    // 목업 예시 첫 행 «아키텍처-결정»이 보인다 — 실제 목록이 없을 때만. 행 전체가 목 자료다.
+    expect(screen.getByText('아키텍처-결정')).toBeInTheDocument();
+    expect(screen.getAllByTestId('tag-mock-row')[0]).toHaveAttribute('data-mock', 'true');
+    expect(screen.getAllByTestId('tag-mock-row')[0]).toHaveTextContent('설계 근거가 있는 노드 (Decision · ADR)');
+    // 요약 «총 0개 태그»는 실제 값 그대로.
+    expect(screen.getByText('총 0개 태그')).toBeInTheDocument();
   });
 });
