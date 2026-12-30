@@ -30,6 +30,7 @@ export default function GraphExplorerPage() {
   } | null>(null);
   const [confidence, setConfidence] = useState('all');
   const [selectedGid, setSelectedGid] = useState<string | null>(null);
+  const [neighborCount, setNeighborCount] = useState<{ gid: string; count: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -56,6 +57,21 @@ export default function GraphExplorerPage() {
     }
     void load();
   }, [confidence, router]);
+
+  useEffect(() => {
+    if (!selectedGid) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await graph.getNeighbors(selectedGid, 200);
+        if (!cancelled) setNeighborCount({ gid: selectedGid, count: res.items.length >= 200 || (res.count ?? 0) > 200 ? 201 : res.items.length });
+      } catch (err) {
+        if (err instanceof ApiError && err.problem.status === 401) router.replace('/login');
+        if (!cancelled) setNeighborCount(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedGid, router]);
 
   return (
     <Stack direction="horizontal" gap={5} style={{ padding: '8px 4px', alignItems: 'stretch' }}>
@@ -158,7 +174,7 @@ export default function GraphExplorerPage() {
                       <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{sel.gid}</Text>
                       <Stack direction="horizontal" gap={2}>
                         <Text style={confidencePillStyle(sel.confidenceTag)}>{sel.confidenceTag}</Text>
-                        {comm && (<Text style={{ color: '#6b7280', fontSize: '10px' }}>커뮤니티: {formatNodeLabel(comm.label)}</Text>)}
+                        {neighborCount !== null && neighborCount.gid === selectedGid ? (<Text style={{ color: '#6b7280', fontSize: '10px' }}>{neighborCount.count >= 201 ? '연결 200+' : `연결 ${neighborCount.count}`}{comm ? ` · 커뮤니티: ${formatNodeLabel(comm.label)}` : ''}</Text>) : comm && (<Text style={{ color: '#6b7280', fontSize: '10px' }}>커뮤니티: {formatNodeLabel(comm.label)}</Text>)}
                       </Stack>
                       <Stack direction="horizontal" gap={2}>
                         <Button label="상세 보기" style={{ width: '120px', height: '28px', background: '#2563eb', color: '#ffffff', fontSize: '11px', borderRadius: '6px' }} clickAction={() => router.push(nodePath(sel.gid))} />
