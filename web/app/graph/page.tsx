@@ -9,7 +9,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { graph, GraphNode, GraphExploreEdge, CommunityItem, ApiError } from '@/src/lib/api';
 import GraphCanvas from '@/src/components/GraphCanvas';
 import { LayoutMode } from '@/src/lib/graph-layout';
@@ -19,11 +18,11 @@ import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
-import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_CONFIDENCE, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
+import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
 
 const CONFIDENCE_OPTIONS = [
-  { value: 'all', label: '전체' },
-  { value: 'exclude-ambiguous', label: '모호 제외' },
+  { value: 'all', label: '전체 (AMBIGUOUS 포함)' },
+  { value: 'exclude-ambiguous', label: '전체 (AMBIGUOUS 제외)' },
 ];
 
 export default function GraphExplorerPage() {
@@ -122,24 +121,10 @@ export default function GraphExplorerPage() {
           </Stack>
           <Stack gap={2}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>신뢰도</Text>
-            <Stack direction="horizontal" gap={2}>
-              {CONFIDENCE_OPTIONS.map((opt) => (
-                <Button
-                  key={opt.value}
-                  label={opt.label}
-                  isDisabled={confidence === opt.value}
-                  clickAction={() => {
-                    if (opt.value !== confidence) {
-                      setLoading(true);
-                      setError(null);
-                      setConfidence(opt.value);
-                    }
-                  }}
-                />
-              ))}
-            </Stack>
+            <select aria-label="신뢰도" data-testid="graph-confidence-select" value={confidence} onChange={(e) => { const v = e.target.value as typeof confidence; if (v !== confidence) { setLoading(true); setError(null); setConfidence(v); } }} style={{ width: '100%', height: '28px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 8px' }}>
+              {CONFIDENCE_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
+            </select>
           </Stack>
-          <button type="button" data-mock="true" style={{ height: '26px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 12px', textAlign: 'left' }}>{MOCK_SCREEN_08_CONFIDENCE}</button>
           <Stack gap={2}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>커뮤니티 (서브시스템)</Text>
             {communities.length === 0 ? (
@@ -161,9 +146,9 @@ export default function GraphExplorerPage() {
           </Stack>
           <Stack gap={2} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>표시 옵션</Text>
-            <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
-            <CheckboxInput label="고아 노드 숨김" size="sm" value={hideOrphans} onChange={(v) => setHideOrphans(v)} />
-            <CheckboxInput label="레이블 표시" size="sm" value={showLabels} onChange={(v) => setShowLabels(v)} />
+            <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: '1px solid #2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
+            <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
+            <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>
           </Stack>
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>

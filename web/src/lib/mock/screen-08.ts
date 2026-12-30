@@ -4,7 +4,6 @@ export const MOCK_SCREEN_08_BUCKETS = [
   { label: '지식 / 문서', checked: true },
   { label: '개인 노트', checked: true },
 ] as const;
-export const MOCK_SCREEN_08_CONFIDENCE = '전체 (AMBIGUOUS 제외) ▾';
 export const MOCK_SCREEN_08_NODE_TYPES = ['Decision · Concept · Symbol', 'Document · Note'] as const;
 export const MOCK_SCREEN_08_COMMUNITIES = [
   { label: '아키텍처 규칙', color: '#2563eb' },
