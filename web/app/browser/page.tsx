@@ -161,7 +161,9 @@ export default function DataBrowserPage() {
               </tbody>
             </table></div>))}
           {explore && tab === 'edge' && (<>
-            <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{explore.edges.length === 0 ? '이 쪽의 노드 사이에 엣지가 없습니다.' : `이 쪽의 노드들 사이 엣지만 표시합니다 (${explore.edges.length}건)`}</Text>
+            {/* 지시 356 화면 24: 엣지 안내 글자는 표 위 한 줄에서 쪽 줄 옆으로
+                옮긴다 (안내 줄 때문에 콘솔 카드 아래 끝이 상태 줄 밑으로 들어갔던
+                것 반영). */}
             {/* 지시 341 항목 11: 엣지 탭 표에도 항목 5의 고정 폭을 준다. */}
             {explore.edges.length > 0 && <div data-testid="browser-table-scroll" style={{ maxHeight: '216px', overflow: 'auto' }}><table aria-label="엣지 목록" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
               <colgroup><col style={{ width: '222px' }} /><col style={{ width: '156px' }} /><col style={{ width: '78px' }} /><col style={{ width: '156px' }} /></colgroup>
@@ -183,6 +185,11 @@ export default function DataBrowserPage() {
           </>)}
           {explore && <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
             <Text style={{ color: '#6b7280', fontSize: '11px' }}>총 {String(explore.meta.totalNodes).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}노드 · 페이지 {pageNum} / {totalPages}</Text>
+            {/* 지시 356 화면 24: 엣지 탭 안내 글자 — 쪽 줄 옆, 같은 글자 크기
+                (10px #9ca3af). 표 위 한 줄이던 것을 여기 옮긴다. */}
+            {explore && tab === 'edge' && (
+              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{explore.edges.length === 0 ? '이 쪽의 노드 사이에 엣지가 없습니다.' : `이 쪽의 노드들 사이 엣지만 표시합니다 (${explore.edges.length}건)`}</Text>
+            )}
             {/* 지시 341 항목 7: 이전·다음 단추는 테두리를 빼 글자처럼, 쪽 크기
                 상자는 폭 120 글자 가운데(목업 x=1140~1260, 120×24). */}
             <Button label="‹ 이전" isDisabled={cursors.length <= 1 || tableLoading} style={{ background: 'transparent', border: 'none', padding: '0 4px', color: '#6b7280', fontSize: '11px' }} clickAction={goPrev} />

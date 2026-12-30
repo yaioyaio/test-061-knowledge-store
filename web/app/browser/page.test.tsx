@@ -544,3 +544,24 @@ describe('지시 352 — 화면 24 보정', () => {
     expect(screen.getByText('실행 ⌘↵')).toHaveStyle({ marginTop: '-3px' });
   });
 });
+
+// 지시 356 — 화면 24 보정: 엣지 안내 글자를 표 위 한 줄에서 쪽 줄 옆으로.
+describe('지시 356 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('엣지 탭 안내 글자는 쪽 줄 («총 …») 옆에 있다 — 표 위 한 줄 아님', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [exploreNode], edges: [exploreEdge], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 1, totalNodes: 1 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getByRole('button', { name: '엣지' }));
+    const notice = await screen.findByText('이 쪽의 노드들 사이 엣지만 표시합니다 (1건)');
+    // 글자 크기·색은 쪽 줄과 같은 자리 규격 (10px #9ca3af).
+    expect(notice).toHaveStyle({ fontSize: '10px', color: 'rgb(156, 163, 175)' });
+    // 쪽 줄 («총 1노드 · 페이지 …») 와 같은 묶음의 형제.
+    const countLine = screen.getByText(/총 1노드 · 페이지/);
+    expect(notice.parentElement).toBe(countLine.parentElement);
+    // 엣지 표 위에는 이 글자가 없다 — 표 스크롤 칸의 형제가 아니다.
+    const table = screen.getByLabelText('엣지 목록');
+    expect(table.parentElement!.contains(notice)).toBe(false);
+  });
+});
