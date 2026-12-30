@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { search, graph, ApiError, NodeLinkItem } from '@/src/lib/api';
+import { search, graph, ApiError, NodeLinkItem, SearchItem } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
@@ -42,7 +42,7 @@ export default function LinkCreatePage() {
 
   const [linkType, setLinkType] = useState<string>('REFERENCES');
   const [targetQuery, setTargetQuery] = useState('');
-  const [targets, setTargets] = useState<NodeLinkItem[]>([]);
+  const [targets, setTargets] = useState<SearchItem[]>([]);
   const [target, setTarget] = useState<NodeLinkItem | null>(null);
   const [note, setNote] = useState('');
   const [searching, setSearching] = useState(false);
@@ -222,7 +222,7 @@ export default function LinkCreatePage() {
               clickAction={() => setTarget(item)}
             />
             <Text color="secondary" size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
-              {item.gid}
+              {item.bucketName ? `${item.gid} · ${item.bucketName}` : item.gid}
             </Text>
           </Stack>
         ))}
