@@ -8,11 +8,12 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Stack, Text } from '@astryxdesign/core';
+import { Button, Stack, Text } from '@astryxdesign/core';
 import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { report, ReportResponse, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { buildReportMarkdown } from '@/src/lib/report-md';
 
 export default function ReportPage() {
   const [data, setData] = useState<ReportResponse | null>(null);
@@ -58,6 +59,7 @@ export default function ReportPage() {
       </Stack>
     </Card>
   );
+  function handleExport() { if (!data) return; const url = URL.createObjectURL(new Blob([buildReportMarkdown(data)], { type: 'text/markdown;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'GRAPH_REPORT.md'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="그래프 리포트 대시보드" subtitle="핵심 개념 · 서브시스템 · 놀라운 연결 · 추천 질문 (R-VIS-5) — 그래프가 실제로 무엇을 알게 됐는지 요약" />
@@ -101,9 +103,12 @@ export default function ReportPage() {
             </Stack>
           </Stack>
           <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '16px 24px' }}>
-            <Stack gap={1}>
-              <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>리포트는 그래프의 파생물입니다 — 그래프 갱신 시 자동 재생성되며 편집하지 않습니다 (P1)</Text>
-              {data.meta.note && (<Text style={{ color: '#1e40af', fontSize: '11px' }}>{data.meta.note}</Text>)}
+            <Stack direction="horizontal" gap={3} hAlign="between" style={{ alignItems: 'center' }}>
+              <Stack gap={1}>
+                <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>리포트는 그래프의 파생물입니다 — 그래프 갱신 시 자동 재생성되며 편집하지 않습니다 (P1)</Text>
+                {data.meta.note && (<Text style={{ color: '#1e40af', fontSize: '11px' }}>{data.meta.note}</Text>)}
+              </Stack>
+              <Button label="GRAPH_REPORT.md 내보내기" style={{ height: '30px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={handleExport} />
             </Stack>
           </Card>
         </Stack>
