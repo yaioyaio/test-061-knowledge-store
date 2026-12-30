@@ -197,7 +197,7 @@ export default function ReviewQueuePage() {
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
                 <Stack data-testid="review-col-confidence" gap={1} style={colStyle(120)}>
-                  <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start' }}>{item.promotedTag}</Text>
+                  <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start', minWidth: '86px', textAlign: 'center' }}>{item.promotedTag}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
                 </Stack>
                 <Stack data-testid="review-col-source" gap={1} style={colStyle(230)}>
@@ -244,7 +244,7 @@ export default function ReviewQueuePage() {
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>검수 큐는 신뢰도 순 정렬 · 일괄 승인 지원</Text>
               </Stack>
               <Stack data-testid="review-bulk-confidence" gap={1} style={colStyle(120)}>
-                <Text style={{ ...confidencePillStyle('INFERRED'), alignSelf: 'flex-start' }}>INFERRED</Text>
+                <Text style={{ ...confidencePillStyle('INFERRED'), alignSelf: 'flex-start', minWidth: '86px', textAlign: 'center' }}>INFERRED</Text>
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>score 0.65~0.95</Text>
               </Stack>
               <Stack data-testid="review-bulk-source" gap={1} style={colStyle(230)}>
