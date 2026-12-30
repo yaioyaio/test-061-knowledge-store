@@ -189,3 +189,63 @@ describe('노드 맥락 뷰 화면 (22)', () => {
     expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}/context`);
   });
 });
+
+describe('지시 229 — 판정 단추 조건', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  function stubByUrl(routes: Record<string, { status: number; body: unknown }>) {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      for (const [path, res] of Object.entries(routes)) {
+        if (url.includes(path) && (path.includes('/context') || path.includes('/approve') || url.split('?')[0].endsWith(path))) return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ detail: 'stub' }), { status: 500 });
+    });
+    global.fetch = fn;
+    return fn;
+  }
+  function nodeBody(tag: string) {
+    return { gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: tag, confidence: 0.75, source: 'x', excerpt: '', createdAt: null };
+  }
+  it('INFERRED면 두 단추가 보인다', async () => {
+    stubByUrl({
+      [`/nodes/${ENCODED_GID}`]: { status: 200, body: nodeBody('INFERRED') },
+      [`/nodes/${ENCODED_GID}/context`]: { status: 200, body: CONTEXT },
+    });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '거부' })).toBeInTheDocument();
+    expect(screen.getByText('검수 대상 노드')).toBeInTheDocument();
+  });
+  it('EXTRACTED면 두 단추가 없고 안내가 보인다', async () => {
+    stubByUrl({
+      [`/nodes/${ENCODED_GID}`]: { status: 200, body: nodeBody('EXTRACTED') },
+      [`/nodes/${ENCODED_GID}/context`]: { status: 200, body: CONTEXT },
+    });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '거부' })).toBeNull();
+    expect(screen.getByText('노드')).toBeInTheDocument();
+  });
+  it('노드 읽기 실패면 단추와 맥락이 보인다', async () => {
+    stubByUrl({
+      [`/nodes/${ENCODED_GID}`]: { status: 500, body: { detail: '실패' } },
+      [`/nodes/${ENCODED_GID}/context`]: { status: 200, body: CONTEXT },
+    });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument();
+  });
+  it('판정이 404면 검수 큐에 없는 노드 문구가 보인다', async () => {
+    stubByUrl({
+      [`/nodes/${ENCODED_GID}`]: { status: 200, body: nodeBody('INFERRED') },
+      [`/nodes/${ENCODED_GID}/context`]: { status: 200, body: CONTEXT },
+      [`/review/items/${GID}/approve`]: { status: 404, body: { type: 'about:blank', title: 'node-not-found', status: 404, detail: '검수 큐에 없습니다' } },
+    });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByText('검수 큐에 없는 노드입니다.')).toBeInTheDocument());
+  });
+});

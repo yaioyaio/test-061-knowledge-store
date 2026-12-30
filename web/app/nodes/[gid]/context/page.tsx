@@ -27,6 +27,7 @@ export default function NodeContextPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [judging, setJudging] = useState(false);
+  const [confidenceTag, setConfidenceTag] = useState<string | null>(null);
   const [judgeMessage, setJudgeMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,6 +64,14 @@ export default function NodeContextPage() {
     };
   }, [gid, router]);
 
+  // 노드 신뢰도 — best-effort: 실패해도 맥락 화면은 그대로 나온다.
+  useEffect(() => {
+    let active = true;
+    if (!gid) return;
+    graph.getNode(gid).then((res) => { if (active) setConfidenceTag(res.confidenceTag ?? null); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [gid]);
+
   /** 검수 판정 — 승인/거부 (목업 헤더 버튼). 검수 큐 API를 그대로 쓴다. */
   async function judge(action: 'approve' | 'reject') {
     setJudging(true);
@@ -76,7 +85,11 @@ export default function NodeContextPage() {
         setJudgeMessage('거부했습니다. 큐에서 제외되며 원본 데이터는 보존됩니다 (F6).');
       }
     } catch (err) {
-      setJudgeMessage(userMessage(err, '판정에 실패했습니다.'));
+      if (err instanceof ApiError && err.problem.status === 404) {
+        setJudgeMessage('검수 큐에 없는 노드입니다.');
+      } else {
+        setJudgeMessage(userMessage(err, '판정에 실패했습니다.'));
+      }
     } finally {
       setJudging(false);
     }
@@ -120,20 +133,30 @@ export default function NodeContextPage() {
           padding: 'var(--spacing-3)',
         }}
       >
-        <Text weight="semibold">검수 대상 노드</Text>
-        <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{context.gid}</Text>
-        <Stack direction="horizontal" gap={2}>
-          <Button
-            label="승인"
-            isDisabled={judging}
-            clickAction={() => void judge('approve')}
-          />
-          <Button
-            label="거부"
-            isDisabled={judging}
-            clickAction={() => void judge('reject')}
-          />
-        </Stack>
+        {confidenceTag === 'EXTRACTED' ? (
+          <>
+            <Text weight="semibold">노드</Text>
+            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{context.gid}</Text>
+            <Text color="secondary" size="xsm">검수 대상이 아닙니다 (EXTRACTED)</Text>
+          </>
+        ) : (
+          <>
+            <Text weight="semibold">검수 대상 노드</Text>
+            <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{context.gid}</Text>
+            <Stack direction="horizontal" gap={2}>
+              <Button
+                label="승인"
+                isDisabled={judging}
+                clickAction={() => void judge('approve')}
+              />
+              <Button
+                label="거부"
+                isDisabled={judging}
+                clickAction={() => void judge('reject')}
+              />
+            </Stack>
+          </>
+        )}
         {judgeMessage && (
           <Text color="secondary" size="xsm">{judgeMessage}</Text>
         )}
