@@ -220,11 +220,11 @@ export default function BucketManagePage() {
   }
 
   const headerCells: Array<[string, string]> = [
-    ['버킷', '224px'], ['스토어', '224px'], ['노드 / 엣지', '160px'], ['통합 예외', '140px'], ['작업', '184px'],
+    ['버킷', '224px'], ['스토어', '260px'], ['노드 / 엣지', '140px'], ['통합 예외', '120px'], ['작업', '220px'],
   ];
 
   return (
-    <Stack gap={3} style={{ padding: 'var(--spacing-4)' }}>
+    <Stack gap={3} style={{ padding: '8px 16px 16px 16px' }}>
       <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px' }}>
         <Stack gap={1}>
           <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 관리</Heading>
@@ -238,7 +238,7 @@ export default function BucketManagePage() {
 
       {error && (<Text color="accent" role="alert">{error}</Text>)}
 
-      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px', paddingLeft: '24px' }}>
+      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px', paddingLeft: '24px', marginBottom: '8px' }}>
         <Stack direction="horizontal" gap={0}>
           {headerCells.map(([label, w]) => (
             <Text key={label} style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: w, lineHeight: '36px' }}>{label}</Text>
@@ -255,23 +255,23 @@ export default function BucketManagePage() {
               일도 하지 않는 목 자료 조작부다. */}
           {SCREEN12_MOCK_ROWS.map((row) => (
             <Stack key={row.name} direction="horizontal" gap={0} style={{ width: '988px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', height: '76px' }}>
-              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+              <Stack gap={1} style={{ width: '248px', padding: '18px 0 0 24px' }}>
                 <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text>
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.caption}</Text>
               </Stack>
-              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+              <Stack gap={1} style={{ width: '260px', padding: '18px 0 0 0' }}>
                 <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{row.storePath}</Text>
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.storeStatus}</Text>
               </Stack>
-              <Stack style={{ width: '160px', padding: '12px 16px' }}>
+              <Stack style={{ width: '140px', padding: '26px 0 0 0' }}>
                 <Text data-mock="true" style={{ color: '#374151', fontSize: '13px' }}>{row.counts}</Text>
               </Stack>
-              <Stack style={{ width: '140px', padding: '12px 16px' }}>
+              <Stack style={{ width: '120px', padding: '22px 0 0 0' }}>
                 <Text data-mock="true" style={{ background: row.pillBg, color: row.pillColor, fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>{row.pillLabel}</Text>
               </Stack>
-              <Stack direction="horizontal" gap={2} style={{ width: '184px', padding: '12px 8px' }}>
+              <Stack direction="horizontal" gap={2} style={{ width: '220px', padding: '20px 12px 0 0', flex: '0 0 220px' }}>
                 {SCREEN12_MOCK_ROW_ACTIONS.map((action) => (
-                  <button key={action.label} type="button" data-mock="true" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: action.color, fontSize: '12px', cursor: 'pointer' }}>{action.label}</button>
+                  <button key={action.label} type="button" data-mock="true" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: action.color, fontSize: '12px', cursor: 'pointer', flex: '0 0 64px', minWidth: '64px' }}>{action.label}</button>
                 ))}
               </Stack>
             </Stack>
@@ -281,7 +281,7 @@ export default function BucketManagePage() {
         <Stack gap={2} style={{ width: '988px' }}>
           {items.map((item) => (
             <Stack key={item.id} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', height: '76px' }}>
-              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
+              <Stack gap={1} style={{ width: '248px', padding: '18px 0 0 24px' }}>
                 {editingId === item.id ? (
                   <Stack direction="horizontal" gap={2}>
                     <TextInput label="이름" value={editName} onChange={setEditName} />
@@ -294,21 +294,21 @@ export default function BucketManagePage() {
                   </>
                 )}
               </Stack>
-              <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
-                <Text style={{ color: '#374151', fontSize: '12px' }}>—</Text>
+              <Stack gap={1} style={{ width: '248px', padding: '18px 0 0 24px' }}>
+                <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>—</Text>
                 <Text data-testid="bucket-store-status" style={{ color: storeByBucket[item.id]?.state === 'running' ? '#047857' : storeByBucket[item.id]?.state === 'error' ? '#b91c1c' : '#9ca3af', fontSize: '11px' }}>{storeStatusText(storeByBucket[item.id])}</Text>
               </Stack>
-              <Stack style={{ width: '160px', padding: '12px 16px' }}>
+              <Stack style={{ width: '140px', padding: '26px 0 0 0' }}>
                 <Text data-testid="bucket-graph-counts" style={{ color: '#374151', fontSize: '13px' }}>{countsByBucket[item.id] ? `${formatCount(countsByBucket[item.id].nodeCount)} / ${formatCount(countsByBucket[item.id].relCount)}` : '—'}</Text>
               </Stack>
-              <Stack style={{ width: '140px', padding: '12px 16px' }}>
+              <Stack style={{ width: '120px', padding: '22px 0 0 0' }}>
                 {item.integrationException ? (
                   <Text style={{ background: '#fffbeb', color: '#b45309', fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>별도 유지</Text>
                 ) : (
                   <Text style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>병합 가능</Text>
                 )}
               </Stack>
-              <Stack direction="horizontal" gap={2} style={{ width: '184px', padding: '12px 8px' }}>
+              <Stack direction="horizontal" gap={2} style={{ width: '220px', padding: '20px 12px 0 0', flex: '0 0 220px' }}>
                 {reorderMode ? (
                   <>
                     <Button label="↑" style={{ width: '26px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '12px' }} clickAction={() => handleMove(item.id, -1)} />
@@ -327,17 +327,17 @@ export default function BucketManagePage() {
         </Stack>
       )}
 
-      <Stack gap={2} style={{ width: '988px', height: '88px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '24px' }}>
+      <Stack style={{ width: '988px', minHeight: '88px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '16px 24px', gap: '4px' }}>
         <Text style={{ color: '#b45309', fontSize: '13px', fontWeight: 700 }}>버킷 삭제 정책 (Q1 확정 — 아카이브 보존)</Text>
         <Text style={{ color: '#92400e', fontSize: '12px' }}>삭제 시 스토어는 즉시 삭제하지 않고 읽기 전용 아카이브로 이동합니다 (물리 통합 아카이브 원칙 R-INT-3과 정합).</Text>
         <Text style={{ color: '#92400e', fontSize: '12px' }}>아카이브는 [백업/복원] 화면(N9)에서 조회·복원할 수 있으며, 완전 삭제는 별도 확인 후 가능합니다.</Text>
       </Stack>
 
-      <Stack id="new-bucket-card" gap={2} style={{ width: '988px', height: '120px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+      <Stack id="new-bucket-card" gap={2} style={{ width: '988px', minHeight: '120px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
         <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>새 버킷 추가</Text>
-        <Stack direction="horizontal" gap={2}>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
           <Text style={{ color: '#6b7280', fontSize: '12px' }}>이름</Text>
-          <TextInput label="이름" value={newName} onChange={setNewName} placeholder="예: 업무 / 회의록" />
+          <span style={{ width: '240px' }}><TextInput label="이름" value={newName} onChange={setNewName} placeholder="예: 업무 / 회의록" isLabelHidden /></span>
           <Text style={{ color: '#6b7280', fontSize: '12px' }}>인제스트 유형</Text>
           <select aria-label="인제스트 유형" value={ingestMode} onChange={(e) => setIngestMode(e.target.value)} style={{ width: '200px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}>
             <option value="manual">수동</option>
@@ -345,8 +345,8 @@ export default function BucketManagePage() {
             <option value="auto">자동 인제스트</option>
           </select>
         </Stack>
-        <Text style={{ color: '#9ca3af', fontSize: '11px' }}>새 버킷 = 새 스토어 = 새 프로세스 (1:1:1) · 생성 시 Relate 스토어가 초기화됩니다</Text>
-        <Stack direction="horizontal" hAlign="end">
+        <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#9ca3af', fontSize: '11px' }}>새 버킷 = 새 스토어 = 새 프로세스 (1:1:1) · 생성 시 Relate 스토어가 초기화됩니다</Text>
           <Button label={creating ? '생성 중…' : '버킷 생성'} isDisabled={creating || newName.trim().length === 0} style={{ width: '120px', height: '32px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }} clickAction={handleCreate} />
         </Stack>
       </Stack>

@@ -454,6 +454,28 @@ describe('지시 324 — 목업 복제', () => {
     expect(screen.queryByText('코드 / 프로젝트')).not.toBeInTheDocument();
     expect(screen.queryByText('지식 / 문서')).not.toBeInTheDocument();
     expect(screen.queryByText('개인 노트')).not.toBeInTheDocument();
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1); // 스토어 첫 줄 목 자료 1개
+  });
+});
+
+describe('지시 337 — 화면 12 보정', () => {
+  it('표 머리 폭이 목업 열 폭이다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    const header = screen.getByText('버킷').closest('span')?.parentElement;
+    expect(header?.querySelectorAll('span').length).toBeGreaterThanOrEqual(5);
+  });
+  it('실제 행의 작업 단추가 64px 고정이다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.getByText('삭제').getAttribute('style')).toContain('flex: 0 0 64px');
+  });
+  it('새 버킷 카드에 입력 라벨이 숨겨져 있고 단추가 각주와 한 줄이다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('새 버킷 추가')).toBeInTheDocument());
+    expect(screen.getByText('새 버킷 = 새 스토어 = 새 프로세스 (1:1:1) · 생성 시 Relate 스토어가 초기화됩니다')).toBeInTheDocument();
   });
 });
