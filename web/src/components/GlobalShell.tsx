@@ -4,7 +4,7 @@
  * 전역 내비 셸 (지시 126 D-112, 지시 127 D-113) — 목업 SCREEN-01의 상단 바·내비·상태 바를
  * Astryx AppShell·TopNav·SideNav로 옮긴다. 항목 16개와 예외 판정은 이 파일 한 곳에서 관리한다.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@astryxdesign/core/AppShell';
@@ -15,6 +15,8 @@ import { Stack, Text } from '@astryxdesign/core';
 import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { shellTitle, shellStatus, BUCKET_SIDEBAR_COUNTS } from '@/src/lib/mock/shell';
+import { SCREEN25_MOCK_TRANSITION_PILL, SCREEN25_MOCK_TRANSITION_STATUS } from '@/src/lib/mock/screen-25';
+import { getShellTransitioning, subscribeShellTransitioning } from '@/src/lib/shell-state';
 
 export interface NavItemDef {
   group: string;
@@ -81,6 +83,10 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   const [integrationMode, setIntegrationMode] = useState<string>('logical');
   const [storeCount, setStoreCount] = useState<number | null>(null);
   const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
+  // 지시 365 화면 25 항목 2·3: 검색 화면이 «전환 중» 응답을 받았을 때만 상단 바
+  // 알약·상태 줄 글자를 전환 중 모양으로 바꾼다 (shell-state.ts 통로). 보통 때
+  //는 기본값 false 라 다른 화면의 공통 틀은 한 픽셀도 바뀌지 않는다.
+  const transitioning = useSyncExternalStore(subscribeShellTransitioning, getShellTransitioning, () => false);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,9 +135,11 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
             }
             endContent={
               // 지시 352 공통 틀 항목 2: 알약 오른쪽 끝 x=1260 (목업 x=1088~1260) —
-              // 오른쪽 여백 0.
-              <Text style={{ background: '#1f2937', border: '1px solid #374151', borderRadius: '12px', color: '#93c5fd', fontSize: '12px', minWidth: '172px', height: '24px', lineHeight: '22px', padding: '0 12px', textAlign: 'center', marginRight: 0 }}>
-                통합 모드: {integrationMode === 'logical' ? '논리적 (기본)' : integrationMode}
+              // 오른쪽 여백 0. 지시 365 화면 25 항목 2: 전환 중이면 목업 SCREEN-25
+              // (:7-8) 대로 바탕 옅은 노랑 #fef3c7·글자 «통합 모드: 전환 중…»
+              // 진한 주황·갈색 #92400e 로 바꾼다 (모양 규격 그대로).
+              <Text data-mock={transitioning ? 'true' : undefined} style={{ background: transitioning ? '#fef3c7' : '#1f2937', border: transitioning ? 'none' : '1px solid #374151', borderRadius: '12px', color: transitioning ? '#92400e' : '#93c5fd', fontSize: '12px', minWidth: '172px', height: '24px', lineHeight: '22px', padding: '0 12px', textAlign: 'center', marginRight: 0 }}>
+                {transitioning ? SCREEN25_MOCK_TRANSITION_PILL : `통합 모드: ${integrationMode === 'logical' ? '논리적 (기본)' : integrationMode}`}
               </Text>
             }
           />
@@ -207,8 +215,10 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         hAlign="between"
         style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', minHeight: '32px', padding: '0 20px', zIndex: 10 }}
       >
-        <Text data-testid="status-text" data-mock={shellStatus(pathname) ? 'true' : undefined} style={{ color: '#6b7280', fontSize: '11px' }}>
-          {shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`}
+        {/* 지시 365 화면 25 항목 3: 전환 중이면 목업 SCREEN-25 (:48) 대로 글자·색을
+            바꾼다 (주황·갈색 #b45309). 보통 때는 경로별 상태 줄 그대로. */}
+        <Text data-testid="status-text" data-mock={transitioning || shellStatus(pathname) ? 'true' : undefined} style={{ color: transitioning ? '#b45309' : '#6b7280', fontSize: '11px' }}>
+          {transitioning ? SCREEN25_MOCK_TRANSITION_STATUS : (shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`)}
         </Text>
         <Stack direction="horizontal" gap={2}>
           <span data-mock="true" data-testid="status-doc-link" style={{ color: '#1d4ed8', fontSize: '11px', marginRight: '21px' }}>근거 문서 ↗</span>
