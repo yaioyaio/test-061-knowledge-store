@@ -65,3 +65,10 @@ describe('지시 238 — 표시 옵션·경로 하이라이트', () => {
     expect(els[1].getAttribute('data-highlight')).toBeNull();
   });
 });
+
+describe('지시 244 — svg xmlns', () => {
+  it('svg에 xmlns 속성이 있다', () => {
+    const { container } = render(<GraphCanvas nodes={nodes} edges={edges} communities={communities} selectedGid={null} onSelect={vi.fn()} onOpen={vi.fn()} mode="force" zoom={100} />);
+    expect(container.querySelector('svg')?.getAttribute('xmlns')).toBe('http://www.w3.org/2000/svg');
+  });
+});

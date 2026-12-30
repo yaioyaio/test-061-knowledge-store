@@ -36,7 +36,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   }
   const z = zoom / 100;
   return (
-    <svg role="img" aria-label="그래프" viewBox="0 0 800 620" width="100%" style={{ background: '#fbfcfe', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+    <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="그래프" viewBox="0 0 800 620" width="100%" style={{ background: '#fbfcfe', border: '1px solid #d1d5db', borderRadius: '10px' }}>
       <g transform={`translate(${400 * (1 - z)} ${310 * (1 - z)}) scale(${z})`}>
         {edges.map((e) => {
           const a = positions[e.sourceGid]; const b = positions[e.targetGid];
