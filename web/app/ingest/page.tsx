@@ -37,6 +37,7 @@ import {
 import { ScreenHeader, ProgressBar, BucketSelector } from '@/src/components/bucket-screen';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
+import { lastPathSegment } from '@/src/lib/path-leaf';
 
 const STATE_LABEL: Record<string, string> = {
   queued: '대기',
@@ -282,7 +283,7 @@ export default function IngestPage() {
             running: { pct: 50, color: '#2563eb', label: '진행 중', labelColor: '#374151' },
             queued: { pct: 0, color: '#2563eb', label: '대기', labelColor: '#374151' },
             committed: { pct: 100, color: '#10b981', label: '완료', labelColor: '#047857' },
-            preview_ready: { pct: 100, color: '#10b981', label: '완료', labelColor: '#047857' },
+            preview_ready: { pct: 50, color: '#2563eb', label: '미리보기 준비', labelColor: '#374151' },
             failed: { pct: 100, color: '#f59e0b', label: '실패', labelColor: '#b45309' },
           };
           const m = map[latest.state] ?? { pct: 0, color: '#e5e7eb', label: STATE_LABEL[latest.state] ?? latest.state, labelColor: '#374151' };
@@ -353,8 +354,8 @@ export default function IngestPage() {
                     <Card key={job.id} width={440} height={76} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '0 20px' }}>
                       <Stack gap={1}>
                         <Stack direction="horizontal" gap={2} hAlign="between">
-                          <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{job.sourceRef ?? job.id}</Text>
-                          <Text style={{ ...ingestPillStyle(job.state === 'preview_ready' || job.state === 'committed' ? 'auto' : job.state === 'queued' || job.state === 'running' ? 'semi_auto' : 'manual'), height: '20px', fontSize: '10px', borderRadius: '10px', lineHeight: '20px' }}>{STATE_LABEL[job.state] ?? job.state}</Text>
+                          <span title={job.sourceRef ?? job.id} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 0' }}><Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{job.sourceRef ? lastPathSegment(job.sourceRef) : job.id}</Text></span>
+                          <Text style={{ ...ingestPillStyle(job.state === 'preview_ready' || job.state === 'committed' ? 'auto' : job.state === 'queued' || job.state === 'running' ? 'semi_auto' : 'manual'), height: '20px', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', whiteSpace: 'nowrap', flexShrink: 0 }}>{STATE_LABEL[job.state] ?? job.state}</Text>
                         </Stack>
                         <Stack direction="horizontal" gap={2}>
                           {preview?.jobId === job.id && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>노드 {preview.preview.nodes.length}</Text>)}
