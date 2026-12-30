@@ -452,3 +452,42 @@ describe('지시 352 — 화면 09 보정', () => {
     expect(footer.contains(screen.getByText('생성: 그래프 → 위키 변환'))).toBe(true);
   });
 });
+
+// 지시 370 — 화면 09 보정: «목차»와 «위키 작업» 사이 가로줄의 여백 — 위 4px
+// 끌어올림으로 가로줄·«위키 작업»·단추를 목업 위치(220·235·256·292)로 올림.
+describe('지시 370 — 화면 09 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  function stubSelected() {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: pageList },
+    });
+  }
+
+  it('«목차»와 «위키 작업» 사이 가로줄 — 여백 «-4px 0 4px» (항목 1)', async () => {
+    stubSelected();
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('페이지 1')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('위키 작업')).toBeInTheDocument());
+    // «위키 작업»의 형제 가로줄 — 윗변 끌어올림, 아랫변 4px.
+    const divider = screen.getByText('위키 작업').previousElementSibling as HTMLElement;
+    expect(divider).toHaveStyle({ borderTop: '1px solid #e5e7eb', margin: '-4px 0px 4px' });
+  });
+
+  it('«위키 작업» 아래 단추 두 개가 그대로 있다 (항목 1)', async () => {
+    stubSelected();
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('페이지 1')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('위키 작업')).toBeInTheDocument());
+    const heading = screen.getByText('위키 작업');
+    expect(heading).toHaveStyle({ fontSize: '11px', fontWeight: 700 });
+    // 단추 두 개 — 높이 28, 폭 200 (목업대로).
+    const regen = screen.getByRole('button', { name: '위키 전체 재생성' });
+    const exportBtn = screen.getByRole('button', { name: '마크다운 내보내기' });
+    expect(regen).toHaveStyle({ height: '28px', width: '200px' });
+    expect(exportBtn).toHaveStyle({ height: '28px', width: '200px' });
+    expect(heading.nextElementSibling).toBe(regen);
+  });
+});
