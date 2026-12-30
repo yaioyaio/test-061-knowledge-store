@@ -271,13 +271,17 @@ function CodeGraphContent() {
   const headerName = gid.split(':').pop() || gid;
 
   return (
-    <Stack gap={4} style={{ padding: '8px 4px' }}>
+    // 지시 349 화면 28 항목 4: 카드 사이 18px (목업) — 기본 간격 20px 를 덮는다.
+    <Stack gap={4} style={{ padding: '8px 4px', gap: '18px' }}>
       {/* 심볼 헤더 (지시 331 2 — 목업 :10-20 배치: 왼쪽 이름·메타, 가운데 알약·건수,
-          오른쪽 단추 둘 세로 가운데). */}
-      <Card style={PANEL_STYLE}>
+          오른쪽 단추 둘 세로 가운데). 지시 349 화면 28 항목 4: 머리 카드 패딩
+          «16px 24px» — 높이 73px (목업). */}
+      <Card style={{ ...PANEL_STYLE, padding: '16px 24px' }}>
         <Stack direction="horizontal" gap={3} style={{ alignItems: 'center' }}>
           <Stack gap={1} style={{ minWidth: 0 }}>
-            <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
+            {/* 지시 349 화면 28 항목 6: 이름과 «Symbol · 코드 / 프로젝트 버킷» 사이
+                36px — 목업 «Symbol» x=240 위치. */}
+            <Stack direction="horizontal" style={{ alignItems: 'baseline', gap: '36px' }}>
               <Text
                 style={{ color: '#111827', fontSize: '17px', fontWeight: 700, fontFamily: 'var(--font-mono, monospace)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
@@ -292,7 +296,9 @@ function CodeGraphContent() {
               {SCREEN28_MOCK_SOURCE_META}
             </span>
           </Stack>
-          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0 }}>
+          {/* 지시 349 화면 28 항목 6: 가운데 묶음 왼쪽 여백 16px — 목업 «EXTRACTED»
+              알약 x=560 위치. */}
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '16px' }}>
             {/* 지시 298 (다): 목업 신뢰도 알약 — 심볼 응답에 없다. */}
             <span
               data-mock="true"
@@ -374,9 +380,10 @@ function CodeGraphContent() {
           «영향 범위» 카드(620)가 나란히. 다른 탭은 기존 동작 유지 + 같은 왼쪽
           카드 자리에 그린다. */}
       {tab === 'callers' ? (
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
-          {/* 왼쪽: 호출자 카드 (목업 :36-54). */}
-          <div style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        /* 지시 349 화면 28 항목 5: 두 카드를 같은 높이로 (stretch) — 목업 둘 다 548. */
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch' }}>
+          {/* 왼쪽: 호출자 카드 (목업 :36-54). 지시 349 항목 5: 카드 안 간격 8px. */}
+          <div style={{ ...PANEL_STYLE, flex: '0 0 600px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>호출자 — 이 심볼을 사용하는 곳</span>
             {/* 지시 331 5: 예시 행을 그릴 때는 «호출자가 없습니다.» 를 그리지 않는다. */}
             {(calls?.callers.length ?? 0) > 0 && (
@@ -408,7 +415,8 @@ function CodeGraphContent() {
                       background: '#f9fafb',
                       border: '1px solid #e5e7eb',
                       borderRadius: '8px',
-                      padding: '8px 12px',
+                      // 지시 349 화면 28 항목 5: 행 높이 64px, 글자 x=64 (목업).
+                      padding: '13px 20px',
                     }}
                   >
                     <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -435,13 +443,14 @@ function CodeGraphContent() {
                 ))}
               </div>
             )}
-            {/* 지시 298 (다): 목업 목록 아래 주석 2줄 — 해소 방식 메타가 서버에 없어 항상 목업 그대로. */}
-            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
+            {/* 지시 298 (다): 목업 목록 아래 주석 2줄 — 해소 방식 메타가 서버에 없어 항상 목업 그대로.
+                지시 349 화면 28 항목 5: 주석 첫 줄 위 여백 12px (목업 간격 72px). */}
+            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', marginTop: '12px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
             <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
           </div>
           {/* 오른쪽: 영향 범위 카드 (목업 :56-72) — 수치는 영향 범위 응답이 있으면
-              실제, 없으면 목업 값 (data-mock). */}
-          <div style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              실제, 없으면 목업 값 (data-mock). 지시 349 항목 5: 카드 안 간격 12px. */}
+          <div style={{ ...PANEL_STYLE, flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
             <div style={{ display: 'flex', gap: '16px' }}>
               {SCREEN28_MOCK_STATS.map((s, i) => {
@@ -470,14 +479,15 @@ function CodeGraphContent() {
                 );
               })}
             </div>
-            {/* 지시 298 (다): 목업 크로스레포 계약 줄 — 계약 매칭 API가 없어 목업 그대로. */}
+            {/* 지시 298 (다): 목업 크로스레포 계약 줄 — 계약 매칭 API가 없어 목업 그대로.
+                지시 349 화면 28 항목 5: 상자 높이 64px (목업) — 패딩 «14px 20px». */}
             <div
               data-mock="true"
               style={{
                 background: '#f9fafb',
                 border: '1px solid #e5e7eb',
                 borderRadius: '8px',
-                padding: '8px 12px',
+                padding: '14px 20px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '2px',
@@ -621,11 +631,13 @@ function PathViewCard() {
     <Card data-testid="path-view-card" style={PANEL_STYLE}>
       <Stack gap={2}>
         <span data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN28_MOCK_PATH_TITLE}</span>
-        <div style={{ display: 'flex', gap: 'var(--spacing-3)', alignItems: 'center' }}>
+        {/* 지시 349 화면 28 항목 1: 그림은 실제 크기(716×92)로 — viewBox 와 같은
+            폭이라 줄어 들지 않는다. 요약 묶음과의 간격 0. */}
+        <div style={{ display: 'flex', gap: 0, alignItems: 'center' }}>
           <svg
             data-mock="true"
             viewBox={SCREEN28_MOCK_PATH_GRAPH.viewBox}
-            style={{ flex: '1 1 auto', width: '100%', maxHeight: '176px' }}
+            style={{ flex: '0 0 716px', width: '716px', height: '92px' }}
             aria-label="경로 뷰 그래프 (목 자료)"
             role="img"
           >
@@ -653,7 +665,9 @@ function PathViewCard() {
               </g>
             ))}
           </svg>
-          <div data-mock="true" style={{ flex: '0 0 300px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          {/* 지시 349 화면 28 항목 2: 요약 묶음 — 남은 폭을 쓰고 줄바꿈 없이 한 줄
+              (넷째 줄 «…갱신 보장» 접힘 해제). 그림(716) 오른쪽 x=760 에서 시작. */}
+          <div data-mock="true" style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {SCREEN28_MOCK_PATH_SUMMARY.map((line, i) => (
               <span
                 key={line}
@@ -661,6 +675,7 @@ function PathViewCard() {
                   color: i === 0 ? '#111827' : i === 3 ? '#9ca3af' : '#6b7280',
                   fontSize: i === 0 ? '12px' : i === 3 ? '10px' : '11px',
                   fontWeight: i === 0 ? 600 : 400,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {line}

@@ -364,3 +364,66 @@ describe('지시 331 — 화면 28 배치 보정', () => {
     expect(screen.queryByText('호출자가 없습니다.')).not.toBeInTheDocument();
   });
 });
+
+// 지시 349 — 화면 28 보정: 경로 뷰 그림 원 크기, 요약 줄바꿈 해제, 머리 카드
+// 높이, 호출자 행·계약 상자 여백.
+describe('지시 349 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  const bothResponses349 = () => [
+    { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+    { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+  ];
+
+  it('경로 뷰 그림은 원 크기 — viewBox «24 52 716 92», svg 716×92 (항목 1)', async () => {
+    stubFetch(bothResponses349());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByTestId('path-view-card')).toBeInTheDocument());
+    const svg = screen.getByRole('img', { name: '경로 뷰 그래프 (목 자료)' });
+    expect(svg.getAttribute('viewBox')).toBe('24 52 716 92');
+    expect(svg).toHaveStyle({ width: '716px', height: '92px', flex: '0 0 716px' });
+  });
+
+  it('경로 요약 묶음은 남은 폭을 쓰고 줄은 줄바꿈 없다 (항목 2)', async () => {
+    stubFetch(bothResponses349());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByTestId('path-view-card')).toBeInTheDocument());
+    const first = screen.getByText('경로 요약: 4홉 · 전체 신뢰도 = 가장 약한 홉 (INFERRED 0.85)');
+    const box = first.parentElement as HTMLElement;
+    expect(box).toHaveStyle({ flex: '1 1 auto', minWidth: '0px' });
+    expect(first).toHaveStyle({ whiteSpace: 'nowrap' });
+    // 넷째 줄(예전에 접힌 줄)도 줄바꿈 없다.
+    const last = screen.getByText('코드 그래프 뷰는 코드 버킷(Gortex 실시간 인덱스) 기준 — 실시간 갱신 보장');
+    expect(last).toHaveStyle({ whiteSpace: 'nowrap' });
+  });
+
+  it('머리 카드 패딩 «16px 24px», 카드 사이 간격 18px (항목 4)', async () => {
+    stubFetch(bothResponses349());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
+    // 머리 카드 — «Symbol · 코드 / 프로젝트 버킷» 을 담은 카드의 패딩.
+    let card: HTMLElement | null = screen.getByText('Symbol · 코드 / 프로젝트 버킷').parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    // 최상위 묶음 — 카드 사이 간격 18px.
+    expect(document.querySelector('.astryx-stack[style*="gap: 18px"]')).not.toBeNull();
+  });
+
+  it('호출자 목 행 여백 «13px 20px», 계약 상자 여백 «14px 20px» (항목 5)', async () => {
+    stubFetch([
+      { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, { gid: 'sym-1', callers: [], callees: [], count: 0, meta: { note: 'stub' } }) },
+      { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
+    // 목 행 — 패딩 «13px 20px» (행 높이 64px).
+    let row: HTMLElement | null = screen.getByText('StoreManager.validate()').parentElement;
+    while (row && !(row.getAttribute('style') ?? '').includes('padding: 13px 20px')) row = row.parentElement;
+    expect(row).not.toBeNull();
+    // 계약 상자 — 패딩 «14px 20px».
+    let box: HTMLElement | null = screen.getByText('크로스레포 계약: HTTP GET /api/stores/{id}').parentElement;
+    while (box && !(box.getAttribute('style') ?? '').includes('padding: 14px 20px')) box = box.parentElement;
+    expect(box).not.toBeNull();
+  });
+});
