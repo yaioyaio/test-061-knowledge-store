@@ -423,3 +423,35 @@ describe('지시 238 — 표시 옵션·경로 모드', () => {
     await waitFor(() => expect(screen.getByText(/노드 3 · 엣지 1/)).toBeInTheDocument());
   });
 });
+
+describe('지시 244 — 내보내기', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  function stubGraph() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [{ gid: 'e1', sourceGid: node.gid, targetGid: node.gid, type: 'rel' }], meta: { storesQueried: 1, nodeCount: 1, edgeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+  it('내보내기 단추가 있고 누르면 Blob으로 한 번 불린다', async () => {
+    stubGraph();
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '내보내기' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '내보내기' }));
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect((createSpy.mock.calls[0][0] as Blob).type).toBe('text/html');
+    expect(revokeSpy).toHaveBeenCalledWith('blob:test');
+    createSpy.mockRestore(); revokeSpy.mockRestore();
+  });
+  it('노드가 0개면 내보내기 단추가 비활성이다', async () => {
+    stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 0, nodeCount: 0 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '내보내기' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '내보내기' }).getAttribute('aria-disabled')).toBe('true');
+  });
+});
