@@ -484,7 +484,7 @@ describe('지시 254 — 정책 안내 글', () => {
     expect(screen.getByText('· 서버 세션 쿠키 (HttpOnly · Secure · SameSite=Strict)')).toBeInTheDocument();
     expect(screen.getByText('· 미활동 30분 만료 — 설정에서 조정 (설정 · 세션)')).toBeInTheDocument();
     expect(screen.getByText('· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)')).toBeInTheDocument();
-    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다')).toBeInTheDocument();
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)')).toBeInTheDocument();
   });
   it('지시 254 «그리지 않기로 한 글» — 지시 295 새 방침대로 이제 그려진다', async () => {
     stubFetch({ items: [], count: 0 });
@@ -534,5 +534,20 @@ describe('지시 295 — 목업 복제', () => {
     expect(texts.some((t) => t.includes('5단계 마법사'))).toBe(true);
     expect(texts.some((t) => t.includes('로그인 — 서버형 단일 사용자'))).toBe(true);
     expect(texts.some((t) => t.includes('근거 문서 ↗'))).toBe(true);
+  });
+});
+
+describe('지시 338 — 화면 30 보정', () => {
+  it('세션 안내에 (DB §15)가 있고 비밀번호 라벨이 12px 회색이다', async () => {
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)')).toBeInTheDocument();
+    expect(screen.getAllByText('비밀번호').some((el) => el.style.fontSize === '12px')).toBe(true);
+  });
+  it('첫 실행 상자가 한 줄이다', async () => {
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    const box = screen.getByText(/첫 실행/);
+    expect(box.style.whiteSpace).toBe('nowrap');
   });
 });
