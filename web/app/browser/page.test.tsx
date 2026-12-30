@@ -198,7 +198,7 @@ describe('지시 174 D', () => {
   });
 });
 
-const exploreNode = { gid: 'ws1:bkt-1:n1', label: '스토어 분할 규칙', type: 'Concept', bucketId: 'bkt-1', bucketName: '지식 / 문서', confidenceTag: 'EXTRACTED', confidence: 0.9 };
+const exploreNode = { gid: 'ws1:bkt-1:n1', label: '스토어 분할 규칙', type: 'Concept', bucketId: 'bkt-1', bucketName: '지식 / 문서', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'docs/store.md' };
 const exploreEdge = { gid: 'e1', sourceGid: 'ws1:bkt-1:n1', targetGid: 'ws1:bkt-1:n2', type: 'REFERENCES' };
 function stubExplore(calls: string[], pages: Record<string, unknown>) {
   return vi.fn(async (input: RequestInfo | URL) => {
@@ -265,5 +265,24 @@ describe('지시 247 — 테이블·쪽·CSV', () => {
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(screen.getByLabelText('GID')).toBeInTheDocument();
+  });
+});
+
+describe('지시 248 — 출처 열·한 줄 말줄임', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('머리가 여섯 열이고 source가 든 노드는 그 값이 보인다', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [exploreNode], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('docs/store.md')).toBeInTheDocument());
+    expect(screen.getByRole('columnheader', { name: '출처' })).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').length).toBe(6);
+  });
+  it('source가 없는 노드는 — 가 보이고 gid 칸은 nowrap이다', async () => {
+    vi.stubGlobal('fetch', stubExplore([], { first: { nodes: [{ gid: 'ws1:bkt-1:n2', label: '무출처 노드', type: 'Concept', bucketId: 'bkt-1', bucketName: '버킷', confidenceTag: 'EXTRACTED', confidence: 0.5 }], edges: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, nodeCount: 1, edgeCount: 0, totalNodes: 1 } } }));
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('—')).toBeInTheDocument());
+    const gidCell = screen.getAllByText('ws1:bkt-1:n2')[0];
+    expect(gidCell.style.whiteSpace).toBe('nowrap');
   });
 });

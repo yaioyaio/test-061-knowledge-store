@@ -463,6 +463,8 @@ export interface GraphNode {
   confidence: number;
   /** 커뮤니티 식별자 (선택 — Louvain 클러스터링 결과, 지시 13). 없으면 생략. */
   communityId?: string;
+  /** 원본 참조 — 그래프 탐색(GET /graph/explore) 응답에만 실린다(지시 245). 없으면 빈 글자이거나 생략. */
+  source?: string;
 }
 
 /** 그래프 탐색 간선 (GET /graph/explore 응답의 edges[] — 오픈API `ExploreEdge`).
