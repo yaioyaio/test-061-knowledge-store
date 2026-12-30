@@ -163,3 +163,12 @@ describe('지시 257 — 위키 검색·목차·내보내기', () => {
     createSpy.mockRestore(); revokeSpy.mockRestore();
   });
 });
+
+describe('지시 263 — 위키 왼쪽 카드 폭', () => {
+  it('카드의 style.flex가 0 0 240px이다', async () => {
+    stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
+    expect(screen.getByTestId('wiki-page-list').style.flex).toBe('0 0 240px');
+  });
+});

@@ -727,3 +727,26 @@ describe('지시 223 — preview_ready 표기·이름 마지막 조각', () => {
     expect(document.querySelector('[title="/Users/yaio/long/path/file.md"]')).toBeTruthy();
   });
 });
+
+describe('지시 263 — 업로드 끌어 놓기', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('dragOver 뒤 true, dragLeave 뒤 false', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('upload-dropzone')).toBeInTheDocument());
+    fireEvent.dragOver(screen.getByTestId('upload-dropzone'));
+    expect(screen.getByTestId('upload-dropzone').getAttribute('data-drag-over')).toBe('true');
+    fireEvent.dragLeave(screen.getByTestId('upload-dropzone'));
+    expect(screen.getByTestId('upload-dropzone').getAttribute('data-drag-over')).toBe('false');
+  });
+  it('drop에 .md와 .pdf를 주면 선택 1개·안내·업로드 활성이고 uploadDocuments가 불리지 않는다', async () => {
+    const { calls } = stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('upload-dropzone')).toBeInTheDocument());
+    fireEvent.drop(screen.getByTestId('upload-dropzone'), { dataTransfer: { files: [new File(['a'], 'a.md'), new File(['b'], 'b.pdf')] } });
+    await waitFor(() => expect(screen.getByText('선택된 파일: 1개')).toBeInTheDocument());
+    expect(screen.getByText('허용되지 않는 형식 1개를 뺐습니다 (.md · .markdown · .txt 만)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '업로드' }).getAttribute('aria-disabled')).not.toBe('true');
+    expect(calls.some((c) => c.url.includes('/ingest/documents'))).toBe(false);
+  });
+});
