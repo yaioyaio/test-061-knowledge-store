@@ -119,7 +119,7 @@ export default function DataBrowserPage() {
                       요청을 만들지 않으므로 목 자료로 «<버킷 id>.rl» — 버킷 줄
                       폭(24px) + 패널 간격(4px) + 글 줄이라 목업 24px와 수 px
                       안(추정 — jsdom 은 실측 불가). */}
-                  <Text data-mock="true" style={{ flex: '0 0 auto', color: bucketFilter === e.id ? '#6b7280' : '#9ca3af', fontSize: '11px', marginLeft: '32px' }}>{e.id}.rl</Text>
+                  <span data-mock="true" title={`${e.id}.rl`} style={{ flex: '0 0 auto', display: 'block', maxWidth: '148px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px', color: bucketFilter === e.id ? '#6b7280' : '#9ca3af', fontSize: '11px', marginLeft: '32px' }}>{e.id}.rl</span>
                 </Fragment>
               ))}
               {/* «아카이브» «링크 스토어» 구역은 목 자료로 남기되 구역 앞에 가로줄.
