@@ -19,13 +19,13 @@ export function StatCard({ label, value, caption, captionColor }: { label: strin
 /** 소스/문서 행 (목업 02·03 공통): 높이 52, 상태 알약 100x24. */
 export function SourceRow({ prefix, name, caption, stateLabel, stateBg }: { prefix: string; name: string; caption: string; stateLabel: string; stateBg: string }) {
   return (
-    <Stack direction="horizontal" gap={3} hAlign="between" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px' }}>
-      <Text style={{ color: '#6b7280', fontSize: '11px' }}>{prefix}</Text>
-      <Stack gap={0}>
-        <Text style={{ color: '#111827', fontSize: '13px' }}>{name}</Text>
+    <Stack direction="horizontal" gap={3} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+      <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{prefix}</Text>
+      <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
+        <Text style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Text>
         <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{caption}</Text>
       </Stack>
-      <Text style={{ background: stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px' }}>{stateLabel}</Text>
+      <Text style={{ background: stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px', flex: '0 0 100px' }}>{stateLabel}</Text>
     </Stack>
   );
 }

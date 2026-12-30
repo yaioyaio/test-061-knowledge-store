@@ -768,8 +768,8 @@ describe('지시 276 — 검수 대기 줄', () => {
   it('pendingCount 8이면 검수 대기 8건과 /review 링크가 보인다', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 200, body: statsBody(8) } });
     render(<IngestPage />);
-    await waitFor(() => expect(screen.getByText('검수 대기 8건')).toBeInTheDocument());
-    expect(screen.getByText('검수 →').closest('a')?.getAttribute('href')).toBe('/review');
+    await waitFor(() => expect(screen.getByText(/검수 대기 8건/)).toBeInTheDocument());
+    expect(screen.getByTestId('ingest-review-pending').getAttribute('href')).toBe('/review');
   });
   it('pendingCount가 0이면 둘 다 없다', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 200, body: statsBody(0) } });
@@ -979,5 +979,22 @@ describe('지시 335 — 화면 21 보정', () => {
     expect(edgeChecks).toHaveLength(1);
     // 검수 큐 수 — AMBIGUOUS 노드 1개.
     expect(screen.getByText('적재 대상: 노드 1 · 엣지 1 · 검수 큐 1')).toBeInTheDocument();
+  });
+});
+
+describe('지시 333 — 화면 05 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('로그 카드 줄이 22px 간격이다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 200, body: { bucketId: 'bkt-1', name: '지식 / 문서', state: 'active', ingest: { jobCount: 1, queuedCount: 0, runningCount: 0 }, review: { pendingCount: 0 }, graph: { available: false }, meta: { note: '' } } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('인제스트 로그 (콘솔)')).toBeInTheDocument());
+    expect(screen.getByText('인제스트 로그 (콘솔)').getAttribute('style')).toContain('line-height: 22px');
+  });
+  it('검수 대기 글은 둘째 줄 설명 안에 있고 검수 단추는 오른쪽에 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/stats': { status: 200, body: { bucketId: 'bkt-1', name: '지식 / 문서', state: 'active', ingest: { jobCount: 1, queuedCount: 0, runningCount: 0 }, review: { pendingCount: 8 }, graph: { available: false }, meta: { note: '' } } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText(/검수 대기 8건/)).toBeInTheDocument());
+    expect(screen.getByTestId('ingest-review-pending').getAttribute('href')).toBe('/review');
+    expect(screen.getByTestId('ingest-review-pending').textContent).toBe('검수 →');
   });
 });

@@ -22,3 +22,6 @@ export const SCREEN17_MOCK_PROP_LINES = ['source_type: markdown', 'indexed: true
 
 /** 검수 큐 대기 건수 (목업 «검수 큐 대기 1건»의 «1건»). 검수 큐 카운트 API가 없다. */
 export const SCREEN17_MOCK_REVIEW_COUNT = '1건';
+
+/** 본문 요약 목업 두 줄 (목업 따옴표 요약). excerpt가 비었을 때만. */
+export const SCREEN17_MOCK_EXCERPT_LINES = ['"프로젝트(버킷)당 Relate 스토어는 1개로', '고정한다. 버킷 = 스토어 = 프로세스 1:1:1."'];

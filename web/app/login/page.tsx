@@ -169,9 +169,11 @@ function LoginForm() {
       >
         <Heading level={1} style={{ color: '#111827', fontSize: '22px', fontWeight: 700, textAlign: 'center' }}>지식 스튜디오</Heading>
         <Text style={{ color: '#6b7280', fontSize: '13px', textAlign: 'center' }}>로컬 서버에 로그인합니다</Text>
-        <Stack style={{ borderTop: '1px solid #e5e7eb', marginTop: '8px', marginBottom: '8px' }} />
+        <Stack style={{ borderTop: '1px solid #e5e7eb', marginTop: '0', marginBottom: '0' }} />
+        <Text style={{ fontSize: '12px', color: '#6b7280' }}>비밀번호</Text>
         <TextInput
           type="password"
+          isLabelHidden
           label="비밀번호"
           value={password}
           onChange={(value) => setPassword(value)}
@@ -182,10 +184,10 @@ function LoginForm() {
           type="submit"
           label={submitting ? '확인 중…' : '로그인'}
           isDisabled={submitting || password.length === 0}
-          style={{ width: '100%', height: '40px', background: '#2563eb', color: '#ffffff', fontSize: '14px', fontWeight: 600, borderRadius: '6px', border: 'none', opacity: submitting || password.length === 0 ? 0.5 : 1 }}
+          style={{ width: '100%', height: '40px', background: '#2563eb', color: '#ffffff', fontSize: '14px', fontWeight: 600, borderRadius: '6px', border: 'none', opacity: submitting || password.length === 0 ? 0.5 : 1, marginTop: '8px' }}
         />
         {error && (
-          <Text role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '8px 12px', color: '#b91c1c', fontSize: '11px', textAlign: 'center' }}>
+          <Text role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '8px 12px', color: '#b91c1c', fontSize: '11px', textAlign: 'center', minHeight: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {error}
           </Text>
         )}
@@ -197,7 +199,7 @@ function LoginForm() {
           {SCREEN30_MOCK_POLICY_LINES.map((line) => (
             <span key={line} data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{line}</span>
           ))}
-          <Text style={{ color: '#9ca3af', fontSize: '11px', textAlign: 'center', marginTop: '8px' }}>세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다</Text>
+          <Text style={{ color: '#9ca3af', fontSize: '11px', textAlign: 'center', marginTop: '8px' }}>세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)</Text>
         </Stack>
       </Stack>
       {/* 첫 실행 안내 — 지시 295 (다): 목업의 카드 아래 파란 상자. 값·동작 없어 목 자료. */}
@@ -208,7 +210,11 @@ function LoginForm() {
           background: '#eff6ff',
           border: '1px solid #bfdbfe',
           borderRadius: '6px',
-          padding: '8px 12px',
+          padding: '0 4px',
+          height: '36px',
+          lineHeight: '34px',
+          whiteSpace: 'nowrap',
+          letterSpacing: '-0.2px',
           color: '#1d4ed8',
           fontSize: '11px',
           textAlign: 'center',
@@ -224,7 +230,7 @@ function LoginForm() {
         <button
           type="button"
           data-mock="true"
-          style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0 }}
+          style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0, marginRight: '67px' }}
         >
           {SCREEN30_MOCK_DOC_LINK}
         </button>

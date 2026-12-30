@@ -110,8 +110,8 @@ export default function CodeBucketPage() {
   const repoJobs = jobs.filter((j) => j.kind === 'repository');
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="코드 / 프로젝트 버킷" subtitle="자동 인제스트 · 코드 데이터 외부 전송 없음 (R-ING-1)" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
+    <Stack style={{ padding: 'var(--spacing-4)', gap: '24px' }}>
+      <ScreenHeader title="코드 / 프로젝트 버킷" subtitle="스토어: ws-local/code.rl · 자동 인제스트 · 코드 데이터 외부 전송 없음" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
         <Text color="accent" role="alert">
@@ -139,7 +139,7 @@ export default function CodeBucketPage() {
                 <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                   <Stack gap={1}>
                     <Text style={{ color: '#6b7280', fontSize: '12px' }}>최종 인제스트</Text>
-                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700 }}>{formatIngestTime(jobs)}</Text>
+                    <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatIngestTime(jobs)}</Text>
                     <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN02_MOCK_INGEST_CAPTION}</Text>
                   </Stack>
                 </Card>
@@ -147,21 +147,20 @@ export default function CodeBucketPage() {
 
               <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                 <Stack gap={2}>
-                  <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>연결 소스 ({repoJobs.length})</Text>
+                  <Text data-mock={repoJobs.length === 0 ? 'true' : undefined} style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{repoJobs.length === 0 ? '연결 소스 (3)' : `연결 소스 (${repoJobs.length})`}</Text>
                   {repoJobs.length === 0 ? (
                     <>
-                      <Text style={{ color: '#6b7280', fontSize: '13px' }}>연결된 저장소 인제스트가 없습니다.</Text>
                       {/* 지시 322 (다): 빈 상태에서만 목업 «연결 소스» 예시 행 2개를
                           목 자료로 그린다 (SCREEN-02 :66-77, 지시 6 — 실제 목록 행이
                           있는 자리에는 섞지 않는다). 행 모양은 SourceRow 와 같다. */}
                       {SCREEN02_MOCK_SOURCE_ROWS.map((row) => (
-                        <Stack key={row.name} direction="horizontal" gap={3} hAlign="between" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px' }}>
-                          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{row.prefix}</Text>
-                          <Stack gap={0}>
-                            <Text data-mock="true" style={{ color: '#111827', fontSize: '13px' }}>{row.name}</Text>
+                        <Stack key={row.name} direction="horizontal" gap={3} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+                          <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{row.prefix}</Text>
+                          <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
+                            <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</Text>
                             <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.caption}</Text>
                           </Stack>
-                          <Text data-mock="true" style={{ background: row.stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px' }}>{row.stateLabel}</Text>
+                          <Text data-mock="true" style={{ background: row.stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px', flex: '0 0 100px' }}>{row.stateLabel}</Text>
                         </Stack>
                       ))}
                     </>
@@ -173,7 +172,7 @@ export default function CodeBucketPage() {
 
               <NoticeBox title="인제스트 품질 게이트 (R-ING-1)" body="빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일은 자동 스킵 · 코드 구조 그래프화는 자동·무료" />
 
-              <Stack gap={2}>
+              <Stack style={{ gap: '16px' }}>
                 <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>이 버킷에서 자주 가는 곳</Text>
                 <Stack direction="horizontal" gap={2} style={{ gap: '16px' }}>
                   <QuickLink href="/code-graph" label="그래프 탐색기 (코드 그래프 뷰)" />

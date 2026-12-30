@@ -18,7 +18,6 @@
 import { Card } from '@astryxdesign/core/Card';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import {
   Button,
   Stack,
@@ -287,8 +286,8 @@ export default function IngestPage() {
   }
 
   return (
-    <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /></Stack>} />
+    <Stack style={{ padding: 'var(--spacing-4)', gap: '24px' }}>
+      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack gap={2}><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /><Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack></Stack>} />
 
 
       {error && (
@@ -316,7 +315,7 @@ export default function IngestPage() {
         }).filter(Boolean) as Array<{ bucket: BucketItem; latest: IngestJob; m: { pct: number; color: string; label: string; labelColor: string } }>;
         if (cards.length === 0) return (<Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}><Text style={{ color: '#6b7280', fontSize: '13px' }}>진행 중이거나 끝난 인제스트가 없습니다.</Text></Card>);
         return (
-          <Stack gap={2}>
+          <Stack style={{ gap: '16px' }}>
             {cards.map(({ bucket, latest, m }) => (
               <Card key={bucket.id} width={988} height={88} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                 {/* 지시 316: 카드 내부를 가로로 — 왼쪽은 기존 세로 내용, 오른쪽은
@@ -324,25 +323,26 @@ export default function IngestPage() {
                 <Stack direction="horizontal" gap={2} hAlign="between" style={{ alignItems: 'center' }}>
                 <Stack gap={1} style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucket.name}</Text>
-                  <Text style={{ color: '#6b7280', fontSize: '12px' }}>{STATE_LABEL[latest.state] ?? latest.state} · {latest.kind}{latest.sourceRef ? ` · ${latest.sourceRef}` : ''}</Text>
-                  <Stack direction="horizontal" gap={2}>
+                  <Text style={{ color: '#6b7280', fontSize: '12px' }}>{STATE_LABEL[latest.state] ?? latest.state} · {latest.kind}{latest.sourceRef ? ` · ${latest.sourceRef}` : ''}{reviewByBucket[bucket.id] ? ` · 검수 대기 ${reviewByBucket[bucket.id]}건` : ''}</Text>
+                  <Stack direction="horizontal" style={{ gap: '20px', alignItems: 'center' }}>
                     <ProgressBar pct={m.pct} color={m.color} />
                     <Text style={{ color: m.labelColor, fontSize: '12px', fontWeight: 600 }}>{m.label}</Text>
-                    {reviewByBucket[bucket.id] && (<Text data-testid="ingest-review-pending" style={{ color: '#b45309', fontSize: '12px' }}>검수 대기 {reviewByBucket[bucket.id]}건</Text>)}
-                    {reviewByBucket[bucket.id] && (<Link href="/review"><Text style={{ color: '#2563eb', fontSize: '12px' }}>검수 →</Text></Link>)}
                   </Stack>
                 </Stack>
                 {/* 지시 316 (다): 목업 버킷 행 «재색인» 단추 (SCREEN-05 :61-62·:72-73·
                     :83-84 — 세 행 전부) — 버킷 단위 재색인 API 가 없어 목업 모양
                     그대로 무동작 단추로 그린다. «일시정지» 단추(:63-64)는 목업 코드
                     버킷 행 전용이라 실제 버킷 행에 붙이지 않음 (보고 ⑤). */}
-                <button
-                  type="button"
-                  data-mock="true"
-                  style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 84px' }}
-                >
-                  {SCREEN05_MOCK_REINDEX_LABEL}
-                </button>
+                <Stack style={{ gap: '6px', marginRight: '52px' }}>
+                  <button
+                    type="button"
+                    data-mock="true"
+                    style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 84px' }}
+                  >
+                    {SCREEN05_MOCK_REINDEX_LABEL}
+                  </button>
+                  {reviewByBucket[bucket.id] && (<a href="/review" data-testid="ingest-review-pending" style={{ width: '84px', height: '28px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', textAlign: 'center', lineHeight: '28px' }}>검수 →</a>)}
+                </Stack>
                 </Stack>
               </Card>
             ))}
@@ -354,11 +354,11 @@ export default function IngestPage() {
           주는 API 가 없어 검정 카드·제목·로그 줄 5개를 목업 글자·색 그대로 그린다.
           목록 행이 아닌 «본문 아래 추가 구조»라 평시 항상 그린다 (버킷 행 아래,
           문서 업로드 섹션 위 — 목업 순서). */}
-      <Card width={988} padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '280px' }}>
+      <Card width={988} padding={6} style={{ background: '#111827', border: 'none', borderRadius: '10px', padding: '24px', minHeight: '280px' }}>
         <Stack gap={2}>
-          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600, lineHeight: '22px' }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
           {SCREEN05_MOCK_LOG_LINES.map((line) => (
-            <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: '12px', fontFamily: 'monospace' }}>{line.text}</Text>
+            <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: '12px', fontFamily: 'monospace', lineHeight: '22px' }}>{line.text}</Text>
           ))}
         </Stack>
       </Card>
