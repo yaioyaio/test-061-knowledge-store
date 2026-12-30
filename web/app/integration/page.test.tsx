@@ -446,7 +446,7 @@ describe('지시 337 — 화면 18 보정', () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getByTestId('bucket-exception-rows')).toBeInTheDocument());
-    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('92px');
+    expect(screen.getByTestId('bucket-exception-rows').style.maxHeight).toBe('96px');
   });
   it('모드 제목이 134px 고정 폭이다', async () => {
     stubFetch();
