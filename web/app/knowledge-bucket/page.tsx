@@ -42,7 +42,8 @@ function formatLastUpload(jobs: IngestJob[]): string {
     .sort((a, b) => (a.finishedAt ?? '').localeCompare(b.finishedAt ?? ''));
   if (committed.length === 0) return '기록 없음';
   // 정렬은 UTC 원문 그대로 두고 표기만 공용 함수로 바꾼다 (지시 104 D-90).
-  return formatDateTime(committed[committed.length - 1].finishedAt);
+  const raw = committed[committed.length - 1].finishedAt ?? '';
+  return raw.slice(0, 16).replace('T', ' ');
 }
 
 export default function KnowledgeBucketPage() {
@@ -111,7 +112,7 @@ export default function KnowledgeBucketPage() {
   const docJobs = jobs.filter((j) => j.kind === 'document');
 
   return (
-    <Stack style={{ padding: 'var(--spacing-4)', gap: '24px' }}>
+    <Stack style={{ padding: '8px 16px 16px', gap: '24px' }}>
       <ScreenHeader title="지식 / 문서 버킷" subtitle="스토어: ws-local/knowledge.rl · 반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
@@ -155,13 +156,13 @@ export default function KnowledgeBucketPage() {
                           목 자료로 그린다 (SCREEN-03 :66-77, 지시 6 — 실제 목록 행이
                           있는 자리에는 섞지 않는다). 행 모양은 SourceRow 와 같다. */}
                       {SCREEN03_MOCK_DOC_ROWS.map((row) => (
-                        <Stack key={row.name} direction="horizontal" gap={3} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+                        <Stack key={row.name} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
                           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{row.prefix}</Text>
                           <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
                             <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</Text>
                             <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.caption}</Text>
                           </Stack>
-                          <Text data-mock="true" style={{ background: row.stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px', flex: '0 0 100px' }}>{row.stateLabel}</Text>
+                          <Text data-mock="true" style={{ background: row.stateBg, color: '#ffffff', fontSize: '11px', width: '100px', height: '24px', borderRadius: '12px', textAlign: 'center', lineHeight: '24px', flex: '0 0 100px', marginLeft: '12px' }}>{row.stateLabel}</Text>
                         </Stack>
                       ))}
                     </>
