@@ -7,7 +7,7 @@
  * GraphNode에는 source 칸이 있어 출처 열을 그린다(지시 248).
  */
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { Card } from '@astryxdesign/core/Card';
@@ -99,18 +99,34 @@ export default function DataBrowserPage() {
           {sortBucketEntries(bucketNames).length === 0 ? (
             // 실제 버킷 0개 — 목업 나무 전체를 목 자료로 그린다.
             <>
-              {MOCK_SCREEN_24_PANEL_LINES.map((l) => (<Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.startsWith('▾') || l.label.startsWith('▸') ? '16px' : l.label.includes('.rl') ? '32px' : '0px' }}>{l.label}</Text>))}
+              {/* 지시 395 화면 24 항목 1: «아카이브»·«링크 스토어» 구역 파일 줄은
+                  목업대로 구역 제목(x=260)에서 16px (x=276, SVG :57/:60) —
+                  버킷 아래 스토어 파일 줄(버킷 16px + 16 = 32px)과 다르다. */}
+              {MOCK_SCREEN_24_PANEL_LINES.map((l) => (<Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.startsWith('▾') || l.label.startsWith('▸') ? '16px' : l.label.includes('(아카이브)') || l.label.startsWith('links.rl') ? '16px' : l.label.includes('.rl') ? '32px' : '0px' }}>{l.label}</Text>))}
             </>
           ) : (
             <>
               {/* 첫 줄 «▾ 내 워크스페이스» — 누르면 전체 버킷. */}
               <button type="button" aria-pressed={bucketFilter === null} data-testid="browser-bucket-item" data-bucket-id="all" onClick={() => selectBucket(null)} title="전체 버킷" style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: '#374151', fontWeight: 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>▾ 내 워크스페이스</button>
               {sortBucketEntries(bucketNames).map((e) => (
-                <button key={e.id} type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', paddingLeft: '16px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>{bucketFilter === e.id ? '▾ ' : '▸ '}{e.name}</button>
+                <Fragment key={e.id}>
+                  <button type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', paddingLeft: '16px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>{bucketFilter === e.id ? '▾ ' : '▸ '}{e.name}</button>
+                  {/* 지시 395 화면 24 항목 2: 버킷 줄 바로 아래 스토어 파일 줄
+                      (목업 x=292 = 버킷 줄 x=276 에서 16px, 버킷 줄에서 약 24px
+                      아래, 11px — SVG :50·:52·:54, 고른 버킷은 #6b7280·나머지
+                      #9ca3af). 스토어 파일 이름·노드 수를 주는 자료가 이 화면이
+                      이미 부르는 응답에도 없고(BucketItem/StoreItem 에 없음) 새
+                      요청을 만들지 않으므로 목 자료로 «<버킷 id>.rl» — 버킷 줄
+                      폭(24px) + 패널 간격(4px) + 글 줄이라 목업 24px와 수 px
+                      안(추정 — jsdom 은 실측 불가). */}
+                  <Text data-mock="true" style={{ flex: '0 0 auto', color: bucketFilter === e.id ? '#6b7280' : '#9ca3af', fontSize: '11px', marginLeft: '32px' }}>{e.id}.rl</Text>
+                </Fragment>
               ))}
-              {/* «아카이브» «링크 스토어» 구역은 목 자료로 남기되 구역 앞에 가로줄. */}
+              {/* «아카이브» «링크 스토어» 구역은 목 자료로 남기되 구역 앞에 가로줄.
+                  지시 395 화면 24 항목 1: 구역 파일 줄은 목업대로 제목에서 16px
+                  (x=276, SVG :57/:60) — 기존 32px(≈293)에서 16px 로. */}
               {MOCK_SCREEN_24_PANEL_LINES.filter((l) => l.label === '아카이브' || l.label === '링크 스토어' || l.label.startsWith('code.rl (아카이브)') || l.label.startsWith('links.rl')).map((l) => (
-                <Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.includes('.rl') ? '32px' : '0px', ...(l.label === '아카이브' || l.label === '링크 스토어' ? { borderTop: '1px solid #e5e7eb', paddingTop: '12px', marginTop: '12px' } : {}) }}>{l.label}</Text>
+                <Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.includes('.rl') ? '16px' : '0px', ...(l.label === '아카이브' || l.label === '링크 스토어' ? { borderTop: '1px solid #e5e7eb', paddingTop: '12px', marginTop: '12px' } : {}) }}>{l.label}</Text>
               ))}
             </>
           )}

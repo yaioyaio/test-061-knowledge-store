@@ -697,3 +697,47 @@ describe('지시 388 — 화면 24 보정', () => {
     await screen.findByText(/총 0엣지 · 페이지/);
   });
 });
+
+// 지시 395 — 화면 24 보정: 왼쪽 «워크스페이스» 패널 두 가지. (1) «아카이브»·
+// «링크 스토어» 구역 파일 줄 들여쓰기 32px → 16px (목업 x=276 = 제목+16).
+// (2) 버킷 줄마다 바로 아래 스토어 파일 줄 «<버킷 id>.rl» (목업 x=292) —
+// 파일 이름·노드 수 자료가 없어 목 자료(data-mock).
+describe('지시 395 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('«아카이브» «링크 스토어» 구역 파일 줄은 제목에서 16px 들여쓰기다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('아카이브')).toBeInTheDocument());
+    // 목업 x=276 (제목 x=260 에서 16px) — 기존 32px(≈293)에서 고침.
+    expect(screen.getByText('code.rl (아카이브)')).toHaveStyle({ marginLeft: '16px' });
+    expect(screen.getByText('links.rl (gid 참조 214)')).toHaveStyle({ marginLeft: '16px' });
+    // 구역 제목 자체는 0px (목업 x=260).
+    expect(screen.getByText('아카이브')).toHaveStyle({ marginLeft: '0px' });
+  });
+
+  it('버킷 줄마다 바로 아래 스토어 파일 줄 «<버킷 id>.rl»이 목 자료로 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }, { id: 'b2', name: '나' }], count: 2 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('▸ 가')).toBeInTheDocument());
+    // 파일 이름·노드 수 자료가 없어 목 자료 — «<버킷 id>.rl» (지시 395 항목 2).
+    expect(screen.getByText('b1.rl')).toHaveAttribute('data-mock', 'true');
+    expect(screen.getByText('b2.rl')).toHaveAttribute('data-mock', 'true');
+    // x 위치는 목업대로 버킷 줄(16px)에서 +16 = 32px, 글자 11px.
+    expect(screen.getByText('b1.rl')).toHaveStyle({ marginLeft: '32px', fontSize: '11px' });
+    // 버킷 줄(button) 바로 뒤 형제가 스토어 파일 줄이다 (Fragment 형제).
+    const bucketBtn = screen.getByText('▸ 가');
+    expect(bucketBtn.nextElementSibling?.textContent).toBe('b1.rl');
+  });
+
+  it('고른 버킷의 스토어 파일 줄은 #6b7280, 나머지 버킷 것은 #9ca3af이다 (목업 :50·:52)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }, { id: 'b2', name: '나' }], count: 2 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('▸ 가')).toBeInTheDocument());
+    // 기본(전체) — 고른 버킷 없음: 두 줄 모두 #9ca3af (목업 ▸ 줄 색).
+    expect(screen.getByText('b1.rl')).toHaveStyle({ color: 'rgb(156, 163, 175)' });
+    fireEvent.click(screen.getByText('▸ 나'));
+    await waitFor(() => expect(screen.getByText('b2.rl')).toHaveStyle({ color: 'rgb(107, 114, 128)' }));
+    expect(screen.getByText('b1.rl')).toHaveStyle({ color: 'rgb(156, 163, 175)' });
+  });
+});
