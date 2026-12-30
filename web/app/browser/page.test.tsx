@@ -337,3 +337,28 @@ describe('지시 297 — 목업 복제', () => {
     expect(document.querySelectorAll('[data-mock="true"]').length).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('지시 301 — 화면 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('버킷 단추가 줄어들지 않고 목록 상자에 있고 목 글자는 상자 밖이다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-bucket-item').length).toBeGreaterThanOrEqual(2));
+    const first = screen.getAllByTestId('browser-bucket-item')[0];
+    expect(first.getAttribute('style')).toContain('flex: 0 0 auto');
+    expect(first.getAttribute('style')).toContain('min-height: 24px');
+    const list = screen.getAllByTestId('browser-bucket-list')[0];
+    expect(list.contains(first)).toBe(true);
+    expect(list.textContent).toContain('전체 버킷');
+    const panel = screen.getAllByTestId('browser-bucket-panel')[0];
+    const mockEl = screen.getAllByText('▾ 내 워크스페이스')[0]; expect(panel.contains(mockEl)).toBe(true); expect(list.contains(mockEl)).toBe(false);
+  });
+  it('표가 스크롤 상자 안에 있고 maxHeight가 260px이다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [], count: 0 } }, '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getAllByTestId('browser-table-scroll')).toHaveLength(1));
+    const scroll = screen.getAllByTestId('browser-table-scroll')[0];
+    expect(scroll.getAttribute('style')).toContain('max-height: 260px');
+    expect(scroll.querySelector('table')).not.toBeNull();
+  });
+});
