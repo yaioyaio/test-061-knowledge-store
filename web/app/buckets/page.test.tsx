@@ -486,7 +486,7 @@ describe('지시 337 — 화면 12 보정', () => {
 describe('지시 343 — 화면 12 보정', () => {
   it('실제 행 스토어 칸 폭이 260px이다', async () => {
     stubFetch(baseRoutes());
-    render(<BucketsPage />);
+    render(<BucketManagePage />);
     await waitFor(() => expect(screen.getAllByTestId('bucket-store-status').length).toBeGreaterThan(0));
     let el: HTMLElement | null = screen.getAllByTestId('bucket-store-status')[0];
     let found = '';
