@@ -144,16 +144,16 @@ export default function CodeBucketPage() {
                 </Card>
               </Stack>
 
-              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                <Stack gap={2}>
-                  <Text data-mock={repoJobs.length === 0 ? 'true' : undefined} style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{repoJobs.length === 0 ? '연결 소스 (3)' : `연결 소스 (${repoJobs.length})`}</Text>
+              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 0 0' }}>
+                <Stack style={{ gap: '6px' }}>
+                  <Text data-mock={repoJobs.length === 0 ? 'true' : undefined} style={{ color: '#111827', fontSize: '15px', fontWeight: 700, paddingLeft: '24px' }}>{repoJobs.length === 0 ? '연결 소스 (3)' : `연결 소스 (${repoJobs.length})`}</Text>
                   {repoJobs.length === 0 ? (
                     <>
                       {/* 지시 322 (다): 빈 상태에서만 목업 «연결 소스» 예시 행 2개를
                           목 자료로 그린다 (SCREEN-02 :66-77, 지시 6 — 실제 목록 행이
                           있는 자리에는 섞지 않는다). 행 모양은 SourceRow 와 같다. */}
                       {SCREEN02_MOCK_SOURCE_ROWS.map((row) => (
-                        <Stack key={row.name} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 16px', alignItems: 'center' }}>
+                        <Stack key={row.name} direction="horizontal" gap={0} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', height: '52px', padding: '0 24px', alignItems: 'center' }}>
                           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 54px' }}>{row.prefix}</Text>
                           <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
                             <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</Text>
@@ -171,7 +171,7 @@ export default function CodeBucketPage() {
 
               <NoticeBox title="인제스트 품질 게이트 (R-ING-1)" body="빌드 출력·반복 문서는 배제됩니다(.graphifyignore) · 시크릿 파일은 자동 스킵 · 코드 구조 그래프화는 자동·무료" />
 
-              <Stack style={{ gap: '16px' }}>
+              <Stack style={{ gap: '8px' }}>
                 <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>이 버킷에서 자주 가는 곳</Text>
                 <Stack direction="horizontal" gap={2} style={{ gap: '16px' }}>
                   <QuickLink href="/code-graph" label="그래프 탐색기 (코드 그래프 뷰)" />

@@ -450,34 +450,6 @@ export default function TagsPage() {
                 )}
                 {/* 지시 335 항목 6: 규칙 추가 입력·«규칙 재계산»·켜기/끄기는 목업에 없어 «규칙 편집» 펼침 안에 숨긴다.
                     기본은 접힘 — 목업 상세 카드에는 규칙 상자만 있고 편집 양식이 없다 (지시 30·39 실제 기능 유지). */}
-                <Stack data-testid="rule-edit-panel" gap={2} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px' }}>
-                  <Button label={ruleEditOpen ? '규칙 편집 닫기' : '규칙 편집 열기'} style={{ height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => setRuleEditOpen((v) => !v)} />
-                  {ruleEditOpen && (
-                    <>
-                      <TextInput label="규칙 이름" value={ruleName} onChange={setRuleName} placeholder="예:.archived 자동" />
-                      <TextInput label="표현식" value={ruleExpression} onChange={setRuleExpression} placeholder="예:.archived=true" />
-                      <TextInput label="태그 ID" value={ruleTagId} onChange={setRuleTagId} placeholder="부여할 태그의 ID" />
-                      {ruleError && (<Text color="accent" role="alert">{ruleError}</Text>)}
-                      <Stack direction="horizontal" gap={2}>
-                        <Button label="규칙 추가" isDisabled={ruleName.trim().length === 0 || ruleExpression.trim().length === 0 || ruleTagId.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreateRule} />
-                        <Button label={recalcBusy ? '재계산 중…' : '규칙 재계산'} isDisabled={recalcBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={handleRecalculate} />
-                      </Stack>
-                      {recalcError && (<Text color="accent" role="alert">{recalcError}</Text>)}
-                      {recalcResult && (<Text color="secondary" size="xsm">{recalcResult}</Text>)}
-                      {rules.length > 0 && (
-                        <Stack gap={1}>
-                          {rules.map((rule) => (
-                            <Stack key={rule.id} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                              <Text style={{ color: '#374151', fontSize: '11px', fontFamily: 'monospace', flex: '1 0 auto', minWidth: 0 }}>{rule.name}</Text>
-                              <Button label={rule.enabled ? '끄기' : '켜기'} style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleToggleRule(rule)} />
-                              <Button label="삭제" style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleDeleteRule(rule)} />
-                            </Stack>
-                          ))}
-                        </Stack>
-                      )}
-                    </>
-                  )}
-                </Stack>
               </>
             ) : (
               <Text color="secondary">선택한 태그가 없습니다</Text>
@@ -499,6 +471,38 @@ export default function TagsPage() {
           <Text data-mock="true" style={{ marginTop: '16px', color: '#1e40af', fontSize: '11px' }}>{SCREEN11_MOCK_POLICY_WARN}</Text>
         </Stack>
       </Card>
+      {selected && (
+        <Stack width={356} gap={2}>
+          <Stack data-testid="rule-edit-panel" gap={2} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px' }}>
+          <Button label={ruleEditOpen ? '규칙 편집 닫기' : '규칙 편집 열기'} style={{ height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => setRuleEditOpen((v) => !v)} />
+          {ruleEditOpen && (
+          <>
+          <TextInput label="규칙 이름" value={ruleName} onChange={setRuleName} placeholder="예:.archived 자동" />
+          <TextInput label="표현식" value={ruleExpression} onChange={setRuleExpression} placeholder="예:.archived=true" />
+          <TextInput label="태그 ID" value={ruleTagId} onChange={setRuleTagId} placeholder="부여할 태그의 ID" />
+          {ruleError && (<Text color="accent" role="alert">{ruleError}</Text>)}
+          <Stack direction="horizontal" gap={2}>
+          <Button label="규칙 추가" isDisabled={ruleName.trim().length === 0 || ruleExpression.trim().length === 0 || ruleTagId.trim().length === 0} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={handleCreateRule} />
+          <Button label={recalcBusy ? '재계산 중…' : '규칙 재계산'} isDisabled={recalcBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={handleRecalculate} />
+          </Stack>
+          {recalcError && (<Text color="accent" role="alert">{recalcError}</Text>)}
+          {recalcResult && (<Text color="secondary" size="xsm">{recalcResult}</Text>)}
+          {rules.length > 0 && (
+          <Stack gap={1}>
+          {rules.map((rule) => (
+          <Stack key={rule.id} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#374151', fontSize: '11px', fontFamily: 'monospace', flex: '1 0 auto', minWidth: 0 }}>{rule.name}</Text>
+          <Button label={rule.enabled ? '끄기' : '켜기'} style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleToggleRule(rule)} />
+          <Button label="삭제" style={{ minWidth: '48px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '11px', padding: '0 10px' }} clickAction={() => handleDeleteRule(rule)} />
+          </Stack>
+          ))}
+          </Stack>
+          )}
+          </>
+          )}
+          </Stack>
+        </Stack>
+      )}
       {/* 지시 335 항목 10: 맨 아래 R-TAG-3 글 제거 — 목업 SCREEN-11 에 없는 글이었다. */}
     </Stack>
   );
