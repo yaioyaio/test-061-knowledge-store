@@ -16,6 +16,7 @@ import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
+import { SCREEN27_MOCK_GROUPS, SCREEN27_MOCK_DASHED, SCREEN27_MOCK_MOVE_LABEL } from '@/src/lib/mock/screen-27';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -167,8 +168,11 @@ export default function BacklinksPage() {
             <Text weight="semibold">노드: {gid}</Text>
           </Stack>
         )}
+        {/* 지시 294 (나): 목업 «개인 노트 · 이 노드를…» 의 버킷 이름 자리에 실제
+            버킷 이름을 싣는다 (노드 상세의 bucketId → 버킷 이름 매핑). 노드 머리를
+            못 얻으면 접두어 없이 기존 글만 보인다. */}
         <Text color="secondary" size="xsm">
-          이 노드를 참조하는 모든 링크를 아래에 표시
+          {nodeDetail?.bucketId ? `${bucketNames[nodeDetail.bucketId] ?? nodeDetail.bucketId} · ` : ''}이 노드를 참조하는 모든 링크를 아래에 표시
         </Text>
       </Stack>
 
@@ -276,11 +280,94 @@ export default function BacklinksPage() {
         <Text style={{ fontSize: '11px', color: '#9ca3af' }}>크로스 버킷 링크는 gid 참조로 해석 — 버킷 재배치·모드 전환에도 생존 (R-ID-1)</Text>
       )}
 
-      {/* 0건 빈 상태 (지시 35 테스트 요건) */}
+      {/* 0건 빈 상태 (지시 35 테스트 요건) — 빈 상태 글은 지시 294 규칙 6대로 그대로. */}
       {filtered.length === 0 && (
         <Text color="secondary" size="xsm">
           이 노드를 참조하는 역링크가 없습니다.
         </Text>
+      )}
+
+      {/* 지시 294 (다): 실제 목록이 화면에 없을 때(위 빈 상태와 같은 조건)만
+          목업 SCREEN-27-BACKLINKS.svg 의 예시 행을 목 자료로 그린다 — 목업의
+          모양(색·크기·둥근 모서리) 그대로, 조작부 «이동 →»는 눌러도 아무 일도
+          하지 않는다. 실제 자료가 있는 목록 옆에는 섞지 않는다 (규칙 6). */}
+      {filtered.length === 0 && (
+        <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
+          {SCREEN27_MOCK_GROUPS.map((group) => (
+            <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280' }}>{group.heading}</span>
+              {group.cards.map((card) => (
+                <div
+                  key={card.title}
+                  data-mock="true"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 'var(--spacing-3)',
+                    background: '#ffffff',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    padding: 'var(--spacing-3)',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-1)', flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: '14px', fontWeight: 600, color: '#111827' }}>{card.title}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minWidth: '86px',
+                          height: '20px',
+                          borderRadius: '10px',
+                          background: card.badge.fill,
+                          color: card.badge.color,
+                          fontSize: '10px',
+                        }}
+                      >
+                        {card.badge.label}
+                      </span>
+                      <span style={{ fontSize: '11px', color: '#6b7280' }}>{card.note}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-mock="true"
+                    style={{
+                      width: '76px',
+                      height: '28px',
+                      borderRadius: '6px',
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      color: '#1d4ed8',
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {SCREEN27_MOCK_MOVE_LABEL}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ))}
+          <div
+            data-mock="true"
+            style={{
+              background: '#ffffff',
+              border: '1px dashed #e5e7eb',
+              borderRadius: '8px',
+              padding: 'var(--spacing-3)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--spacing-1)',
+            }}
+          >
+            <span style={{ fontSize: '13px', color: '#9ca3af' }}>{SCREEN27_MOCK_DASHED.line1}</span>
+            <span style={{ fontSize: '11px', color: '#9ca3af' }}>{SCREEN27_MOCK_DASHED.line2}</span>
+          </div>
+        </div>
       )}
 
       {/* 하단 상태바 (목업 형식) — 지시 37: 스토어 조회 완료 표시 */}
