@@ -14,6 +14,7 @@ import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Stack, Text } from '@astryxdesign/core';
 import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
+import { shellTitle, shellStatus } from '@/src/lib/mock/shell';
 
 export interface NavItemDef {
   group: string;
@@ -106,8 +107,8 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
             heading={<TopNavHeading heading="지식 스튜디오" data-testid="top-nav-heading" />}
             startContent={
               <Stack direction="horizontal" gap={2}>
-                <Text style={{ color: '#9ca3af', fontSize: '13px' }}>
-                  워크스페이스: {wsName}
+                <Text data-testid="top-nav-title" data-mock={shellTitle(pathname) ? 'true' : undefined} style={{ color: '#9ca3af', fontSize: '13px' }}>
+                  {shellTitle(pathname) ?? `워크스페이스: ${wsName}`}
                 </Text>
               </Stack>
             }
@@ -167,11 +168,11 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         hAlign="between"
         style={{ position: 'fixed', bottom: 0, left: 0, right: 0, width: '100%', background: '#ffffff', borderTop: '1px solid #d1d5db', height: '32px', minHeight: '32px', padding: '0 20px', zIndex: 10 }}
       >
-        <Text style={{ color: '#6b7280', fontSize: '11px' }}>
-          {storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}
-          {lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}
+        <Text data-testid="status-text" data-mock={shellStatus(pathname) ? 'true' : undefined} style={{ color: '#6b7280', fontSize: '11px' }}>
+          {shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`}
         </Text>
         <Stack direction="horizontal" gap={2}>
+          <span data-mock="true" data-testid="status-doc-link" style={{ color: '#2563eb', fontSize: '11px', marginRight: '48px' }}>근거 문서 ↗</span>
           <Text style={{ color: '#10b981', fontSize: '11px' }}>●</Text>
           <Text style={{ color: '#6b7280', fontSize: '11px' }}>연결됨</Text>
         </Stack>

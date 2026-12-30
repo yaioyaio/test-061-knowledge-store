@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { Badge, Button, Card, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { graph, ApiError, NodeDetail, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { formatNodeLabel } from '@/src/lib/node-label';
@@ -135,7 +135,7 @@ export default function BacklinksPage() {
 
   if (error) {
     return (
-      <Stack gap={4} padding={4}>
+      <Stack gap={4} padding={4} style={{ maxWidth: '988px', marginLeft: '220px' }}>
         <Heading level={1}>역링크 뷰</Heading>
         <Text color="accent" role="alert">
           {error}
@@ -149,65 +149,49 @@ export default function BacklinksPage() {
 
   return (
     <Stack gap={4} padding={4}>
-      {/* 현재 노드 헤더 (목업) */}
-      <Stack gap={1}>
-        <Heading level={1}>역링크</Heading>
-        {nodeDetail?.type && nodeDetail?.label ? (
-          <Stack gap={1}>
-            <Stack direction="horizontal" gap={2}>
-              <Badge label={nodeDetail.type} />
-              <Text weight="semibold">{formatNodeLabel(nodeDetail.label)}</Text>
-              {nodeDetail.confidenceTag && (
-                <Badge label={nodeDetail.confidenceTag} variant={nodeDetail.confidenceTag === 'EXTRACTED' ? 'success' : nodeDetail.confidenceTag === 'INFERRED' ? 'warning' : nodeDetail.confidenceTag === 'AMBIGUOUS' ? 'error' : 'neutral'} />
-              )}
-            </Stack>
-            <Text color="secondary" size="xsm" style={{ fontFamily: 'monospace' }}>{gid}</Text>
-          </Stack>
-        ) : (
-          <Stack direction="horizontal" gap={2}>
-            <Text weight="semibold">노드: {gid}</Text>
-          </Stack>
-        )}
-        {/* 지시 294 (나): 목업 «개인 노트 · 이 노드를…» 의 버킷 이름 자리에 실제
-            버킷 이름을 싣는다 (노드 상세의 bucketId → 버킷 이름 매핑). 노드 머리를
-            못 얻으면 접두어 없이 기존 글만 보인다. */}
-        <Text color="secondary" size="xsm">
-          {nodeDetail?.bucketId ? `${bucketNames[nodeDetail.bucketId] ?? nodeDetail.bucketId} · ` : ''}이 노드를 참조하는 모든 링크를 아래에 표시
-        </Text>
-      </Stack>
+      <Heading level={1} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>역링크</Heading>
+      <Card data-testid="backlinks-head" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Stack gap={1}>
+          {nodeDetail?.type && nodeDetail?.label ? (
+            <>
+              <Text style={{ fontSize: '16px', fontWeight: 600, color: '#111827' }}>{nodeDetail.type}: {formatNodeLabel(nodeDetail.label)}</Text>
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                <Text style={{ fontFamily: 'monospace', fontSize: '12px', color: '#4b5563' }}>{gid}</Text>
+                {nodeDetail.confidenceTag && (
+                  <Badge label={nodeDetail.confidenceTag} variant={nodeDetail.confidenceTag === 'EXTRACTED' ? 'success' : nodeDetail.confidenceTag === 'INFERRED' ? 'warning' : nodeDetail.confidenceTag === 'AMBIGUOUS' ? 'error' : 'neutral'} />
+                )}
+                <Text style={{ fontSize: '11px', color: '#4b5563' }}>{nodeDetail.bucketId ? `${bucketNames[nodeDetail.bucketId] ?? nodeDetail.bucketId} · ` : ''}이 노드를 참조하는 모든 링크를 아래에 표시</Text>
+              </Stack>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontSize: '16px', fontWeight: 600, color: '#111827' }}>노드: {gid}</Text>
+              <Text style={{ fontSize: '11px', color: '#4b5563' }}>{nodeDetail?.bucketId ? `${bucketNames[nodeDetail.bucketId] ?? nodeDetail.bucketId} · ` : ''}이 노드를 참조하는 모든 링크를 아래에 표시</Text>
+            </>
+          )}
+        </Stack>
+        <Stack direction="horizontal" gap={2} style={{ gap: '8px' }}>
+          <Button label="정방향" aria-label="정방향 링크 보기 (노드 상세)" style={{ height: '32px', borderRadius: '6px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push(nodePath(gid))} />
+          <Button label="역링크" aria-pressed={true} style={{ height: '32px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} />
+        </Stack>
+      </Card>
 
-      {/* 필터 행 (목업: 정방향/역링크 세그먼트는 뷰 전환 — 이 화면은 역링크 고정, 비활성 보고) */}
-      <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
-        <Button label="정방향" aria-label="정방향 링크 보기 (노드 상세)" style={{ height: '28px', borderRadius: '14px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push(nodePath(gid))} />
-        <Button label="역링크" aria-pressed={true} style={{ height: '28px', borderRadius: '14px', background: '#111827', color: '#ffffff', fontSize: '11px' }} />
-        <select aria-label="버킷" value={bucketFilter} onChange={(e) => setBucketFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <select aria-label="버킷" value={bucketFilter} onChange={(e) => setBucketFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#111827', color: '#ffffff', fontSize: '11px', padding: '0 12px' }}>
           <option value="전체">전체 버킷</option>
           {bucketOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
-        <select
-          aria-label="신뢰도"
-          value={confidenceFilter}
-          onChange={(e) => setConfidenceFilter(e.target.value)}
-        >
-          {CONFIDENCE_FILTERS.map((f) => (
-            <option key={f} value={f}>
-              신뢰도: {f}
-            </option>
-          ))}
+        <select aria-label="신뢰도" value={confidenceFilter} onChange={(e) => setConfidenceFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '11px', padding: '0 12px' }}>
+          {CONFIDENCE_FILTERS.map((f) => (<option key={f} value={f}>신뢰도: {f}</option>))}
         </select>
-        <select
-          aria-label="관계"
-          value={edgeTypeFilter}
-          onChange={(e) => setEdgeTypeFilter(e.target.value)}
-        >
+        <select aria-label="관계" value={edgeTypeFilter} onChange={(e) => setEdgeTypeFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '11px', padding: '0 12px' }}>
           <option value="전체">관계: 전체</option>
-          {edgeTypes.map((t) => (
-            <option key={t} value={t}>
-              관계: {t}
-            </option>
-          ))}
+          {edgeTypes.map((t) => (<option key={t} value={t}>관계: {t}</option>))}
         </select>
-      </Stack>
+        <div style={{ marginLeft: 'auto', width: '260px' }}>
+          <TextInput label="역링크 내 검색" isLabelHidden value={innerQuery} onChange={setInnerQuery} placeholder="역링크 내 검색…" />
+        </div>
+      </div>
 
       {/* 역링크 내 검색 (목업) */}
       <TextInput
@@ -281,7 +265,7 @@ export default function BacklinksPage() {
       )}
 
       {/* 0건 빈 상태 (지시 35 테스트 요건) — 빈 상태 글은 지시 294 규칙 6대로 그대로. */}
-      {filtered.length === 0 && (
+      {filtered.length === 0 && items.length > 0 && (
         <Text color="secondary" size="xsm">
           이 노드를 참조하는 역링크가 없습니다.
         </Text>
