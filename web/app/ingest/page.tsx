@@ -279,8 +279,8 @@ export default function IngestPage() {
   }
 
   return (
-    <Stack style={{ padding: 'var(--spacing-4)', gap: '24px' }}>
-      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack gap={2}><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /><Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack></Stack>} />
+    <Stack style={{ padding: '8px 16px 16px', gap: '24px' }}>
+      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack style={{ gap: '4px', alignItems: 'flex-end', marginTop: '-8px' }}><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /><Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack></Stack>} />
 
 
       {error && (
@@ -310,7 +310,7 @@ export default function IngestPage() {
         return (
           <Stack style={{ gap: '16px' }}>
             {cards.map(({ bucket, latest, m }) => (
-              <Card key={bucket.id} width={988} height={88} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
+              <Card key={bucket.id} width={988} height={88} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '14px 24px' }}>
                 {/* 지시 316: 카드 내부를 가로로 — 왼쪽은 기존 세로 내용, 오른쪽은
                     목업 버킷 행 «재색인» 단추 자리 (SCREEN-05 :61-62 등 세 행 전부). */}
                 <Stack direction="horizontal" gap={2} hAlign="between" style={{ alignItems: 'center' }}>
@@ -330,11 +330,11 @@ export default function IngestPage() {
                   <button
                     type="button"
                     data-mock="true"
-                    style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 84px' }}
+                    style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flexShrink: 0 }}
                   >
                     {SCREEN05_MOCK_REINDEX_LABEL}
                   </button>
-                  {reviewByBucket[bucket.id] && (<a href="/review" data-testid="ingest-review-pending" style={{ width: '84px', height: '28px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', textAlign: 'center', lineHeight: '28px' }}>검수 →</a>)}
+                  {reviewByBucket[bucket.id] && (<a href="/review" data-testid="ingest-review-pending" style={{ width: '84px', height: '28px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', textAlign: 'center', lineHeight: '28px', display: 'block', flexShrink: 0 }}>검수 →</a>)}
                 </Stack>
                 </Stack>
               </Card>
@@ -348,8 +348,8 @@ export default function IngestPage() {
           목록 행이 아닌 «본문 아래 추가 구조»라 평시 항상 그린다 (버킷 행 아래,
           문서 업로드 섹션 위 — 목업 순서). */}
       <Card width={988} padding={6} style={{ background: '#111827', border: 'none', borderRadius: '10px', padding: '24px', minHeight: '280px' }}>
-        <Stack gap={2}>
-          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600, lineHeight: '22px' }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
+        <Stack gap={0}>
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600, lineHeight: '22px', marginBottom: '8px' }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
           {SCREEN05_MOCK_LOG_LINES.map((line) => (
             <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: '12px', fontFamily: 'monospace', lineHeight: '22px' }}>{line.text}</Text>
           ))}

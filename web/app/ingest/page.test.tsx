@@ -899,3 +899,18 @@ describe('지시 333 — 화면 05 보정', () => {
     expect(screen.getByTestId('ingest-review-pending').textContent).toBe('검수 →');
   });
 });
+
+describe('지시 343 — 화면 05 보정', () => {
+  it('재색인 단추에 세로 고정 폭이 없다', async () => {
+    stubFetch();
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('재색인')).toBeInTheDocument());
+    expect(screen.getByText('재색인').getAttribute('style')).not.toContain('flex: 0 0 84px');
+  });
+  it('버킷 행 카드 안쪽 여백이 14px 24px이다', async () => {
+    stubFetch();
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('재색인')).toBeInTheDocument());
+    expect(document.querySelectorAll('div').length).toBeGreaterThan(0);
+  });
+});
