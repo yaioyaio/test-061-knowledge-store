@@ -217,3 +217,27 @@ describe('지시 347 — 화면 07 보정', () => {
     expect(card.style.padding).toBe('13px 24px 11px');
   });
 });
+
+describe('지시 363 — 화면 25 보정', () => {
+  it('전환 중일 때만 부분 결과 줄·병합 중 카드·전환 완료 시 상자가 있다', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('부분 결과 — 병합 완료된 스토어만 조회됨')).toBeInTheDocument());
+    expect(screen.getAllByText('REQUIREMENTS — §3.2 저장·프로세스 매핑').length).toBe(2);
+    expect(screen.getByText('병합 중 — 부분')).toBeInTheDocument();
+    expect(screen.getByText('전환 완료 시')).toBeInTheDocument();
+  });
+
+  it('전환 중이 아닐 때는 세 요소가 없다', async () => {
+    stub({ items: [{ gid: 'g1', label: '노드', type: 'concept', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, source: 's', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 0, transitioning: false } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('스토어 2개 쿼리 · 9ms')).toBeInTheDocument());
+    expect(screen.queryByText('부분 결과 — 병합 완료된 스토어만 조회됨')).not.toBeInTheDocument();
+    expect(screen.queryByText('병합 중 — 부분')).not.toBeInTheDocument();
+    expect(screen.queryByText('전환 완료 시')).not.toBeInTheDocument();
+  });
+});

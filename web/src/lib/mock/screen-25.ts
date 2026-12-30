@@ -18,3 +18,10 @@
  *  13·바탕 #ffffff·테두리 #f59e0b·글자 11px #b45309). 목업 알약은 단추가 아닌
  *  상태 표시라 눌러도 아무 일도 하지 않는 글자로 그린다. */
 export const SCREEN25_MOCK_PROGRESS_PILL = '진행 92% ·약 1분';
+
+/** 지시 363: 전환 중일 때만 그리는 목 글자 — 부분 결과 줄·병합 중 예시 카드·전환 완료 시 안내. */
+export const SCREEN25_MOCK_PARTIAL_LINE = '부분 결과 — 병합 완료된 스토어만 조회됨';
+export const SCREEN25_MOCK_MERGING_CARD_TITLE = 'REQUIREMENTS — §3.2 저장·프로세스 매핑';
+export const SCREEN25_MOCK_MERGING_CARD_DESC = '지식 스토어는 병합 진행 중 · 결과 불완전 가능';
+export const SCREEN25_MOCK_AFTER_TITLE = '전환 완료 시';
+export const SCREEN25_MOCK_AFTER_BODY = '배너가 사라지고, 검색은 단일 병합 스토어(ws-local/merged.rl) 직접 쿼리로 전환됩니다. 원본 스토어는 읽기 전용 아카이브로 보존됩니다.';
