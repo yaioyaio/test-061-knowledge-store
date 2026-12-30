@@ -225,7 +225,7 @@ export default function BucketManagePage() {
 
   return (
     <Stack gap={3} style={{ padding: '8px 16px 16px 16px' }}>
-      <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px' }}>
+      <Stack direction="horizontal" hAlign="between" gap={3} style={{ width: '988px', marginBottom: '8px' }}>
         <Stack gap={1}>
           <Heading level={1} style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>버킷 관리</Heading>
           <Text style={{ color: '#6b7280', fontSize: '13px' }}>버킷은 메타데이터(레이블) — 추가·이름변경·순서는 속성 변경, 삭제는 아카이브 보존 권장 (Q1)</Text>
@@ -238,7 +238,7 @@ export default function BucketManagePage() {
 
       {error && (<Text color="accent" role="alert">{error}</Text>)}
 
-      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px', paddingLeft: '24px', marginBottom: '8px' }}>
+      <Stack gap={2} style={{ width: '988px', background: '#f3f4f6', borderRadius: '6px', height: '36px', paddingLeft: '24px', marginBottom: '-4px' }}>
         <Stack direction="horizontal" gap={0}>
           {headerCells.map(([label, w]) => (
             <Text key={label} style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, width: w, lineHeight: '36px' }}>{label}</Text>
@@ -294,7 +294,7 @@ export default function BucketManagePage() {
                   </>
                 )}
               </Stack>
-              <Stack gap={1} style={{ width: '248px', padding: '18px 0 0 24px' }}>
+              <Stack gap={1} style={{ width: '260px', padding: '18px 0 0 0' }}>
                 <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>—</Text>
                 <Text data-testid="bucket-store-status" style={{ color: storeByBucket[item.id]?.state === 'running' ? '#047857' : storeByBucket[item.id]?.state === 'error' ? '#b91c1c' : '#9ca3af', fontSize: '11px' }}>{storeStatusText(storeByBucket[item.id])}</Text>
               </Stack>
@@ -338,7 +338,7 @@ export default function BucketManagePage() {
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
           <Text style={{ color: '#6b7280', fontSize: '12px' }}>이름</Text>
           <span style={{ width: '240px' }}><TextInput label="이름" value={newName} onChange={setNewName} placeholder="예: 업무 / 회의록" isLabelHidden /></span>
-          <Text style={{ color: '#6b7280', fontSize: '12px' }}>인제스트 유형</Text>
+          <Text style={{ color: '#6b7280', fontSize: '12px', marginLeft: '20px' }}>인제스트 유형</Text>
           <select aria-label="인제스트 유형" value={ingestMode} onChange={(e) => setIngestMode(e.target.value)} style={{ width: '200px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}>
             <option value="manual">수동</option>
             <option value="semi_auto">반자동</option>
