@@ -476,3 +476,22 @@ describe('지시 242 — 비밀번호 칸 미리 채우기', () => {
     expect(screen.getByRole('button', { name: '로그인' }).getAttribute('disabled')).toBeNull();
   });
 });
+
+describe('지시 254 — 정책 안내 글', () => {
+  it('화면이 열리면 안내 글 네 줄이 각각 한 번씩 보인다', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    expect(screen.getByText('· 서버 세션 쿠키 (HttpOnly · Secure · SameSite=Strict)')).toBeInTheDocument();
+    expect(screen.getByText('· 미활동 30분 만료 — 설정에서 조정 (설정 · 세션)')).toBeInTheDocument();
+    expect(screen.getByText('· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)')).toBeInTheDocument();
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다')).toBeInTheDocument();
+  });
+  it('그리지 않기로 한 글이 없다', async () => {
+    stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    expect(screen.queryByText(/리버스 프록시/)).toBeNull();
+    expect(screen.queryByText(/계정 생성 폼/)).toBeNull();
+    expect(screen.queryByText(/5단계 마법사/)).toBeNull();
+    expect(screen.queryByText(/DB §15/)).toBeNull();
+  });
+});
