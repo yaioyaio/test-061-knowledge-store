@@ -673,7 +673,7 @@ export default function OnboardingWizardPage() {
             {SCREEN26_MOCK_ACCOUNT_NOTE}
           </Text>
         </Stack>
-        {provider !== 'none' && (
+        {currentStep === 'llm' && provider !== 'none' && (
           <Stack direction="horizontal" style={{ gap: '12px' }}>
             <Stack style={{ flex: 1, minWidth: 0 }}>
               <TextInput
