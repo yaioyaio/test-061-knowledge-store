@@ -59,7 +59,7 @@ export default function SearchPage() {
     buckets.list().then((res) => setBucketList(res.items.map((b) => ({ id: b.id, name: b.name })))).catch((err) => {
       if (err instanceof ApiError && err.problem.status === 401) router.replace('/login');
     });
-  }, []);
+  }, [router]);
 
   function buildFilters(b: string, c: string, ty: string): SearchFilters | undefined {
     if (!b && !c && !ty) return undefined;
