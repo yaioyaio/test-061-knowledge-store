@@ -144,8 +144,8 @@ export default function SearchPage() {
   const mockResultCards = (
     <Stack gap={3} style={{ marginTop: '4px' }}>
       {SCREEN07_MOCK_CARDS.map((card) => (
-        <div key={card.title} data-mock="true" style={{ width: '988px', minHeight: '96px', background: '#ffffff', border: card.ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db', borderRadius: '10px', padding: '24px', boxSizing: 'border-box' }}>
-          <Stack gap={2}>
+        <div key={card.title} data-mock="true" style={{ width: '988px', height: '96px', background: '#ffffff', border: card.ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db', borderRadius: '10px', padding: '13px 24px 11px', boxSizing: 'border-box' }}>
+          <Stack style={{ gap: '6px' }}>
             <Stack direction="horizontal" hAlign="between">
               <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#111827', fontSize: '15px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.title}</Text>
               <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#2563eb', fontSize: '14px', fontWeight: 700 }}>{card.score}</Text>
@@ -200,8 +200,8 @@ export default function SearchPage() {
           ) : (
             <Stack gap={3}>
               {items.map((row) => (
-                <Card key={row.gid} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '96px' }}>
-                  <Stack gap={2}>
+                <Card key={row.gid} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '13px 24px 11px', minHeight: '96px' }}>
+                  <Stack style={{ gap: '6px' }}>
                     <Stack direction="horizontal" hAlign="between">
                       <Link onClick={() => router.push(nodePath(row.gid))}><Text aria-label={row.label} style={{ color: '#111827', fontSize: '15px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatNodeLabel(row.label)}</Text></Link>
                       <Text style={{ color: '#2563eb', fontSize: '14px', fontWeight: 700 }}>{row.scoreText}</Text>
