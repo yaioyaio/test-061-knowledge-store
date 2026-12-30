@@ -100,9 +100,9 @@ describe('코드 그래프 뷰 화면', () => {
     });
     expect(screen.getByRole('button', { name: '소스 보기' })).toHaveAttribute('aria-disabled', 'true');
     // 탭 라벨에 건수 표시 — 지시 331 3: 글자 꼴은 목업대로 «호출자 (2)» 형식.
-    expect(screen.getByRole('button', { name: /호출자 \(2\)/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /피호출 \(1\)/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /영향 범위 \(2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /호출자 \(2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /피호출 \(1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /영향 범위 \(2\)/ })).toBeInTheDocument();
     // 기본 탭(호출자) 본문.
     expect(screen.getByText('handleRequest')).toBeInTheDocument();
   });
@@ -126,7 +126,7 @@ describe('코드 그래프 뷰 화면', () => {
       expect(screen.getByText('handleRequest')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /피호출 \(1\)/ }));
+    await user.click(screen.getByRole('tab', { name: /피호출 \(1\)/ }));
 
     await waitFor(() => {
       expect(screen.getByText('피호출 — 이 심볼이 부르는 곳')).toBeInTheDocument();
@@ -153,9 +153,9 @@ describe('코드 그래프 뷰 화면', () => {
     await waitFor(() => {
       expect(screen.getByText('sym-1')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /^경로/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: /^테스트/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: /^계약/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tab', { name: /^경로/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tab', { name: /^테스트/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tab', { name: /^계약/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('심볼이 지정되지 않으면 목업 화면 전체를 목 자료로 그린다 (지시 331 1 — 방침 변경)', async () => {
@@ -271,7 +271,7 @@ describe('지시 298 — 목업 복제', () => {
     const user = userEvent.setup();
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('handleRequest')).toBeInTheDocument());
-    await user.click(screen.getByRole('button', { name: /영향 범위 \(2\)/ }));
+    await user.click(screen.getByRole('tab', { name: /영향 범위 \(2\)/ }));
     await waitFor(() => expect(screen.getByText('깨지는 호출자')).toBeInTheDocument());
     expect(screen.getByText('매개변수 타입 변경 기준')).toBeInTheDocument();
     expect(screen.getByText('영향받는 테스트')).toBeInTheDocument();
@@ -403,6 +403,8 @@ describe('지시 349 — 화면 28 보정', () => {
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
     // 머리 카드 — «Symbol · 코드 / 프로젝트 버킷» 을 담은 카드의 패딩.
+    // 지시 356 항목 1 은 비목 분기 머리 카드(115행)만 가리킨다 — 이 시험의 gid
+    // 분기 카드(294행)는 지시 349 항목 4 값 그대로.
     let card: HTMLElement | null = screen.getByText('Symbol · 코드 / 프로젝트 버킷').parentElement;
     while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px')) card = card.parentElement;
     expect(card).not.toBeNull();
@@ -434,13 +436,13 @@ describe('지시 352 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); searchParamsStub.gid = null; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('머리 카드 패딩 «16px 24px», 카드 사이 간격 18px (항목 1)', async () => {
+  it('머리 카드 패딩 «14px 24px», 카드 사이 간격 18px (지시 352 항목 1 → 지시 356 항목 1)', async () => {
     stubFetch([]);
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
-    // 머리 카드 — 심볼 이름을 담은 data-mock 카드의 패딩.
+    // 머리 카드 — 심볼 이름을 담은 data-mock 카드의 패딩. 지시 356 항목 1: 16 → 14.
     const card = screen.getByText('RelateStoreRule').closest('[data-mock="true"]') as HTMLElement;
-    expect(card).toHaveStyle({ padding: '16px 24px' });
+    expect(card).toHaveStyle({ padding: '14px 24px' });
     // 최상위 묶음 — 카드 사이 간격 18px.
     const outer = document.querySelector('.astryx-stack') as HTMLElement;
     expect(outer).toHaveStyle({ gap: '18px' });
@@ -468,16 +470,71 @@ describe('지시 352 — 화면 28 보정', () => {
     expect(pair).toHaveStyle({ alignItems: 'stretch' });
   });
 
-  it('머리 카드 가운데 묶음 — 이름 사이 36px, 묶음 왼쪽 여백 16px (항목 3)', async () => {
+  it('머리 카드 가운데 묶음 — 이름 사이 36px, 묶음 왼쪽 여백 26px (지시 352 항목 3 → 지시 356 항목 2)', async () => {
     stubFetch([]);
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
     // 이름과 «Symbol · …» 사이 36px.
     const kind = screen.getByText('Symbol · 코드 / 프로젝트 버킷');
     expect(kind.parentElement).toHaveStyle({ gap: '36px' });
-    // «EXTRACTED» 알약 묶음 — 왼쪽 여백 16px (머리 카드의 것 — 폭 86).
+    // «EXTRACTED» 알약 묶음 — 왼쪽 여백 26px (지시 356 항목 2: 16 → 26, 폭 86).
     const pills = screen.getAllByText('EXTRACTED');
     const headPill = pills.find((p) => (p.getAttribute('style') ?? '').includes('min-width: 86px')) as HTMLElement;
-    expect(headPill.parentElement).toHaveStyle({ marginLeft: '16px' });
+    expect(headPill.parentElement).toHaveStyle({ marginLeft: '26px' });
+  });
+});
+
+// 지시 356 — 화면 28 보정: 머리 카드 세로 패딩 14, 왼쪽 카드 «16px 24px 12px»,
+// 경로 뷰 카드 «16px 24px 32px», 가운데 묶음 간격 12, 탭 직접 tablist(검은 띠 없음).
+describe('지시 356 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('머리 카드 «14px 24px», 왼쪽 카드 «16px 24px 12px», 가운데 묶음 간격 12px (항목 1·2)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
+    // 머리 카드 — 세로 14 (지시 356 항목 1).
+    const head = screen.getByText('RelateStoreRule').closest('[data-mock="true"]') as HTMLElement;
+    expect(head).toHaveStyle({ padding: '14px 24px' });
+    // 왼쪽 호출자 카드 — «16px 24px 12px» (항목 1).
+    let left: HTMLElement | null = screen.getByText('호출자 — 이 심볼을 사용하는 곳').parentElement;
+    while (left && !(left.getAttribute('style') ?? '').includes('padding: 16px 24px 12px')) left = left.parentElement;
+    expect(left).not.toBeNull();
+    // 가운데 묶음 — 간격 12px, 왼쪽 여백 26px (항목 2).
+    const pills = screen.getAllByText('EXTRACTED');
+    const headPill = pills.find((p) => (p.getAttribute('style') ?? '').includes('min-width: 86px')) as HTMLElement;
+    expect(headPill.parentElement).toHaveStyle({ gap: '12px', marginLeft: '26px' });
+  });
+
+  it('경로 뷰 카드 위 여백 «16px 24px 32px» — 제목이 위 변에서 25px (항목 1)', async () => {
+    stubFetch([]);
+    searchParamsStub.gid = null;
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByTestId('path-view-card')).toBeInTheDocument());
+    expect(screen.getByTestId('path-view-card')).toHaveStyle({ padding: '16px 24px 32px' });
+  });
+
+  it('gid 분기 탭 — 고른 탭은 검은 알약 하나, 밑줄 없는 직접 tablist 버튼 (항목 3)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('handleRequest')).toBeInTheDocument());
+    // 고른 탭 («호출자 (2)») — 검은 알약, 높이 24, 부품 밑줄이 아니다.
+    const sel = screen.getByRole('tab', { name: /호출자 \(2\)/ });
+    expect(sel).toHaveAttribute('aria-selected', 'true');
+    expect(sel).toHaveStyle({ height: '24px', background: 'rgb(17, 24, 39)' });
+    // 직접 그린 tablist 컨테이너 — 부품(astryx) 클래스가 아니다.
+    const list = sel.closest('[role="tablist"]') as HTMLElement;
+    expect(list).not.toBeNull();
+    expect(list?.className).not.toContain('astryx-tab');
+    // 고른 표시(검은 알약)는 탭 줄에서 이 버튼 하나뿐 — 밑줄·띠 요소가 없다.
+    const blacks = Array.from(list.querySelectorAll('button')).filter((b) => (b.getAttribute('style') ?? '').includes('background: rgb(17, 24, 39)'));
+    expect(blacks).toHaveLength(1);
+    // 비활성 탭 3개는 그대로 비활성.
+    expect(screen.getByRole('tab', { name: /^경로/ })).toHaveAttribute('aria-disabled', 'true');
   });
 });
