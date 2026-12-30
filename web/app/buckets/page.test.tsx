@@ -494,3 +494,48 @@ describe('지시 343 — 화면 12 보정', () => {
     expect(found).toContain('width: 260px');
   });
 });
+
+// 지시 382 — 화면 12 보정: «새 버킷 추가» 양식 카드 높이 120(안 여백 16·줄
+// 간격 4), 이름 칸 왼쪽 변 x=320, «인제스트 유형» 글 x=588(폭 92), 유형
+// 상자 x=680, «버킷 생성» 단추는 카드 위에서 +72.
+describe('지시 382 — 화면 12 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('양식 카드가 높이 120 규격이다 — 안 여백 16px, 줄 간격 4px', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('새 버킷 추가')).toBeInTheDocument());
+    const card = document.getElementById('new-bucket-card');
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ minHeight: '120px', padding: '16px 24px' });
+    // 줄 간격 — Astryx Stack은 data-gap (1=4px).
+    expect(card?.getAttribute('data-gap')).toBe('1');
+  });
+
+  it('이름 칸·«인제스트 유형»·유형 상자가 목업 x에 맞다 — 320·588·680', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('새 버킷 추가')).toBeInTheDocument());
+    // 이름 칸 — «이름» 글(폭 24) + 간격 20 → 왼쪽 변 320 (칸 끝 560).
+    const nameSpan = screen.getByLabelText('이름').closest('span');
+    expect(nameSpan).toHaveStyle({ width: '240px', marginLeft: '20px' });
+    // «인제스트 유형» 글 — 칸 끝 560 + 28 = 588, 폭 92 (588+92=680).
+    const typeLabel = screen.getByText('인제스트 유형');
+    expect(typeLabel).toHaveStyle({ width: '92px', marginLeft: '28px' });
+    // 유형 상자 — x=680 에서 시작 (폭 200).
+    expect(screen.getByLabelText('인제스트 유형')).toHaveStyle({ width: '200px' });
+  });
+
+  it('«버킷 생성» 단추가 카드 아래 줄에 있다 — 폭 120·높이 32', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('새 버킷 추가')).toBeInTheDocument());
+    const card = document.getElementById('new-bucket-card');
+    const createBtn = screen.getByRole('button', { name: '버킷 생성' });
+    expect(card).toContainElement(createBtn);
+    // 아래 줄(hAlign between)의 오른쪽 — 안내 글과 한 줄.
+    const row = createBtn.parentElement;
+    expect(row).toHaveTextContent('새 버킷 = 새 스토어 = 새 프로세스');
+    expect(createBtn).toHaveStyle({ width: '120px', height: '32px' });
+  });
+});

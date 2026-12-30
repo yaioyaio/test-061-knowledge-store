@@ -333,12 +333,21 @@ export default function BucketManagePage() {
         <Text style={{ color: '#92400e', fontSize: '12px' }}>아카이브는 [백업/복원] 화면(N9)에서 조회·복원할 수 있으며, 완전 삭제는 별도 확인 후 가능합니다.</Text>
       </Stack>
 
-      <Stack id="new-bucket-card" gap={2} style={{ width: '988px', minHeight: '120px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
+      {/* 지시 382 화면 12: 양식 카드 높이 120(목업 SCREEN-12 :112 (252,564,988,120))
+          — 안 여백 20→16, 줄 간격 8→4. «버킷 생성» 단추는 카드 위에서 +72
+          (목업 (1096,636) = 카드 위 +72)에 온다. 이름 칸 왼쪽 변 x=320,
+          «인제스트 유형» 글 x=588, 유형 상자 x=680 — 칸 왼쪽 변 기준 누적
+          계산: 내용 시작 276 + «이름» 글 24 + 간격 20 = 320(칸 폭 240 → 끝
+          560) + 간격 28 = 588(글 폭 72 → 끝 660) + 간격 20 = 680(상자 폭
+          200). 옆·아래 요소는 세로로만 영향(8px 안), 글자 잘림 없음. */}
+      <Stack id="new-bucket-card" gap={1} style={{ width: '988px', minHeight: '120px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
         <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>새 버킷 추가</Text>
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-          <Text style={{ color: '#6b7280', fontSize: '12px' }}>이름</Text>
-          <span style={{ width: '240px' }}><TextInput label="이름" value={newName} onChange={setNewName} placeholder="예: 업무 / 회의록" isLabelHidden /></span>
-          <Text style={{ color: '#6b7280', fontSize: '12px', marginLeft: '20px' }}>인제스트 유형</Text>
+        <Stack direction="horizontal" gap={0} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '12px', width: '24px', flex: '0 0 24px' }}>이름</Text>
+          <span style={{ width: '240px', marginLeft: '20px' }}><TextInput label="이름" value={newName} onChange={setNewName} placeholder="예: 업무 / 회의록" isLabelHidden /></span>
+          {/* 지시 382 화면 12: «인제스트 유형» 글 왼쪽 변 588 (칸 끝 560 + 28),
+              폭 92 (588+92=680) — 유형 상자가 x=680 에서 시작. */}
+          <Text style={{ color: '#6b7280', fontSize: '12px', width: '92px', flex: '0 0 92px', marginLeft: '28px', whiteSpace: 'nowrap' }}>인제스트 유형</Text>
           <select aria-label="인제스트 유형" value={ingestMode} onChange={(e) => setIngestMode(e.target.value)} style={{ width: '200px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}>
             <option value="manual">수동</option>
             <option value="semi_auto">반자동</option>

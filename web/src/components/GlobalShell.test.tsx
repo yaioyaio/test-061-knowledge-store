@@ -247,8 +247,12 @@ describe('지시 346 — 공통 틀 보정', () => {
     pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     const docLink = await screen.findByTestId('status-doc-link');
-    expect(docLink).toHaveStyle({ color: '#1d4ed8', marginRight: '21px' });
+    // 지시 382 공통 틀: «연결됨» 점 중심을 목업대로 x=1240으로 — 상태 줄 오른쪽
+    // 안쪽 여백 20→35, «근거 문서»는 제자리(끝 ≈1184) 유지를 위해 marginRight
+    // 21→6(-15)로 보상 (지시 374-era 값 21px에서 정확한 갱신).
+    expect(docLink).toHaveStyle({ color: '#1d4ed8', marginRight: '6px' });
     const statusBar = screen.getByTestId('status-bar');
+    expect(statusBar).toHaveStyle({ padding: '0 35px 0 20px' });
     const texts = Array.from(statusBar.querySelectorAll('*')).map((n) => n.textContent?.trim()).filter(Boolean);
     const connIdx = texts.findIndex((t) => t === '연결됨');
     const dotIdx = texts.findIndex((t) => t === '●');
@@ -352,5 +356,42 @@ describe('지시 365 — 화면 25 보정', () => {
     const status = screen.getByTestId('status-text');
     expect(status).toHaveTextContent('결과 4건 (스토어 3개 병합) · 재정렬: 신뢰도 · 최신성 · 버킷 우선순위');
     expect(status).toHaveStyle({ color: 'rgb(107, 114, 128)' });
+  });
+});
+
+// 지시 382 — 공통 틀: 상태 줄 오른쪽 «연결됨» 점의 중심을 목업 SCREEN-01
+// (:87 (1240,784) r4, «연결됨» 끝 1230)대로 x=1240으로 — 상태 줄 오른쪽
+// 안쪽 여백만 고친다(20→35). «근거 문서» 위치(오른쪽 끝 ≈1185)는 8px 넘게
+// 움직이면 안 되므로 그 marginRight 만 -15(21→6)로 보상한다.
+describe('지시 382 — 공통 틀 보정', () => {
+  afterEach(() => cleanup());
+
+  it('상태 줄 오른쪽 안쪽 여백이 35px이다 (점 중심 x=1240)', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    await screen.findByTestId('status-doc-link');
+    const statusBar = screen.getByTestId('status-bar');
+    // 왼쪽 여백 20 유지 + 오른쪽 35 — 점 중심 1280-35-점반경 ≈ 1240.
+    expect(statusBar).toHaveStyle({ padding: '0 35px 0 20px' });
+  });
+
+  it('«근거 문서»는 제 자리를 유지한다 — marginRight 6px (이전 21px, -15 보상)', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const docLink = await screen.findByTestId('status-doc-link');
+    // 오른쪽 끝이 8px 넘게 움직이면 안 된다 — 여백 -15 보상(21→6)으로 제자리.
+    expect(docLink).toHaveStyle({ marginRight: '6px' });
+  });
+
+  it('«연결됨» 글자 다음에 «●» 점이 온다 (순서·글자 그대로)', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    await screen.findByTestId('status-doc-link');
+    const statusBar = screen.getByTestId('status-bar');
+    const texts = Array.from(statusBar.querySelectorAll('*')).map((n) => n.textContent?.trim()).filter(Boolean);
+    const connIdx = texts.findIndex((t) => t === '연결됨');
+    const dotIdx = texts.findIndex((t) => t === '●');
+    expect(connIdx).toBeGreaterThanOrEqual(0);
+    expect(dotIdx).toBeGreaterThan(connIdx);
   });
 });
