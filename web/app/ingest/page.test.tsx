@@ -713,3 +713,17 @@ describe('지시 219 IB — 미리보기 엣지 목록', () => {
     expect(screen.queryByText(/—.*→/)).toBeNull();
   });
 });
+
+describe('지시 223 — preview_ready 표기·이름 마지막 조각', () => {
+  it('preview_ready 상태 카드는 미리보기 준비이고 완료가 아니다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [{ id: 'job-1', state: 'preview_ready', kind: 'document', createdAt: '2026-12-28T00:00:00Z', sourceRef: '/Users/yaio/long/path/file.md' }], count: 1 } },
+    });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getAllByText('미리보기 준비').length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText('완료')).toBeNull();
+    expect(screen.getByText('file.md')).toBeInTheDocument();
+    expect(document.querySelector('[title="/Users/yaio/long/path/file.md"]')).toBeTruthy();
+  });
+});

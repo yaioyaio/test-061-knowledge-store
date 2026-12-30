@@ -129,7 +129,7 @@ describe('저장소 연결 + 인제스트 화면', () => {
     await waitFor(() => {
       expect(screen.getByText('연결된 저장소 (1)')).toBeInTheDocument();
     });
-    expect(screen.getByText('repo/backend')).toBeInTheDocument();
+    expect(screen.getByText('backend')).toBeInTheDocument(); // 지시 223: 이름은 마지막 조각만
     // 문서 업로드 잡은 저장소 목록에 나가지 않는다.
     expect(screen.queryByText('job-21/문서.md')).not.toBeInTheDocument();
     expect(screen.getByText('완료')).toBeInTheDocument();
@@ -268,5 +268,33 @@ describe('지시 218 HA — 저장소 해제 단추', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '해제' }));
     await waitFor(() => expect(screen.getByText('경로가 어긋납니다')).toBeInTheDocument());
+  });
+});
+
+describe('지시 223 — 상태 표기·이름 마지막 조각', () => {
+  function stubStates(items: unknown[]) {
+    return stubFetch([
+      { match: (u) => u.includes('/ingest/status'), response: json(200, { items, count: items.length }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+  }
+  it('preview_ready는 미리보기 준비, cancelled는 취소됨으로 보인다', async () => {
+    stubStates([
+      { id: 'job-p', bucketId: 'bkt-1', kind: 'repository', state: 'preview_ready', sourceRef: '/Users/yaio/proj', createdAt: '2026-12-28T10:00:00Z' },
+      { id: 'job-x', bucketId: 'bkt-1', kind: 'repository', state: 'cancelled', sourceRef: '/Users/yaio/old', createdAt: '2026-12-28T09:00:00Z' },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getAllByText('미리보기 준비').length).toBeGreaterThanOrEqual(1));
+    expect(screen.getByText('취소됨')).toBeInTheDocument();
+    expect(screen.getByText('proj')).toBeInTheDocument();
+    expect(document.querySelector('[title="/Users/yaio/proj"]')).toBeTruthy();
+  });
+  it('queued 잡에서 해제 단추와 진행 막대가 둘 다 그려진다', async () => {
+    stubStates([{ id: 'job-q', bucketId: 'bkt-1', kind: 'repository', state: 'queued', sourceRef: '/Users/yaio/queued', createdAt: '2026-12-28T10:00:00Z' }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '해제' })).toBeInTheDocument());
+    expect(screen.getByText('대기')).toBeInTheDocument();
+    // ProgressBar는 폭 700 높이 8인 컨테이너가 있다.
+    expect(document.querySelector('div[style*="width: 700px"]')).toBeTruthy();
   });
 });
