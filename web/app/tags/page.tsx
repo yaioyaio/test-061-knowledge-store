@@ -25,6 +25,9 @@ export default function TagsPage() {
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 규칙 폼 상태 (지시 30).
   const [ruleName, setRuleName] = useState('');
@@ -75,6 +78,25 @@ export default function TagsPage() {
       setItems((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       setError(userMessage(err, '태그 삭제에 실패했습니다.'));
+    }
+  }
+
+  async function handleSave(id: string) {
+    const original = items.find((item) => item.id === id)?.name ?? '';
+    const next = editName.trim();
+    if (!next || next === original) {
+      setEditingId(null);
+      return;
+    }
+    setSaving(true);
+    try {
+      await tags.update(id, { name: next });
+      setItems((prev) => prev.map((item) => (item.id === id ? { ...item, name: next } : item)));
+      setEditingId(null);
+    } catch (err) {
+      setError(userMessage(err, '태그 이름 변경에 실패했습니다.'));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -247,10 +269,24 @@ export default function TagsPage() {
                 {items.map((item) => (
                   <Stack key={item.id} direction="horizontal" gap={2} style={{ width: '572px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0 12px', alignItems: 'center' }}>
                     <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2563eb', flex: '0 0 10px' }} />
-                    <Text data-ellipsis style={{ color: '#111827', fontSize: '13px', fontWeight: 600, width: '276px' }}>{item.name}</Text>
+                    {editingId === item.id ? (
+                      <TextInput label="태그 이름" isLabelHidden value={editName} onChange={(v) => setEditName(v)} containerStyle={{ width: '200px' }} />
+                    ) : (
+                      <Text data-ellipsis style={{ color: '#111827', fontSize: '13px', fontWeight: 600, width: '200px' }}>{item.name}</Text>
+                    )}
                     {item.description && (<Text color="secondary" size="xsm">{item.description}</Text>)}
                     <Text style={{ color: '#374151', fontSize: '13px' }}>사용 {item.usageCount}건</Text>
-                    <Button label="삭제" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleDelete(item.id)} />
+                    {editingId === item.id ? (
+                      <>
+                        <Button label={saving ? '저장 중…' : '저장'} isDisabled={saving} style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleSave(item.id)} />
+                        <Button label="취소" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => setEditingId(null)} />
+                      </>
+                    ) : (
+                      <>
+                        <Button label="편집" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
+                        <Button label="삭제" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleDelete(item.id)} />
+                      </>
+                    )}
                   </Stack>
                 ))}
               </Stack>
