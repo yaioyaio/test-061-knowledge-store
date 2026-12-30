@@ -506,3 +506,43 @@ describe('지시 352 — 화면 22 보정', () => {
     expect(found).toContain('padding: 12px 8px 12px 24px');
   });
 });
+
+// 지시 356 — 화면 22 보정: «추정 근거» 아래 절반 간격 (체크 줄 28, 가로줄
+// 12/8, 승인·거부 20, 주석 위 8).
+describe('지시 356 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('둘째·셋째 체크 줄에 위 여백 3px — 줄 간격 28 (항목 1)', async () => {
+    stubByUrl349({ tag: 'EXTRACTED' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    // 체크 줄 — 글자(Text span)의 형제 요소인 묶음 span.
+    const row2 = screen.getByText('관계 방향이 맞는가? (A→B vs B→A)').parentElement as HTMLElement;
+    const row3 = screen.getByText('관계 타입이 적절한가? (REFERENCES 외)').parentElement as HTMLElement;
+    expect(row2.tagName).toBe('SPAN');
+    expect(row3.tagName).toBe('SPAN');
+    expect(row2).toHaveStyle({ marginTop: '3px' });
+    expect(row3).toHaveStyle({ marginTop: '3px' });
+    // 첫째 줄 («두 개념이…») 은 그대로 — 위 여백 없음.
+    const row1 = screen.getByText('두 개념이 실제로 관련 있는가?').parentElement as HTMLElement;
+    expect(row1).not.toHaveStyle({ marginTop: '3px' });
+  });
+
+  it('가로줄 위 12 아래 8, 거부 줄 위 -6, 첫 주석 위 8 (항목 1)', async () => {
+    stubByUrl349({ tag: 'EXTRACTED' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('판정 결과')).toBeInTheDocument());
+    // 체크리스트와 판정 결과 사이 가로줄.
+    const rule = screen.getByText('판정 결과').previousElementSibling as HTMLElement;
+    expect(rule).toHaveStyle({ borderTop: '1px solid rgb(229, 231, 235)', margin: '12px 0 8px' });
+    // 거부 줄 — 위 여백 -6px (승인·거부 간격 20).
+    const deny = screen.getByText('거부 → 큐 제외, 원본 데이터는 보존 (F6)');
+    expect(deny).toHaveStyle({ marginTop: '-6px' });
+    // 승인 줄은 그대로.
+    expect(screen.getByText('승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)')).not.toHaveStyle({ marginTop: '-6px' });
+    // 첫 주석 — 위 여백 8px.
+    const note = screen.getByText('일괄 승인 시 체크리스트 생략 — 신중 사용 권장');
+    expect(note).toHaveStyle({ marginTop: '8px' });
+  });
+});
