@@ -1,6 +1,7 @@
 // Package session은 세션 쿠키 규격 상수와 쿠키 생성을 담당한다.
 // 규격: 보안 가이드 M-3 — HttpOnly·Secure·SameSite=Strict, 미활동 30분 만료.
 // 코딩 규칙 §1.2: "3속성+만료 값이 코드 상수로 고정돼야 보안 가이드 체크리스트 통과".
+// 쿠키 수명(Max-Age)은 절대 만료에 맞춘다. 미활동 만료는 서버(ValidateSession)가 판정한다 (지시 203).
 package session
 
 import (
@@ -27,7 +28,7 @@ var CookieOptions = CookieOptionSet{
 	Secure:   true,
 	SameSite: http.SameSiteStrictMode,
 	Path:     "/",
-	MaxAge:   int(IdleTimeout.Seconds()),
+	MaxAge:   int(AbsoluteTimeout.Seconds()),
 }
 
 // CookieOptionSet은 쿠키 속성 집합이다.
