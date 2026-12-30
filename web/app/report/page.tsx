@@ -184,7 +184,7 @@ export default function ReportPage() {
                   <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>이 그래프가 답할 수 있는 질의</Text>
                   <Stack style={{ gap: '10px', marginTop: '12px' }}>
                     {(data.questions.length === 0 ? SCREEN10_MOCK_QUESTIONS.map((q, i) => (
-                      <Text key={`mock-q-${i}`} data-mock="true" style={{ color: '#2563eb', fontSize: '12px', lineHeight: '16px', ...(i === 0 ? { maxWidth: '200px' } : {}) }}>· {q}</Text>
+                      <Text key={`mock-q-${i}`} data-mock="true" style={{ color: '#2563eb', fontSize: '12px', lineHeight: '16px', ...(i === 0 ? { maxWidth: '212px', wordBreak: 'keep-all', paddingLeft: '12px', textIndent: '-12px' } : {}) }}>· {q}</Text>
                     )) : data.questions.map((q, i) => (
                       <Text key={i} style={{ color: '#2563eb', fontSize: '12px', lineHeight: '16px' }}>· {q}</Text>
                     )))}
