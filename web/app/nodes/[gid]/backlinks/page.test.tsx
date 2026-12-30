@@ -188,3 +188,45 @@ describe('역링크 뷰 화면 (27)', () => {
     expect(screen.getAllByText(/confidence /)).toHaveLength(1);
   });
 });
+describe('지시 226 — 역링크 머리 실제 유형·버킷 이름', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  function stubByUrl(routes: Record<string, { status: number; body: unknown }>) {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      // 역링크 경로를 노드 경로보다 먼저 검사한다(노드 경로가 접두사).
+      for (const [path, res] of Object.entries(routes)) {
+        if (url.includes(path) && (path.includes('/backlinks') || url.split('?')[0].endsWith(path))) return new Response(JSON.stringify(res.body), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ detail: 'stub' }), { status: 500 });
+    });
+    global.fetch = fn;
+    return fn;
+  }
+  it('유형이 System이면 System이 보이고 Decision은 보이지 않는다', async () => {
+    stubByUrl({
+      [`/nodes/${ENCODED_GID}`]: { status: 200, body: { gid: GID, label: '스토어 분할 규칙', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null } },
+      [`/nodes/${ENCODED_GID}/backlinks`]: { status: 200, body: { items: ITEMS, count: 2 } },
+      '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '개인 노트' }, { id: 'bkt-2', name: '비교 노트' }], count: 2 } },
+    });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('System')).toBeInTheDocument());
+    expect(screen.queryByText('Decision')).toBeNull();
+    expect(screen.getByText('스토어 분할 규칙')).toBeInTheDocument();
+    expect(screen.getByText(GID)).toBeInTheDocument();
+    expect(screen.getByText('개인 노트 버킷 (1)')).toBeInTheDocument();
+    expect(screen.getAllByText('EXTRACTED').length).toBeGreaterThanOrEqual(2); // 머리 알약 + 항목 알약
+  });
+  it('노드 읽기가 실패해도 역링크 목록이 보이고 Badge가 없다', async () => {
+    stubByUrl({
+      [`/nodes/${ENCODED_GID}`]: { status: 500, body: { detail: '실패' } },
+      [`/nodes/${ENCODED_GID}/backlinks`]: { status: 200, body: { items: ITEMS, count: 2 } },
+      '/buckets': { status: 500, body: { detail: '실패' } },
+    });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
+    expect(screen.queryByText('System')).toBeNull();
+    expect(screen.getByText(/bkt-1 버킷 \(1\)/)).toBeInTheDocument();
+  });
+});
