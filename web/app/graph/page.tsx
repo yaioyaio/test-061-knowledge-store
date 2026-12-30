@@ -35,6 +35,7 @@ export default function GraphExplorerPage() {
     storesQueried: number;
     nodeCount: number;
     edgeCount?: number;
+    truncated?: boolean;
   } | null>(null);
   const [confidence, setConfidence] = useState('all');
   const [selectedGid, setSelectedGid] = useState<string | null>(null);
@@ -151,11 +152,14 @@ export default function GraphExplorerPage() {
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
           <Text style={{ color: '#9ca3af', fontSize: '10px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
           {!loading && meta && (
-            <Text style={{ color: '#9ca3af', fontSize: '10px', marginTop: 'auto' }}>
-              노드 {meta.nodeCount}개
-              {meta.edgeCount !== undefined && <> · 간선 {meta.edgeCount}개</>}
-              {` · 스토어 ${meta.storesQueried}개 조회`}
-            </Text>
+            <Stack gap={1} style={{ marginTop: 'auto' }}>
+              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>
+                노드 {meta.nodeCount}개
+                {meta.edgeCount !== undefined && <> · 간선 {meta.edgeCount}개</>}
+                {` · 스토어 ${meta.storesQueried}개 조회`}
+              </Text>
+              {meta.truncated && (<Text role="status" data-testid="graph-truncated" style={{ color: '#b45309', fontSize: '10px' }}>노드가 많아 일부만 읽었습니다 — 버킷·신뢰도 필터로 범위를 좁히십시오</Text>)}
+            </Stack>
           )}
         </Stack>
       </Card>

@@ -455,3 +455,18 @@ describe('지시 244 — 내보내기', () => {
     expect(screen.getByRole('button', { name: '내보내기' }).getAttribute('aria-disabled')).toBe('true');
   });
 });
+
+describe('지시 286 — 잘림 알림', () => {
+  afterEach(() => cleanup());
+  it('meta.truncated가 true이면 graph-truncated 글이 보인다', async () => {
+    stubFetch({ '/graph/explore': { status: 200, body: { nodes: [node], meta: { storesQueried: 1, nodeCount: 1, truncated: true } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByTestId('graph-truncated')).toBeInTheDocument());
+  });
+  it('meta.truncated가 false이면 없다', async () => {
+    stubFetch({ '/graph/explore': { status: 200, body: { nodes: [node], meta: { storesQueried: 1, nodeCount: 1, truncated: false } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText(/노드 1개/)).toBeInTheDocument());
+    expect(screen.queryByTestId('graph-truncated')).toBeNull();
+  });
+});
