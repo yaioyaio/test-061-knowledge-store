@@ -73,7 +73,7 @@ describe('알림 화면', () => {
     await waitFor(() => expect(screen.getByText('읽지 않음 (3)')).toBeInTheDocument());
   });
 
-  it('severity 가 action-required 인 항목만 "조치 필요" 배지로 강조한다', async () => {
+  it('severity 가 action-required 인 항목은 "조치 필요" 글자 줄이 없다', async () => {
     stubFetch({
       '/notifications/unread-count': { status: 200, body: { count: 0 } },
       '/notifications?': {
@@ -89,10 +89,8 @@ describe('알림 화면', () => {
     });
     render(<NotificationsPage />);
     await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
-    // action-required 만 강조 — 배지는 1개뿐이다.
-    const badges = screen.getAllByText('조치 필요');
-    expect(badges).toHaveLength(1);
-    expect(screen.getByText('알림 n2').parentElement).not.toHaveTextContent('조치 필요');
+    // 목업에 없는 "조치 필요" 글자 줄이 없다.
+    expect(screen.queryByText('조치 필요')).not.toBeInTheDocument();
   });
 
   it('읽음 클릭 시 해당 알림의 읽음 처리 경로를 호출한다', async () => {
@@ -235,7 +233,7 @@ describe('알림 항목의 이동 링크와 만료 시각', () => {
     expect(screen.queryByText(/^만료:/)).not.toBeInTheDocument();
   });
 
-  it('expiresAt 이 있으면 만료 시각이 보인다', async () => {
+  it('expiresAt 이 있어도 만료 시각은 표시하지 않는다', async () => {
     stubFetch({
       '/notifications/unread-count': { status: 200, body: { count: 0 } },
       '/notifications?': {
@@ -246,9 +244,7 @@ describe('알림 항목의 이동 링크와 만료 시각', () => {
     render(<NotificationsPage />);
     await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
 
-    expect(
-      screen.getByText('만료: ' + formatDateTime('2027-01-25T09:14:03Z')),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/^만료:/)).not.toBeInTheDocument();
   });
 });
 
@@ -377,5 +373,25 @@ describe('지시 307 — 목업 복제', () => {
     expect(screen.queryByText('문서 인제스트 완료')).toBeNull();
     expect(screen.queryByText('자동 백업 완료')).toBeNull();
     expect(screen.queryByText('위키 재생성 완료 — 페이지 12개 갱신')).toBeNull();
+  });
+});
+
+describe('지시 337 — 화면 16 보정', () => {
+  it('목록이 6건이면 스크롤 각주가 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: Array.from({ length: 6 }, (_, i) => notif('n' + i, 'info', true)), count: 6 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('… 외 1건 (스크롤) — 알림 이력 기본 보관 30일 (R-NTF-4)')).toBeInTheDocument());
+  });
+  it('머리 줄에는 모두 읽음과 설정만 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('모두 읽음')).toBeInTheDocument());
+    expect(screen.getByText('설정')).toBeInTheDocument();
   });
 });

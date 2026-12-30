@@ -187,28 +187,28 @@ export default function NotificationsPage() {
   const filtered = filter === 'action' ? items.filter((i) => i.severity === 'action-required') : filter === 'unread' ? items.filter((i) => !i.read) : items;
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" gap={2}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handleMarkAllRead} />)}<Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handleRebuild} /><Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={handlePurge} /><Button label="설정" style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', padding: '0 16px' }} clickAction={() => router.push('/settings')} /></Stack>} />
+      <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" style={{ gap: '12px' }}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleMarkAllRead} />)}<Button label="설정" style={{ width: '80px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => router.push('/settings')} /></Stack>} />
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
         {/* 지시 307: 좌측 열 — «필터» 카드와 «알림 채널» 카드(목 자료)를 세로로 묶는다
             (목업에서 같은 x 줄에 위아래로 놓인 것과 같은 묶음). */}
-        <Stack gap={4} style={{ flex: '0 0 300px' }}>
-        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
+        <Stack style={{ flex: '0 0 300px', gap: '20px' }}>
+        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
           <Stack gap={2}>
             <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>필터</Text>
             <Stack gap={2}>
               <Button label={`전체 (${items.length})`} aria-pressed={filter === 'all'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'all' ? '#111827' : '#ffffff', color: filter === 'all' ? '#ffffff' : '#374151', fontSize: '12px', border: filter === 'all' ? 'none' : '1px solid #d1d5db' }} clickAction={() => setFilter('all')} />
-              <Button label={`필요 조치 (${items.filter((i) => i.severity === 'action-required').length})`} aria-pressed={filter === 'action'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'action' ? '#111827' : '#fef2f2', color: filter === 'action' ? '#ffffff' : '#b91c1c', fontSize: '12px', border: filter === 'action' ? 'none' : '1px solid #fecaca' }} clickAction={() => setFilter('action')} />
-              <Button label={`읽지 않음 (${unreadCount})`} aria-pressed={filter === 'unread'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'unread' ? '#111827' : '#ffffff', color: filter === 'unread' ? '#ffffff' : '#374151', fontSize: '12px', border: filter === 'unread' ? 'none' : '1px solid #d1d5db' }} clickAction={() => setFilter('unread')} />
+              <Button label={`필요 조치 (${items.filter((i) => i.severity === 'action-required').length})`} aria-pressed={filter === 'action'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'action' ? '#111827' : '#fef2f2', color: filter === 'action' ? '#ffffff' : '#b91c1c', fontSize: '12px', border: 'none', justifyContent: 'flex-start', paddingLeft: '20px' }} clickAction={() => setFilter('action')} />
+              <Button label={`읽지 않음 (${unreadCount})`} aria-pressed={filter === 'unread'} style={{ width: '252px', height: '28px', borderRadius: '14px', background: filter === 'unread' ? '#111827' : '#ffffff', color: filter === 'unread' ? '#ffffff' : '#374151', fontSize: '12px', border: filter === 'unread' ? 'none' : '1px solid #d1d5db', justifyContent: 'flex-start', paddingLeft: '20px' }} clickAction={() => setFilter('unread')} />
             </Stack>
             <Text style={{ width: '252px', height: '20px', borderRadius: '10px', background: '#f9fafb', color: '#9ca3af', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>로컬 이벤트만 — 원격 알림 없음 (§6 보류)</Text>
           </Stack>
         </Card>
         {/* 지시 307 (다): 목업 «알림 채널» 카드 (SCREEN-16 :65-79) — 화면에 없고
             채널 설정 API 가 없어 목업 모양 그대로 목 자료로 그린다. 토글은 무동작. */}
-        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
-          <Stack gap={3}>
+        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
+          <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN16_MOCK_CHANNELS_TITLE}</Text>
             {SCREEN16_MOCK_CHANNELS.map((channel) => (
               <Stack key={channel.label} direction="horizontal" gap={2} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
@@ -223,36 +223,40 @@ export default function NotificationsPage() {
                 </button>
               </Stack>
             ))}
-            {SCREEN16_MOCK_CHANNELS_NOTES.map((line) => (
-              <Text key={line} data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{line}</Text>
-            ))}
+            <Stack style={{ gap: '2px' }}>
+              {SCREEN16_MOCK_CHANNELS_NOTES.map((line, idx) => (
+                <Text key={line} data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', ...(idx === SCREEN16_MOCK_CHANNELS_NOTES.length - 1 ? { marginTop: '8px' } : {}) }}>{line}</Text>
+              ))}
+            </Stack>
           </Stack>
         </Card>
         </Stack>
-        <Card width={668} padding={4} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px' }}>
+        <Stack gap={2}>
+        <Card width={668} padding={4} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px', height: '420px', overflowY: 'auto' }}>
           {filtered.length === 0 ? (<Text color="secondary">알림이 없습니다.</Text>) : (
             <Stack gap={2}>
               {filtered.map((item) => (
-                <Card key={item.id} width={636} padding={4} style={{ background: item.severity === 'action-required' ? '#fef2f2' : item.read ? '#f9fafb' : '#ffffff', border: `1px solid ${item.severity === 'action-required' ? '#fecaca' : '#e5e7eb'}`, borderRadius: '8px', padding: '16px' }}>
+                <Card key={item.id} width={636} padding={4} style={{ background: item.severity === 'action-required' ? '#fef2f2' : item.read ? '#f9fafb' : '#ffffff', border: `1px solid ${item.severity === 'action-required' ? '#fecaca' : '#e5e7eb'}`, borderRadius: '8px', padding: '12px 16px' }}>
                   <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start', width: '100%' }}>
-                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.severity === 'action-required' ? '#ef4444' : item.read ? '#9ca3af' : '#2563eb', flex: '0 0 10px' }} />
+                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.severity === 'action-required' ? '#ef4444' : item.read ? '#9ca3af' : '#2563eb', flex: '0 0 10px', marginTop: '5px' }} />
                     <Stack gap={1} style={{ flex: '1 1 auto', minWidth: 0 }}>
-                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700 }}>{item.title}</Text>{item.severity === 'action-required' && (<Text style={{ color: '#b91c1c', fontSize: '11px' }}>조치 필요</Text>)}
+                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700 }}>{item.title}</Text>
                       {item.body && (<Text style={{ color: item.severity === 'action-required' ? '#92400e' : '#6b7280', fontSize: '12px' }}>{item.body}</Text>)}
                       <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline' }}>
                         <Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{formatDateTime(item.createdAt)}</Text>
                         {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (<Link href={item.targetScreen}><Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{TARGET_SCREENS[item.targetScreen]} 열기 →</Text></Link>)}
                         {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.targetScreen}</Text>)}
-                        {item.expiresAt && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>만료: {formatDateTime(item.expiresAt)}</Text>)}
                       </Stack>
                     </Stack>
-                    {!item.read && (<Button label="읽음" style={{ flex: '0 0 auto', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
+                    {item.severity === 'action-required' && item.targetScreen ? (<a href={item.targetScreen} style={{ width: '88px', height: '26px', background: '#b91c1c', color: '#ffffff', fontSize: '12px', textAlign: 'center', lineHeight: '26px', borderRadius: '6px', flex: '0 0 88px' }}>열기</a>) : !item.read && (<Button label="읽음" style={{ flex: '0 0 auto', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
                   </Stack>
                 </Card>
               ))}
             </Stack>
           )}
         </Card>
+        {filtered.length > 5 && (<Text style={{ color: '#9ca3af', fontSize: '10px', textAlign: 'center' }}>{`… 외 ${filtered.length - 5}건 (스크롤) — 알림 이력 기본 보관 30일 (R-NTF-4)`}</Text>)}
+      </Stack>
       </Stack>
       <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={2}>
@@ -262,6 +266,10 @@ export default function NotificationsPage() {
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림은 로컬 이벤트 기반입니다. 원격 발송(이메일·푸시)은 원격 통합·싱크(§6 보류) 범위와 함께 재평가합니다.</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· 알림 클릭 시 해당 화면으로 이동하며, 이력 보관 기간은 설정에서 조정합니다 (기본 30일).</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>알림 자체는 파생물입니다 — 누락되어도 원본 데이터와 그래프는 정상이며, 재구축 시 자동 복원됩니다 (P1).</Text>
+          <Stack direction="horizontal" hAlign="end" style={{ gap: '12px' }}>
+            <Button label={busy ? '처리 중…' : '재구축'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handleRebuild} />
+            <Button label={busy ? '처리 중…' : '경과분 정리'} isDisabled={busy} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={handlePurge} />
+          </Stack>
         </Stack>
       </Card>
     </Stack>
