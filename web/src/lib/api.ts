@@ -111,6 +111,9 @@ export interface SearchResponse {
     excludedAmbiguous: number;
     /** 진행 중 마이그레이션이 있으면 true (지시 32 D-26, 화면 25 배너). */
     transitioning: boolean;
+    /** 진행 중 마이그레이션의 id — 여럿이면 가장 먼저 만든 것, 없으면 null
+     *  (지시 284 — 화면 25 전환 띠가 진행 화면으로 이어 주기 위한 값). */
+    transitionMigrationId?: string | null;
   };
 }
 

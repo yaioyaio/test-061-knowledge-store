@@ -67,6 +67,8 @@ type SourceFileReader interface {
 type MigrationStatus interface {
 	// HasInProgress는 진행 중(pending/running) 마이그레이션이 있으면 true.
 	HasInProgress(ctx context.Context) bool
+	// InProgressID는 진행 중 마이그레이션의 id를 반환한다 (지시 284 — 행 없으면 "", false).
+	InProgressID(ctx context.Context) (string, bool)
 }
 
 // WikiTrigger는 위키 자동 재생성 요청 인터페이스다. 구현체: wikitrigger.Trigger.
@@ -180,6 +182,9 @@ type SearchMeta struct {
 	ExcludedAmbiguous int   `json:"excludedAmbiguous"`
 	// Transitioning은 진행 중 마이그레이션이 있으면 true (지시 32 D-26, 명세 338행).
 	Transitioning bool `json:"transitioning"`
+	// TransitionMigrationID는 진행 중 마이그레이션의 id다 (지시 284) —
+	// 있으면 문자열, 없으면 null이 되게 포인터로 둔다. transitioning과 같은 판정에서 나온다.
+	TransitionMigrationID *string `json:"transitionMigrationId"`
 }
 
 // Search는 통합 검색을 처리한다 (GET /search).
@@ -337,14 +342,16 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 			[]string{scoreKey(last.Score), last.GID}, []bool{false, false})
 	}
 
+	transitioning, transitionMigrationID := h.inTransitioning(r)
 	response := SearchResponse{
 		Items:      kept,
 		NextCursor: strPtrOrNil(next),
 		Meta: SearchMeta{
-			StoresQueried:     storesQueried,
-			TookMs:            time.Since(start).Milliseconds(),
-			ExcludedAmbiguous: excludedAmbiguous,
-			Transitioning:     h.inTransitioning(r),
+			StoresQueried:         storesQueried,
+			TookMs:                time.Since(start).Milliseconds(),
+			ExcludedAmbiguous:     excludedAmbiguous,
+			Transitioning:         transitioning,
+			TransitionMigrationID: transitionMigrationID,
 		},
 		HasMore: hasMore,
 	}
@@ -497,12 +504,16 @@ func (h *Handler) storeReadFailed(w http.ResponseWriter, what string, err error)
 	return true
 }
 
-// inTransitioning은 진행 중 마이그레이션이 있는지 확인한다 (지시 32 D-26).
-func (h *Handler) inTransitioning(r *http.Request) bool {
+// inTransitioning은 진행 중 마이그레이션이 있는지와 그 id를 반환한다 (지시 32 D-26·284).
+// id가 있으면 transitioning은 true, 없으면 false — 두 값은 한 판정에서 나온다.
+func (h *Handler) inTransitioning(r *http.Request) (bool, *string) {
 	if h.migStatus == nil {
-		return false
+		return false, nil
 	}
-	return h.migStatus.HasInProgress(r.Context())
+	if id, ok := h.migStatus.InProgressID(r.Context()); ok {
+		return true, &id
+	}
+	return false, nil
 }
 
 // Suggest는 검색 자동완성을 반환한다 (GET /search/suggest).

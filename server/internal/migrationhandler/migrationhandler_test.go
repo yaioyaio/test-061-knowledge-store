@@ -1184,6 +1184,39 @@ func TestMergeInProgress(t *testing.T) {
 	}
 }
 
+// TestInProgressID는 진행 중 마이그레이션의 id 조회를 확인한다 (지시 284).
+// 진행 중이 없으면 ("", false), 있으면 가장 먼저 만든 것의 id와 true —
+// 여럿이면 requested_at 오름차순 첫 행. 검색 응답 메서에 싣는 값의 원본이다.
+func TestInProgressID(t *testing.T) {
+	h, pool := setup(t)
+	buckets := seedBuckets(t, pool)
+	a, b, target := buckets[0], buckets[1], buckets[2]
+
+	// 진행 중 없음 → ("", false)
+	if id, ok := h.InProgressID(context.Background()); ok || id != "" {
+		t.Errorf("진행 중 없는데 id = %q, ok = %v", id, ok)
+	}
+
+	// 진행 중 하나 → 그 id
+	snapshotID := seedSnapshot(t, pool)
+	migID := seedMigration(t, pool, "logical_to_physical", []string{a, b}, target, snapshotID)
+	id, ok := h.InProgressID(context.Background())
+	if !ok || id != migID {
+		t.Errorf("진행 중 id = %q, ok = %v, 기대 %q, true", id, ok, migID)
+	}
+
+	// 진행 중 둘 → 더 먼저 만든 것 (두 번째 시드의 시각을 앞으로 당겨 만든 순서를 바꾼다)
+	migID2 := seedMigration(t, pool, "physical_to_logical", []string{a}, b, "")
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE migration SET requested_at = requested_at - interval '1 hour' WHERE id = $1`, migID2); err != nil {
+		t.Fatalf("시각 조정 실패: %v", err)
+	}
+	id, ok = h.InProgressID(context.Background())
+	if !ok || id != migID2 {
+		t.Errorf("진행 중 둘일 때 id = %q, ok = %v, 기대 더 이른 %q, true", id, ok, migID2)
+	}
+}
+
 // ── 지시 33 핸들러 테스트 2건 — 토큰 다른 조합·만료 거부 ──────────────────────
 
 // TestPhysicalTokenWrongCombo는 A 버킷 조합에서 발급한 토큰을 B 조합에 쓰면

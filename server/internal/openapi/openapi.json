@@ -6233,6 +6233,11 @@
           },
           "transitioning": {
             "type": "boolean"
+          },
+          "transitionMigrationId": {
+            "type": "string",
+            "nullable": true,
+            "description": "진행 중(pending·running) 마이그레이션의 id — 여럿이면 가장 먼저 만든 것, 없으면 null. transitioning이 true일 때만 값이 있다 (지시 284)"
           }
         },
         "required": [

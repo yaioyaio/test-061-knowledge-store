@@ -489,6 +489,9 @@ POST /api/v1/buckets
 - **R-SEA-4**: `confidenceTag=AMBIGUOUS`는 기본 결과에서 제외되고 `excludedAmbiguous`로 카운트된다.
   검수는 §4.6 검수 큐에서 한다.
 - 전환 중에는 `meta.mode = "transitioning"`이고 결과를 부분 반환할 수 있다 (R-INT-4).
+- `meta.transitionMigrationId`: 진행 중(pending·running) 마이그레이션이 있으면 그 id(여럿이면
+  가장 먼저 만들어진 것), 없으면 `null`이다. `transitioning`이 `true`일 때만 값이 있다 (지시 284 —
+  화면 25 전환 띠가 진행 화면으로 이어 주기 위한 값).
 
 ### 4.4 노드 · 그래프 조회 (소비 계층)
 
