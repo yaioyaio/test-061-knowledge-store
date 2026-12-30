@@ -7732,6 +7732,11 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "communityId": {
+            "type": "string",
+            "nullable": true,
+            "description": "페이지가 만들어진 근거 (지시 292 — wiki_page.community_id). 커뮤니티 페이지는 \"c\"+번호(예: c3), 개념 페이지는 대표 노드의 gid, 값이 없으면 null"
           }
         },
         "required": [
@@ -7763,6 +7768,11 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "communityId": {
+            "type": "string",
+            "nullable": true,
+            "description": "페이지가 만들어진 근거 (지시 292 — wiki_page.community_id). 목록 항목과 같은 뜻·같은 값"
           }
         },
         "required": [
