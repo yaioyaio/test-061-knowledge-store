@@ -119,3 +119,13 @@ describe('지시 353 — 화면 15 보정', () => {
     expect(document.querySelector('.ks-input-numeric')).not.toBeNull();
   });
 });
+
+describe('지시 357 — 화면 15 보정', () => {
+  it('세션 카드 라벨이 108px 폭으로 상자 줄이 맞는다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('세션 · 계정')).toBeInTheDocument());
+    const label = screen.getByText('만료 (미활동 후)');
+    expect(label).toHaveStyle({ flex: '0 0 108px' });
+  });
+});

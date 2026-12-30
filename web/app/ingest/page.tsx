@@ -287,7 +287,7 @@ export default function IngestPage() {
 
   return (
     <Stack style={{ padding: '8px 16px 16px', gap: '24px' }}>
-      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack style={{ gap: '4px', alignItems: 'flex-end', marginTop: '-8px' }}><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /><Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack></Stack>} />
+      <ScreenHeader title="인제스트 / 인덱싱 상태" subtitle="그래프는 파생물 — 언제든 재구축 가능 (P1) · 진행 상태는 워크스페이스 단위" right={<Stack style={{ gap: '4px', alignItems: 'flex-end', marginTop: '8px' }}><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /><Stack direction="horizontal" gap={2}><Button label="문서 업로드" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => document.getElementById('doc-upload-section')?.scrollIntoView({ behavior: 'smooth' })} /><Button label="저장소 연결" style={{ width: '91px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/repo-ingest')} /></Stack></Stack>} />
 
 
       {error && (
@@ -465,7 +465,7 @@ export default function IngestPage() {
                   파일 목록 아래 자리, 별도 추출 실행 API 가 없어 목업 모양 그대로 무동작. */}
               <button type="button" data-mock="true" style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', marginTop: '16px' }}>{SCREEN21_MOCK_SEMANTIC_RUN_LABEL}</button>
             </Stack>
-            <Card width={528} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '478px' }}>
+            <Card width={528} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '15px 24px 24px', minHeight: '478px' }}>
               {preview ? (
                 <Stack gap={2}>
                   <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>추출 결과 미리보기 — {jobs.find((j) => j.id === preview.jobId)?.sourceRef ?? preview.jobId}</Text>
@@ -580,7 +580,7 @@ export default function IngestPage() {
                       </Stack>
                     );
                   })}
-                  <Text style={{ color: '#9ca3af', fontSize: '11px', marginTop: '10px' }}>{SCREEN21_MOCK_PREVIEW_MORE}</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: '11px', marginTop: '0px' }}>{SCREEN21_MOCK_PREVIEW_MORE}</Text>
                   <Stack style={{ height: '1px', background: '#e5e7eb', marginTop: '8px' }} />
                   <Text style={{ color: '#6b7280', fontSize: '11px', marginTop: '8px' }}>{SCREEN21_MOCK_PREVIEW_TARGET}</Text>
                   <Stack direction="horizontal" gap={1} style={{ gap: '12px', marginTop: '8px' }}>

@@ -261,7 +261,7 @@ export default function IntegrationSettingsPage() {
         >
           <Stack gap={2}>
             <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, minWidth: '146px' }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, minWidth: '134px' }}>
                 논리적 통합
               </Text>
               <Badge
@@ -312,12 +312,12 @@ export default function IntegrationSettingsPage() {
         >
           <Stack gap={2}>
             <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, minWidth: '146px' }}>
+              <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, minWidth: '118px' }}>
                 물리적 통합
               </Text>
               <Badge
                 label="명시적 선택 시에만"
-                style={modeBadgeStyle('#fffbeb', '#b45309')}
+                style={{ ...modeBadgeStyle('#fffbeb', '#b45309'), minWidth: '110px', justifyContent: 'center' }}
               />
             </Stack>
             <Stack style={{ gap: 0 }}>
