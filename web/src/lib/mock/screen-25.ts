@@ -25,3 +25,10 @@ export const SCREEN25_MOCK_MERGING_CARD_TITLE = 'REQUIREMENTS — §3.2 저장·
 export const SCREEN25_MOCK_MERGING_CARD_DESC = '지식 스토어는 병합 진행 중 · 결과 불완전 가능';
 export const SCREEN25_MOCK_AFTER_TITLE = '전환 완료 시';
 export const SCREEN25_MOCK_AFTER_BODY = '배너가 사라지고, 검색은 단일 병합 스토어(ws-local/merged.rl) 직접 쿼리로 전환됩니다. 원본 스토어는 읽기 전용 아카이브로 보존됩니다.';
+
+/** 지시 365: 전환 중일 때만 공통 틀이 쓰는 글자 — 상단 바 알약(목업 :8 «통합 모드:
+ *  전환 중…» 바탕 #fef3c7·글자 #92400e)과 상태 줄(목업 :48 «전환 진행 중 — …»
+ *  글자 #b45309). 검색 화면이 meta.transitioning === true 응답을 받았을 때만
+ *  그려진다(shell-state.ts 통로). */
+export const SCREEN25_MOCK_TRANSITION_PILL = '통합 모드: 전환 중…';
+export const SCREEN25_MOCK_TRANSITION_STATUS = '전환 진행 중 — 이 화면은 전환 중 검색 상태 표시(R-INT-4)를 보여줍니다 · 완료 시 자동 갱신';

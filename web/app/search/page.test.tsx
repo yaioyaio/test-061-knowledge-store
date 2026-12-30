@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SearchPage from './page';
+import { getShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 const routerStub = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => routerStub }));
 function stub(body: unknown) { vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))); }
@@ -239,5 +240,40 @@ describe('지시 363 — 화면 25 보정', () => {
     expect(screen.queryByText('부분 결과 — 병합 완료된 스토어만 조회됨')).not.toBeInTheDocument();
     expect(screen.queryByText('병합 중 — 부분')).not.toBeInTheDocument();
     expect(screen.queryByText('전환 완료 시')).not.toBeInTheDocument();
+  });
+});
+
+// 지시 365 — 화면 25 보정: «전환 완료 시» 상자 세로 배치와 공통 틀 «전환 중» 통로.
+describe('지시 365 — 화면 25 보정', () => {
+  afterEach(() => { clearShellTransitioning(); });
+
+  it('«전환 완료 시» 상자는 제목·본문 세로 배치 — 위아래 14px 좌우 24px, 줄 사이 6px', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    const title = await screen.findByText('전환 완료 시');
+    const body = screen.getByText(/배너가 사라지고/);
+    // 제목과 본문은 다른 줄 — 상자는 세로 배치(flex column).
+    const box = title.parentElement as HTMLElement;
+    expect(box).toHaveStyle({ flexDirection: 'column', gap: '6px', padding: '14px 24px' });
+    expect(body.parentElement).toBe(box);
+    expect(title).not.toBe(body);
+  });
+
+  it('전환 중 응답을 받으면 공통 틀 통로가 켜진다 — 응답 안 하면 꺼진다', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await screen.findByText('전환 완료 시');
+    expect(getShellTransitioning()).toBe(true);
+    cleanup();
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 0, transitioning: false } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('스토어 2개 쿼리 · 9ms')).toBeInTheDocument());
+    expect(getShellTransitioning()).toBe(false);
   });
 });

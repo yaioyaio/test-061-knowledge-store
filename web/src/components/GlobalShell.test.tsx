@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GlobalShell, NAV_ITEMS, isNavHidden } from './GlobalShell';
+import { setShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 
 const pathnameRef = { value: '/' };
 vi.mock('next/navigation', () => ({
@@ -315,5 +316,41 @@ describe('지시 352 — 공통 틀 보정', () => {
     // 통합 모드 알약 — 오른쪽 여백 0 (오른쪽 끝 x=1260).
     const pill = await screen.findByText(/통합 모드:/);
     expect(pill).toHaveStyle({ marginRight: '0px' });
+  });
+});
+
+// 지시 365 — 화면 25 보정: 검색 화면이 «전환 중» 응답을 받았을 때만 상단 바 알약·
+// 상태 줄 글자가 전환 중 모양으로 바뀐다 (shell-state.ts 통로). 보통 때 그대로.
+describe('지시 365 — 화면 25 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); clearShellTransitioning(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); clearShellTransitioning(); });
+
+  it('전환 중이면 알약 «통합 모드: 전환 중…» 바탕 #fef3c7 글자 #92400e', async () => {
+    pathnameRef.value = '/search';
+    setShellTransitioning();
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const pill = await screen.findByText('통합 모드: 전환 중…');
+    expect(pill).toHaveStyle({ background: 'rgb(254, 243, 199)', color: 'rgb(146, 64, 14)' });
+    expect(pill.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('전환 중이면 상태 줄 글자·색도 목업대로 (#b45309)', async () => {
+    pathnameRef.value = '/search';
+    setShellTransitioning();
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const status = await screen.findByTestId('status-text');
+    expect(status).toHaveTextContent('전환 진행 중 — 이 화면은 전환 중 검색 상태 표시(R-INT-4)를 보여줍니다 · 완료 시 자동 갱신');
+    expect(status).toHaveStyle({ color: 'rgb(180, 83, 9)' });
+    expect(status.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('전환 중이 아니면 보통 알약 «통합 모드: 논리적 (기본)»·경로별 상태 줄 그대로', async () => {
+    pathnameRef.value = '/search';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const pill = await screen.findByText(/통합 모드: 논리적 \(기본\)/);
+    expect(pill).toHaveStyle({ background: 'rgb(31, 41, 55)', color: 'rgb(147, 197, 253)' });
+    const status = screen.getByTestId('status-text');
+    expect(status).toHaveTextContent('결과 4건 (스토어 3개 병합) · 재정렬: 신뢰도 · 최신성 · 버킷 우선순위');
+    expect(status).toHaveStyle({ color: 'rgb(107, 114, 128)' });
   });
 });

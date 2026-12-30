@@ -20,6 +20,7 @@ import type { SelectorRenderTriggerProps } from '@astryxdesign/core';
 import { search, buckets, ApiError, SearchFilters } from '@/src/lib/api';
 import { SCREEN07_MOCK_CARDS, SCREEN07_MOCK_CONFIDENCE_PILL, SCREEN07_MOCK_META } from '@/src/lib/mock/screen-07';
 import { SCREEN25_MOCK_PARTIAL_LINE, SCREEN25_MOCK_MERGING_CARD_TITLE, SCREEN25_MOCK_MERGING_CARD_DESC, SCREEN25_MOCK_AFTER_TITLE, SCREEN25_MOCK_AFTER_BODY } from '@/src/lib/mock/screen-25';
+import { setShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
@@ -61,6 +62,8 @@ export default function SearchPage() {
     buckets.list().then((res) => setBucketList(res.items.map((b) => ({ id: b.id, name: b.name })))).catch((err) => {
       if (err instanceof ApiError && err.problem.status === 401) router.replace('/login');
     });
+    // 지시 365 화면 25 항목 2·3: 이 화면을 떠나면 공통 틀의 «전환 중» 표시를 끈다.
+    return () => { clearShellTransitioning(); };
   }, [router]);
 
   function buildFilters(b: string, c: string, ty: string): SearchFilters | undefined {
@@ -102,6 +105,9 @@ export default function SearchPage() {
         excludedAmbiguous: res.meta.excludedAmbiguous,
         transitionMigrationId: res.meta.transitionMigrationId,
       });
+      // 지시 365 화면 25 항목 2·3: 전환 중 응답이면 공통 틀(GlobalShell)에 알린다 —
+      // 상단 바 알약·상태 줄 글자만 전환 중 모양으로 바뀐다. 새 요청은 아니다.
+      if (res.meta.transitioning) setShellTransitioning(); else clearShellTransitioning();
     } catch (err) {
       if (err instanceof ApiError) {
         // 지시 65 D-51: 호스트 거부·스토어 잠김은 조치 문구를, 그 외는 detail 그대로.
@@ -236,7 +242,9 @@ export default function SearchPage() {
                 </Stack>
               </Stack>
             </Card></div>
-            <div data-mock="true" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '12px 24px' }}>
+            {/* 지시 365 화면 25 항목 1: 제목 한 줄·본문 한 줄 세로 배치 — 줄 사이
+                약 6px, 안쪽 여백 위아래 약 14px·좌우 24px (목업 상자 높이 64). */}
+            <div data-mock="true" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{SCREEN25_MOCK_AFTER_TITLE}</Text>
               <Text data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{SCREEN25_MOCK_AFTER_BODY}</Text>
             </div>
