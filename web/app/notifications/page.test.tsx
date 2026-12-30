@@ -264,11 +264,30 @@ describe('지시 164 Q', () => {
     expect(screen.getAllByText('모두 읽음').length).toBe(1);
     expect(screen.getAllByText('재구축').length).toBe(1);
     expect(screen.getAllByText('경과분 정리').length).toBe(1);
-    fireEvent.click(screen.getByRole('button', { name: '필요 조치' }));
+    fireEvent.click(screen.getByRole('button', { name: '필요 조치 (1)' }));
     expect(screen.getByText('알림 n1')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('알림 n2')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /읽지 않음/ }));
     await waitFor(() => expect(screen.queryByText('알림 n2')).not.toBeInTheDocument());
     expect(screen.getByText('알림 n1')).toBeInTheDocument();
+  });
+});
+
+describe('지시 240 — 필요 조치 건수', () => {
+  it('action-required 2건이면 필요 조치 (2)', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'action-required', false), notif('n2', 'action-required', false), notif('n3', 'info', true)], count: 3 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '필요 조치 (2)' })).toBeInTheDocument());
+  });
+  it('action-required 0건이면 필요 조치 (0)', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 0 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', true)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '필요 조치 (0)' })).toBeInTheDocument());
   });
 });
