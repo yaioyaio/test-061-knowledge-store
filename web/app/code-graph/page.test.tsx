@@ -399,15 +399,16 @@ describe('지시 349 — 화면 28 보정', () => {
     expect(last).toHaveStyle({ whiteSpace: 'nowrap' });
   });
 
-  it('머리 카드 패딩 «16px 24px», 카드 사이 간격 18px (항목 4)', async () => {
+  it('머리 카드 패딩 «14px 24px», 카드 사이 간격 18px (항목 4 — 지시 399 에서 값 갱신)', async () => {
     stubFetch(bothResponses349());
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
     // 머리 카드 — «Symbol · 코드 / 프로젝트 버킷» 을 담은 카드의 패딩.
-    // 지시 356 항목 1 은 비목 분기 머리 카드(115행)만 가리킨다 — 이 시험의 gid
-    // 분기 카드(294행)는 지시 349 항목 4 값 그대로.
+    // 지시 349 항목 4 는 «16px 24px» 였으나 지시 399 화면 28 에서 gid 없는
+    // 갈래(:114 «14px 24px», 카드 높이 76 = 목업)와 같은 «14px 24px» 로 맞춤 —
+    // 비교 문서 «머리 카드 80 → 76». 값만 갱신(이름·까닭은 지시 399 보고 참조).
     let card: HTMLElement | null = screen.getByText('Symbol · 코드 / 프로젝트 버킷').parentElement;
-    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px')) card = card.parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 14px 24px')) card = card.parentElement;
     expect(card).not.toBeNull();
     // 최상위 묶음 — 카드 사이 간격 18px.
     expect(document.querySelector('.astryx-stack[style*="gap: 18px"]')).not.toBeNull();
@@ -666,5 +667,57 @@ describe('지시 375 — 화면 28 보정', () => {
     await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeInTheDocument());
     const group = screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0]).parentElement as HTMLElement;
     expect(group).toHaveStyle({ position: 'relative', top: '9px' });
+  });
+});
+
+// 지시 399 — 화면 28 gid 상태 보정: (1) 머리 카드 «소스 보기»·«영향 분석» 단추를
+// gid 없는 갈래와 같은 크기·모양으로 (너비 100·92, 높이 30, 글 12px, 테두리,
+// 둥근 6px — 소스 보기 계속 비활성, 색만 흐림). (2) 머리 카드 패딩 «14px 24px»,
+// 호출자 카드 «16px 24px 12px» — gid 없는 갈래와 같은 값.
+describe('지시 399 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  const bothResponses399 = () => [
+    { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+    { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+  ];
+
+  it('«소스 보기» 단추는 너비 100·높이 30·비활성(색만 흐림) — gid 없는 갈래와 같은 꼴', async () => {
+    stubFetch(bothResponses399());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    const source = screen.getByRole('button', { name: '소스 보기' });
+    expect(source).toHaveAttribute('aria-disabled', 'true');
+    expect(source).toHaveStyle({ width: '100px', height: '30px', fontSize: '12px', border: '1px solid rgb(209, 213, 219)', borderRadius: '6px', background: 'rgb(249, 250, 251)', color: 'rgb(156, 163, 175)' });
+  });
+
+  it('«영향 분석» 단추는 너비 92·높이 30 — 기존 동작(영향 범위 탭 전환) 그대로', async () => {
+    stubFetch(bothResponses399());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    const impactBtn = screen.getByRole('button', { name: '영향 분석' });
+    expect(impactBtn).toHaveStyle({ width: '92px', height: '30px', fontSize: '12px', borderRadius: '6px', background: 'rgb(37, 99, 235)' });
+    // 동작 확인 — 눌러도 호출이 없고 영향 범위 탭으로 간다.
+    const user = userEvent.setup();
+    await user.click(impactBtn);
+    await waitFor(() => expect(screen.getByRole('tab', { name: /영향 범위/ })).toHaveAttribute('aria-selected', 'true'));
+  });
+
+  it('머리 카드 패딩 «14px 24px» — gid 없는 갈래(:114)·목업 높이 76과 같은 값', async () => {
+    stubFetch(bothResponses399());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
+    const head = screen.getByText('Symbol · 코드 / 프로젝트 버킷').closest('[style*="padding: 14px 24px"]') as HTMLElement;
+    expect(head).not.toBeNull();
+  });
+
+  it('호출자 카드 패딩 «16px 24px 12px» — gid 없는 갈래(:181)와 같은 값', async () => {
+    stubFetch(bothResponses399());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('호출자 — 이 심볼을 사용하는 곳')).toBeInTheDocument());
+    let card: HTMLElement | null = screen.getByText('호출자 — 이 심볼을 사용하는 곳').parentElement;
+    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px 12px')) card = card.parentElement;
+    expect(card).not.toBeNull();
   });
 });
