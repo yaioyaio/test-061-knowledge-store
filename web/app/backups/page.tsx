@@ -8,10 +8,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Button, Stack, Text } from '@astryxdesign/core';
 import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader, TableHeaderBand, colStyle } from '@/src/components/bucket-screen';
-import { backups, BackupItem, ApiError } from '@/src/lib/api';
+import { backups, BackupItem, ArchiveItem, ApiError } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
 
@@ -21,11 +22,27 @@ export default function BackupsPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [archives, setArchives] = useState<ArchiveItem[]>([]);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     load();
+    loadArchives();
   }, []);
+
+  async function loadArchives() {
+    try {
+      const res = await backups.archives();
+      setArchives(res.items);
+    } catch (err) {
+      if (err instanceof ApiError && err.problem.status === 401) {
+        router.replace('/login');
+      } else {
+        setArchiveError(userMessage(err, '아카이브 목록을 불러오지 못했습니다.'));
+      }
+    }
+  }
 
   async function load() {
     try {
@@ -129,6 +146,41 @@ export default function BackupsPage() {
           ))}
         </Stack>
       )}
+      <Stack gap={6}>
+        <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>아카이브 (읽기 전용)</Text>
+        {archiveError && (<Text color="accent" role="alert">{archiveError}</Text>)}
+        <Stack gap={2}>
+          <TableHeaderBand cols={[{ label: '아카이브', width: 288 }, { label: '아카이브 시각', width: 200 }, { label: '작업', width: 220 }]} />
+          {archives.length === 0 && !archiveError ? (
+            <Text style={{ color: '#6b7280', fontSize: '12px' }}>아카이브된 버킷이 없습니다.</Text>
+          ) : (
+            archives.map((item) => (
+              <Card key={item.bucketId} width={988} padding={6} style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '16px 24px' }}>
+                <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
+                  <Stack gap={1} style={colStyle(288)}>
+                    <Text style={{ color: '#6b7280', fontSize: '13px', fontWeight: 600 }}>{item.name}</Text>
+                    <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.bucketId}</Text>
+                  </Stack>
+                  <Stack gap={1} style={colStyle(200)}>
+                    <Text style={{ color: '#6b7280', fontSize: '12px' }}>{formatDateTime(item.archivedAt)}</Text>
+                  </Stack>
+                  <Stack gap={1} style={{ flex: '0 0 auto', minWidth: 0 }}>
+                    <Link href="/buckets">
+                      <Text style={{ color: '#2563eb', fontSize: '12px' }}>버킷 관리에서 복원 · 완전 삭제 →</Text>
+                    </Link>
+                  </Stack>
+                </Stack>
+              </Card>
+            ))
+          )}
+        </Stack>
+        <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 24px' }}>
+          <Stack gap={1}>
+            <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>복원 정책</Text>
+            <Text style={{ color: '#1e40af', fontSize: '11px' }}>완전 삭제는 확인 절차 후 가능하며, 마크다운 원본(P1)은 보존됩니다.</Text>
+          </Stack>
+        </Card>
+      </Stack>
     </Stack>
   );
 }

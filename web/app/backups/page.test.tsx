@@ -125,3 +125,48 @@ describe('지시 156 L', () => {
     expect(screen.getByText('복원')).toBeInTheDocument();
   });
 });
+
+describe('지시 197 AT — 아카이브 구역', () => {
+  const archiveItems = [
+    { bucketId: 'bkt-1', name: '코드', archivedAt: '2026-12-28T00:00:00Z' },
+    { bucketId: 'bkt-2', name: '지식', archivedAt: '2026-12-29T00:00:00Z' },
+  ];
+  it('아카이브 2개면 이름 둘과 시각이 보인다', async () => {
+    stubFetch({
+      '/backups/archives': { status: 200, body: { items: archiveItems, count: 2 } },
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('아카이브 (읽기 전용)')).toBeInTheDocument());
+    expect(screen.getByText('코드')).toBeTruthy();
+    expect(screen.getByText('지식')).toBeTruthy();
+    expect(screen.getByText('bkt-1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '완전 삭제' })).toBeNull();
+  });
+  it('0개면 빈 상태 글자가 있다', async () => {
+    stubFetch({
+      '/backups/archives': { status: 200, body: { items: [], count: 0 } },
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('아카이브된 버킷이 없습니다.')).toBeInTheDocument());
+  });
+  it('아카이브 불러오기가 실패해도 백업 목록은 보이고 구역 안에 오류 글자가 있다', async () => {
+    stubFetch({
+      '/backups/archives': { status: 500, body: { type: 'about:blank', title: '서버 오류', status: 500 } },
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('backups/bkp-1')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+  });
+  it('이동 글자가 /buckets 로 간다', async () => {
+    stubFetch({
+      '/backups/archives': { status: 200, body: { items: archiveItems, count: 2 } },
+      '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
+    });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getAllByText(/버킷 관리에서 복원/)).toHaveLength(2));
+    expect(screen.getAllByText(/버킷 관리에서 복원/)[0].closest('a')?.getAttribute('href')).toBe('/buckets');
+  });
+});
