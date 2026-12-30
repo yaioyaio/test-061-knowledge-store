@@ -478,8 +478,12 @@ export interface GraphExploreEdge {
 export interface GraphExploreResponse {
   nodes: GraphNode[];
   edges: GraphExploreEdge[];
-  /** 세 칸 모두 필수다 (오픈API `ExploreResult.meta` — 지시 150 으로 edgeCount 를 넣었다). */
-  meta: { storesQueried: number; nodeCount: number; edgeCount: number };
+  /** 다음 쪽 커서 — 더 없으면 null (명세 §2.3, 지시 245). */
+  nextCursor: string | null;
+  /** 다음 쪽이 있는지 — 쪽 마지막 행 기준으로 판정한다 (지시 245). */
+  hasMore: boolean;
+  /** 네 칸 모두 필수다 (오픈API `ExploreResult.meta` — 지시 150 으로 edgeCount, 지시 245 로 totalNodes 를 넣었다). */
+  meta: { storesQueried: number; nodeCount: number; edgeCount: number; totalNodes: number };
 }
 
 /** 커뮤니티 항목 (GET /graph/communities 응답의 items[]). */
@@ -617,13 +621,15 @@ export interface SymbolImpactResponse {
 }
 
 export const graph = {
-  /** 그래프 탐색 — 버킷 노드 전체. 버킷 조각은 검색과 같은 도우미를 쓴다. */
-  explore: (buckets?: string[], limit = 200, confidence = 'all') =>
+  /** 그래프 탐색 — 버킷 노드 전체. 버킷 조각은 검색과 같은 도우미를 쓴다.
+   *  커서는 넷째 인자로 받는다 (지시 245) — 주면 &cursor= 를 붙인다.
+   *  기존 호출(인자 세 개)은 그대로 동작한다. */
+  explore: (buckets?: string[], limit = 200, confidence = 'all', cursor?: string) =>
     request<GraphExploreResponse>(
       `/graph/explore?limit=${limit}&confidence=${confidence}${listParam(
         'buckets',
         buckets,
-      )}`,
+      )}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
 
   /** 커뮤니티 목록 (GET /graph/communities — R-VIS-2).
