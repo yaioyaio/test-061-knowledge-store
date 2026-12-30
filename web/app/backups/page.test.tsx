@@ -252,3 +252,47 @@ describe('지시 231 — 백업 목록 50건씩', () => {
     await waitFor(() => expect(screen.getByText('백업 스냅샷 (50)')).toBeInTheDocument(), { timeout: 5000 });
   });
 });
+
+describe('지시 306 — 목업 복제', () => {
+  it('«복원 정책» 카드에 목업 본문 줄 2개가 보인다', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument());
+    expect(screen.getByText('복원 정책')).toBeInTheDocument();
+    expect(
+      screen.getByText('복원은 대상 스토어를 새 위치로 생성 후 전환합니다 (기존 스토어 덮어쓰기 없음 — 실수 방지).'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('완전 삭제는 확인 절차 후 가능하며, 마크다운 원본(P1)은 백업 대상과 무관하게 항상 보존됩니다.'),
+    ).toBeInTheDocument();
+  });
+
+  it('«복원 정책» 본문 줄에 data-mock="true" 가 있다', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument());
+    const line1 = screen.getByText('복원은 대상 스토어를 새 위치로 생성 후 전환합니다 (기존 스토어 덮어쓰기 없음 — 실수 방지).');
+    const line2 = screen.getByText('완전 삭제는 확인 절차 후 가능하며, 마크다운 원본(P1)은 백업 대상과 무관하게 항상 보존됩니다.');
+    expect(line1.getAttribute('data-mock')).toBe('true');
+    expect(line2.getAttribute('data-mock')).toBe('true');
+    // 제목 «복원 정책» 은 목 자료가 아니다 (기존 화면 글자).
+    expect(screen.getByText('복원 정책').getAttribute('data-mock')).toBeNull();
+  });
+
+  it('백업 목록이 있어도 목업 예시 행(전체/개인 노트/코드 그래프 백업)은 섞지 않는다', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument());
+    // 실제 목록(row 1건) 옆에 목업 예시 행 글자가 없다 (규칙 6).
+    expect(screen.queryByText('전체 백업 — 2026-12-25')).toBeNull();
+    expect(screen.queryByText('개인 노트 백업 — 2026-12-24')).toBeNull();
+    expect(screen.queryByText('코드 그래프 백업 — 2026-12-23')).toBeNull();
+  });
+
+  it('전체 목 요소 개수 — «복원 정책» 본문 줄 2개', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (1)')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2);
+  });
+});

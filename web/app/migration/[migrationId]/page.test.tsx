@@ -354,3 +354,56 @@ describe('마이그레이션 상태 화면 (19)', () => {
     expect(screen.queryByText(/^요청:/)).not.toBeInTheDocument();
   });
 });
+
+describe('지시 318 — 목업 복제', () => {
+  /** 무한 RUNNING 스텁 — 폴링이 계속돼도 같은 응답을 준다 (전역 스텁과별도). */
+  function stubRunning() {
+    global.fetch = vi.fn(async () =>
+      new Response(JSON.stringify(RUNNING), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  }
+
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('«병합 진행 상태» 카드에 진행바와 «92%»가 목 자료로 보인다', async () => {
+    stubRunning();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 진행 상태')).toBeInTheDocument());
+    expect(screen.getByText('92%').getAttribute('data-mock')).toBe('true');
+    // 진행바 껍데기도 목 자료다.
+    expect(document.querySelectorAll('div[data-mock="true"]')).toHaveLength(1);
+  });
+
+  it('«병합 완료 후 구조» 섹션이 목 자료로 보인다 (제목·카드 2장)', async () => {
+    stubRunning();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 진행 상태')).toBeInTheDocument());
+    expect(screen.getByText('병합 완료 후 구조').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('ws-local/merged.rl (활성)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('코드 + 지식 통합 스토어 · 단일 쿼리').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('읽기/쓰기').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('원본 아카이브 2개 (보존)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('code.rl · knowledge.rl — 되돌리기 시 복원 원본').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('읽기 전용').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('전체 목 요소 개수 — 진행바 1 + «92%» 1 + 구조 제목 1 + 카드 텍스트 6 = 9개', async () => {
+    stubRunning();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 진행 상태')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+  });
+});

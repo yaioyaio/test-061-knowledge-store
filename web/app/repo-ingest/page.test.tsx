@@ -213,11 +213,12 @@ describe('지시 145 E', () => {
     render(<RepoIngestPage />);
     await waitFor(() => expect(screen.getAllByText('인제스트 품질 게이트 (R-ING-1)')).toHaveLength(1));
   });
-  it('E-1: 연결 버튼이 카드 안에 있다', async () => {
+  it('E-1: 연결 버튼이 카드 안에 있다 («백엔드 선택»은 지시 319 로 목 자료 표시)', async () => {
     stubFetch([{ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }, { match: (u: string) => u.includes('/ingest/status'), response: json(200, ingestStatus) }]);
     render(<RepoIngestPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
-    expect(screen.queryByText('백엔드 선택')).not.toBeInTheDocument();
+    // 지시 319: «백엔드 선택» 라디오는 목업 복제로 목 자료로 그린다 (기존에는 부재 확인).
+    expect(screen.getByText('백엔드 선택').getAttribute('data-mock')).toBe('true');
   });
 });
 
@@ -296,5 +297,61 @@ describe('지시 223 — 상태 표기·이름 마지막 조각', () => {
     expect(screen.getByText('대기')).toBeInTheDocument();
     // ProgressBar는 폭 700 높이 8인 컨테이너가 있다.
     expect(document.querySelector('div[style*="width: 700px"]')).toBeTruthy();
+  });
+});
+
+describe('지시 319 — 목업 복제', () => {
+  it('«백엔드 선택» 라디오 2개가 무동작 목 자료로 보인다', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    expect(screen.getByText('백엔드 선택').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('Gortex 실시간').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('Graphify 스냅샷').getAttribute('data-mock')).toBe('true');
+    // 눌러도 아무 일도 하지 않는다 — 확인 대화도 API 호출도 없다.
+    const before = document.querySelectorAll('[data-mock="true"]').length;
+    fireEvent.click(screen.getByRole('button', { name: 'Gortex 실시간' }));
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(before);
+  });
+
+  it('저장소 행에 «상세» 단추가 모든 행에 무동작 목 자료로 보인다', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
+    // 저장소 행 1개 (job-20, kind=repository) — «상세» 1개.
+    const detail = screen.getByRole('button', { name: '상세' });
+    expect(detail.getAttribute('data-mock')).toBe('true');
+    expect(detail.getAttribute('type')).toBe('button');
+  });
+
+  it('행 설명 아래 목업 각주(«Graphify 스냅샷 · 노드 …»)가 목 자료로 보인다', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
+    const note = screen.getByText('Graphify 스냅샷 · 노드 8,412 · 엣지 21,330 · 마지막 인제스트 2026-12-24 22:10');
+    expect(note.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('진행 중 행은 «인제스트 중 62%» 각주가 목 자료로 보인다', async () => {
+    const runningJobs = {
+      items: [
+        { id: 'job-r', bucketId: 'bkt-1', kind: 'repository', state: 'running', sourceRef: 'repo/running', createdAt: '2026-12-28T10:00:00Z' },
+      ],
+      count: 1,
+    };
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, runningJobs) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
+    const note = screen.getByText('인제스트 중 62%');
+    expect(note.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('전체 목 요소 개수 — 백엔드 레이블 1 + 라디오 버튼 2(각 안 텍스트 1) + 행 «상세» 1 + 행 각주 1 = 7개 (저장소 행 1개 상황)', async () => {
+    stubFetch([{ match: (u: string) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) }]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
+    // «백엔드 선택» 레이블 1 + 라디오 버튼 2개(버튼과 안의 텍스트 각각 data-mock — 중첩
+    // 이라 버튼마다 2개씩) + «상세» 1 + 행 각주 1 = 7.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
   });
 });

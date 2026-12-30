@@ -427,3 +427,58 @@ describe('지시 219 IA — 노드 생성 시각', () => {
     expect(screen.queryByText(/created_at:/)).toBeNull();
   });
 });
+
+describe('지시 304 — 목업 복제', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('버킷 / 스토어 줄에 목업 스토어 경로 «· ws-local/personal.rl»이 붙는다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    // 버킷 이름은 실제 값(버킷 목록 «개인 노트»), 스토어 경로만 목 자료.
+    expect(screen.getByText('개인 노트')).toBeInTheDocument();
+    expect(screen.getByText('ws-local/personal.rl').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('속성 줄 아래 목업 속성 «source_type: markdown» «indexed: true»가 보인다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    expect(screen.getByText('source_type: markdown')).toBeInTheDocument();
+    expect(screen.getByText('indexed: true')).toBeInTheDocument();
+    // 속성 묶음 통째가 목 요소다.
+    const propGroup = screen.getByText('source_type: markdown').parentElement;
+    expect(propGroup?.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('«검수 큐 대기» 줄에 목업 «1건»이 붙는다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('검수 큐 대기')).toBeInTheDocument());
+    expect(screen.getByText('1건').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('AMBIGUOUS 링크는 검수 승인 후 기본 그래프에 포함됩니다')).toBeInTheDocument();
+  });
+
+  it('«원본 열기» 단추는 목업 모양 그대로이고 눌러도 아무 일도 하지 않는다', async () => {
+    const fn = stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    const button = screen.getByRole('button', { name: '원본 열기' });
+    expect(button).toBeInTheDocument();
+    const before = fn.mock.calls.length;
+    fireEvent.click(button);
+    expect(fn.mock.calls.length).toBe(before);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+    // 비활성 모양 금지 — 눌러도 되는 단정이다.
+    expect(button).not.toBeDisabled();
+  });
+
+  it('전체 목 요소 개수 — 스토어 경로 1 + 속성 묶음 1 + 검수 건수 1 + 원본 열기 1 = 4개', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+  });
+});

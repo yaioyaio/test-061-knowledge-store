@@ -17,6 +17,7 @@ import { buckets } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
+import { SCREEN13_MOCK_CONSTRAINT, SCREEN13_MOCK_MEMORY_HEADER, SCREEN13_MOCK_MEMORY_EMPTY } from '@/src/lib/mock/screen-13';
 
 const STATE_LABEL: Record<string, string> = {
   running: '실행 중',
@@ -121,7 +122,7 @@ export default function StoreManagePage() {
         <Text color="secondary">등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.</Text>
       ) : (
         <Stack gap={2}>
-          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 270 }, { label: '프로세스', width: 200 }, { label: '마지막 확인', width: 150 }, { label: '작업', width: 340 }]} />
+          <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 270 }, { label: '프로세스', width: 200 }, { label: SCREEN13_MOCK_MEMORY_HEADER, width: 120 }, { label: '마지막 확인', width: 150 }, { label: '작업', width: 240 }]} />
           {items.map((item) => (
             <Card key={item.bucketId} width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px' }}>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-start' }}>
@@ -137,6 +138,12 @@ export default function StoreManagePage() {
                 <Stack data-testid="store-col-process" gap={1} style={colStyle(200)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.pid != null ? `PID ${item.pid}` : '상주 프로세스 없음'}</Text>
                   <Text style={{ background: item.state === 'running' ? '#ecfdf5' : item.state === 'error' ? '#fef2f2' : '#f3f4f6', color: item.state === 'running' ? '#047857' : item.state === 'error' ? '#b91c1c' : '#4b5563', fontSize: '10px', height: '20px', borderRadius: '10px', padding: '0 12px', lineHeight: '20px', display: 'inline-block', alignSelf: 'flex-start' }}>{STATE_LABEL[item.state] ?? item.state}</Text>
+                </Stack>
+                {/* 지시 305 (다): 메모리 열 — 메모리 API 가 없어 목업 열 머리 «메모리» 와
+                    행 빈 값 «—» 를 목 자료로 그린다 (목업 행 값 412/186/64 MB 는 예시 행 값이라
+                    실제 목록에 섞지 않는다 — 규칙 6). */}
+                <Stack data-testid="store-col-memory" gap={1} style={colStyle(120)}>
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>{SCREEN13_MOCK_MEMORY_EMPTY}</Text>
                 </Stack>
                 <Stack data-testid="store-col-seen" gap={1} style={colStyle(150)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{item.lastSeenAt ? formatDateTime(item.lastSeenAt) : '—'}</Text>
@@ -154,6 +161,24 @@ export default function StoreManagePage() {
           ))}
         </Stack>
       )}
+      {/* 지시 305 (다): «단일 프로세스 제약» 안내 카드 — 목업에 있고 화면에 없던 정적 안내.
+          목록 행이 아니라 본문 아래 추가 구조라 평시 항상 그린다 (행과 무관). */}
+      <Stack
+        data-testid="constraint-card"
+        style={{
+          width: '988px',
+          background: '#fffbeb',
+          border: '1px solid #fde68a',
+          borderRadius: '10px',
+          padding: '16px 24px',
+          gap: '6px',
+        }}
+      >
+        <Text data-mock="true" style={{ color: '#b45309', fontSize: '13px', fontWeight: 700 }}>{SCREEN13_MOCK_CONSTRAINT.title}</Text>
+        {SCREEN13_MOCK_CONSTRAINT.bullets.map((line) => (
+          <Text key={line} data-mock="true" style={{ color: '#92400e', fontSize: '12px' }}>{line}</Text>
+        ))}
+      </Stack>
       {rebuildResult && (
         <Stack gap={1}>
           <Text weight="semibold">재구축 결과</Text>

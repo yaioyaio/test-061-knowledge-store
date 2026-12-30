@@ -18,6 +18,10 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { formatDateTime } from '@/src/lib/datetime';
+import {
+  SCREEN19_MOCK_AFTER_STRUCTURE,
+  SCREEN19_MOCK_PROGRESS_LABEL,
+} from '@/src/lib/mock/screen-19';
 
 // 이 화면은 마이그레이션 ID를 라우트 파라미터로 받고 실시간 폴링한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -255,6 +259,15 @@ export default function MigrationStatusPage() {
             }}
           >
             <Text weight="semibold" size="xsm">병합 진행 상태</Text>
+            {/* 지시 318 (다): 목업 «병합 진행 상태» 진행바와 «92%» (SCREEN-19 :74-76) —
+                병합 내부 진행률은 주는 API 가 없어 목업 모양·값 그대로 목 자료.
+                «전체 진행률» 바(단계 수 계산, 위 «단계 진행» 카드)와는 별개. */}
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+              <div data-mock="true" style={{ flex: 1, height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
+                <div style={{ width: '92%', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
+              </div>
+              <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 700 }}>{SCREEN19_MOCK_PROGRESS_LABEL}</Text>
+            </Stack>
             {/* 지시 154: 서버가 주는데 화면이 안 쓰던 세 칸 — 값이 없으면 줄을 그리지 않는다. */}
             {status.direction && (
               <Text color="secondary" size="xsm">
@@ -324,6 +337,25 @@ export default function MigrationStatusPage() {
               마이그레이션이 완료되었습니다. 통합 모드가 전환되었습니다.
             </Text>
           )}
+
+          {/* 지시 318 (다): 목업 «병합 완료 후 구조» 섹션 (SCREEN-19 :85-95) — 완료 후
+              구조를 주는 API 가 없어 목업 글자·모양 그대로 목 자료로 그린다. 목록 행이
+              아닌 «본문 아래 추가 구조»라 평시 항상 그림 (버튼 행 위 — 목업 순서). */}
+          <Stack gap={2}>
+            <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.title}</Text>
+            <Stack direction="horizontal" gap={5}>
+              <Stack gap={1} style={{ width: '484px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px' }}>
+                <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.name}</Text>
+                <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.note}</Text>
+                <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#ecfdf5', color: '#047857', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.activeCard.pill}</Text>
+              </Stack>
+              <Stack gap={1} style={{ width: '484px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '16px' }}>
+                <Text data-mock="true" style={{ color: '#6b7280', fontSize: '13px', fontWeight: 600 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.name}</Text>
+                <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.note}</Text>
+                <Text data-mock="true" style={{ display: 'inline-block', width: '86px', height: '20px', borderRadius: '10px', background: '#f3f4f6', color: '#6b7280', fontSize: '10px', textAlign: 'center', lineHeight: '20px' }}>{SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.pill}</Text>
+              </Stack>
+            </Stack>
+          </Stack>
         </>
       )}
 

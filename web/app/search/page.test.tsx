@@ -102,3 +102,43 @@ describe('지시 286 — 전환 띠 링크', () => {
     expect(screen.getByText('진행 상황 보기 →').closest('a')?.getAttribute('href')).toBe('/migration/mig-1');
   });
 });
+
+describe('지시 310 — 목업 복제', () => {
+  it('결과 행에 소스 경로가 버킷명 뒤에 붙는다 (지시 310 (나))', async () => {
+    stub({ items: [{ gid: 'g1', label: '노드', type: 'concept', bucketId: 'b1', bucketName: '개인 노트', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.94, source: 'ws-local/personal.rl', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 3, tookMs: 42, excludedAmbiguous: 0, transitioning: false } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('개인 노트 · ws-local/personal.rl · confidence 0.90')).toBeInTheDocument());
+  });
+
+  it('소스가 없으면 버킷명 · confidence 만 보인다', async () => {
+    stub({ items: [{ gid: 'g1', label: '노드', type: 'concept', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: false } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('지식 · confidence 0.90')).toBeInTheDocument());
+  });
+
+  it('결과가 있어도 목업 예시 행(아키텍처 결정록 등)은 섞지 않는다', async () => {
+    stub({ items: [{ gid: 'g1', label: '노드', type: 'concept', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, source: 'ws-local/knowledge.rl', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 3, tookMs: 42, excludedAmbiguous: 0, transitioning: false } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText(/결과 1건/)).toBeInTheDocument());
+    // 실제 목록(row 1건) 옆에 목업 예시 행 글자가 없다 (규칙 6).
+    expect(screen.queryByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)')).toBeNull();
+    expect(screen.queryByText('REQUIREMENTS — §3.2 저장·프로세스 매핑')).toBeNull();
+    expect(screen.queryByText('Symbol: RelateStoreRule (code.rl)')).toBeNull();
+    expect(screen.queryByText('Concept: 통합 모드 파사드 (검수 큐 이동)')).toBeNull();
+  });
+
+  it('목 요소가 없다 — 이 화면은 (다) 0개 (전부 실제 자료)', async () => {
+    stub({ items: [{ gid: 'g1', label: '노드', type: 'concept', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, source: 'ws-local/knowledge.rl', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 3, tookMs: 42, excludedAmbiguous: 0, transitioning: false } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText(/결과 1건/)).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+  });
+});

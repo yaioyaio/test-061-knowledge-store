@@ -15,6 +15,12 @@ import { report, ReportResponse, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { buildReportMarkdown } from '@/src/lib/report-md';
 import { formatCount } from '@/src/lib/bucket-graph-counts';
+import {
+  SCREEN10_MOCK_EDGE_NOTE,
+  SCREEN10_MOCK_EXPORT_NOTE,
+  SCREEN10_MOCK_NODE_NOTE,
+  SCREEN10_MOCK_ORPHAN_NOTE,
+} from '@/src/lib/mock/screen-10';
 
 export default function ReportPage() {
   const [data, setData] = useState<ReportResponse | null>(null);
@@ -52,12 +58,14 @@ export default function ReportPage() {
     );
   }
 
-  const stat = (label: string, value: number | null | undefined, opts?: { note?: string; warn?: boolean }) => (
+  const stat = (label: string, value: number | null | undefined, opts?: { note?: string; noteMock?: boolean; warn?: boolean }) => (
     <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 20px' }}>
       <Stack gap={0}>
         <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, lineHeight: '16px' }}>{label}</Text>
         <Text style={{ color: opts?.warn && typeof value === 'number' && value > 0 ? '#b45309' : '#111827', fontSize: '24px', fontWeight: 700, lineHeight: '28px' }}>{typeof value === 'number' ? formatCount(value) : '—'}</Text>
-        {opts?.note && (<Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '14px' }}>{opts.note}</Text>)}
+        {/* 지시 313: 목업 통계 카드 각주 — «자동 클러스터링 결과»는 기존 실제 각주,
+            노드·엣지·고아 노드 각주는 분해 값이 없어 목 자료다 (data-mock). */}
+        {opts?.note && (<Text data-mock={opts.noteMock ? 'true' : undefined} style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '14px' }}>{opts.note}</Text>)}
       </Stack>
     </Card>
   );
@@ -69,10 +77,12 @@ export default function ReportPage() {
       {data && (
         <Stack gap={3}>
           <Stack direction="horizontal" gap={3}>
-            {stat('노드', data.meta.nodeTotal)}
-            {stat('엣지', data.meta.edgeTotal)}
+            {/* 지시 313: 목업 통계 카드 각주 (SCREEN-10 :54·58·66) — 신뢰도·결정/추론·출처 분해는
+                주는 API 가 없어 목업 글자 그대로 목 자료로 그린다. «자동 클러스터링 결과»(:62)는 기존 각주(가). */}
+            {stat('노드', data.meta.nodeTotal, { note: SCREEN10_MOCK_NODE_NOTE, noteMock: true })}
+            {stat('엣지', data.meta.edgeTotal, { note: SCREEN10_MOCK_EDGE_NOTE, noteMock: true })}
             {stat('커뮤니티 (서브시스템)', data.meta.communityCount, { note: '자동 클러스터링 결과' })}
-            {stat('고아 노드', data.meta.orphanCount, { warn: true })}
+            {stat('고아 노드', data.meta.orphanCount, { note: SCREEN10_MOCK_ORPHAN_NOTE, noteMock: true, warn: true })}
           </Stack>
           <Text data-testid="report-sub-stats" style={{ color: '#6b7280', fontSize: '12px' }}>활성 버킷 {data.meta.bucketCount} · 위키 페이지 {data.meta.wikiCount}</Text>
           <Stack gap={3}>
@@ -111,6 +121,8 @@ export default function ReportPage() {
               <Stack gap={1}>
                 <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>리포트는 그래프의 파생물입니다 — 그래프 갱신 시 자동 재생성되며 편집하지 않습니다 (P1)</Text>
                 {data.meta.note && (<Text style={{ color: '#1e40af', fontSize: '11px' }}>{data.meta.note}</Text>)}
+                {/* 지시 313 (다): 목업 안내 카드 줄2 (SCREEN-10 :136) — 정적 문구, 목업 글자 그대로. */}
+                <Text data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{SCREEN10_MOCK_EXPORT_NOTE}</Text>
               </Stack>
               <Button label="GRAPH_REPORT.md 내보내기" style={{ height: '30px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={handleExport} />
             </Stack>

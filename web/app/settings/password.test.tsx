@@ -296,3 +296,66 @@ describe('지시 195 AR — 계정 카드 로그아웃', () => {
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/login'));
   });
 });
+
+describe('지시 314 — 목업 복제', () => {
+  function stubFull() {
+    stubFetch({ '/settings': { status: 200, body: testSettings } });
+  }
+  it('LLM 카드 각주 «API 키 방식…»이 목 자료로 보인다 (지시 314 (다))', async () => {
+    stubFull();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.getByText('API 키 방식(Anthropic/OpenAI/Gemini)은 선택 시 데이터가 외부로 전송됩니다 — 로컬 퍼스트 원칙(P6) 확인 필요').getAttribute('data-mock')).toBe('true');
+  });
+  it('«저장소 / 데이터 위치» 카드가 목 자료로 보인다 (지시 314 (다))', async () => {
+    stubFull();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.getByText('저장소 / 데이터 위치').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('스토어 루트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('~/knowledge-studio/ws-local').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('모든 Relate 스토어·백업·아카이브가 이 하위에 생성됩니다 (로컬 전용)').getAttribute('data-mock')).toBe('true');
+  });
+  it('«에이전트 연동 (MCP)» 카드와 «복사» 단추(무동작)가 목 자료로 보인다 (지시 314 (다))', async () => {
+    stubFull();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.getByText('에이전트 연동 (MCP)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('통합 검색 MCP 엔드포인트 (R-SEA-3)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('http://127.0.0.1:7475/mcp').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('에이전트 지침: 구조 질문→그래프, 의미 질문→하이브리드, 코드 실시간→Gortex').getAttribute('data-mock')).toBe('true');
+    const copy = screen.getByRole('button', { name: '복사' });
+    expect(copy.getAttribute('data-mock')).toBe('true');
+    expect(copy.getAttribute('type')).toBe('button');
+  });
+  it('«표시» 카드의 선택 상자 2개가 무동작 목 자료다 (지시 314 (다))', async () => {
+    stubFull();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.getByText('표시').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('테마').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('검색 기본 정렬').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('안심 모드: AMBIGUOUS 기본 제외 (R-SEA-4)').getAttribute('data-mock')).toBe('true');
+    const theme = screen.getByRole('button', { name: '시스템 따름 ▾' });
+    expect(theme.getAttribute('data-mock')).toBe('true');
+    expect(theme.getAttribute('type')).toBe('button');
+    const sort = screen.getByRole('button', { name: '신뢰도 순 ▾' });
+    expect(sort.getAttribute('data-mock')).toBe('true');
+    expect(sort.getAttribute('type')).toBe('button');
+  });
+  it('알림·계정 카드 각주가 목 자료로 보인다 (지시 314 (다))', async () => {
+    stubFull();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.getByText('경과분은 DELETE /notifications/purge로 정리').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('(R-NTF-4 · 알림은 파생물 — 재구축 가능 R-NTF-3)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('단일 사용자 세션 쿠키 (API §5) · 비밀번호 변경 시 타 세션 만료').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('계정은 온보딩 1단계에서 생성 (R-AUTH-5~7)').getAttribute('data-mock')).toBe('true');
+  });
+  it('전체 목 요소 개수 — LLM 1 + 저장소 4 + MCP 5 + 표시 6 + 알림 2 + 계정 2 = 20개', async () => {
+    stubFull();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(20);
+  });
+});
