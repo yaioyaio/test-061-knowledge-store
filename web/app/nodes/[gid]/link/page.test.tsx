@@ -242,3 +242,61 @@ describe('지시 240 — 시작 노드·미리보기 이름', () => {
     expect(screen.getAllByText(/Symbol: RelateStoreRule/).length).toBeGreaterThanOrEqual(1);
   });
 });
+
+// 지시 326 — 화면 23 목업 복제: 시작 노드 힌트 뒷부분·검색 안내(목 자료)와
+// 후보 목록이 비어 있을 때의 목업 검색 결과 예시 행(목 자료).
+describe('지시 326 — 목업 복제', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('«현재 보고 있는 노드» 줄에 목업 힌트 뒷부분이 목 자료로 붙는다', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    const suffix = screen.getByText('— 클릭 변경으로 다른 노드 시작도 가능');
+    expect(suffix.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('시작 노드 칸에 목업 검색 안내가 목 자료로 보인다', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    const hint = screen.getByText('검색: 이름 · gid · 버킷으로 노드 찾기');
+    expect(hint.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('검색 전(후보 목록이 비어 있을 때) 목업 결과 예시 행이 목 자료로 보인다', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    const title = screen.getByText('Concept: 버킷 = 스토어 = 프로세스');
+    expect(title.getAttribute('data-mock')).toBe('true');
+    const sub = screen.getByText('ws-local:knowledge:node-0117 · 지식 버킷');
+    expect(sub.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('전체 목 요소 개수 — 힌트 뒷부분 1 + 검색 안내 1 + 예시 행 (제목·부제 2개) = 4개', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+  });
+
+  it('실제 후보 행이 있으면 목업 결과 예시 행을 섞지 않는다', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await pickTarget();
+    // 실제 후보 행(버튼)이 보인다 — 목업 예시 행의 제목·부제는 없다.
+    expect(screen.getByRole('button', { name: 'Symbol: RelateStoreRule' })).toBeInTheDocument();
+    expect(screen.queryByText('Concept: 버킷 = 스토어 = 프로세스')).not.toBeInTheDocument();
+    expect(screen.queryByText('ws-local:knowledge:node-0117 · 지식 버킷')).not.toBeInTheDocument();
+    // 힌트 뒷부분·검색 안내만 목 자료 — 예시 행은 없다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2);
+  });
+});

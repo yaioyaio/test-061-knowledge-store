@@ -24,6 +24,11 @@ import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { nodePath, decodeGid, codeGraphPath } from '@/src/lib/gid';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
+import {
+  SCREEN17_MOCK_STORE_PATH,
+  SCREEN17_MOCK_PROP_LINES,
+  SCREEN17_MOCK_REVIEW_COUNT,
+} from '@/src/lib/mock/screen-17';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -287,19 +292,40 @@ export default function NodeDetailPage() {
           <Stack style={{ height: '1px', background: '#e5e7eb' }} />
 
           <Field label="gid" value={node.gid} mono />
-          <Field label="버킷 / 스토어" value={bucketLabel} />
+          <Stack style={{ gap: '4px' }}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷 / 스토어</Text>
+            {/* 지시 304 (다): 스토어 파일 경로는 API에 없어 목업 한 줄 («개인 노트 ·
+                ws-local/personal.rl»)의 스토어 부분을 목 자료로 붙인다. 버킷 이름은 실제 값. */}
+            <Stack direction="horizontal" style={{ gap: '4px', alignItems: 'center' }}>
+              <Text style={{ color: '#111827', fontSize: '12px' }}>{bucketLabel}</Text>
+              <span style={{ color: '#6b7280', fontSize: '12px' }}>·</span>
+              <span data-mock="true" style={{ color: '#111827', fontSize: '12px' }}>
+                {SCREEN17_MOCK_STORE_PATH}
+              </span>
+            </Stack>
+          </Stack>
           <Field label="출처" value={node.source} valueColor="#2563eb" />
           <Field label="본문 요약" value={node.excerpt} valueColor="#374151" />
           <Field label="속성" value={node.createdAt ? (/^\d{4}-\d{2}-\d{2}/.test(node.createdAt.slice(0, 10)) ? `created_at: ${node.createdAt.slice(0, 10)}` : node.createdAt) : undefined} mono valueColor="#374151" />
+          {/* 지시 304 (다): 속성 묶음 API가 없어 목업의 속성 줄 2개를 목 자료로 그린다. */}
+          <Stack data-mock="true" style={{ gap: '2px' }}>
+            {SCREEN17_MOCK_PROP_LINES.map((line) => (
+              <span key={line} style={{ color: '#374151', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
+                {line}
+              </span>
+            ))}
+          </Stack>
 
-          {/* 원본 열기 — 원본 마크다운 연동 없음 (목업 요소, API 없음 — 비활성 + 보고) */}
+          {/* 지시 304 (다): 원본 열기 — 원본 마크다운 연동 API가 없어 목업 모양 그대로
+              무동작 단정 (type="button", 눌러도 아무 일도 하지 않는다). 비활성 모양 금지. */}
           {/* 역링크 보기 — 화면 27로 이동 */}
           {/* 코드 그래프 뷰 (화면 28)로 이동 — 지시 38 G6. 유형 판정 기준이 없어
               유형 조건 없이 링크 단다. 목업에 없지만 지금 있는 기능이므로 남긴다 (지시 166). */}
           <Stack direction="horizontal" style={{ gap: '12px' }}>
             <Button
               label="원본 열기"
-              isDisabled
+              type="button"
+              data-mock="true"
               style={{
                 height: '30px',
                 padding: '0 12px',
@@ -360,7 +386,8 @@ export default function NodeDetailPage() {
             <Text color="secondary" size="xsm">연결된 노드가 없습니다.</Text>
           )}
 
-          {/* 검수 안내 — 목업 문구. 카운트는 API가 없어 문구만 표시 (보고). */}
+          {/* 검수 안내 — 목업 문구. 카운트는 API가 없어 목업 «검수 큐 대기 1건»의
+              «1건»만 목 자료로 붙인다 (지시 304 (다)). */}
           <Stack
             style={{
               width: '496px',
@@ -371,7 +398,12 @@ export default function NodeDetailPage() {
               gap: '4px',
             }}
           >
-            <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 600 }}>검수 큐 대기</Text>
+            <Stack direction="horizontal" style={{ gap: '4px', alignItems: 'center' }}>
+              <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 600 }}>검수 큐 대기</Text>
+              <span data-mock="true" style={{ color: '#b45309', fontSize: '12px', fontWeight: 600 }}>
+                {SCREEN17_MOCK_REVIEW_COUNT}
+              </span>
+            </Stack>
             <Text style={{ color: '#92400e', fontSize: '11px' }}>
               AMBIGUOUS 링크는 검수 승인 후 기본 그래프에 포함됩니다
             </Text>

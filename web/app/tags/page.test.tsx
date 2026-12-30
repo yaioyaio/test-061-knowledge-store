@@ -403,3 +403,67 @@ describe('지시 282 — 수동/자동 배지', () => {
   it('2·3 → 수동 2 · 자동 3', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 5, manualCount: 2, autoCount: 3 }]); await waitFor(() => expect(screen.getByText('수동 2 · 자동 3')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('mixed'); });
   it('값이 없으면 tag-origin이 없다', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument()); expect(screen.queryByTestId('tag-origin')).toBeNull(); });
 });
+
+describe('지시 312 — 목업 복제', () => {
+  // 수동 배지 1개 + 자동 배지 1개 태그 — 요약 «수동 1 / 자동 1» 계산 확인용.
+  function stubMockCopy() {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: (u) => u.includes('/tags'), response: json(200, { items: [{ id: 't1', name: '보류', usageCount: 2, manualCount: 2 }, { id: 't2', name: '자동', usageCount: 3, autoCount: 3 }], count: 2 }) },
+    ]);
+  }
+  it('«부여» 열 머리글이 있다 (지시 312 (나))', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.getByText('부여')).toBeInTheDocument();
+  });
+  it('요약 줄에 «· 수동 1 / 자동 1» 실제 배지 개수가 붙는다 (지시 312 (나))', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.getByText('총 2개 태그')).toBeInTheDocument();
+    expect(screen.getByText('· 수동 1 / 자동 1')).toBeInTheDocument();
+  });
+  it('«적용 대상 버킷»·«전체 버킷»이 목 자료로 보인다 (지시 312 (다))', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.getByText('적용 대상 버킷').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('전체 버킷').getAttribute('data-mock')).toBe('true');
+  });
+  it('«버킷과의 관계» 머리글과 본문 줄이 목 자료로 보인다 (지시 312 (다))', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.getByText('버킷과의 관계').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('· 버킷은 격리(스토어 분리) — 태그는 격리에 영향 없음').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('· 태그는 크로스 버킷 조회에 사용 — 통합 검색 필터와 동일 축').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('· 버킷 삭제 시 태그 정의는 보존 — 아카이브 정책(Q1)과 동일').getAttribute('data-mock')).toBe('true');
+  });
+  it('«태그 정책 (N12 반영)» 카드 제목과 본문 줄이 목 자료로 보인다 (지시 312 (다))', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.getByText('태그 정책 (N12 반영)').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('· 한 노드에 복수 태그를 부여할 수 있습니다. 태그는 메타데이터이므로 노드 삭제·버킷 재배치와 무관하게 정의가 남습니다.').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('주의: 버킷을 태그처럼 쓰지 마십시오 — 버킷은 스토어 분할(격리)에 영향을 줍니다. 분류는 태그, 격리는 버킷이 담당합니다.').getAttribute('data-mock')).toBe('true');
+  });
+  it('전체 목 요소 개수 — 적용 대상 2 + 관계 4 + 정책 6 = 12개', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(12);
+  });
+  it('실제 태그 목록 옆 목업 예시 태그 행은 섞지 않는다 (규칙 6)', async () => {
+    stubMockCopy();
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('보류')).toBeInTheDocument());
+    expect(screen.queryByText('아키텍처-결정')).toBeNull();
+    expect(screen.queryByText('검수-대기')).toBeNull();
+    expect(screen.queryByText('크로스-레포')).toBeNull();
+    expect(screen.queryByText('민감')).toBeNull();
+    expect(screen.queryByText('설계 근거가 있는 노드 (Decision · ADR)')).toBeNull();
+    expect(screen.queryByText('검수 큐 노드 — 검수 결과와 자동 동기')).toBeNull();
+  });
+});

@@ -178,3 +178,50 @@ describe('지시 156 K', () => {
     expect(screen.getByText('기동')).toBeInTheDocument();
   });
 });
+
+describe('지시 305 — 목업 복제', () => {
+  it('«메모리» 표 머리 열이 보인다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    expect(screen.getByText('메모리')).toBeInTheDocument();
+  });
+
+  it('행 메모리 칸은 빈 값 «—» 로 목 자료로 보인다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    const memoryCol = screen.getByTestId('store-col-memory');
+    expect(memoryCol.textContent).toBe('—');
+    expect(memoryCol.querySelector('[data-mock="true"]')).toBeTruthy();
+  });
+
+  it('«단일 프로세스 제약» 안내 카드의 제목과 불릿 4줄이 보인다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    const card = screen.getByTestId('constraint-card');
+    expect(screen.getByText('단일 프로세스 제약 (Relate 한계 — §2.1)')).toBeInTheDocument();
+    expect(screen.getByText('· 스토어는 한 프로세스에서만 사용 가능 — 멀티유저·멀티클라이언트 동시 쓰기는 지원되지 않음 (로컬 퍼스트 단일 사용자, P6)')).toBeInTheDocument();
+    expect(screen.getByText('· 라이브 그래프는 RAM 상주 — 페이징 없음. 메모리 사용량이 임계 Near이면 인제스트 일시를 분산하십시오.')).toBeInTheDocument();
+    expect(screen.getByText('· 중지 시 해당 버킷의 검색·인제스트가 중단됩니다. 재시작은 WAL 재생으로 정상 상태 복원됩니다.')).toBeInTheDocument();
+    expect(screen.getByText('· "열기"는 읽기 전용(--read-only) 또는 라이브 팔로우 모드로.studio UI 외부에서 Cypher 직접 쿼리 가능')).toBeInTheDocument();
+    // 카드 안 글자는 전부 목 자료다.
+    expect(card.querySelectorAll('[data-mock="true"]')).toHaveLength(5);
+  });
+
+  it('빈 상태에서도 «단일 프로세스 제약» 안내 카드는 보인다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.')).toBeInTheDocument());
+    expect(screen.getByTestId('constraint-card')).toBeInTheDocument();
+    expect(screen.getByText('단일 프로세스 제약 (Relate 한계 — §2.1)')).toBeInTheDocument();
+  });
+
+  it('전체 목 요소 개수 — 메모리 행 1 + 안내 카드 5 = 6개 (스토어 1건일 때)', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
+  });
+});

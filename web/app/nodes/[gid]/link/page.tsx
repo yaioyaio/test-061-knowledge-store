@@ -16,6 +16,11 @@ import { search, graph, ApiError, NodeDetail, NodeLinkItem, SearchItem } from '@
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
+import {
+  SCREEN23_MOCK_SOURCE_HINT_SUFFIX,
+  SCREEN23_MOCK_SOURCE_SEARCH_HINT,
+  SCREEN23_MOCK_TARGET_ROW,
+} from '@/src/lib/mock/screen-23';
 
 // 이 화면은 라우트 파라미터 gid로 동작한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -154,15 +159,27 @@ export default function LinkCreatePage() {
                 <Badge label={sourceNode.type} />
               </Stack>
               <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{gid}</Text>
-              <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+              {/* 지시 326 (다): 목업 «현재 보고 있는 노드 — 클릭 변경으로 다른 노드
+                  시작도 가능»(:59)의 뒷부분 — 시작 노드 변경 검색은 지시 35 범위에서
+                  비활성이라 클릭 변경 동작이 없고 목업 글자만 목 자료로 붙인다. */}
+              <Stack direction="horizontal" gap={1}>
+                <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+                <Text color="secondary" size="xsm" data-mock="true">{SCREEN23_MOCK_SOURCE_HINT_SUFFIX}</Text>
+              </Stack>
             </>
           ) : (
             <>
               <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{gid}</Text>
-              <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+              <Stack direction="horizontal" gap={1}>
+                <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+                <Text color="secondary" size="xsm" data-mock="true">{SCREEN23_MOCK_SOURCE_HINT_SUFFIX}</Text>
+              </Stack>
             </>
           )}
         </Stack>
+        {/* 지시 326 (다): 목업 시작 노드 칸의 검색 안내(:60) — 시작 노드 변경
+            검색이 없어 안내 글자만 목 자료로 그린다. */}
+        <Text color="secondary" size="xsm" data-mock="true">{SCREEN23_MOCK_SOURCE_SEARCH_HINT}</Text>
       </Stack>
 
       {/* 2단계: 관계 타입 — 스키마 §5.5 목록 (서버는 유형 미검증 — 보고) */}
@@ -224,6 +241,26 @@ export default function LinkCreatePage() {
         {searching && <Text color="secondary" size="xsm">검색 중…</Text>}
         {!searching && targetQuery.trim().length > 0 && targets.length === 0 && (
           <Text color="secondary" size="xsm">대상이 없습니다.</Text>
+        )}
+        {/* 지시 326 (다): 후보 목록이 비어 있는 상태(검색 전·결과 없음)에서만 목업
+            «대상 노드» 검색 결과 예시 행(:82-84)을 목 자료로 그린다 (지시 6 — 실제
+            후보 행이 있는 자리에는 섞지 않는다). 행 모양은 목업 그대로(높이 44·
+            바탕 #eff6ff·테두리 #bfdbfe·반지름 6), 눌러도 아무 일도 하지 않는다. */}
+        {!searching && targets.length === 0 && (
+          <Stack
+            gap={0}
+            style={{
+              minHeight: '44px',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: '6px',
+              padding: '6px 16px',
+              justifyContent: 'center',
+            }}
+          >
+            <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{SCREEN23_MOCK_TARGET_ROW.title}</Text>
+            <Text data-mock="true" style={{ color: '#6b7280', fontSize: '10px', fontFamily: 'var(--font-mono, monospace)' }}>{SCREEN23_MOCK_TARGET_ROW.sub}</Text>
+          </Stack>
         )}
         {targets.map((item) => (
           <Stack

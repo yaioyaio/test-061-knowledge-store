@@ -375,3 +375,85 @@ describe('지시 274 — 버킷별 노드·엣지 수', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+// 지시 324 — 화면 12 목업 복제: 빈 상태에서만 목업 예시 행 3개를 목 자료로 그린다.
+describe('지시 324 — 목업 복제', () => {
+  /** 활성 버킷을 비운 목록 라우트 — 빈 상태 시험용. */
+  const emptyBucketRoutes = () =>
+    baseRoutes([
+      {
+        match: (u: string, init?: RequestInit) =>
+          u.endsWith('/buckets') && (!init || init.method === undefined || init.method === 'GET'),
+        body: { items: [], count: 0 },
+      },
+    ]);
+
+  it('빈 상태에서 목업 예시 행 1행(코드 / 프로젝트)이 목 자료로 보인다', async () => {
+    stubFetch(emptyBucketRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('활성 버킷이 없습니다.')).toBeInTheDocument());
+    // 빈 상태 글은 그대로 — 예시 행은 그 아래.
+    expect(screen.getByText('코드 / 프로젝트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('자동 인제스트 · Gortex 실시간').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('ws-local/code.rl').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('프로세스 PID 4821 · 실행 중').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('1,204 / 3,871').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('빈 상태에서 목업 예시 행 2·3행(지식 / 문서·개인 노트)이 목 자료로 보인다', async () => {
+    stubFetch(emptyBucketRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('활성 버킷이 없습니다.')).toBeInTheDocument());
+    expect(screen.getByText('지식 / 문서').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('반자동 시맨틱 추출').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('ws-local/knowledge.rl').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('356 / 912').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('개인 노트').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('마크다운 원본').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('89 / 140').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('목업 알약 «별도 유지»·«병합 가능»이 목 자료로 보인다', async () => {
+    stubFetch(emptyBucketRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('활성 버킷이 없습니다.')).toBeInTheDocument());
+    // 행 1·3이 «별도 유지» — 2개 모두 목 자료.
+    const kept = screen.getAllByText('별도 유지');
+    expect(kept).toHaveLength(2);
+    for (const el of kept) expect(el.getAttribute('data-mock')).toBe('true');
+    const mergeable = screen.getByText('병합 가능');
+    expect(mergeable.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('목업 «작업» 단추(이름·설정·삭제)가 행마다 무동작 목 자료로 보인다', async () => {
+    stubFetch(emptyBucketRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('활성 버킷이 없습니다.')).toBeInTheDocument());
+    for (const label of ['이름', '설정', '삭제']) {
+      // «이름»은 새 버킷 카드의 입력 라벨과 같은 글자가 있어 버튼만 골라 본다.
+      const buttons = screen.getAllByText(label).filter((el) => el.tagName === 'BUTTON');
+      expect(buttons).toHaveLength(3);
+      for (const el of buttons) {
+        expect(el.getAttribute('data-mock')).toBe('true');
+        expect((el as HTMLButtonElement).type).toBe('button');
+      }
+    }
+  });
+
+  it('전체 목 요소 개수 — 행당 글자 6 + 단추 3 = 9개 × 3행 = 27개 (빈 상태)', async () => {
+    stubFetch(emptyBucketRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('활성 버킷이 없습니다.')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(27);
+  });
+
+  it('실제 버킷 행이 있으면 목업 예시 행을 섞지 않는다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.queryByText('코드 / 프로젝트')).not.toBeInTheDocument();
+    expect(screen.queryByText('지식 / 문서')).not.toBeInTheDocument();
+    expect(screen.queryByText('개인 노트')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+  });
+});

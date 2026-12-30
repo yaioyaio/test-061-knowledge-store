@@ -34,6 +34,7 @@ import {
 } from '@/src/lib/api';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
+import { SCREEN26_MOCK_ACCOUNT_NOTE } from '@/src/lib/mock/screen-26';
 
 /** 마법사 단계 — 목업의 5단계를 그대로 따른다 (1단계는 /setup). */
 const STEPS = [
@@ -675,9 +676,14 @@ export default function OnboardingWizardPage() {
           </Stack>
         </Stack>
 
-        {/* 맨 아래 (지시 173 W-9): 11·#9ca3af. 목업 둘째 줄(표시 이름 안내)은 그리지 않는다. */}
+        {/* 맨 아래 (지시 173 W-9): 11·#9ca3af. 지시 321 (다): 목업 둘째 줄
+            (SCREEN-26 :694, 1단계 계정 안내) 도 목 자료로 그린다 — 예전 주석의
+            «그리지 않는다» 는 지시 321 방침(목업 전부 복제)이 대신한다. */}
         <Text style={{ fontSize: '11px', color: '#9ca3af' }}>
           설정은 이 후 [설정] 화면에서 언제든 변경할 수 있습니다.
+        </Text>
+        <Text data-mock="true" style={{ fontSize: '11px', color: '#9ca3af' }}>
+          {SCREEN26_MOCK_ACCOUNT_NOTE}
         </Text>
       </Stack>
     </Stack>

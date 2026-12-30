@@ -41,6 +41,16 @@ import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { splitUploadFiles } from '@/src/lib/upload-filter';
 import { loadBucketReviewCounts } from '@/src/lib/bucket-graph-counts';
 import { lastPathSegment } from '@/src/lib/path-leaf';
+import {
+  SCREEN21_MOCK_COMMIT_NOTE,
+  SCREEN21_MOCK_EXCLUDE_LABEL,
+  SCREEN21_MOCK_SEMANTIC_RUN_LABEL,
+} from '@/src/lib/mock/screen-21';
+import {
+  SCREEN05_MOCK_LOG_LINES,
+  SCREEN05_MOCK_LOG_TITLE,
+  SCREEN05_MOCK_REINDEX_LABEL,
+} from '@/src/lib/mock/screen-05';
 
 const STATE_LABEL: Record<string, string> = {
   queued: '대기',
@@ -302,7 +312,10 @@ export default function IngestPage() {
           <Stack gap={2}>
             {cards.map(({ bucket, latest, m }) => (
               <Card key={bucket.id} width={988} height={88} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
-                <Stack gap={1}>
+                {/* 지시 316: 카드 내부를 가로로 — 왼쪽은 기존 세로 내용, 오른쪽은
+                    목업 버킷 행 «재색인» 단추 자리 (SCREEN-05 :61-62 등 세 행 전부). */}
+                <Stack direction="horizontal" gap={2} hAlign="between" style={{ alignItems: 'center' }}>
+                <Stack gap={1} style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{bucket.name}</Text>
                   <Text style={{ color: '#6b7280', fontSize: '12px' }}>{STATE_LABEL[latest.state] ?? latest.state} · {latest.kind}{latest.sourceRef ? ` · ${latest.sourceRef}` : ''}</Text>
                   <Stack direction="horizontal" gap={2}>
@@ -312,11 +325,36 @@ export default function IngestPage() {
                     {reviewByBucket[bucket.id] && (<Link href="/review"><Text style={{ color: '#2563eb', fontSize: '12px' }}>검수 →</Text></Link>)}
                   </Stack>
                 </Stack>
+                {/* 지시 316 (다): 목업 버킷 행 «재색인» 단추 (SCREEN-05 :61-62·:72-73·
+                    :83-84 — 세 행 전부) — 버킷 단위 재색인 API 가 없어 목업 모양
+                    그대로 무동작 단추로 그린다. «일시정지» 단추(:63-64)는 목업 코드
+                    버킷 행 전용이라 실제 버킷 행에 붙이지 않음 (보고 ⑤). */}
+                <button
+                  type="button"
+                  data-mock="true"
+                  style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 84px' }}
+                >
+                  {SCREEN05_MOCK_REINDEX_LABEL}
+                </button>
+                </Stack>
               </Card>
             ))}
           </Stack>
         );
       })()}
+
+      {/* 지시 316 (다): 목업 «인제스트 로그 (콘솔)» 카드 (SCREEN-05 :86-92) — 로그를
+          주는 API 가 없어 검정 카드·제목·로그 줄 5개를 목업 글자·색 그대로 그린다.
+          목록 행이 아닌 «본문 아래 추가 구조»라 평시 항상 그린다 (버킷 행 아래,
+          문서 업로드 섹션 위 — 목업 순서). */}
+      <Card width={988} padding={6} style={{ background: '#111827', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '280px' }}>
+        <Stack gap={2}>
+          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
+          {SCREEN05_MOCK_LOG_LINES.map((line) => (
+            <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: '12px', fontFamily: 'monospace' }}>{line.text}</Text>
+          ))}
+        </Stack>
+      </Card>
 
       {/* 지시 145 F: 문서 업로드 + 미리보기 (화면 21) */}
       {selectedBucket && (
@@ -385,12 +423,18 @@ export default function IngestPage() {
                   ))}
                 </Stack>
               )}
+              {/* 지시 308 (다): 목업 «시맨틱 추출 실행 (선택 파일)» 단추 (SCREEN-21 :80) —
+                  파일 목록 아래 자리, 별도 추출 실행 API 가 없어 목업 모양 그대로 무동작. */}
+              <button type="button" data-mock="true" style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default' }}>{SCREEN21_MOCK_SEMANTIC_RUN_LABEL}</button>
             </Stack>
             <Card width={528} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '478px' }}>
               {preview ? (
                 <Stack gap={2}>
                   <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>추출 결과 미리보기 — {jobs.find((j) => j.id === preview.jobId)?.sourceRef ?? preview.jobId}</Text>
-                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>적재 전 검수 — 체크 해제 시 제외됨</Text>
+                  {/* 지시 308: 목업 문구 «적재 전 검수 — 체크 해제 시 제외됨 · AMBIGUOUS는
+                      검수 큐로 (R-SEA-4)» — 뒤 부분은 커밋 시 실제 동작(확인 문구에도 있음)
+                      이라 실제 자료 문구로 확장한다. */}
+                  <Text style={{ color: '#9ca3af', fontSize: '11px' }}>적재 전 검수 — 체크 해제 시 제외됨 · AMBIGUOUS는 검수 큐로 (R-SEA-4)</Text>
                   <Stack style={{ height: '1px', background: '#e5e7eb' }} />
                   <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 ({preview.preview.nodes.length})</Text>
                   {preview.preview.nodes.map((node, idx) => {
@@ -436,11 +480,21 @@ export default function IngestPage() {
                   </Stack>
                   {preview.meta?.note && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{preview.meta.note}</Text>)}
                   <Stack style={{ height: '1px', background: '#e5e7eb' }} />
-                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>적재 대상: 노드 {preview.preview.nodes.length - excludedGids.length}</Text>
+                  {/* 지시 308 (나): 목업 «적재 대상: 노드 N · 엣지 M · 검수 큐 2» (:119) —
+                      엣지 수는 미리보기 응답에 있어 실제 계산으로 붙인다. 검수 큐 수는
+                      계산 근거가 없어 붙이지 않음 (보고 ⑤). */}
+                  <Text style={{ color: '#6b7280', fontSize: '11px' }}>적재 대상: 노드 {preview.preview.nodes.length - excludedGids.length} · 엣지 {(preview.preview.edges ?? []).length}</Text>
                   <Stack direction="horizontal" gap={2}>
+                    {/* 지시 308 (다): 목업 «제외» 단추 (SCREEN-21 :121 — 적재 단추 줄 첫
+                        자리). 체크 상자로 제외를 이미 하고 있어 별도 «제외» 동작은 없어
+                        목업 모양 그대로 무동작 단추로 그린다. */}
+                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default' }}>{SCREEN21_MOCK_EXCLUDE_LABEL}</button>
                     <Button label={committing === preview.jobId ? '적재 중…' : `선택 항목 적재 (${preview.preview.nodes.length - excludedGids.length})`} isDisabled={committing === preview.jobId} style={{ height: '34px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }} clickAction={() => handleCommit(preview.jobId, excludedGids)} />
                     <Button label={committing === preview.jobId ? '적재 중…' : '전체 적재'} isDisabled={committing === preview.jobId} style={{ height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => handleCommit(preview.jobId, [])} />
                   </Stack>
+                  {/* 지시 308 (다): 목업 미리보기 하단 각주 (SCREEN-21 :126) — 정적 안내
+                      문구라 API 가 없어 목업 글자 그대로 목 자료로 그린다. */}
+                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN21_MOCK_COMMIT_NOTE}</Text>
                 </Stack>
               ) : (
                 <Text style={{ color: '#6b7280', fontSize: '13px' }}>파일을 올리면 추출 결과가 여기에 보입니다.</Text>

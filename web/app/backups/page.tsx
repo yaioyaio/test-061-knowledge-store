@@ -15,6 +15,7 @@ import { ScreenHeader, TableHeaderBand, colStyle } from '@/src/components/bucket
 import { backups, BackupItem, ArchiveItem, ApiError } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import { SCREEN14_MOCK_RESTORE_POLICY_LINES } from '@/src/lib/mock/screen-14';
 
 function formatSize(sizeBytes: number | null): string {
   if (sizeBytes === null) return '—';
@@ -196,7 +197,11 @@ export default function BackupsPage() {
         <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 24px' }}>
           <Stack gap={1}>
             <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>복원 정책</Text>
-            <Text style={{ color: '#1e40af', fontSize: '11px' }}>완전 삭제는 확인 절차 후 가능하며, 마크다운 원본(P1)은 보존됩니다.</Text>
+            {/* 지시 306 (다): 목업 «복원 정책» 본문 줄 2개 — 첫 줄(복원은 대상 스토어를…)은
+                화면에 없었고 둘째 줄은 축약본이었다. 목업 글자 그대로 목 자료로 그린다. */}
+            {SCREEN14_MOCK_RESTORE_POLICY_LINES.map((line) => (
+              <Text key={line} data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{line}</Text>
+            ))}
           </Stack>
         </Card>
       </Stack>

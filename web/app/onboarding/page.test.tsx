@@ -709,3 +709,39 @@ describe('온보딩 마법사 목업 배치 (지시 173)', () => {
     );
   });
 });
+
+// 지시 321 — 화면 26 목업 복제: 목업에 있는데 없던 글자를 목 자료로 그린다.
+describe('지시 321 — 목업 복제', () => {
+  it('카드 맨 아래 «1단계 계정» 안내가 목 자료로 보인다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    const note = screen.getByText(
+      '1단계 계정: 비밀번호는 로그인 화면에서 설정되고 여기서는 확인·표시 이름만 남깁니다 (R-AUTH-5).',
+    );
+    expect(note.getAttribute('data-mock')).toBe('true');
+  });
+
+  it('«설정은 이 후 [설정] 화면…» 실제 각주와 나란히 보인다 (같은 묶음)', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    const real = screen.getByText('설정은 이 후 [설정] 화면에서 언제든 변경할 수 있습니다.');
+    const mock = screen.getByText(
+      '1단계 계정: 비밀번호는 로그인 화면에서 설정되고 여기서는 확인·표시 이름만 남깁니다 (R-AUTH-5).',
+    );
+    expect(real).toBeInTheDocument();
+    expect(mock).toBeInTheDocument();
+    // 목업 순서 — 실제 각주가 먼저, 목 자료 둘째 줄이 다음.
+    expect(
+      (real.compareDocumentPosition(mock) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    ).toBe(true);
+  });
+
+  it('전체 목 요소 개수 = 1개 (화면 26 새 목 자료)', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText('건너뛰기')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+});

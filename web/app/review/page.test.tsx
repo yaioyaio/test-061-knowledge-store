@@ -296,3 +296,49 @@ describe('지시 156 J', () => {
     expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
   });
 });
+
+describe('지시 309 — 목업 복제', () => {
+  it('«AMBIGUOUS»·«INFERRED» 칩이 실제 카운트로 보인다', async () => {
+    const ambiguous = { ...itemA, id: 'rv-3', targetGid: 'ws01:bkt-1:node-c', promotedTag: 'AMBIGUOUS' };
+    const inferred = { ...itemA, id: 'rv-4', targetGid: 'ws01:bkt-1:node-d', promotedTag: 'INFERRED' };
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA, ambiguous, inferred], count: 3 } }, '/review/queue/stats': { status: 200, body: { pending: 3, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText(/전체 3/)).toBeInTheDocument());
+    expect(screen.getByTestId('chip-ambiguous')).toHaveTextContent('AMBIGUOUS 1');
+    expect(screen.getByTestId('chip-inferred')).toHaveTextContent('INFERRED 1');
+  });
+
+  it('«승인률 91%»가 검수 대기 줄에 목 자료로 보인다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    expect(screen.getByText('· 승인률 91%').getAttribute('data-mock')).toBe('true');
+  });
+
+  it('«검수 정책» 카드와 표 머리는 기존 그대로다 (목 자료가 아니다)', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('승인')).toBeInTheDocument());
+    expect(screen.getByText('검수 정책').getAttribute('data-mock')).toBeNull();
+    expect(screen.getByText('노드 / 관계').getAttribute('data-mock')).toBeNull();
+    expect(screen.getByText('전체 1').getAttribute('data-mock')).toBeNull();
+  });
+
+  it('전체 목 요소 개수 — «승인률 91%» 1개', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+
+  it('목록이 있어도 목업 예시 행(통합 모드 파사드 등)은 섞지 않는다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('승인')).toBeInTheDocument());
+    // 실제 목록(row 1건) 옆에 목업 예시 행 글자가 없다 (규칙 6).
+    expect(screen.queryByText('통합 모드 파사드 → 스토어 분할 규칙')).toBeNull();
+    expect(screen.queryByText('RelateStoreRule → 아키텍처 결정록')).toBeNull();
+    expect(screen.queryByText('멀티유저 보류 → 스토어 분할 규칙')).toBeNull();
+    expect(screen.queryByText('일괄 승인')).toBeNull();
+  });
+});
