@@ -18,6 +18,7 @@ import { buildBrowserCsv } from '@/src/lib/browser-csv';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
+import { bucketsArg, sortBucketEntries } from '@/src/lib/browser-buckets';
 
 export default function DataBrowserPage() {
   const [gid, setGid] = useState('');
@@ -33,10 +34,11 @@ export default function DataBrowserPage() {
   const [tableLoading, setTableLoading] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+  const [bucketFilter, setBucketFilter] = useState<string | null>(null);
 
-  async function loadExplore(cursor: string | undefined, size: number) {
+  async function loadExplore(cursor: string | undefined, size: number, bucket: string | null = bucketFilter) {
     setTableLoading(true); setTableError(null);
-    try { setExplore(await graph.explore(undefined, size, 'all', cursor)); }
+    try { setExplore(await graph.explore(bucketsArg(bucket), size, 'all', cursor)); }
     catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) setTableError('세션이 만료되었습니다.');
       else setTableError(userMessage(err, '목록 조회에 실패했습니다.'));
@@ -44,12 +46,13 @@ export default function DataBrowserPage() {
     } finally { setTableLoading(false); }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { let active = true; (async () => { try { const res = await graph.explore(undefined, pageSize, 'all', undefined); if (active) setExplore(res); } catch (err) { if (active) setTableError(err instanceof ApiError && err.problem.status === 401 ? '세션이 만료되었습니다.' : userMessage(err, '목록 조회에 실패했습니다.')); } })(); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; (async () => { try { const res = await graph.explore(bucketsArg(bucketFilter), pageSize, 'all', undefined); if (active) setExplore(res); } catch (err) { if (active) setTableError(err instanceof ApiError && err.problem.status === 401 ? '세션이 만료되었습니다.' : userMessage(err, '목록 조회에 실패했습니다.')); } })(); return () => { active = false; }; }, []);
   const pageNum = cursors.length;
   const totalPages = explore ? Math.max(1, Math.ceil(explore.meta.totalNodes / pageSize)) : 1;
   function goNext() { if (!explore?.hasMore || tableLoading) return; const next = explore.nextCursor ?? undefined; setCursors((c) => [...c, next]); loadExplore(next, pageSize); }
   function goPrev() { if (cursors.length <= 1 || tableLoading) return; const prev = cursors[cursors.length - 2]; setCursors((c) => c.slice(0, -1)); loadExplore(prev, pageSize); }
   function changeSize(v: number) { setPageSize(v); setCursors([undefined]); loadExplore(undefined, v); }
+  function selectBucket(id: string | null) { if (id === bucketFilter || tableLoading) return; setBucketFilter(id); setCursors([undefined]); loadExplore(undefined, pageSize, id); }
   function handleCsv() {
     if (!explore) return;
     const name = tab === 'node' ? 'nodes.csv' : 'edges.csv';
@@ -86,7 +89,14 @@ export default function DataBrowserPage() {
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="데이터 브라우저" subtitle="노드 / 엣지 원자 데이터 열람" />
 
-      {/* 지시 247: 탭 + 테이블 + 쪽 이동 */}
+      <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
+        <Stack data-testid="browser-bucket-panel" gap={1} style={{ flex: '0 0 220px', width: '220px', maxHeight: '672px', overflowY: 'auto', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px' }}>
+          <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>워크스페이스</Text>
+          <Text style={{ color: '#9ca3af', fontSize: '10px' }}>버킷 {sortBucketEntries(bucketNames).length}개</Text>
+          <button type="button" aria-pressed={bucketFilter === null} data-testid="browser-bucket-item" data-bucket-id="all" onClick={() => selectBucket(null)} title="전체 버킷" style={{ display: 'block', width: '100%', textAlign: 'left', background: bucketFilter === null ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: bucketFilter === null ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === null ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>전체 버킷</button>
+          {sortBucketEntries(bucketNames).map((e) => (<button key={e.id} type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: bucketFilter === e.id ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</button>))}
+        </Stack>
+        <Stack style={{ flex: '1 1 0', minWidth: 0 }}>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={3}>
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', height: '40px', padding: '0 8px' }}>
@@ -148,6 +158,8 @@ export default function DataBrowserPage() {
           </Stack>}
         </Stack>
       </Card>
+        </Stack>
+      </Stack>
       <Card padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px' }}>
         <Stack gap={2}>
           <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>노드 GID</Text>
