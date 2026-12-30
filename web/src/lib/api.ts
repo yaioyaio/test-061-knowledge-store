@@ -508,6 +508,8 @@ export interface NodeDetail {
   confidence: number;
   source: string;
   excerpt: string;
+  /** 노드 적재 시각 — 없는 옛 노드는 null (지시 217). */
+  createdAt: string | null;
 }
 
 /** 링크·백링크·이웃 조회 항목 (서버 graphstore NodeResult — 간선 조회 시 EdgeType 포함). */

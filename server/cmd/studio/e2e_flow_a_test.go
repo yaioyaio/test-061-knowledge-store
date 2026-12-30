@@ -364,6 +364,11 @@ func TestE2EFlowADocument(t *testing.T) {
 		} else if !strings.Contains(e2eDocMD, excerpt) {
 			t.Errorf("노드 상세 발췌가 원본에 없음: %q", excerpt)
 		}
+		// 지시 217 — createdAt은 적재 시각(ISO 형식)이어야 한다.
+		createdAt, ok := body["createdAt"].(string)
+		if !ok || createdAt == "" {
+			t.Errorf("노드 상세 createdAt이 없거나 빈 값: %v (키 있음: %v)", body["createdAt"], ok)
+		}
 		st.nodeGID = gid
 	})
 
@@ -922,6 +927,20 @@ func TestE2EFlowExcludedPatternsLimit(t *testing.T) {
 		}
 		res := env.client.postBody(http.MethodPut, "/api/v1/settings/", string(data))
 		res.wantStatus(t, http.StatusBadRequest, "설정 저장 51개")
+	})
+
+	e2eCheckContract(t)
+}
+
+// TestE2EFlowANodeNotFound는 없는 노드 조회가 404인지 확인한다 (지시 217).
+func TestE2EFlowANodeNotFound(t *testing.T) {
+	env, _ := newFlowAEnv(t)
+
+	t.Run("01 없는 노드는 404다", func(t *testing.T) {
+		// 유효한 형식이지만 없는 gid
+		gid := "ws01:bkt-notexist:01JNOTEXIST0000000000000"
+		res := env.client.get("/api/v1/nodes/" + gid)
+		res.wantStatus(t, http.StatusNotFound, "없는 노드 조회")
 	})
 
 	e2eCheckContract(t)

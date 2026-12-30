@@ -769,7 +769,7 @@ var allowedViews = map[string]string{
 	// 스토어 차원에서 보장해 창(5000건)이 잘려도 앞쪽이 유지되게 한다.
 	"search_nodes":    `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND ($confidence = 'all' OR n.confidenceTag <> 'AMBIGUOUS') RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt ORDER BY n.gid ASC LIMIT $limit`,
 	"count_ambiguous": `MATCH (n) WHERE n.external IS NULL AND n.name CONTAINS $q AND n.confidenceTag = 'AMBIGUOUS' RETURN count(n) AS cnt`,
-	"node_detail":     `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt`,
+	"node_detail":     `MATCH (n) WHERE n.gid = $gid RETURN n.gid AS gid, n.name AS label, n.type AS type, n.bucketId AS bucketId, n.confidenceTag AS confidenceTag, n.confidence AS confidence, n.source AS source, n.excerpt AS excerpt, n.createdAt AS createdAt`,
 	// 지시 37 D-27: links/backlinks/neighbors는 대상이 외부 참조여도 보여준다 —
 	// 대상 버킷 스토어에서 정보를 읽어 채우거나 dangling으로 표시한다 (제외 대상 아님).
 	"neighbors": `MATCH (n)-[r]-(m) WHERE n.gid = $gid RETURN m.gid AS gid, m.name AS label, m.type AS type, m.confidenceTag AS confidenceTag, type(r) AS edgeType ORDER BY m.name ASC, m.gid ASC LIMIT $limit`,
