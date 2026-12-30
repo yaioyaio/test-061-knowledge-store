@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.94
+- 문서 버전: 0.95
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -501,7 +501,7 @@ POST /api/v1/buckets
 | POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
 | GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) | R-VIS-1 |
 | GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-VIS-1 |
-| GET | `/graph/report` | 그래프 리포트 데이터 | R-VIS-5 |
+| GET | `/graph/report` | 그래프 리포트 데이터 — meta에 `edgeTotal`(계산에 쓴 간선 수·정수)·`communityCount`(계산된 커뮤니티 수·정수)·`orphanCount`(간선이 하나도 닿지 않는 노드 수·정수)가 있다. 셋 다 리포트가 읽은 범위 안에서 센 값이다 (리포트는 버킷당 노드를 최대 200개까지만 읽는다 — 간선은 상한 없이 모은다) | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-2 |
 | GET | `/wiki/pages` | 위키 페이지 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-3 |
 | GET | `/wiki/pages/{slug}` | 위키 페이지 본문 | R-VIS-3 |
@@ -1837,3 +1837,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.92 | 2026-12-30 | 지시 217 — 노드 상세(`GET /nodes/{gid}`) 응답에 `createdAt`(문자열 또는 null·필수)를 더했다: 노드가 그래프에 적재된 시각(ISO 형식)으로 스토어에 든 글자 그대로다. 적재 당시 이 속성이 없던 옛 노드는 `null`이고 키는 항상 싣는다. 근거는 요구사항 239행 `created_at` 속성 필수다. 오픈API `Node` 스키마에 칸을 넣고 required에 넣었다(선례 `ReviewItem.confidenceAtSubmit`). 화면 17 메타 줄의 생성 시각 자리다. 엔드포인트 87·테이블 17 그대로, 마이그레이션 변경 없음 |
 | 0.93 | 2026-12-30 | 지시 222 — 경로 매개변수 퍼센트 인코딩 풀기. §2.2 식별자 규칙에 «경로 매개변수는 퍼센트 인코딩해 보낼 수 있다(예: gid의 콜론을 %3A). 서버는 푼다» 한 줄을 더했다. 응답 모양·경로·DB·엔드포인트 수 변경 없음 |
 | 0.94 | 2026-12-30 | 지시 245 — GET /graph/explore 에 §2.3 쪽 나눔(cursor·nextCursor·hasMore)·meta.totalNodes·노드 source 를 더했다. cursor 가 없으면 기존과 같다. 엔드포인트 수 87 유지 |
+| 0.95 | 2026-12-30 | 지시 277 — GET /graph/report 의 meta 에 edgeTotal·communityCount·orphanCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |

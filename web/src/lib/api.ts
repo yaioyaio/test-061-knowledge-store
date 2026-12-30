@@ -708,7 +708,7 @@ export interface ReportResponse {
   subsystems: string[];
   surprisingLinks: string[];
   questions: string[];
-  meta: { bucketCount: number; wikiCount: number; note: string };
+  meta: { bucketCount: number; wikiCount: number; note: string; nodeTotal?: number; edgeTotal?: number; communityCount?: number; orphanCount?: number };
 }
 
 /** 그래프 리포트 데이터 (GET /graph/report 응답). 지시 52 정규화본. */
@@ -717,7 +717,7 @@ export interface ReportResponse {
   subsystems: string[];
   surprisingLinks: string[];
   questions: string[];
-  meta: { bucketCount: number; wikiCount: number; note: string };
+  meta: { bucketCount: number; wikiCount: number; note: string; nodeTotal?: number; edgeTotal?: number; communityCount?: number; orphanCount?: number };
 }
 
 export const report = {
