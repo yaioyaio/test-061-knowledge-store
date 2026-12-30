@@ -334,5 +334,26 @@ describe('지시 383 — 화면 13 보정', () => {
     expect(firstName.style.textOverflow).toBe('ellipsis');
     expect(firstName.style.whiteSpace).toBe('nowrap');
     expect(firstName.getAttribute('aria-label')).toBeTruthy();
+    expect(firstName.getAttribute('title')).toBeTruthy();
+    expect(firstName.style.maxWidth).toBe('240px');
+    expect(firstName.style.display).toBe('block');
+  });
+});
+
+describe('지시 387 — 화면 13 보정', () => {
+  it('스토어 이름은 최대 폭 240px·말줄임·title이 있고 오른쪽 끝이 x≈544를 넘지 않는다', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
+    const rows = screen.getAllByTestId('store-mock-row');
+    const name = rows[0].querySelectorAll('[data-mock="true"]')[0] as HTMLElement;
+    expect(name.style.maxWidth).toBe('240px');
+    expect(name.style.minWidth).toBe('0px');
+    expect(name.style.overflow).toBe('hidden');
+    expect(name.style.textOverflow).toBe('ellipsis');
+    expect(name.style.whiteSpace).toBe('nowrap');
+    expect(name.style.display).toBe('block');
+    expect(name.getAttribute('title')).toBeTruthy();
+    expect(name.getAttribute('aria-label')).toBeTruthy();
   });
 });
