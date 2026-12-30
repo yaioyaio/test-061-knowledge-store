@@ -242,3 +242,21 @@ describe('지시 368 — 화면 01 보정', () => {
     expect(link.style.paddingBottom).toBe('0px');
   });
 });
+
+describe('지시 383 — 화면 01 보정', () => {
+  it('점선 카드 글은 줄 간격 20px이고 워크스페이스 구역은 폭 988px로 제한된다', async () => {
+    stubFetch(200, { items: [], count: 0 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('+ 버킷 추가')).toBeInTheDocument());
+    const title = screen.getByText('+ 버킷 추가');
+    expect(title.style.lineHeight).toBe('20px');
+    const desc = screen.getByText('메타데이터(레이블)로 생성 · 재배치 가능');
+    expect(desc.style.lineHeight).toBe('20px');
+    const card = title.closest('div')?.parentElement as HTMLElement;
+    expect(card.style.padding).toBe('38px 24px');
+    const heading = screen.getByText('워크스페이스');
+    expect(heading.parentElement?.style.maxWidth).toBe('988px');
+    const logout = screen.getByRole('button', { name: '로그아웃' });
+    expect(logout.style.maxWidth).toBe('988px');
+  });
+});
