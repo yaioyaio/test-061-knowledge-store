@@ -689,3 +689,4 @@ export default function OnboardingWizardPage() {
       </div>
     </div>
   );
+}
