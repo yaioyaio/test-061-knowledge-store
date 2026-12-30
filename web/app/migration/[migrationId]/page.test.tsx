@@ -12,7 +12,7 @@ import { formatDateTime } from '@/src/lib/datetime';
 
 import MigrationStatusPage from './page';
 import { SCREEN19_MOCK_AFTER_STRUCTURE } from '@/src/lib/mock/screen-19';
-import { getShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
+import { getShellTransitioning, getShellStatusText, clearShellTransitioning } from '@/src/lib/shell-state';
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -687,5 +687,46 @@ describe('지시 378 — 화면 19 보정', () => {
     expect(getShellTransitioning()).toBe(true);
     unmount();
     expect(getShellTransitioning()).toBe(false);
+  });
+});
+
+// 지시 388 — 화면 19 보정: 예시 상태에서 공통 틀 상태 줄 왼쪽 글이 목업 25
+// 문구가 아니라 목업 19 문구(«전환 진행 중 — 완료까지 약 1분 …»)로 나온다.
+// shell-state 통로의 선택 값 — 안 넘기면 기존 문구(화면 25 동작 불변).
+describe('지시 388 — 화면 19 보정', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    clearShellTransitioning();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    clearShellTransitioning();
+  });
+
+  it('예시 본문일 때 상태 줄 선택 글이 목업 19 문구다', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(getShellStatusText()).toBe('전환 진행 중 — 완료까지 약 1분 · 완료 시 통합 모드가 "물리적"으로 전환됩니다');
+  });
+
+  it('화면을 떠나면 선택 글도 되돌아간다 (null)', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    const { unmount } = render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(getShellStatusText()).not.toBeNull();
+    unmount();
+    expect(getShellStatusText()).toBeNull();
+  });
+
+  it('실제 자료가 오면 «전환 중»과 선택 글 모두 켜지지 않는다', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('단계 진행')).toBeInTheDocument());
+    expect(getShellTransitioning()).toBe(false);
+    expect(getShellStatusText()).toBeNull();
   });
 });

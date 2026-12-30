@@ -16,7 +16,7 @@ import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { shellTitle, shellStatus, BUCKET_SIDEBAR_COUNTS } from '@/src/lib/mock/shell';
 import { SCREEN25_MOCK_TRANSITION_PILL, SCREEN25_MOCK_TRANSITION_STATUS } from '@/src/lib/mock/screen-25';
-import { getShellTransitioning, subscribeShellTransitioning } from '@/src/lib/shell-state';
+import { getShellStatusText, getShellTransitioning, subscribeShellTransitioning } from '@/src/lib/shell-state';
 
 export interface NavItemDef {
   group: string;
@@ -87,6 +87,9 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   // 알약·상태 줄 글자를 전환 중 모양으로 바꾼다 (shell-state.ts 통로). 보통 때
   //는 기본값 false 라 다른 화면의 공통 틀은 한 픽셀도 바뀌지 않는다.
   const transitioning = useSyncExternalStore(subscribeShellTransitioning, getShellTransitioning, () => false);
+  // 지시 388 화면 19: 전환 중 상태 줄 글의 선택 값 — 화면이 넘기면 그것을,
+  // 안 넘기면 기존 문구(화면 25) 그대로. 색은 지금처럼 주황(#b45309).
+  const statusTextOverride = useSyncExternalStore(subscribeShellTransitioning, getShellStatusText, () => null);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,7 +221,7 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
         {/* 지시 365 화면 25 항목 3: 전환 중이면 목업 SCREEN-25 (:48) 대로 글자·색을
             바꾼다 (주황·갈색 #b45309). 보통 때는 경로별 상태 줄 그대로. */}
         <Text data-testid="status-text" data-mock={transitioning || shellStatus(pathname) ? 'true' : undefined} style={{ color: transitioning ? '#b45309' : '#6b7280', fontSize: '11px' }}>
-          {transitioning ? SCREEN25_MOCK_TRANSITION_STATUS : (shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`)}
+          {transitioning ? (statusTextOverride ?? SCREEN25_MOCK_TRANSITION_STATUS) : (shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`)}
         </Text>
         <Stack direction="horizontal" gap={2}>
           {/* 지시 382 공통 틀: «연결됨» 점 중심을 목업대로 x=1240으로 — 상태 줄
