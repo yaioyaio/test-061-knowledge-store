@@ -733,3 +733,24 @@ describe('지시 370 — 화면 08 보정', () => {
     expect(communityBox.getAttribute('data-gap')).toBe('1');
   });
 });
+
+// 지시 375 — 화면 08 보정: 도구 줄 «줌» 글자를 목업 위치(x=660)로 — 왼쪽
+// 여백 19px («경로 모드» 단추는 밀려도 지시문대로 허용).
+describe('지시 375 — 화면 08 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  function stubOne375() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+
+  it('«줌» 글자에 왼쪽 여백 19px (항목 1)', async () => {
+    stubOne375();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    expect(screen.getByText('줌')).toHaveStyle({ marginLeft: '19px' });
+  });
+});

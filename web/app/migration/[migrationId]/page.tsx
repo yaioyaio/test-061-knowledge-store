@@ -323,17 +323,20 @@ export default function MigrationStatusPage() {
           background: '#ffffff',
           border: '1px solid #d1d5db',
           borderRadius: '10px',
-          padding: '16px 24px',
+          padding: '16px 24px 10px',
           gap: '0px',
         }}
       >
-        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginBottom: '6px' }}>병합 진행 상태</Text>
+        {/* 지시 374 화면 19: 제목 아래 여백 12px, 막대 줄 아래 15px, 카드 아래
+            여백 10px — 막대·설명 3줄을 목업 위치로 내리고 카드 아랫변을 410 에
+            묶는다 (설명 3줄 +13→-7, 카드 아래 요소 +5 이내). */}
+        <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginBottom: '12px' }}>병합 진행 상태</Text>
         {/* 지시 318 (다): 목업 «병합 진행 상태» 진행바와 «92%» (SCREEN-19 :74-76) —
             병합 내부 진행률은 주는 API 가 없어 목업 모양·값 그대로 목 자료.
             «전체 진행률» 바(단계 수 계산, 위 «단계 진행» 카드)와는 별개.
             지시 369 화면 19 항목 1: 막대 폭 940px(목업 x 276~1216), 채움 862px
             (끝 x 1138), «92%»는 막대 오른쪽 끝에 겹쳐 씀. */}
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '8px', position: 'relative' }}>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginBottom: '15px', position: 'relative' }}>
           <div data-mock="true" style={{ width: '940px', height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
             <div style={{ width: '862px', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
           </div>

@@ -167,7 +167,9 @@ export default function RepoIngestPage() {
               다음 줄에 단추 + 각주 (목업 SCREEN-20 :52-63). 실제 제약 안내 글은
               카드 밖 아래로 내린다 — 지시 369: 화면 맨 아래(품질 게이트 뒤)로
               (문서 «지휘자 판단» — 카드 높이를 목업 150 에 가깝게). */}
-          <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px', minHeight: '150px' }}>
+          {/* 지시 374 화면 20: 카드 아래 여백 14px — 카드 아랫변을 목업(150 높이)에
+              가깝게 (단추 아래 여백 24px → 14px). minHeight 150 은 그대로. */}
+          <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px 24px 14px', minHeight: '150px' }}>
             <Stack gap={2}>
               <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>저장소 연결</Text>
               <Stack direction="horizontal" style={{ alignItems: 'center', gap: '20px' }}>

@@ -158,7 +158,9 @@ export default function NodeContextPage() {
           alignItems: 'center',
         }}
       >
-        <Stack gap={0} style={{ gap: '4px' }}>
+        {/* 지시 375 화면 22 항목 2: 묶음 간격 4→6px — 머리 카드 알약 줄을 목업
+            위치(185~194)로 내림 (카드 +2, 아래 두 카드 +2). */}
+        <Stack gap={0} style={{ gap: '6px' }}>
           <span
             style={{
               fontSize: '15px',
@@ -328,8 +330,9 @@ export default function NodeContextPage() {
             </>
           )}
           {/* 지시 303 (다): 목업 «추정 관계가 발견된 문장…» 2줄 — 추정 문장 식별은
-              API에 없어 목업 그대로. */}
-          <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              API에 없어 목업 그대로. 지시 375 화면 22 항목 1: 위 여백 10px —
+              인용 상자 아랫변(396)과 첫 줄(415) 사이를 목업 19px 로. */}
+          <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '10px' }}>
             {SCREEN22_MOCK_INFERRED_SENTENCE.map((line) => (
               <span key={line} style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
             ))}
