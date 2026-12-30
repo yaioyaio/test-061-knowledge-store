@@ -212,7 +212,7 @@ describe('지시 347 — 화면 07 보정', () => {
   it('목 카드 높이가 96px이다', async () => {
     stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 1, transitioning: false } });
     render(<SearchPage />);
-    const card = document.querySelectorAll('div[data-mock="true"]')[0];
+    const card = document.querySelectorAll('div[data-mock="true"]')[0] as HTMLElement;
     expect(card.style.height).toBe('96px');
     expect(card.style.padding).toBe('13px 24px 11px');
   });
