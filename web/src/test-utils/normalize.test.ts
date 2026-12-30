@@ -146,8 +146,24 @@ describe('버킷 통계·리포트·설정 정규화', () => {
     expect(normalizeReport(null)).toBeNull();
     const res = normalizeReport({});
     expect(res?.keyConcepts).toEqual([]);
-    expect(res?.meta).toEqual({ bucketCount: 0, wikiCount: 0, nodeTotal: null, note: '' });
+    // 지시 277 — 통계 카드용 칸 셋(edgeTotal·communityCount·orphanCount)이 비어 있으면 null.
+    expect(res?.meta).toEqual({
+      bucketCount: 0,
+      wikiCount: 0,
+      nodeTotal: null,
+      edgeTotal: null,
+      communityCount: null,
+      orphanCount: null,
+      note: '',
+    });
     expect(normalizeReport({ meta: { nodeTotal: 12 } })?.meta.nodeTotal).toBe(12);
+    // 지시 277 — 숫자일 때 그대로 넘긴다.
+    const counts = normalizeReport({
+      meta: { edgeTotal: 3, communityCount: 2, orphanCount: 1 },
+    })?.meta;
+    expect(counts?.edgeTotal).toBe(3);
+    expect(counts?.communityCount).toBe(2);
+    expect(counts?.orphanCount).toBe(1);
   });
 
   it('리포트 — 문자열 배열이 아니면 빈 배열', () => {

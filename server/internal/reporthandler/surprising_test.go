@@ -345,6 +345,55 @@ func TestSurprisingLinksCapViaHandler(t *testing.T) {
 }
 
 // ── 테스트 헬퍼 ──
+// 지시 277 — 통계 카드용 meta 칸 시험. 노드 4개(A·B·C·D), 간선 A–B 하나:
+// edgeTotal 1, orphanCount 2 (C·D 는 간선이 없다), communityCount 는 1 이상인 정수.
+func TestReportMetaGraphCounts(t *testing.T) {
+	pool := testPool(t)
+	bkt := ownBucketID(t, pool)
+	g := func(n string) string { return "ws1:" + bkt + ":" + n }
+
+	store := &fakeReportStore{
+		nodes: map[string][]graphstore.NodeResult{
+			bkt: {
+				{GID: g("a"), Label: "A", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("b"), Label: "B", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("c"), Label: "C", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+				{GID: g("d"), Label: "D", Type: "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9},
+			},
+		},
+		edges: map[string][]graphstore.EdgeResult{
+			bkt: {
+				{SrcGID: g("a"), DstGID: g("b"), EdgeType: "REFERENCES"},
+			},
+		},
+	}
+	h := New(pool, newLogger(), store)
+
+	_, _, meta := reportResponseTest(t, callReport(t, h))
+	if v := meta["edgeTotal"]; v != float64(1) {
+		t.Errorf("meta.edgeTotal = %v, 기대 1", v)
+	}
+	if v := meta["orphanCount"]; v != float64(2) {
+		t.Errorf("meta.orphanCount = %v, 기대 2 (C·D 는 간선이 없다)", v)
+	}
+	if v, ok := meta["communityCount"].(float64); !ok || v < 1 || v != float64(int(v)) {
+		t.Errorf("meta.communityCount = %v, 기대 1 이상인 정수", v)
+	}
+}
+
+// 지시 277 — 그래프 스토어가 없으면 셋 다 0 이다.
+func TestReportMetaGraphCountsNoStore(t *testing.T) {
+	h := New(testPool(t), newLogger(), nil)
+
+	_, _, meta := reportResponseTest(t, callReport(t, h))
+	for _, key := range []string{"edgeTotal", "communityCount", "orphanCount"} {
+		if v, ok := meta[key]; !ok || v != float64(0) {
+			t.Errorf("스토어 없을 때 meta.%s = %v (없음 포함), 기대 0", key, v)
+		}
+	}
+}
+
+// ── 테스트 헬퍼 ──
 // bktFor는 테스트마다 실제 활성 버킷 ID를 돌려준다 — 핸들러는 DB에서 버킷 목록을 읽으므로
 // 스텁 키는 그 값과 일치해야 답이 있다.
 func bktFor(t *testing.T) string {

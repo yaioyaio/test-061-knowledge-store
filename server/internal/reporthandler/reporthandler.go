@@ -70,6 +70,11 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 	surprisingLinks := []string{}
 	questions := []string{}
 	nodeTotal := 0
+	// 지시 277 — 통계 카드용: 계산에 쓴 간선 수·커뮤니티 수·고아 노드 수는
+	// 이미 모은 값에서 센다 (스토어를 더 조회하지 않는다). 기본값 0.
+	edgeTotal := 0
+	communityCount := 0
+	orphanCount := 0
 
 	// 그래프 파생 — 활성 버킷의 노드 조회
 	if h.graphStores != nil {
@@ -130,6 +135,7 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 			// 커뮤니티 계산은 선택이다: 실패하면 빈 맵이고, 그 경우 다른 커뮤니티 간선을
 			// 판정할 수 없으므로 놀라운 연결은 비어 있다 (지어내지 않는다).
 			rawEdges := collectEdges(h, r, bucketIDs)
+			edgeTotal = len(rawEdges) // 지시 277 — 리포트 계산에 쓴 간선 수.
 			communityOf := map[string]int{}
 			if len(allGIDs) > 0 && len(allGIDs) <= community.MaxNodes {
 				cEdges := make([]community.Edge, 0, len(rawEdges))
@@ -138,6 +144,25 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 				}
 				if cluster, err := community.Louvain(allGIDs, cEdges); err == nil {
 					communityOf = cluster
+				}
+			}
+
+			// 지시 277 — 커뮤니티 수는 서로 다른 커뮤니티 번호의 수, 고아 노드 수는
+			// 모은 노드(gid) 중 간선의 어느 끝(SrcGID·DstGID — graphstore.EdgeResult)에도
+			// 나오지 않는 것의 수다. 둘 다 리포트가 읽은 범위 안에서 센 값이다.
+			communities := map[int]bool{}
+			for _, c := range communityOf {
+				communities[c] = true
+			}
+			communityCount = len(communities)
+			edgeEnd := map[string]bool{}
+			for _, e := range rawEdges {
+				edgeEnd[e.SrcGID] = true
+				edgeEnd[e.DstGID] = true
+			}
+			for _, gid := range allGIDs {
+				if !edgeEnd[gid] {
+					orphanCount++
 				}
 			}
 
@@ -190,6 +215,10 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 			"bucketCount": bucketCount,
 			"wikiCount":   wikiCount,
 			"nodeTotal":   nodeTotal,
+			// 지시 277 — 통계 카드용 셋. 리포트가 읽은 범위 안에서 센 값이다.
+			"edgeTotal":      edgeTotal,
+			"communityCount": communityCount,
+			"orphanCount":    orphanCount,
 			"note": "핵심 개념·서브시스템·놀라운 연결은 그래프에서 계산한다. " +
 				"추천 질문은 LLM이 있어야 하므로 아직 지원하지 않는다 (R-VIS-5, 지시 38 D-30)",
 			"questionsSupported": false,
