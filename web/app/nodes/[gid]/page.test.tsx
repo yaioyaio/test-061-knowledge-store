@@ -412,6 +412,8 @@ describe('노드 상세 화면 (17)', () => {
 });
 
 describe('지시 219 IA — 노드 생성 시각', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
   it('createdAt가 있으면 created_at 날짜가 보인다', async () => {
     stubFetch({ node: { status: 200, body: { ...NODE, createdAt: '2026-12-25T03:00:00Z' } } });
     render(<NodeDetailPage />);
