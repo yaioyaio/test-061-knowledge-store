@@ -11,7 +11,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { graph, ApiError, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
+import { graph, ApiError, NodeDetail, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
+import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
@@ -29,6 +30,8 @@ export default function BacklinksPage() {
   const gid = decodeGid(rawGid);
 
   const [items, setItems] = useState<NodeLinkItem[]>([]);
+  const [nodeDetail, setNodeDetail] = useState<NodeDetail | null>(null);
+  const bucketNames = useBucketNames();
   // 지시 37 D-27: 크로스 버킷 백링크 조회 메타 — '스토어 N개 조회 완료' 표시.
   const [meta, setMeta] = useState<BacklinksMeta | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +76,14 @@ export default function BacklinksPage() {
       active = false;
     };
   }, [gid, router]);
+
+  // 노드 머리 — best-effort: 실패해도 역링크 목록은 그대로 보인다.
+  useEffect(() => {
+    let active = true;
+    if (!gid) return;
+    graph.getNode(gid).then((res) => { if (active) setNodeDetail(res); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [gid]);
 
   /** 관계(간선 타입) 목록 — 응답에서 중복 제거 (목업 '관계: 전체 ▾'). */
   const edgeTypes = useMemo(() => {
@@ -136,10 +147,22 @@ export default function BacklinksPage() {
       {/* 현재 노드 헤더 (목업) */}
       <Stack gap={1}>
         <Heading level={1}>역링크</Heading>
-        <Stack direction="horizontal" gap={2}>
-          <Badge label="Decision" />
-          <Text weight="semibold">노드: {gid}</Text>
-        </Stack>
+        {nodeDetail?.type && nodeDetail?.label ? (
+          <Stack gap={1}>
+            <Stack direction="horizontal" gap={2}>
+              <Badge label={nodeDetail.type} />
+              <Text weight="semibold">{formatNodeLabel(nodeDetail.label)}</Text>
+              {nodeDetail.confidenceTag && (
+                <Badge label={nodeDetail.confidenceTag} variant={nodeDetail.confidenceTag === 'EXTRACTED' ? 'success' : nodeDetail.confidenceTag === 'INFERRED' ? 'warning' : nodeDetail.confidenceTag === 'AMBIGUOUS' ? 'error' : 'neutral'} />
+              )}
+            </Stack>
+            <Text color="secondary" size="xsm" style={{ fontFamily: 'monospace' }}>{gid}</Text>
+          </Stack>
+        ) : (
+          <Stack direction="horizontal" gap={2}>
+            <Text weight="semibold">노드: {gid}</Text>
+          </Stack>
+        )}
         <Text color="secondary" size="xsm">
           이 노드를 참조하는 모든 링크를 아래에 표시
         </Text>
@@ -187,7 +210,7 @@ export default function BacklinksPage() {
       {groups.map(([bucketKey, bucketItems]) => (
         <Stack key={bucketKey} gap={2}>
           <Text weight="semibold" size="xsm">
-            {bucketKey} 버킷 ({bucketItems.length})
+            {bucketNames[bucketKey] ?? bucketKey} 버킷 ({bucketItems.length})
           </Text>
           {bucketItems.map((item) => (
             <Stack
