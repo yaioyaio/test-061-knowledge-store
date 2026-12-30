@@ -276,16 +276,18 @@ describe('지시 320 — 화면 보정', () => {
 describe('지시 340 — 화면 09 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it('왼쪽 목록은 커뮤니티별 묶음 머리글(«c-1 (2)») 아래 페이지 줄 (항목 3)', async () => {
+  it('왼쪽 목록은 커뮤니티별 묶음 머리글(«커뮤니티 1 (2)») 아래 페이지 줄 (항목 3)', async () => {
     stubFetch({
       '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } },
       '/wiki/pages': {
         status: 200,
         body: {
           items: [
-            { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', communityId: 'c-1', updatedAt: '2026-12-28T00:00:00Z' },
-            { id: '2', slug: 'page-2', title: '통합 모드 파사드', bucketId: 'bkt-1', communityId: 'c-2', updatedAt: '2026-12-28T00:00:00Z' },
-            { id: '3', slug: 'page-3', title: '전역 gid 체계', bucketId: 'bkt-1', communityId: 'c-1', updatedAt: '2026-12-28T00:00:00Z' },
+            // 지시 349 화면 09 항목 1: 서버 커뮤니티 ID는 «c»+번호 (wikihandler.go:412) —
+            // 픽스처도 실제 형식으로 둔다. 머리글은 «커뮤니티 N (건수)».
+            { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', communityId: 'c1', updatedAt: '2026-12-28T00:00:00Z' },
+            { id: '2', slug: 'page-2', title: '통합 모드 파사드', bucketId: 'bkt-1', communityId: 'c2', updatedAt: '2026-12-28T00:00:00Z' },
+            { id: '3', slug: 'page-3', title: '전역 gid 체계', bucketId: 'bkt-1', communityId: 'c1', updatedAt: '2026-12-28T00:00:00Z' },
           ],
           count: 3,
         },
@@ -293,9 +295,9 @@ describe('지시 340 — 화면 09 보정', () => {
     });
     render(<WikiPage />);
     await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
-    // 묶음 머리글 — communityId (수). 라벨 필드가 없어 묶음 이름은 communityId.
-    expect(screen.getByText('c-1 (2)')).toBeInTheDocument();
-    expect(screen.getByText('c-2 (1)')).toBeInTheDocument();
+    // 묶음 머리글 — «커뮤니티 N (수)» (지시 349: gid 꼴 communityId 는 «개념 페이지» 로 모인다).
+    expect(screen.getByText('커뮤니티 1 (2)')).toBeInTheDocument();
+    expect(screen.getByText('커뮤니티 2 (1)')).toBeInTheDocument();
     // 페이지 줄은 묶음 아래 11px — 스택 안 버튼에 붙는다.
     const list = screen.getByTestId('wiki-page-list');
     expect(list.querySelector('button')?.textContent).toBe('스토어 분할 규칙');
@@ -358,5 +360,67 @@ describe('지시 340 — 화면 09 보정', () => {
     expect(title.getAttribute('style')).toContain('color: rgb(180, 83, 9)');
     const second = screen.getByText('직접 편집하지 않음');
     expect(second.getAttribute('style')).toContain('padding-left: 12px');
+  });
+});
+
+// 지시 349 — 화면 09 보정: 묶음 머리글(gid 모으기)·검색 칸 직접 input·
+// 가운데 카드 높이 고정·정책 카드 줄 간격.
+describe('지시 349 — 화면 09 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('gid 꼴 communityId 는 «개념 페이지 (N)» 한 묶음으로 모인다 — 긴 식별자 머리글 없음 (항목 1)', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': {
+        status: 200,
+        body: {
+          items: [
+            { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', communityId: 'ws-06HCX2YM000000000000000000:b2k5q7cg6v985hvdy8c2pt5mzpp:d', updatedAt: '2026-12-28T00:00:00Z' },
+            { id: '2', slug: 'page-2', title: '통합 모드 파사드', bucketId: 'bkt-1', communityId: 'ws-06HCX2YM000000000000000000:3wshack2cygpkxmzz078eb6sr', updatedAt: '2026-12-28T00:00:00Z' },
+          ],
+          count: 2,
+        },
+      },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByTestId('wiki-page-list')).toBeInTheDocument());
+    expect(screen.getByText('개념 페이지 (2)')).toBeInTheDocument();
+    // 긴 gid 는 묶음 이름으로 그려지지 않는다.
+    expect(screen.queryByText(/ws-06HCX2YM/)).not.toBeInTheDocument();
+  });
+
+  it('검색 칸은 직접 input — fontSize 11px (항목 2)', async () => {
+    stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByLabelText('페이지 검색')).toBeInTheDocument());
+    const input = screen.getByLabelText('페이지 검색') as HTMLInputElement;
+    expect(input.tagName).toBe('INPUT');
+    expect(input).toHaveStyle({ fontSize: '11px', height: '26px', background: 'rgb(243, 244, 246)' });
+  });
+
+  it('가운데 카드는 높이 672px 고정 + 세로 스크롤 (항목 3)', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('페이지 본문')).toBeInTheDocument());
+    let card: HTMLElement | null = screen.getByText('페이지 본문').parentElement;
+    while (card && card.style.height !== '672px') card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card as HTMLElement).toHaveStyle({ height: '672px', overflowY: 'auto' });
+    // «관련 개념» 링크 줄간격 16px (항목 3).
+    const link = screen.getByText('· 버킷 = 스토어 = 프로세스');
+    expect(link).toHaveStyle({ lineHeight: '16px' });
+  });
+
+  it('«위키 정책» 줄간격 16px, 항목 사이 4px (항목 4)', async () => {
+    stubFetch({ '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('위키 정책')).toBeInTheDocument());
+    const line = screen.getByText('· 내용 수정은 원본 노트에서');
+    expect(line).toHaveStyle({ lineHeight: '16px', marginTop: '4px' });
+    const title = screen.getByText('위키 정책');
+    expect(title).toHaveStyle({ marginBottom: '6px' });
   });
 });
