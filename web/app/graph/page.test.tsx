@@ -197,7 +197,7 @@ describe('지시 187 AF — 그래프 틀', () => {
     expect(screen.getByText('필터')).toBeTruthy();
     expect(screen.getByText('신뢰도')).toBeTruthy();
     expect(screen.getByText('커뮤니티 (서브시스템)')).toBeTruthy();
-    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1); // 커뮤니티 0개면 목 자료 5개가 보인다
   });
   it('이동 단추 둘이 각 경로로 간다', async () => {
     stubEmpty();
@@ -468,5 +468,21 @@ describe('지시 286 — 잘림 알림', () => {
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText(/노드 1개/)).toBeInTheDocument());
     expect(screen.queryByTestId('graph-truncated')).toBeNull();
+  });
+});
+
+describe('지시 300 — 목업 복제', () => {
+  function stubEmpty() { return stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } }); }
+  it('버킷·신뢰도 선택·노드 유형·정렬·엣지 태그가 보인다', async () => {
+    stubEmpty();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
+    expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
+    expect(screen.getByText('전체 (AMBIGUOUS 제외) ▾')).toBeInTheDocument();
+    expect(screen.getByText('Decision · Concept · Symbol')).toBeInTheDocument();
+    expect(screen.getByText('엣지 신뢰도 태그 표시')).toBeInTheDocument();
+    expect(screen.getByText('정렬')).toBeInTheDocument();
+    expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(13);
   });
 });

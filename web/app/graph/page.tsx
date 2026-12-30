@@ -19,6 +19,7 @@ import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
+import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_CONFIDENCE, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체' },
@@ -111,6 +112,15 @@ export default function GraphExplorerPage() {
         <Stack gap={3} style={{ flex: 1 }}>
           <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>필터</Text>
           <Stack gap={2}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷</Text>
+            {MOCK_SCREEN_08_BUCKETS.map((b) => (
+              <button key={b.label} type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}>
+                <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: b.checked ? '#2563eb' : '#ffffff', border: b.checked ? 'none' : '1px solid #9ca3af' }} />
+                {b.label}
+              </button>
+            ))}
+          </Stack>
+          <Stack gap={2}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>신뢰도</Text>
             <Stack direction="horizontal" gap={2}>
               {CONFIDENCE_OPTIONS.map((opt) => (
@@ -129,10 +139,11 @@ export default function GraphExplorerPage() {
               ))}
             </Stack>
           </Stack>
+          <button type="button" data-mock="true" style={{ height: '26px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 12px', textAlign: 'left' }}>{MOCK_SCREEN_08_CONFIDENCE}</button>
           <Stack gap={2}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>커뮤니티 (서브시스템)</Text>
             {communities.length === 0 ? (
-              <Text style={{ color: '#9ca3af', fontSize: '11px' }}>—</Text>
+              <Stack gap={0}>{MOCK_SCREEN_08_COMMUNITIES.map((c) => (<Stack key={c.label} direction="horizontal" gap={1} data-mock="true" style={{ height: '22px', alignItems: 'center' }}><span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', backgroundColor: c.color }} /><Text style={{ color: '#374151', fontSize: '11px' }}>{c.label}</Text></Stack>))}</Stack>
             ) : (
               <Stack gap={0}>
                 {communities.map((c) => (
@@ -144,8 +155,13 @@ export default function GraphExplorerPage() {
               </Stack>
             )}
           </Stack>
+          <Stack gap={2}>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 유형</Text>
+            {MOCK_SCREEN_08_NODE_TYPES.map((l) => (<Text key={l} data-mock="true" style={{ color: '#374151', fontSize: '11px' }}>{l}</Text>))}
+          </Stack>
           <Stack gap={2} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>표시 옵션</Text>
+            <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: '2px 0', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
             <CheckboxInput label="고아 노드 숨김" size="sm" value={hideOrphans} onChange={(v) => setHideOrphans(v)} />
             <CheckboxInput label="레이블 표시" size="sm" value={showLabels} onChange={(v) => setShowLabels(v)} />
           </Stack>
@@ -179,6 +195,7 @@ export default function GraphExplorerPage() {
             <Stack direction="horizontal" gap={2}>
               <Button label="데이터 브라우저" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/browser')} />
               <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
+              <button type="button" data-mock="true" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: '0 12px' }}>정렬</button>
               <Button label="내보내기" isDisabled={nodes.length === 0} style={{ height: '24px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} clickAction={handleExport} />
             </Stack>
           </Stack>
