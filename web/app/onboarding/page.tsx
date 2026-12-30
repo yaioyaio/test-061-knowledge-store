@@ -674,7 +674,10 @@ export default function OnboardingWizardPage() {
           </Text>
         </Stack>
         {currentStep === 'llm' && provider !== 'none' && (
-          <Stack direction="horizontal" style={{ gap: '12px' }}>
+          // 지시 361 화면 26: 위 여백 -12px — «엔드포인트» 입력 아랫변이 상태 줄
+          // 윗선(768)에 맞닿던 것(0px 간격)을 12px 간격으로 뗀다 (문서 계산값:
+          // 라벨 y≈705~715, 입력 y≈725~755). LLM 단계에서만 그리는 조건은 그대로.
+          <Stack direction="horizontal" style={{ gap: '12px', marginTop: '-12px' }}>
             <Stack style={{ flex: 1, minWidth: 0 }}>
               <TextInput
                 label="엔드포인트"
