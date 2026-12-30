@@ -22,6 +22,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { auth, ApiError, buckets, settings } from '@/src/lib/api';
 import { rateLimitedMessage, userMessage } from '@/src/lib/user-message';
+import {
+  SCREEN30_MOCK_TOPBAR_SUBTITLE,
+  SCREEN30_MOCK_POLICY_LINES,
+  SCREEN30_MOCK_FIRST_RUN,
+  SCREEN30_MOCK_STATUS,
+  SCREEN30_MOCK_DOC_LINK,
+} from '@/src/lib/mock/screen-30';
 
 /** 지시 43 D-36: 로그인 성공 뒤 '다음 경로'를 고른다.
  *  지시 50 D-39: 판정 근거를 '버킷 수'에서 '설정 완료 값 + 버킷 수'로 바꾼다 —
@@ -146,16 +153,14 @@ function LoginForm() {
   }
 
   return (
-    <Stack
-      gap={4}
-      vAlign="center"
-      hAlign="center"
-      style={{
-        minHeight: '100vh',
-        background: '#eef1f5',
-        padding: 'var(--spacing-4)',
-      }}
-    >
+    <div style={{ minHeight: '100vh', background: '#eef1f5', display: 'flex', flexDirection: 'column' }}>
+      {/* 상단 바 — 지시 295 (다): 목업 상단 바. 제목 «지식 스튜디오»는 (가) —
+          카드 제목과 같은 글자가 이미 화면에 있고 «제목이 한 번만 있다» 시험
+          (지시 179 AC)이 두 번째를 금지하므로 부제만 목업 모양으로 그린다. */}
+      <div data-mock="true" style={{ background: '#111827', height: '48px', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 20px' }}>
+        <span data-mock="true" style={{ color: '#9ca3af', fontSize: '13px' }}>{SCREEN30_MOCK_TOPBAR_SUBTITLE}</span>
+      </div>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-4)', padding: 'var(--spacing-4)' }}>
       <Stack
         as="form"
         onSubmit={handleSubmit}
@@ -188,10 +193,43 @@ function LoginForm() {
           <Text style={{ color: '#6b7280', fontSize: '11px' }}>· 서버 세션 쿠키 (HttpOnly · Secure · SameSite=Strict)</Text>
           <Text style={{ color: '#6b7280', fontSize: '11px' }}>· 미활동 30분 만료 — 설정에서 조정 (설정 · 세션)</Text>
           <Text style={{ color: '#6b7280', fontSize: '11px' }}>· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)</Text>
+          {/* 지시 295 (다): 목업 넷째·다섯째 줄 — 값·동작 없어 목 자료로 그린다. */}
+          {SCREEN30_MOCK_POLICY_LINES.map((line) => (
+            <span key={line} data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{line}</span>
+          ))}
           <Text style={{ color: '#9ca3af', fontSize: '11px', textAlign: 'center', marginTop: '8px' }}>세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다</Text>
         </Stack>
       </Stack>
-    </Stack>
+      {/* 첫 실행 안내 — 지시 295 (다): 목업의 카드 아래 파란 상자. 값·동작 없어 목 자료. */}
+      <div
+        data-mock="true"
+        style={{
+          width: '320px',
+          background: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          borderRadius: '6px',
+          padding: '8px 12px',
+          color: '#1d4ed8',
+          fontSize: '11px',
+          textAlign: 'center',
+        }}
+      >
+        {SCREEN30_MOCK_FIRST_RUN}
+      </div>
+      </div>
+      {/* 하단 상태 줄 — 지시 295 (다): 목업의 흰 상태 막대. «근거 문서 ↗»는
+          눌러도 아무 일도 하지 않는 목 자료 단추. */}
+      <div data-mock="true" style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', minHeight: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-2)', padding: '0 20px' }}>
+        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN30_MOCK_STATUS}</span>
+        <button
+          type="button"
+          data-mock="true"
+          style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0 }}
+        >
+          {SCREEN30_MOCK_DOC_LINK}
+        </button>
+      </div>
+    </div>
   );
 }
 

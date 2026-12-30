@@ -486,12 +486,53 @@ describe('지시 254 — 정책 안내 글', () => {
     expect(screen.getByText('· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)')).toBeInTheDocument();
     expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다')).toBeInTheDocument();
   });
-  it('그리지 않기로 한 글이 없다', async () => {
+  it('지시 254 «그리지 않기로 한 글» — 지시 295 새 방침대로 이제 그려진다', async () => {
     stubFetch({ items: [], count: 0 });
     render(<LoginPage />);
-    expect(screen.queryByText(/리버스 프록시/)).toBeNull();
-    expect(screen.queryByText(/계정 생성 폼/)).toBeNull();
-    expect(screen.queryByText(/5단계 마법사/)).toBeNull();
+    // 지시 254의 «그리지 않는다» 확인(리버스 프록시·계정 생성 폼·5단계 마법사)은
+    // 2026-12-30 방침 변경 — 지시 295 가 목업 글자를 목 자료로 그리라고 대신한다.
+    expect(screen.getByText('· 원격 대역 차단은 리버스 프록시 전제, 앱은 LAN 한정 (R-APP-4)')).toBeInTheDocument();
+    expect(screen.getByText('· 미설정 상태면 이 화면이 계정 생성 폼으로 전환됩니다 (R-AUTH-5)')).toBeInTheDocument();
+    expect(screen.getByText('첫 실행이면 로그인 후 온보딩(26) 5단계 마법사(계정 포함)가 표시됩니다')).toBeInTheDocument();
+    // «(DB §15)» — 목업 세션 줄은 (가): 화면의 기존 줄(«…보관됩니다»)을 그대로
+    // 두고 접미사는 더하지 않는다 (지시 295 보고 ⑤).
     expect(screen.queryByText(/DB §15/)).toBeNull();
+  });
+});
+
+describe('지시 295 — 목업 복제', () => {
+  it('(다) 상단 바 부제와 하단 상태 줄이 목업 모양으로 보인다', async () => {
+    stubFetch({ items: [], count: 0 });
+    const { container } = render(<LoginPage />);
+    expect(screen.getByText('로그인 — 서버형 단일 사용자 (API §5)')).toBeInTheDocument();
+    expect(screen.getByText('로그인 (N19) · 서버형 단일 사용자 (API §5) · R-AUTH-1~7 · 세션 만료 30분')).toBeInTheDocument();
+    // 상단 바 제목 «지식 스튜디오»는 두 번 있지 않다 — (가), 기존 카드 제목만 (지시 179 AC).
+    expect(screen.getAllByText('지식 스튜디오').length).toBe(1);
+    // 개수 확인 — 상단 막대+부제, 정책 두 줄, 첫 실행 상자, 하단 막대+상태 줄+«근거 문서 ↗» = 8개.
+    expect(container.querySelectorAll('[data-mock="true"]')).toHaveLength(8);
+  });
+
+  it('(다) «근거 문서 ↗»는 type="button" 이고 눌러도 아무 일도 하지 않는다', async () => {
+    const { fn } = stubFetch({ items: [], count: 0 });
+    render(<LoginPage />);
+    const docButton = screen.getByRole('button', { name: '근거 문서 ↗' });
+    expect(docButton.getAttribute('type')).toBe('button');
+    const before = fn.mock.calls.length;
+    fireEvent.click(docButton);
+    expect(fn.mock.calls.length).toBe(before);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(routerStub.refresh).not.toHaveBeenCalled();
+  });
+
+  it('(다) 정책 안내 두 줄과 첫 실행 상자에 data-mock="true" 가 있다', async () => {
+    stubFetch({ items: [], count: 0 });
+    const { container } = render(<LoginPage />);
+    const mocks = Array.from(container.querySelectorAll('[data-mock="true"]'));
+    const texts = mocks.map((el) => el.textContent ?? '');
+    expect(texts.some((t) => t.includes('리버스 프록시 전제'))).toBe(true);
+    expect(texts.some((t) => t.includes('계정 생성 폼으로 전환됩니다'))).toBe(true);
+    expect(texts.some((t) => t.includes('5단계 마법사'))).toBe(true);
+    expect(texts.some((t) => t.includes('로그인 — 서버형 단일 사용자'))).toBe(true);
+    expect(texts.some((t) => t.includes('근거 문서 ↗'))).toBe(true);
   });
 });
