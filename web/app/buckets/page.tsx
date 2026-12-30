@@ -21,6 +21,8 @@ import {
 import {
   buckets,
   backups,
+  stores,
+  StoreItem,
   BucketItem,
   ArchiveItem,
   PurgeChallenge,
@@ -28,6 +30,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import { storeStatusText } from '@/src/lib/store-status';
 import { INGEST_LABEL } from '@/src/lib/ingest-pill';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
@@ -37,6 +40,7 @@ interface PurgeConfirm {
 }
 
 export default function BucketManagePage() {
+  const [storeByBucket, setStoreByBucket] = useState<Record<string, StoreItem>>({});
   const [items, setItems] = useState<BucketItem[]>([]);
   const [archives, setArchives] = useState<ArchiveItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +71,7 @@ export default function BucketManagePage() {
       ]);
       setItems(bucketRes.items);
       setArchives(archiveRes.items);
+      stores.list().then((res) => { const map: Record<string, StoreItem> = {}; for (const s of res.items) map[s.bucketId] = s; setStoreByBucket(map); }).catch(() => setStoreByBucket({}));
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
@@ -258,7 +263,7 @@ export default function BucketManagePage() {
               </Stack>
               <Stack gap={1} style={{ width: '224px', padding: '12px 16px' }}>
                 <Text style={{ color: '#374151', fontSize: '12px' }}>—</Text>
-                <Text style={{ color: '#9ca3af', fontSize: '11px' }}>—</Text>
+                <Text data-testid="bucket-store-status" style={{ color: storeByBucket[item.id]?.state === 'running' ? '#047857' : storeByBucket[item.id]?.state === 'error' ? '#b91c1c' : '#9ca3af', fontSize: '11px' }}>{storeStatusText(storeByBucket[item.id])}</Text>
               </Stack>
               <Stack style={{ width: '160px', padding: '12px 16px' }}>
                 <Text style={{ color: '#374151', fontSize: '13px' }}>—</Text>
