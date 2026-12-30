@@ -386,7 +386,7 @@ export default function SettingsPage() {
           <Text style={{ color: '#6b7280', fontSize: '12px', width: '72px', flex: '0 0 72px' }}>엔드포인트</Text>
           <div style={{ width: '280px' }}>
             <TextInput
-              label="엔드포인트"
+              controlClassName="ks-input-mono" label="엔드포인트"
               isLabelHidden
               value={cfg.llmBackend.endpoint}
               onChange={(value) =>
@@ -404,7 +404,7 @@ export default function SettingsPage() {
                 Ollama 는 빈 값이면 기본 모델, OpenAI 호환은 모델명 필수(지시 116).
                 지시 339 항목 1: 안내 글은 모델 입력의 placeholder 로 옮긴다. */}
             <TextInput
-              label="모델명"
+              controlClassName="ks-input-model" label="모델명"
               isLabelHidden
               placeholder={LLM_MODEL_HINTS[cfg.llmBackend.provider] ?? LLM_MODEL_HINTS.none}
               value={cfg.llmBackend.model}
@@ -466,7 +466,7 @@ export default function SettingsPage() {
           <Stack gap={2}>
             <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_MCP_CARD.title}</Text>
             <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_MCP_CARD.endpointLabel}</Text>
-            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', height: '24px' }}>
               <span style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '7px 14px', width: '340px' }}>
                 <Text data-mock="true" style={{ color: '#111827', fontSize: '12px', fontFamily: 'monospace' }}>{SCREEN15_MOCK_MCP_CARD.endpointValue}</Text>
               </span>
@@ -492,7 +492,7 @@ export default function SettingsPage() {
       {/* 지시 314 (다): 목업 «표시» 카드 (SCREEN-15 :89-97) — 테마·검색 정렬은 주는 API 가
            없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
            지시 339 항목 2: 둘째 줄 라벨 폭 82px → 첫 줄 «테마»는 54px. */}
-      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
+      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 24px' }}>
       {/* 지시 348 화면 15 항목 1(나): 카드 안 줄 간격 5px, 제목 아래 3px — 목업 높이 110. */}
       <Stack style={{ gap: '5px' }}>
         <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '3px' }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
@@ -506,7 +506,7 @@ export default function SettingsPage() {
             {SCREEN15_MOCK_DISPLAY_CARD.themeValue}
           </button>
         </Stack>
-        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', height: '24px' }}>
           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '82px' }}>{SCREEN15_MOCK_DISPLAY_CARD.sortLabel}</Text>
           <button
             type="button"
@@ -521,7 +521,7 @@ export default function SettingsPage() {
       </Card>
       {/* 지시 339 항목 2 ②: «알림» 카드 — 제목 «알림»(13px 700), 한 줄에
           «이력 보관 기간» 라벨 + 폭 104·높이 24 입력(값 뒤 «일»). 각주 2줄 그대로. */}
-      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
+      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 24px' }}>
       {/* 지시 348 화면 15 항목 1(나): 카드 안 줄 간격 5px, 제목 아래 3px — 목업 높이 110. */}
       <Stack style={{ gap: '5px' }}>
         <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '3px' }}>알림</Text>
@@ -529,7 +529,7 @@ export default function SettingsPage() {
           <Text style={{ color: '#6b7280', fontSize: '11px', flex: '0 0 auto' }}>이력 보관 기간</Text>
           <div style={{ width: '104px' }}>
             <TextInput
-              label="보관 기간"
+              controlClassName="ks-input-numeric" label="보관 기간"
               isLabelHidden
               value={String(cfg.notifications.retentionDays)}
               onChange={(value) => {
@@ -555,7 +555,7 @@ export default function SettingsPage() {
       {/* 지시 339 항목 2 ③: «세션 · 계정» 카드 — 기존 «세션 만료 (분)» 카드와
           «계정» 카드를 합친다 (만료 입력 + «변경하기»(비밀번호 입력 2칸 펼침) +
           «로그아웃»). 목업에 없는 안내 글(«로그인 후 이 시간…»)은 지운다. */}
-      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
+      <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 24px' }}>
       {/* 지시 348 화면 15 항목 1(나): 세션 카드 줄 간격 0 + 제목 아래 8px + 각주 첫 줄
           위 8px, 각주 줄 간격 18px — 목업 높이 164. */}
       <Stack style={{ gap: '0px' }}>
@@ -566,7 +566,7 @@ export default function SettingsPage() {
             {/* 지시 112 D-98 1번: 범위는 서버와 같은 1~1440 — 범위 밖 저장은
                 서버가 400으로 거절하고, 저장된 이상값은 서버가 30분으로 본다. */}
             <TextInput
-              label="만료 시간"
+              controlClassName="ks-input-numeric" label="만료 시간"
               isLabelHidden
               value={String(cfg.session.timeoutMinutes)}
               onChange={(value) => {
