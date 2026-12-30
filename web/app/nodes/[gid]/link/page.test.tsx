@@ -52,6 +52,10 @@ function stubFetch(linkResponse?: { status: number; body: unknown }) {
       );
     }
 
+    if (url.includes(`/nodes/${ENCODED_GID}`) && method === 'GET') {
+      return new Response(JSON.stringify({ gid: GID, label: '스토어 분할 규칙', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'test', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+
     // 링크 생성
     if (url.includes('/links') && method === 'POST') {
       return new Response(
@@ -207,5 +211,34 @@ describe('지시 204 AZ — 검색 결과 행의 버킷 이름', () => {
     fireEvent.change(screen.getByLabelText('대상 노드 검색'), { target: { value: 'RelateStoreRule' } });
     await waitFor(() => expect(screen.getByText('ws-01:test:node-0099')).toBeInTheDocument());
     expect(screen.queryByText(/· 지식 버킷/)).toBeNull();
+  });
+});
+
+describe('지시 240 — 시작 노드·미리보기 이름', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('getNode가 이름을 돌려주면 시작 노드 칸에 이름과 유형이 보인다', async () => {
+    stubFetch(); render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(1));
+    expect(screen.getAllByText('Concept').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(GID).length).toBeGreaterThanOrEqual(1);
+  });
+  it('getNode가 실패해도 gid가 보이고 화면이 깨지지 않는다', async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes(`/nodes/${ENCODED_GID}`)) return new Response('{}', { status: 500 });
+      if (url.includes('/search')) return new Response(JSON.stringify({ items: [TARGET], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 5, excludedAmbiguous: 0, transitioning: false } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response('{}', { status: 404 });
+    });
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getAllByText(GID).length).toBeGreaterThanOrEqual(1));
+    expect(screen.getByText('현재 보고 있는 노드')).toBeInTheDocument();
+  });
+  it('대상을 고르면 미리보기에 두 이름이 보인다', async () => {
+    stubFetch(); render(<LinkCreatePage />);
+    await pickTarget();
+    await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    expect(screen.getByText(/—REFERENCES→/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Symbol: RelateStoreRule/).length).toBeGreaterThanOrEqual(1);
   });
 });

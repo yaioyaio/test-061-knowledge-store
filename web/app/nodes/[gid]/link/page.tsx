@@ -9,10 +9,10 @@
  * 유형 목록은 서버가 허용하는 값 — 서버는 유형을 검증하지 않으므로 스키마 §5.5 목록을 쓴다 (보고).
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Badge, Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { search, graph, ApiError, NodeLinkItem, SearchItem } from '@/src/lib/api';
+import { search, graph, ApiError, NodeDetail, NodeLinkItem, SearchItem } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
@@ -48,6 +48,13 @@ export default function LinkCreatePage() {
   const [searching, setSearching] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sourceNode, setSourceNode] = useState<NodeDetail | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    graph.getNode(gid).then((res) => { if (active) setSourceNode(res); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [gid]);
 
   /** 대상 노드 검색 — 통합 검색으로 이름·gid 매칭 (목업 제안 목록 방식). */
   async function handleTargetSearch(value: string) {
@@ -140,8 +147,21 @@ export default function LinkCreatePage() {
             padding: 'var(--spacing-2)',
           }}
         >
-          <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{gid}</Text>
-          <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+          {sourceNode ? (
+            <>
+              <Stack direction="horizontal" gap={2}>
+                <Text weight="semibold">{formatNodeLabel(sourceNode.label)}</Text>
+                <Badge label={sourceNode.type} />
+              </Stack>
+              <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{gid}</Text>
+              <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+            </>
+          ) : (
+            <>
+              <Text size="xsm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{gid}</Text>
+              <Text color="secondary" size="xsm">현재 보고 있는 노드</Text>
+            </>
+          )}
         </Stack>
       </Stack>
 
@@ -255,7 +275,7 @@ export default function LinkCreatePage() {
         <Text size="xsm">
           {target ? (
             <>
-              {gid} <Text color="accent" weight="bold">—{linkType}→</Text> {target.gid}
+              {sourceNode ? formatNodeLabel(sourceNode.label) : gid} <Text color="accent" weight="bold">—{linkType}→</Text> {target.label ? formatNodeLabel(target.label) : target.gid}
             </>
           ) : (
             <Text color="secondary">대상을 선택하면 미리보기가 표시됩니다.</Text>
