@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach } from 'vitest';
 import { describe, expect, it } from 'vitest';
 import { TransitionBanner } from './TransitionBanner';
 
@@ -10,4 +11,11 @@ describe('전환 배너 (지시 175 E)', () => {
     expect(screen.getByText('!').closest('[aria-hidden]')).toBeTruthy();
     expect(screen.getByRole('status')).toBeTruthy();
   });
+});
+
+afterEach(() => cleanup());
+describe('지시 286 — 진행 화면 링크', () => {
+  it('migrationId가 mig-1이면 링크의 href가 /migration/mig-1이다', () => { render(<TransitionBanner migrationId="mig-1" />); const a = screen.getByText('진행 상황 보기 →').closest('a'); expect(a?.getAttribute('href')).toBe('/migration/mig-1'); });
+  it('없거나 null이면 링크가 없다', () => { render(<TransitionBanner />); expect(screen.queryByTestId('transition-progress-link')).toBeNull(); cleanup(); render(<TransitionBanner migrationId={null} />); expect(screen.queryByTestId('transition-progress-link')).toBeNull(); });
+  it('기존 두 줄 글은 그대로다', () => { render(<TransitionBanner migrationId="mig-1" />); expect(screen.getByText('통합 모드 전환 진행 중 — 검색 결과가 부분적일 수 있습니다 (R-INT-4)')).toBeInTheDocument(); expect(screen.getByText(/물리적 병합 완료 전까지/)).toBeInTheDocument(); });
 });

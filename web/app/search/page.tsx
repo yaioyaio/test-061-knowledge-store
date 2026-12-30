@@ -45,7 +45,7 @@ type SearchRow = {
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<SearchRow[]>([]);
-  const [meta, setMeta] = useState<{ storesQueried: number; tookMs: number; transitioning: boolean; excludedAmbiguous: number } | null>(null);
+  const [meta, setMeta] = useState<{ storesQueried: number; tookMs: number; transitioning: boolean; excludedAmbiguous: number; transitionMigrationId?: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -98,6 +98,7 @@ export default function SearchPage() {
         tookMs: res.meta.tookMs,
         transitioning: res.meta.transitioning,
         excludedAmbiguous: res.meta.excludedAmbiguous,
+        transitionMigrationId: res.meta.transitionMigrationId,
       });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -137,7 +138,7 @@ export default function SearchPage() {
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="통합 검색" subtitle="워크스페이스 파사드 — 버킷 스토어 fan-out → 결과 병합 + 재정렬 (R-SEA-1/2)" />
-      {meta?.transitioning && <TransitionBanner />}
+      {meta?.transitioning && <TransitionBanner migrationId={meta.transitionMigrationId} />}
       <Stack as="form" onSubmit={handleSearch} direction="horizontal" gap={3}>
         <TextInput label="검색어" isLabelHidden value={query} onChange={(value) => setQuery(value)} placeholder="노드 이름으로 검색" containerStyle={{ width: '860px' }} controlStyle={{ height: '48px', borderRadius: '10px', border: '1px solid #2563eb', fontSize: '15px', color: '#111827', paddingLeft: '24px' }} />
         <Button type="submit" label={searching ? '검색 중…' : '검색'} isDisabled={searching || query.trim().length === 0} style={{ width: '116px', height: '48px', borderRadius: '10px', background: '#2563eb', color: '#ffffff', fontSize: '14px' }} />
