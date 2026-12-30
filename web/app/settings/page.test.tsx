@@ -163,9 +163,12 @@ describe('지시 369 — 화면 15 보정', () => {
   });
 });
 
-// 지시 378 — 화면 15 보정: LLM 줄에서 «로컬 Ollama» 라디오를 맨 앞(목업 원
+// 지시 378 화면 15 보정: LLM 줄에서 «로컬 Ollama» 라디오를 맨 앞(목업 원
 // 중심 x≈292)으로, 상태 알약(x≈420)은 그 옆에. «사용 안 함»·«OpenAI 호환»은
-// 지우지 않고 같은 카드 아래 줄로 — 동작·저장 값은 그대로.
+// 지우지 않고 동작·저장 값은 그대로.
+// 지시 382 화면 15: «사용 안 함»·«OpenAI 호환»을 아래 줄이 아니라 «로컬
+// Ollama» 줄 오른쪽 빈 자리(같은 그룹)로 옮겼다 — 두 그룹 단정을 한 그룹
+// 단정으로 정확히 갱신한다(삭제·느슨화 아님).
 describe('지시 378 — 화면 15 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -179,56 +182,121 @@ describe('지시 378 — 화면 15 보정', () => {
     return null;
   }
 
-  it('«로컬 Ollama»가 첫 줄 맨 앞 — 상태 알약 «도달 불가»가 같은 줄에 붙는다', async () => {
+  it('«로컬 Ollama»가 줄 맨 앞 — 상태 알약 «도달 불가»가 같은 줄에 붙는다', async () => {
     stubFetch();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
     const ollama = screen.getByLabelText('로컬 Ollama');
-    // 첫 줄: «로컬 Ollama» 하나만 있는 그룹 + 그 옆 상태 알약 (목업 x≈420).
-    const firstGroup = radiogroupOf(ollama);
-    expect(firstGroup).not.toBeNull();
-    expect(firstGroup).toContainElement(ollama);
+    const group = radiogroupOf(ollama);
+    expect(group).not.toBeNull();
+    expect(group).toContainElement(ollama);
     expect(screen.getByTestId('llm-status-pill')).toHaveTextContent('도달 불가');
     const pill = screen.getByTestId('llm-status-pill');
-    expect(firstGroup).toContainElement(pill);
-    // 첫 그룹 안에 다른 선택지가 없다 — «사용 안 함»은 아래 줄.
-    expect(firstGroup).not.toContainElement(screen.getByLabelText('사용 안 함'));
+    expect(group).toContainElement(pill);
+    // 지시 382: «로컬 Ollama»가 그룹 안에서 첫 번째 선택지다 (줄 맨 앞).
+    // 카드는 네이티브 라디오 입력(type=radio)을 쓴다 — 그룹 안 입력 순서로 확인.
+    const radios = Array.from(group?.querySelectorAll('input[type="radio"]') ?? []);
+    expect(radios[0]).toBe(ollama);
   });
 
-  it('«사용 안 함»·«OpenAI 호환»은 아래 줄에 있다 — 지워지지 않는다', async () => {
+  it('«사용 안 함»·«OpenAI 호환»은 «로컬 Ollama» 뒤 같은 줄에 있다 — 지워지지 않는다', async () => {
     stubFetch();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
     const none = screen.getByLabelText('사용 안 함');
     const openai = screen.getByLabelText('OpenAI 호환');
     const ollama = screen.getByLabelText('로컬 Ollama');
-    // 아래 줄(두 번째 그룹)에 «사용 안 함»·«OpenAI 호환»이 같이 있다.
-    const secondGroup = radiogroupOf(none);
-    expect(secondGroup).not.toBeNull();
-    expect(secondGroup).toContainElement(none);
-    expect(secondGroup).toContainElement(openai);
-    expect(radiogroupOf(openai)).toBe(secondGroup);
-    // 첫 줄 그룹과 다른 그룹이다.
-    expect(radiogroupOf(ollama)).not.toBe(secondGroup);
+    // 지시 382: 세 선택지가 한 그룹(한 줄)에 있다 — «로컬 Ollama» 다음 순서.
+    const group = radiogroupOf(ollama);
+    expect(group).not.toBeNull();
+    expect(group).toContainElement(none);
+    expect(group).toContainElement(openai);
+    expect(radiogroupOf(none)).toBe(group);
+    expect(radiogroupOf(openai)).toBe(group);
+    // 줄 안 순서: «로컬 Ollama» < «사용 안 함» < «OpenAI 호환».
+    expect(ollama.compareDocumentPosition(none) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(none.compareDocumentPosition(openai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('동작·저장 값 그대로 — 아래 줄 «사용 안 함»을 누르면 고른 쪽이 바뀌고 알약이 그쪽으로 간다', async () => {
+  it('동작·저장 값 그대로 — «사용 안 함»을 누르면 고른 쪽이 바뀌고 알약이 그쪽으로 간다', async () => {
     stubFetch();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
     // 기본 공급자 'ollama' — 알약은 «로컬 Ollama» 옆에 있다.
     expect(screen.getByTestId('llm-status-pill')).toBeInTheDocument();
     const ollama = screen.getByLabelText('로컬 Ollama');
-    const ollamaGroup = radiogroupOf(ollama);
-    expect(ollamaGroup).toContainElement(screen.getByTestId('llm-status-pill'));
-    // 아래 줄 «사용 안 함» 클릭 — 고른 공급자가 바뀌고 알약이 그쪽으로 이동한다
+    // 카드의 인터랙션 표면은 aria-label 단추가 있다 — 알약은 그 안에 없다
+    // (형제). 알약은 라디오 글자 «로컬 Ollama»와 같은 카드 줄(입력의 조상
+    // 체인) 안에 있다: 입력에서 올라가 알약의 조상까지 겹치는 요소 확인.
+    let overlap: HTMLElement | null = ollama.parentElement;
+    while (overlap && !overlap.contains(screen.getByTestId('llm-status-pill'))) {
+      overlap = overlap.parentElement;
+    }
+    expect(overlap).not.toBeNull();
+    // «사용 안 함» 클릭 — 고른 공급자가 바뀌고 알약이 그쪽으로 이동한다
     // (알약은 고른 공급자에게만 붙는다 — 지시 339 동작 그대로, 저장 값 유지).
     const none = screen.getByLabelText('사용 안 함');
     fireEvent.click(none);
     await waitFor(() => {
-      const noneGroup = radiogroupOf(none);
-      expect(noneGroup).toContainElement(screen.getByTestId('llm-status-pill'));
+      let shared: HTMLElement | null = none.parentElement;
+      while (shared && !shared.contains(screen.getByTestId('llm-status-pill'))) {
+        shared = shared.parentElement;
+      }
+      expect(shared).not.toBeNull();
+      expect(shared).toContainElement(none);
     });
-    expect(ollamaGroup).not.toContainElement(screen.getByTestId('llm-status-pill'));
+    // 알약은 «로컬 Ollama» 글자 줄 밖에 있다 — 글자요소가 알약의 조상이 아니다.
+    expect(ollama.closest('[data-testid="llm-status-pill"]')).toBeNull();
+  });
+});
+
+// 지시 382 — 화면 15 보정: ① 지시 378에서 아래 줄로 내린 선택지(«사용 안 함»·
+// «OpenAI 호환»)를 «로컬 Ollama» 줄 오른쪽 빈 자리(같은 그룹)로 되돌려 LLM
+// 카드 높이를 목업(190)에 가깝게. ② 상태 알약 왼쪽 끝 x≈420 고정(글자 끝에서
+// +34). ③ 표시·알림 카드 아래 끝을 같은 줄에(두 카드만 늘리는 래퍼).
+describe('지시 382 — 화면 15 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('세 선택지가 한 줄(한 그룹)이다 — «로컬 Ollama» 다음 «사용 안 함»·«OpenAI 호환»', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    const ollama = screen.getByLabelText('로컬 Ollama');
+    const none = screen.getByLabelText('사용 안 함');
+    const openai = screen.getByLabelText('OpenAI 호환');
+    // 한 그룹 안 세 입력 —radios[0..2] 순서 그대로.
+    let group: HTMLElement | null = ollama;
+    while (group && group.getAttribute('role') !== 'radiogroup') group = group.parentElement;
+    const radios = Array.from(group?.querySelectorAll('input[type="radio"]') ?? []);
+    expect(radios).toHaveLength(3);
+    expect(radios[0]).toBe(ollama);
+    expect(radios[1]).toBe(none);
+    expect(radios[2]).toBe(openai);
+  });
+
+  it('상태 알약은 글자 뒤 간격이 아니라 고정 간격(marginLeft 34px)이다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    const pill = screen.getByTestId('llm-status-pill');
+    // «로컬 Ollama» 글자 끝(약 386)에서 왼쪽 끝 x≈420 — +34 고정.
+    expect(pill).toHaveStyle({ marginLeft: '34px' });
+  });
+
+  it('표시·알림 카드는 같은 높이로 늘리는래퍼 안에 있고 «세션 · 계정»은 밖이다', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    const display = screen.getByText('표시');
+    const notif = screen.getByText('알림');
+    const session = screen.getByText('세션 · 계정');
+    // 표시·알림 카드의 공통 조상(래퍼)이 alignItems: stretch — 아래 끝 같은 줄.
+    let wrapper: HTMLElement | null = display;
+    while (wrapper && !wrapper.contains(notif)) wrapper = wrapper.parentElement;
+    expect(wrapper).not.toBeNull();
+    expect(wrapper).toHaveStyle({ alignItems: 'stretch' });
+    // «세션 · 계정»은 그 래퍼 밖이다 — 늘리지 않는다.
+    expect(wrapper).not.toContainElement(session);
   });
 });

@@ -129,6 +129,11 @@ function renderLlmProviderCard(
               lineHeight: '18px',
               textAlign: 'center',
               flex: '0 0 60px',
+              /* 지시 382 화면 15: 글자 뒤 간격이 아니라 줄 안 고정 위치 —
+                 «로컬 Ollama» 글자 끝(약 386)에서 왼쪽 끝 x≈420 로 (+34).
+                 다른 선택지를 골랐을 때 알약이 그쪽 옆으로 가는 기존
+                 동작은 유지한다 (고정 간격은 그대로). */
+              marginLeft: '34px',
             }}
           >
             {llmStatus.reachable ? '연결됨' : '도달 불가'}
@@ -375,41 +380,29 @@ export default function SettingsPage() {
         {/* 공급자 선택 (지시 117 D-103 결정 1) — 지시 339 항목 1: 한 줄 낮은
             라디오 줄로 (라벨 숨김, 카드 테두리 없음 — 고른 강조는 라디오 색으로만).
             고른 공급자 글자 옆에 상태 알약(연결됨/도달 불가)을 붙인다.
-            지시 378 화면 15: 목업 자리대로 첫 줄 «로컬 Ollama» 라디오 맨 앞
-            (원 중심 x≈292) + 상태 알약(x≈420), «사용 안 함»·«OpenAI 호환»은
-            같은 카드 아래 줄로 — 지우지 않고 동작·저장 값은 그대로. */}
-        <Stack gap={2}>
-          <SelectableCardGroup
-            label="LLM 공급자"
-            isLabelHidden
-            value={cfg.llmBackend.provider}
-            onChange={(v) =>
-              setCfg({
-                ...cfg,
-                llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
-              })
-            }
-            orientation="horizontal"
-            controlStyle={{ gap: '24px' }}
-          >
-            {LLM_PROVIDERS.filter((p) => p.value === 'ollama').map((p) => renderLlmProviderCard(p, cfg, llmStatus))}
-          </SelectableCardGroup>
-          <SelectableCardGroup
-            label="LLM 공급자 추가"
-            isLabelHidden
-            value={cfg.llmBackend.provider}
-            onChange={(v) =>
-              setCfg({
-                ...cfg,
-                llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
-              })
-            }
-            orientation="horizontal"
-            controlStyle={{ gap: '24px' }}
-          >
-            {LLM_PROVIDERS.filter((p) => p.value !== 'ollama').map((p) => renderLlmProviderCard(p, cfg, llmStatus))}
-          </SelectableCardGroup>
-        </Stack>
+            지시 378 화면 15: «로컬 Ollama» 라디오를 맨 앞(원 중심 x≈292)으로.
+            지시 382 화면 15: «사용 안 함»·«OpenAI 호환»을 아래 줄이 아니라
+            같은 줄 오른쪽 빈 자리(상태 알약 오른쪽, x≈500)로 — LLM 카드 높이를
+            목업(190)에 가깝게 되돌린다. 선택지는 지우지 않고 동작·저장 값은
+            그대로. «로컬 Ollama» 알약은 글자 뒤 간격이 아니라 줄 안 고정 위치
+            (왼쪽 끝 x≈420) — marginLeft 34 (비교 문서 «약 34px» 이동분). */}
+        <SelectableCardGroup
+          label="LLM 공급자"
+          isLabelHidden
+          value={cfg.llmBackend.provider}
+          onChange={(v) =>
+            setCfg({
+              ...cfg,
+              llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
+            })
+          }
+          orientation="horizontal"
+          controlStyle={{ gap: '24px' }}
+        >
+          {[...LLM_PROVIDERS.filter((p) => p.value === 'ollama'),
+            ...LLM_PROVIDERS.filter((p) => p.value !== 'ollama')]
+            .map((p) => renderLlmProviderCard(p, cfg, llmStatus))}
+        </SelectableCardGroup>
         {/* 지시 339 항목 1: 엔드포인트·모델 입력과 «연결 테스트» 단추를 한 줄로 —
             목업 SCREEN-15 :65-69 (입력 280×30 · 200×30, 단추 100×30).
             지시 348 화면 15 항목 2: 라벨 폭(72/32)과 «모델»·단추 왼쪽 여백 16px,
@@ -522,8 +515,12 @@ export default function SettingsPage() {
           지웠다(오른쪽 위 «통합 모드 설정» 단추가 같은 일을 한다). 실제 기능
           카드(인제스트 제외 패턴·모호 노드 검색 제외·온보딩 다시 보기)는
           «저장» 단추 아래 «고급» 구역으로 내린다 (지시 339 본문). */}
-      {/* 지시 348 화면 15 항목 1(가): 세로 정렬 — 가장 높은 카드에 맞춰 늘리지 않는다. */}
+      {/* 지시 348 화면 15 항목 1(가): 세로 정렬 — 가장 높은 카드에 맞춰 늘리지 않는다.
+          지시 382 화면 15: «표시»와 «알림»은 아래 끝을 같은 줄에 맞춘다 — 두 카드만
+          감싼 가로 Stack(기본 alignItems: stretch)으로 같은 높이로. «세션 · 계정»
+          카드(더 높음)는 늘리지 않는다. */}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
+      <Stack direction="horizontal" gap={5} style={{ alignItems: 'stretch' }}>
       {/* 지시 314 (다): 목업 «표시» 카드 (SCREEN-15 :89-97) — 테마·검색 정렬은 주는 API 가
            없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
            지시 339 항목 2: 둘째 줄 라벨 폭 82px → 첫 줄 «테마»는 54px. */}
@@ -587,6 +584,7 @@ export default function SettingsPage() {
         ))}
       </Stack>
       </Card>
+      </Stack>
       {/* 지시 339 항목 2 ③: «세션 · 계정» 카드 — 기존 «세션 만료 (분)» 카드와
           «계정» 카드를 합친다 (만료 입력 + «변경하기»(비밀번호 입력 2칸 펼침) +
           «로그아웃»). 목업에 없는 안내 글(«로그인 후 이 시간…»)은 지운다. */}
