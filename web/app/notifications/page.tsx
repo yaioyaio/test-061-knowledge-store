@@ -194,7 +194,8 @@ export default function NotificationsPage() {
         {/* 지시 307: 좌측 열 — «필터» 카드와 «알림 채널» 카드(목 자료)를 세로로 묶는다
             (목업에서 같은 x 줄에 위아래로 놓인 것과 같은 묶음). */}
         <Stack style={{ flex: '0 0 300px', gap: '20px' }}>
-        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
+        {/* 지시 348 화면 16 항목 1: 필터 카드 패딩 16px 24px — 목업 높이 188. */}
+        <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px' }}>
           <Stack gap={2}>
             <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>필터</Text>
             <Stack gap={2}>
@@ -231,7 +232,8 @@ export default function NotificationsPage() {
           </Stack>
         </Card>
         </Stack>
-        <Stack gap={2}>
+        {/* 지시 348 화면 16 항목 1: 오른쪽 묶음 줄 간격 4px — 정책 카드를 18px 위로. */}
+        <Stack style={{ gap: '4px' }}>
         <Card width={668} padding={4} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px', height: '420px', overflowY: 'auto' }}>
           {filtered.length === 0 ? (<Text color="secondary">알림이 없습니다.</Text>) : (
             <Stack gap={2}>
@@ -242,7 +244,8 @@ export default function NotificationsPage() {
                     <Stack style={{ flex: '1 1 auto', minWidth: 0, gap: '2px' }}>
                       <Text style={{ color: '#111827', fontSize: '13px', fontWeight: item.read ? 600 : 700, lineHeight: '18px' }}>{item.title}</Text>
                       {item.body && (<Text style={{ color: item.severity === 'action-required' ? '#92400e' : '#6b7280', fontSize: '12px', lineHeight: '18px' }}>{item.body}</Text>)}
-                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline', marginTop: '2px' }}>
+                      {/* 지시 348 화면 16 항목 2: 시각·링크 줄 높이 16px — 항목 높이를 78px로. */}
+                      <Stack direction="horizontal" gap={2} style={{ alignItems: 'baseline', marginTop: '2px', height: '16px' }}>
                         <Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{formatDateTime(item.createdAt)}</Text>
                         {item.targetScreen && TARGET_SCREENS[item.targetScreen] && (<Link href={item.targetScreen}><Text style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '16px' }}>{TARGET_SCREENS[item.targetScreen]} 열기 →</Text></Link>)}
                         {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.targetScreen}</Text>)}
@@ -255,10 +258,12 @@ export default function NotificationsPage() {
             </Stack>
           )}
         </Card>
-        {filtered.length > 5 && (<Text style={{ color: '#9ca3af', fontSize: '10px', textAlign: 'center' }}>{`… 외 ${filtered.length - 5}건 (스크롤) — 알림 이력 기본 보관 30일 (R-NTF-4)`}</Text>)}
+        {/* 지시 348 화면 16 항목 1: 각주 줄 간격 14px. */}
+        {filtered.length > 5 && (<Text style={{ color: '#9ca3af', fontSize: '10px', textAlign: 'center', lineHeight: '14px' }}>{`… 외 ${filtered.length - 5}건 (스크롤) — 알림 이력 기본 보관 30일 (R-NTF-4)`}</Text>)}
       </Stack>
       </Stack>
-      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 24px' }}>
+      {/* 지시 348 화면 16 항목 1: 정책 카드 marginTop -8px — 목업 위치(580)에 가깝게. */}
+      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 24px', marginTop: '-8px' }}>
         <Stack style={{ gap: '4px' }}>
           <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>알림 정책 (N11 반영)</Text>
           <Text style={{ color: '#1e40af', fontSize: '11px' }}>· &quot;필요 조치&quot;는 사용자 개시가 없으면 기능이 저하되는 항목만 배정합니다 — 검수 큐 임계 초과, 스토어 프로세스 이상.</Text>
