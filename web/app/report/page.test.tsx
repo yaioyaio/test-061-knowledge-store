@@ -299,3 +299,13 @@ describe('지시 353 — 화면 10 보정', () => {
     expect(screen.getByText('추천 질문')).toBeInTheDocument();
   });
 });
+
+describe('지시 368 — 화면 10 보정', () => {
+  it('첫 목업 추천 질문만 200px 최대 폭이다', async () => {
+    stubReport({ orphanCount: 0, questions: [], meta: { note: '' } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText(/스토어 분할 규칙/)).toBeInTheDocument());
+    const first = screen.getByText(/스토어 분할 규칙/);
+    expect(first.style.maxWidth).toBe('200px');
+  });
+});
