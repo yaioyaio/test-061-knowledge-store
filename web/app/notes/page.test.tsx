@@ -619,3 +619,17 @@ describe('지시 353 — 화면 04 보정', () => {
     expect(document.querySelector('.ks-search-control')).not.toBeNull();
   });
 });
+
+describe('지시 357 — 화면 04 보정', () => {
+  it('버킷 고르기 상자가 + 새 노트 아래에 있다', async () => {
+    stubFetch({ state: 'done' });
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByText('테스트 노트')).toBeInTheDocument());
+    const btn = screen.getByTestId('notes-new-link');
+    const parent = btn.parentElement as HTMLElement;
+    const children = Array.from(parent.children);
+    const btnIdx = children.indexOf(btn as unknown as Element);
+    const selIdx = children.findIndex((el) => el.textContent?.includes('지식'));
+    expect(selIdx).toBeGreaterThan(btnIdx);
+  });
+});

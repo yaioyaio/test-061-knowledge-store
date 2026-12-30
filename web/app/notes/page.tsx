@@ -208,7 +208,6 @@ export default function NotesPage() {
   return (
     <Stack direction="horizontal" gap={0} style={{ padding: '0', minHeight: 'calc(100vh - 80px)', alignItems: 'flex-start' }}>
       <Stack gap={3} style={{ width: '280px', flex: '0 0 280px', background: '#ffffff', borderRight: '1px solid #d1d5db', padding: '16px', minHeight: 'calc(100vh - 80px)' }}>
-        {bucketList.length > 0 && (<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />)}
         <TextInput controlClassName="ks-search-control" label="노트 검색" isLabelHidden value={query} onChange={setQuery} placeholder="노트 검색…" controlStyle={{ height: '32px', background: '#f3f4f6', borderRadius: '6px', fontSize: '12px', border: 'none', paddingLeft: '14px' }} />
         {items.length === 0 ? (
           <Stack gap={0}>
@@ -243,7 +242,8 @@ export default function NotesPage() {
             ))}
           </Stack>
         )}
-        <Button label="+ 새 노트" data-testid="notes-new-link" style={{ background: 'transparent', border: 'none', color: '#2563eb', fontSize: '12px', padding: '0', height: 'auto', alignSelf: 'flex-start', marginLeft: '8px', marginTop: '20px' }} clickAction={() => setShowNewForm((v) => !v)} />
+        <Button label="+ 새 노트" data-testid="notes-new-link" style={{ background: 'transparent', border: 'none', color: '#2563eb', fontSize: '12px', padding: '0', height: 'auto', alignSelf: 'flex-start', marginLeft: '8px', marginTop: '12px' }} clickAction={() => setShowNewForm((v) => !v)} />
+        {bucketList.length > 0 && (<div style={{ marginTop: '24px' }}><BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} /></div>)}
         {showNewForm && (
           <Stack gap={2}>
             <TextInput label="노트 제목" value={newTitle} onChange={setNewTitle} placeholder="예: 아키텍처 결정록" />
