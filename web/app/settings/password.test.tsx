@@ -283,3 +283,16 @@ describe('설정 화면 — LLM 백엔드 연결 확인 (지시 39)', () => {
     );
   });
 });
+
+describe('지시 195 AR — 계정 카드 로그아웃', () => {
+  it('계정 카드에 로그아웃 단추가 있고 누르면 /login 으로 간다', async () => {
+    stubFetch({
+      '/auth/logout': { status: 204, body: null },
+      '/settings': { status: 200, body: testSettings },
+    });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('계정')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/login'));
+  });
+});
