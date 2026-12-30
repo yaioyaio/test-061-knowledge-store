@@ -355,3 +355,23 @@ describe('지시 265 — 스토어 상태 칸', () => {
     expect(screen.getAllByTestId('bucket-store-status')[0].textContent).toBe('—');
   });
 });
+
+describe('지시 274 — 버킷별 노드·엣지 수', () => {
+  it('stats가 available면 1,204 / 3,871이 보인다', async () => {
+    stubFetch(baseRoutes([{ match: (u) => u.includes('/stats'), body: { bucketId: 'bkt-ACTIVE000001', name: '현재 리서치', state: 'active', ingest: { jobCount: 0, queuedCount: 0, runningCount: 0 }, review: { pendingCount: 0 }, graph: { available: true, nodeCount: 1204, relCount: 3871 }, meta: { note: '' } } }]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('1,204 / 3,871')).toBeInTheDocument());
+  });
+  it('available=false면 —이다', async () => {
+    stubFetch(baseRoutes([{ match: (u) => u.includes('/stats'), body: { bucketId: 'bkt-ACTIVE000001', name: '현재 리서치', state: 'active', ingest: { jobCount: 0, queuedCount: 0, runningCount: 0 }, review: { pendingCount: 0 }, graph: { available: false }, meta: { note: '' } } }]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.getAllByTestId('bucket-graph-counts')[0].textContent).toBe('—');
+  });
+  it('stats가 실패해도 버킷 이름이 보이고 role="alert"가 없다', async () => {
+    stubFetch(baseRoutes([{ match: (u) => u.includes('/stats'), body: { detail: 'x' }, status: 500 }]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
