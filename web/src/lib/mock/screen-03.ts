@@ -41,3 +41,5 @@ export const SCREEN03_MOCK_DOC_ROWS: Array<{
     stateBg: '#2563eb',
   },
 ];
+
+export const SCREEN03_MOCK_LAST_UPLOAD = '어제';

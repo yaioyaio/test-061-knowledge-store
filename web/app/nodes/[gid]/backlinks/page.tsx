@@ -10,12 +10,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Badge, Button, Card, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
-import { graph, ApiError, NodeDetail, NodeLinkItem, BacklinksMeta } from '@/src/lib/api';
+import { Button, Card, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
+import { graph, ApiError, NodeDetail, NodeLinkItem } from '@/src/lib/api';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
+import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { SCREEN27_MOCK_GROUPS, SCREEN27_MOCK_DASHED, SCREEN27_MOCK_MOVE_LABEL } from '@/src/lib/mock/screen-27';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -34,7 +35,6 @@ export default function BacklinksPage() {
   const [nodeDetail, setNodeDetail] = useState<NodeDetail | null>(null);
   const bucketNames = useBucketNames();
   // 지시 37 D-27: 크로스 버킷 백링크 조회 메타 — '스토어 N개 조회 완료' 표시.
-  const [meta, setMeta] = useState<BacklinksMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +57,6 @@ export default function BacklinksPage() {
         const res = await graph.getBacklinks(gid);
         if (!active) return;
         setItems(res.items);
-        setMeta(res.meta ?? null);
         setError(null);
       } catch (err) {
         if (!active) return;
@@ -135,7 +134,7 @@ export default function BacklinksPage() {
 
   if (error) {
     return (
-      <Stack gap={4} padding={4} style={{ maxWidth: '988px', marginLeft: '220px' }}>
+      <Stack gap={4} padding={4} style={{ maxWidth: '1020px', marginLeft: '220px' }}>
         <Heading level={1}>역링크 뷰</Heading>
         <Text color="accent" role="alert">
           {error}
@@ -148,19 +147,19 @@ export default function BacklinksPage() {
   }
 
   return (
-    <Stack gap={4} padding={4}>
+    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1020px', marginLeft: '220px' }}>
       <Heading level={1} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>역링크</Heading>
-      <Card data-testid="backlinks-head" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Card data-testid="backlinks-head" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '76px' }}>
         <Stack gap={1}>
           {nodeDetail?.type && nodeDetail?.label ? (
             <>
-              <Text style={{ fontSize: '16px', fontWeight: 600, color: '#111827' }}>{nodeDetail.type}: {formatNodeLabel(nodeDetail.label)}</Text>
+              <Text style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>{nodeDetail.type}: {formatNodeLabel(nodeDetail.label)}</Text>
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                <Text style={{ fontFamily: 'monospace', fontSize: '12px', color: '#4b5563' }}>{gid}</Text>
+                <span title={gid} style={{ fontFamily: 'monospace', fontSize: '12px', color: '#6b7280', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gid}</span>
                 {nodeDetail.confidenceTag && (
-                  <Badge label={nodeDetail.confidenceTag} variant={nodeDetail.confidenceTag === 'EXTRACTED' ? 'success' : nodeDetail.confidenceTag === 'INFERRED' ? 'warning' : nodeDetail.confidenceTag === 'AMBIGUOUS' ? 'error' : 'neutral'} />
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '86px', height: '20px', borderRadius: '10px', padding: '0 10px', fontSize: '10px', flex: '0 0 auto', ...confidencePillStyle(nodeDetail.confidenceTag) }}>{nodeDetail.confidenceTag}</span>
                 )}
-                <Text style={{ fontSize: '11px', color: '#4b5563' }}>{nodeDetail.bucketId ? `${bucketNames[nodeDetail.bucketId] ?? nodeDetail.bucketId} · ` : ''}이 노드를 참조하는 모든 링크를 아래에 표시</Text>
+                <Text style={{ fontSize: '11px', color: '#6b7280', whiteSpace: 'nowrap' }}>{nodeDetail.bucketId ? `${bucketNames[nodeDetail.bucketId] ?? nodeDetail.bucketId} · ` : ''}이 노드를 참조하는 모든 링크를 아래에 표시</Text>
               </Stack>
             </>
           ) : (
@@ -171,91 +170,64 @@ export default function BacklinksPage() {
           )}
         </Stack>
         <Stack direction="horizontal" gap={2} style={{ gap: '8px' }}>
-          <Button label="정방향" aria-label="정방향 링크 보기 (노드 상세)" style={{ height: '32px', borderRadius: '6px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push(nodePath(gid))} />
-          <Button label="역링크" aria-pressed={true} style={{ height: '32px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} />
+          <Button label="정방향" aria-label="정방향 링크 보기 (노드 상세)" style={{ height: '30px', width: '72px', padding: 0, borderRadius: '6px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '12px' }} clickAction={() => router.push(nodePath(gid))} />
+          <Button label="역링크" aria-pressed={true} style={{ height: '30px', width: '72px', padding: 0, borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px' }} />
         </Stack>
       </Card>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <select aria-label="버킷" value={bucketFilter} onChange={(e) => setBucketFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#111827', color: '#ffffff', fontSize: '11px', padding: '0 12px' }}>
+        <select aria-label="버킷" value={bucketFilter} onChange={(e) => setBucketFilter(e.target.value)} style={{ height: '28px', width: '96px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#111827', color: '#ffffff', fontSize: '12px', padding: '0 12px', appearance: 'none', WebkitAppearance: 'none', textAlign: 'center' }}>
           <option value="전체">전체 버킷</option>
           {bucketOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
-        <select aria-label="신뢰도" value={confidenceFilter} onChange={(e) => setConfidenceFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '11px', padding: '0 12px' }}>
-          {CONFIDENCE_FILTERS.map((f) => (<option key={f} value={f}>신뢰도: {f}</option>))}
+        <select aria-label="신뢰도" value={confidenceFilter} onChange={(e) => setConfidenceFilter(e.target.value)} style={{ height: '28px', width: '110px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '12px', padding: '0 12px', appearance: 'none', WebkitAppearance: 'none', textAlign: 'center', color: '#374151' }}>
+          {CONFIDENCE_FILTERS.map((f) => (<option key={f} value={f}>신뢰도: {f} ▾</option>))}
         </select>
-        <select aria-label="관계" value={edgeTypeFilter} onChange={(e) => setEdgeTypeFilter(e.target.value)} style={{ height: '28px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '11px', padding: '0 12px' }}>
-          <option value="전체">관계: 전체</option>
+        <select aria-label="관계" value={edgeTypeFilter} onChange={(e) => setEdgeTypeFilter(e.target.value)} style={{ height: '28px', width: '110px', borderRadius: '14px', border: '1px solid #d1d5db', background: '#ffffff', fontSize: '12px', padding: '0 12px', appearance: 'none', WebkitAppearance: 'none', textAlign: 'center', color: '#374151' }}>
+          <option value="전체">관계: 전체 ▾</option>
           {edgeTypes.map((t) => (<option key={t} value={t}>관계: {t}</option>))}
         </select>
         <div style={{ marginLeft: 'auto', width: '260px' }}>
-          <TextInput label="역링크 내 검색" isLabelHidden value={innerQuery} onChange={setInnerQuery} placeholder="역링크 내 검색…" />
+          <TextInput label="역링크 내 검색" isLabelHidden value={innerQuery} onChange={setInnerQuery} placeholder="역링크 내 검색…" controlStyle={{ height: '28px', borderRadius: '14px', fontSize: '12px', textAlign: 'center', background: '#ffffff', border: '1px solid #d1d5db' }} />
         </div>
       </div>
 
-      {/* 역링크 내 검색 (목업) */}
-      <TextInput
-        label="역링크 내 검색"
-        value={innerQuery}
-        onChange={setInnerQuery}
-        placeholder="역링크 내 검색…"
-      />
 
       {/* 버킷 그룹별 목록 */}
       {groups.map(([bucketKey, bucketItems]) => (
         <Stack key={bucketKey} gap={2}>
-          <Text weight="semibold" size="xsm">
+          <Text style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280' }}>
             {bucketNames[bucketKey] ?? bucketKey} 버킷 ({bucketItems.length})
           </Text>
           {bucketItems.map((item) => (
-            <Stack
+            <div
               key={`${item.gid}-${item.edgeType ?? ''}`}
-              gap={1}
               style={{
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--spacing-3)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 'var(--spacing-3)',
+                background: '#ffffff',
+                border: '1px solid #e5e7eb',
+                borderRadius: '8px',
+                padding: '16px 24px',
+                minHeight: '80px',
               }}
             >
-              <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
-                <Text weight="medium">{formatNodeLabel(item.label)}</Text>
-                {item.confidenceTag && (
-                  <Badge
-                    label={item.confidenceTag}
-                    variant={
-                      item.confidenceTag === 'EXTRACTED'
-                        ? 'success'
-                        : item.confidenceTag === 'INFERRED'
-                          ? 'warning'
-                          : item.confidenceTag === 'AMBIGUOUS'
-                            ? 'error'
-                            : 'neutral'
-                    }
-                  />
-                )}
-                {/* 지시 157 마: 서버가 주는데 화면이 안 쓰던 상대 신뢰도 수치.
-                    표기는 노드 상세 화면(화면 17)과 같다 — 1 미만일 때만 싣는다. */}
-                {item.confidence != null && item.confidence < 1 && (
-                  <Text color="secondary" size="xsm">confidence {item.confidence}</Text>
-                )}
-              </Stack>
-              {item.edgeType && (
-                <Text color="secondary" size="xsm">
-                  관계: {item.edgeType}
-                  {item.source ? ` · ${item.source}` : ''}
-                </Text>
-              )}
-              {item.excerpt && (
-                <Text color="secondary" size="xsm">{item.excerpt}</Text>
-              )}
-              {/* 이동 → 클릭 시 그 노드 상세로 */}
-              <Stack hAlign="end">
-                <Button
-                  label="이동 →"
-                  clickAction={() => router.push(nodePath(item.gid))}
-                />
-              </Stack>
-            </Stack>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-1)', flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: '#111827' }}>{formatNodeLabel(item.label)}{item.edgeType ? ` — ${item.edgeType}` : ''}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
+                  {item.confidenceTag && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '86px', height: '20px', borderRadius: '10px', padding: '0 10px', fontSize: '10px', flex: '0 0 auto', ...confidencePillStyle(item.confidenceTag) }}>{item.confidenceTag}</span>
+                  )}
+                  <span style={{ fontSize: '11px', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{[item.confidence != null && item.confidence < 1 ? `confidence ${item.confidence}` : '', item.source ?? '', item.excerpt ?? ''].filter(Boolean).join(' · ')}</span>
+                </div>
+              </div>
+              <Button
+                label="이동 →"
+                style={{ width: '76px', height: '28px', padding: 0, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', fontSize: '12px', flexShrink: 0 }}
+                clickAction={() => router.push(nodePath(item.gid))}
+              />
+            </div>
           ))}
         </Stack>
       ))}
@@ -278,7 +250,7 @@ export default function BacklinksPage() {
       {filtered.length === 0 && (
         <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
           {SCREEN27_MOCK_GROUPS.map((group) => (
-            <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
+            <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)', ...(SCREEN27_MOCK_GROUPS.indexOf(group) > 0 ? { marginTop: '12px' } : {}) }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280' }}>{group.heading}</span>
               {group.cards.map((card) => (
                 <div
@@ -286,7 +258,7 @@ export default function BacklinksPage() {
                   data-mock="true"
                   style={{
                     display: 'flex',
-                    alignItems: 'flex-start',
+                    alignItems: 'center',
                     gap: 'var(--spacing-3)',
                     background: '#ffffff',
                     border: '1px solid #e5e7eb',
@@ -342,7 +314,8 @@ export default function BacklinksPage() {
               background: '#ffffff',
               border: '1px dashed #e5e7eb',
               borderRadius: '8px',
-              padding: 'var(--spacing-3)',
+              padding: '14px 24px',
+              minHeight: '56px',
               display: 'flex',
               flexDirection: 'column',
               gap: 'var(--spacing-1)',
@@ -354,12 +327,6 @@ export default function BacklinksPage() {
         </div>
       )}
 
-      {/* 하단 상태바 (목업 형식) — 지시 37: 스토어 조회 완료 표시 */}
-      <Text color="secondary" size="xsm">
-        역링크 뷰 (N6) · 역링크 {items.length}건 · 링크 스토어(F3) 기반
-        {meta ? ` · 스토어 ${meta.storesQueried}개 조회 완료` : ''}
-        {meta && meta.failedStores > 0 ? ` (실패 ${meta.failedStores}개)` : ''}
-      </Text>
     </Stack>
   );
 }

@@ -28,6 +28,7 @@ import {
   SCREEN17_MOCK_STORE_PATH,
   SCREEN17_MOCK_PROP_LINES,
   SCREEN17_MOCK_REVIEW_COUNT,
+  SCREEN17_MOCK_EXCERPT_LINES,
 } from '@/src/lib/mock/screen-17';
 
 // 이 화면은 라우트 파라미터 gid로 조회한다 — 정적 프리렌더 금지.
@@ -120,7 +121,7 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
           fontWeight: 600,
         }}
       >
-        {prefix} {item.label || item.gid}
+        {prefix} {item.type && !(item.label || '').startsWith(`${item.type}:`) ? `${item.type}: ` : ''}{item.label || item.gid}
       </Text>
       {/* ② 알약 + 수치·버킷·식별자 */}
       <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
@@ -136,15 +137,20 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
         )}
         {/* 지시 37 D-27: 타 버킷 노드 — 대상 식별자를 라벨 아래 표시 */}
         {item.gid.includes(':') && !item.dangling && (
-          <Text
+          <span
+            title={item.gid}
             style={{
               color: '#6b7280',
               fontSize: '11px',
-              fontFamily: 'var(--font-mono, monospace)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+              flex: '1 1 0',
             }}
           >
             {item.gid}
-          </Text>
+          </span>
         )}
       </Stack>
       {/* ③ 관계 */}
@@ -217,7 +223,7 @@ export default function NodeDetailPage() {
 
   if (loading) {
     return (
-      <Stack gap={4} padding={4}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
         <Text color="secondary">불러오는 중…</Text>
       </Stack>
     );
@@ -225,7 +231,7 @@ export default function NodeDetailPage() {
 
   if (error || !node) {
     return (
-      <Stack gap={4} padding={4}>
+      <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
         <Heading level={1}>노드 상세 + 링크</Heading>
         <Text color="accent" role="alert">
           {error ?? '노드를 찾을 수 없습니다.'}
@@ -243,7 +249,7 @@ export default function NodeDetailPage() {
   const bucketLabel = bucketNames[node.bucketId] || node.bucketId;
 
   return (
-    <Stack gap={4} padding={4}>
+    <Stack gap={4} style={{ padding: '8px 16px 16px', maxWidth: '1004px' }}>
       {/* 제목 줄 (지시 166: 공용 ScreenHeader) + 수동 링크 생성 진입 버튼 (NAV-MODEL) */}
       <ScreenHeader
         title="노드 상세 + 링크"
@@ -252,12 +258,14 @@ export default function NodeDetailPage() {
           <Button
             label="수동 링크 생성"
             style={{
-              padding: '0 16px',
+              width: '110px',
+              padding: 0,
               height: '26px',
               background: '#2563eb',
               borderRadius: '6px',
               color: '#ffffff',
               fontSize: '12px',
+              marginTop: '26px',
             }}
             clickAction={() => router.push(nodePath(gid, 'link'))}
           />
@@ -276,10 +284,11 @@ export default function NodeDetailPage() {
             borderRadius: '10px',
             padding: '24px',
             gap: '12px',
+            minHeight: '600px',
           }}
         >
           <Text style={{ color: '#111827', fontSize: '17px', fontWeight: 700 }}>
-            {formatNodeLabel(node.label)}
+            {node.type && !node.label.startsWith(`${node.type}:`) ? `${node.type}: ` : ''}{formatNodeLabel(node.label)}
           </Text>
 
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
@@ -305,15 +314,17 @@ export default function NodeDetailPage() {
             </Stack>
           </Stack>
           <Field label="출처" value={node.source} valueColor="#2563eb" />
-          <Field label="본문 요약" value={node.excerpt} valueColor="#374151" />
-          <Field label="속성" value={node.createdAt ? (/^\d{4}-\d{2}-\d{2}/.test(node.createdAt.slice(0, 10)) ? `created_at: ${node.createdAt.slice(0, 10)}` : node.createdAt) : undefined} mono valueColor="#374151" />
+          {node.excerpt ? (<Field label="본문 요약" value={node.excerpt} valueColor="#374151" />) : (<Stack style={{ gap: '4px' }}><Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>본문 요약</Text><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[0]}</span><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[1]}</span></Stack>)}
+          <Stack style={{ gap: '4px' }}>
+            <Field label="속성" value={node.createdAt ? (/^\d{4}-\d{2}-\d{2}/.test(node.createdAt.slice(0, 10)) ? `created_at: ${node.createdAt.slice(0, 10)}` : node.createdAt) : undefined} mono valueColor="#374151" />
           {/* 지시 304 (다): 속성 묶음 API가 없어 목업의 속성 줄 2개를 목 자료로 그린다. */}
-          <Stack data-mock="true" style={{ gap: '2px' }}>
+          <Stack data-mock="true" style={{ gap: '4px' }}>
             {SCREEN17_MOCK_PROP_LINES.map((line) => (
-              <span key={line} style={{ color: '#374151', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
+              <span key={line} style={{ color: '#374151', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', lineHeight: '14px' }}>
                 {line}
               </span>
             ))}
+          </Stack>
           </Stack>
 
           {/* 지시 304 (다): 원본 열기 — 원본 마크다운 연동 API가 없어 목업 모양 그대로
@@ -327,8 +338,9 @@ export default function NodeDetailPage() {
               type="button"
               data-mock="true"
               style={{
+                width: '120px',
                 height: '30px',
-                padding: '0 12px',
+                padding: 0,
                 background: '#2563eb',
                 borderRadius: '6px',
                 color: '#ffffff',
@@ -339,8 +351,9 @@ export default function NodeDetailPage() {
               label="역링크 보기"
               clickAction={() => router.push(nodePath(gid, 'backlinks'))}
               style={{
+                width: '120px',
                 height: '30px',
-                padding: '0 12px',
+                padding: 0,
                 background: '#ffffff',
                 border: '1px solid #d1d5db',
                 borderRadius: '6px',
@@ -411,10 +424,6 @@ export default function NodeDetailPage() {
         </Stack>
       </Stack>
 
-      {/* 하단 상태바 — 목업 형식 (스토어 수는 API가 없어 gid만 표시 — 보고) */}
-      <Text color="secondary" size="xsm">
-        노드 {node.gid}
-      </Text>
     </Stack>
   );
 }

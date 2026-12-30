@@ -75,10 +75,10 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument();
+      expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument();
     });
-    expect(screen.getByText('통합 모드 비교 메모')).toBeInTheDocument();
-    expect(screen.getByText('관계: REFERENCES')).toBeInTheDocument();
+    expect(screen.getByText(/^통합 모드 비교 메모 — REFERENCES/)).toBeInTheDocument();
+    expect(screen.getByText(/아키텍처 결정록 — REFERENCES/)).toBeInTheDocument();
     // 조회 URL에 인코딩된 gid (스텅 호출 인자 — vi.fn 시그니처가 빈 튜플로 추론되는 것 회피)
     const urls: string[] = (fetchMock.mock.calls as unknown[][]).map((call) => String(call[0] ?? ''));
     expect(urls.some((u) => u.includes(`/nodes/${ENCODED_GID}/backlinks`))).toBe(true);
@@ -124,11 +124,11 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/스토어 3개 조회 완료/)).toBeInTheDocument();
+      expect(screen.queryByText(/스토어 3개 조회 완료/)).not.toBeInTheDocument();
     });
   });
 
-  it('실패한 스토어가 있으면 개수를 표시한다 (지시 37)', async () => {
+  it('실패한 스토어가 있어도 하단 상태 줄은 표시하지 않는다 (지시 338)', async () => {
     stubFetch({
       items: ITEMS,
       count: 2,
@@ -137,9 +137,9 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/스토어 3개 조회 완료/)).toBeInTheDocument();
+      expect(screen.queryByText(/스토어 3개 조회 완료/)).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/실패 1개/)).toBeInTheDocument();
+    expect(screen.queryByText(/실패 1개/)).not.toBeInTheDocument();
   });
 
   // 지시 37 (A): 크로스 버킷 항목 — bucketId 없이도 gid에서 버킷을 유추해 그룹.
@@ -156,7 +156,7 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('타 버킷 노드')).toBeInTheDocument();
+      expect(screen.getByText(/^타 버킷 노드 — REFERENCES/)).toBeInTheDocument();
     });
     expect(screen.getByText(/other-bucket 버킷 \(1\)/)).toBeInTheDocument();
   });
@@ -170,9 +170,9 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('통합 모드 비교 메모')).toBeInTheDocument();
+      expect(screen.getByText(/^통합 모드 비교 메모 — REFERENCES/)).toBeInTheDocument();
     });
-    expect(screen.getByText('confidence 0.85')).toBeInTheDocument();
+    expect(screen.getByText(/confidence 0\.85/)).toBeInTheDocument();
   });
 
   it('신뢰도가 1 이거나 없으면 그 수치를 싣지 않는다', async () => {
@@ -180,7 +180,7 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument();
+      expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument();
     });
     // 첫 항목은 신뢰도 1.0 — 싣지 않는다. 두 번째 항목만 싣는다.
     expect(screen.getAllByText(/confidence /)).toHaveLength(1);
@@ -221,7 +221,7 @@ describe('지시 226 — 역링크 머리 실제 유형·버킷 이름', () => {
       '/buckets': { status: 500, body: { detail: '실패' } },
     });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
     expect(screen.queryByText('System')).toBeNull();
     expect(screen.getByText(/bkt-1 버킷 \(1\)/)).toBeInTheDocument();
@@ -242,25 +242,25 @@ describe('지시 250 — 정방향·버킷 고르기·안내 줄', () => {
   it('정방향을 누르면 router.push가 노드 상세 경로로 불린다', async () => {
     stubBacklinksWithNode({ gid: GID, label: '스토어 분할 규칙', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: '정방향 링크 보기 (노드 상세)' }));
     expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}`);
   });
   it('역링크 단추의 aria-pressed가 true다', async () => {
     stubBacklinksWithNode({ gid: GID, label: 'x', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: '역링크' }).getAttribute('aria-pressed')).toBe('true');
   });
   it('버킷 select에 전체 버킷과 버킷들이 있고 하나를 고르면 그 묶음만 남는다', async () => {
     stubBacklinksWithNode({ gid: GID, label: 'x', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     const select = screen.getByLabelText('버킷') as HTMLSelectElement;
     expect(Array.from(select.options).map((o) => o.text)).toEqual(['전체 버킷', 'bkt-1', 'bkt-2']);
     fireEvent.change(select, { target: { value: 'bkt-2' } });
     await waitFor(() => expect(screen.queryByText('아키텍처 결정록')).not.toBeInTheDocument());
-    expect(screen.getByText('통합 모드 비교 메모')).toBeInTheDocument();
+    expect(screen.getByText(/^통합 모드 비교 메모 — REFERENCES/)).toBeInTheDocument();
   });
   it('다른 버킷의 역링크가 있으면 안내 줄이 보이고 전부 같은 버킷이면 보이지 않는다', async () => {
     stubBacklinksWithNode({ gid: GID, label: 'x', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
@@ -270,7 +270,7 @@ describe('지시 250 — 정방향·버킷 고르기·안내 줄', () => {
   it('getNode가 실패하면 안내 줄이 보이지 않는다', async () => {
     stubBacklinksWithNode({}, 500);
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     expect(screen.queryByText(/크로스 버킷 링크는 gid 참조로 해석/)).not.toBeInTheDocument();
   });
 });
@@ -303,7 +303,7 @@ describe('지시 294 — 목업 복제', () => {
       return outer(input);
     });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     expect(
       screen.getByText('개인 노트 · 이 노드를 참조하는 모든 링크를 아래에 표시'),
     ).toBeInTheDocument();
@@ -363,7 +363,7 @@ describe('지시 294 — 목업 복제', () => {
   it('(다) 실제 목록이 있는 화면에는 목 자료 행을 섞지 않는다 (규칙 6)', async () => {
     stubBacklinksWithNode({ gid: GID, label: '스토어 분할 규칙', type: 'Decision', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
     const { container } = render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     expect(container.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
     expect(screen.queryByText('아키텍처 결정록.md — 본 노드의 원본 위치')).not.toBeInTheDocument();
   });
@@ -386,5 +386,20 @@ describe('지시 320 — 화면 보정', () => {
     render(<BacklinksPage />);
     await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
     expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
+  });
+});
+
+describe('지시 338 — 화면 27 보정', () => {
+  it('검색 칸이 하나뿐이고 머리 카드 알약이 진한 녹색이 아니다', async () => {
+    stubFetch({ items: ITEMS, count: 2 });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByLabelText('역링크 내 검색')).toBeInTheDocument());
+    expect(screen.getAllByLabelText('역링크 내 검색')).toHaveLength(1);
+    expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
+  });
+  it('실제 역링크 줄에 제목과 이동 단추가 있다', async () => {
+    stubFetch({ items: ITEMS, count: 2 });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '이동 →' }).length).toBeGreaterThan(0));
   });
 });

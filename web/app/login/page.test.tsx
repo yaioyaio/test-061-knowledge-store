@@ -484,7 +484,7 @@ describe('지시 254 — 정책 안내 글', () => {
     expect(screen.getByText('· 서버 세션 쿠키 (HttpOnly · Secure · SameSite=Strict)')).toBeInTheDocument();
     expect(screen.getByText('· 미활동 30분 만료 — 설정에서 조정 (설정 · 세션)')).toBeInTheDocument();
     expect(screen.getByText('· 비밀번호는 사용자당 1개 — 단일 사용자 전제 (API §5)')).toBeInTheDocument();
-    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다')).toBeInTheDocument();
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)')).toBeInTheDocument();
   });
   it('지시 254 «그리지 않기로 한 글» — 지시 295 새 방침대로 이제 그려진다', async () => {
     stubFetch({ items: [], count: 0 });
@@ -494,9 +494,8 @@ describe('지시 254 — 정책 안내 글', () => {
     expect(screen.getByText('· 원격 대역 차단은 리버스 프록시 전제, 앱은 LAN 한정 (R-APP-4)')).toBeInTheDocument();
     expect(screen.getByText('· 미설정 상태면 이 화면이 계정 생성 폼으로 전환됩니다 (R-AUTH-5)')).toBeInTheDocument();
     expect(screen.getByText('첫 실행이면 로그인 후 온보딩(26) 5단계 마법사(계정 포함)가 표시됩니다')).toBeInTheDocument();
-    // «(DB §15)» — 목업 세션 줄은 (가): 화면의 기존 줄(«…보관됩니다»)을 그대로
-    // 두고 접미사는 더하지 않는다 (지시 295 보고 ⑤).
-    expect(screen.queryByText(/DB §15/)).toBeNull();
+    // 지시 338: 세션 줄 끝에 « (DB §15)»를 붙인다.
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)')).toBeInTheDocument();
   });
 });
 
@@ -534,5 +533,20 @@ describe('지시 295 — 목업 복제', () => {
     expect(texts.some((t) => t.includes('5단계 마법사'))).toBe(true);
     expect(texts.some((t) => t.includes('로그인 — 서버형 단일 사용자'))).toBe(true);
     expect(texts.some((t) => t.includes('근거 문서 ↗'))).toBe(true);
+  });
+});
+
+describe('지시 338 — 화면 30 보정', () => {
+  it('세션 안내에 (DB §15)가 있고 비밀번호 라벨이 12px 회색이다', async () => {
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)')).toBeInTheDocument();
+    expect(screen.getAllByText('비밀번호').some((el) => el.style.fontSize === '12px')).toBe(true);
+  });
+  it('첫 실행 상자가 한 줄이다', async () => {
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    const box = screen.getByText(/첫 실행/);
+    expect(box.style.whiteSpace).toBe('nowrap');
   });
 });

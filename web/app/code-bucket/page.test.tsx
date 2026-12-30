@@ -189,8 +189,9 @@ describe('지시 322 — 목업 복제', () => {
     stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, emptyIngest) }, bucketRoute()]);
     render(<CodeBucketPage />);
     await waitFor(() => expect(screen.getByText('인제스트 품질 게이트 (R-ING-1)')).toBeInTheDocument());
-    // 빈 상태 글은 그대로 — 예시 행은 그 아래.
-    expect(screen.getByText('연결된 저장소 인제스트가 없습니다.')).toBeInTheDocument();
+    // 빈 상태 글은 없다 — 제목은 목업 값 (3)이다.
+    expect(screen.queryByText('연결된 저장소 인제스트가 없습니다.')).not.toBeInTheDocument();
+    expect(screen.getByText('연결 소스 (3)').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('knowledge-store (이 저장소)').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('동기화됨').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('relate (외부 오픈소스)').getAttribute('data-mock')).toBe('true');
@@ -209,13 +210,13 @@ describe('지시 322 — 목업 복제', () => {
     expect(screen.queryByText('relate (외부 오픈소스)')).not.toBeInTheDocument();
   });
 
-  it('전체 목 요소 개수 — 각주 1 + 예시 행 (행당 접두·이름·설명·알약 4개) ×2 = 9개 (빈 상태)', async () => {
+  it('전체 목 요소 개수 — 각주 1 + 제목 1 + 예시 행 (행당 접두·이름·설명·알약 4개) ×2 = 10개 (빈 상태)', async () => {
     const emptyIngest = { items: [], count: 0 };
     stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, emptyIngest) }, bucketRoute()]);
     render(<CodeBucketPage />);
     await waitFor(() => expect(screen.getByText('인제스트 품질 게이트 (R-ING-1)')).toBeInTheDocument());
-    // 각주 1 + 행 2개 × (접두 1 + 이름 1 + 설명 1 + 알약 1) = 9.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+    // 각주 1 + 제목 1 + 행 2개 × (접두 1 + 이름 1 + 설명 1 + 알약 1) = 10.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(10);
   });
 
   it('전체 목 요소 개수 — 실제 행이 있으면 각주 1개만 (빈 상태 예시 행 없음)', async () => {
@@ -223,5 +224,22 @@ describe('지시 322 — 목업 복제', () => {
     render(<CodeBucketPage />);
     await waitFor(() => expect(screen.getByText('인제스트 품질 게이트 (R-ING-1)')).toBeInTheDocument());
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+  });
+});
+
+describe('지시 333 — 화면 02 보정', () => {
+  const statsRoute = () => ({ match: (u: string) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) });
+  const bucketRoute = () => ({ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) });
+  it('부제가 스토어 경로를 앞에 두고 (R-ING-1)을 뺀다', async () => {
+    stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('스토어: ws-local/code.rl · 자동 인제스트 · 코드 데이터 외부 전송 없음')).toBeInTheDocument());
+  });
+  it('빈 상태면 제목이 (3)이고 빈 상태 글이 없다', async () => {
+    const emptyIngest = { items: [], count: 0 };
+    stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, emptyIngest) }, bucketRoute()]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('연결 소스 (3)')).toBeInTheDocument());
+    expect(screen.queryByText('연결된 저장소 인제스트가 없습니다.')).not.toBeInTheDocument();
   });
 });
