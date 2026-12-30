@@ -562,6 +562,9 @@ type NodeResponse struct {
 	Confidence    float64 `json:"confidence"`
 	Source        string  `json:"source"`
 	Excerpt       string  `json:"excerpt"`
+	// CreatedAt은 노드가 적재된 시각 (지시 217 — 요구사항 239행 created_at 속성).
+	// 스토어에 든 글자 그대로(ISO 시각). 없는 옛 노드는 null — 키는 항상 싣는다.
+	CreatedAt *string `json:"createdAt"`
 }
 
 // GetNode는 노드 상세를 반환한다 (GET /nodes/{gid}).
@@ -751,6 +754,12 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item := results[0]
+	// 지시 217 — createdAt 은 스토어에 든 글자 그대로 실는다. 없는 옛 노드는
+	// 빈 문자열로 오므로 null 로 바꾼다 (키는 항상 싣는다).
+	var createdAt *string
+	if item.CreatedAt != "" {
+		createdAt = &item.CreatedAt
+	}
 	_ = json.NewEncoder(w).Encode(NodeResponse{
 		GID:           item.GID,
 		Label:         item.Label,
@@ -760,6 +769,7 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 		Confidence:    item.Confidence,
 		Source:        item.Source,
 		Excerpt:       item.Excerpt,
+		CreatedAt:     createdAt,
 	})
 }
 
