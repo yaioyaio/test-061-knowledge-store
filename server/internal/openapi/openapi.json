@@ -6015,6 +6015,12 @@
           },
           "usageCount": {
             "type": "integer"
+          },
+          "manualCount": {
+            "type": "integer"
+          },
+          "autoCount": {
+            "type": "integer"
           }
         },
         "required": [
