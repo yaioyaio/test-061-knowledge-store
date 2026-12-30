@@ -480,3 +480,11 @@ describe('지시 348 — 화면 18 보정', () => {
     expect(card).toHaveStyle({ padding: '20px 24px 24px', gap: '27px' });
   });
 });
+
+describe('지시 353 — 화면 18 보정', () => {
+  it('버킷 예외 제목이 화면에 있다', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument());
+  });
+});

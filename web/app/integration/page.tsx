@@ -234,6 +234,7 @@ export default function IntegrationSettingsPage() {
 
       {/* 옵션 카드 2개 (지시 170) — 가로 나란히, 간격 20.
           «통합 모드 선택» 라벨은 화면에서 감추고 라디오 묶음의 접근성 이름으로만 남긴다. */}
+      <div style={{ marginTop: '9px' }}>
       <SelectableCardGroup
         label="통합 모드 선택"
         isLabelHidden
@@ -343,9 +344,10 @@ export default function IntegrationSettingsPage() {
           </Stack>
         </SelectableCard>
       </SelectableCardGroup>
+      </div>
 
       {/* 버킷 예외 설정 (지시 170) — 섹션 제목 아래 카드 하나, 체크 줄은 카드 안에서만 세로 넘김 */}
-      <Stack gap={3} style={{ marginTop: '12px' }}>
+      <Stack style={{ gap: '14px', marginTop: '15px' }}>
         <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>
           버킷 예외 — 항상 별도 스토어 유지
         </Text>
@@ -412,8 +414,9 @@ export default function IntegrationSettingsPage() {
           background: '#eff6ff',
           border: '1px solid #bfdbfe',
           borderRadius: '10px',
-          padding: '12px 24px',
+          padding: '10px 24px',
           gap: '4px',
+          marginTop: '8px',
         }}
       >
         <Text style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>
@@ -467,7 +470,7 @@ export default function IntegrationSettingsPage() {
       )}
 
       {/* 취소 / 저장 (지시 170) — 오른쪽 정렬, 간격 12. 동작·비활성 조건은 그대로. */}
-      <Stack direction="horizontal" hAlign="end" style={{ gap: '12px', width: '988px' }}>
+      <Stack direction="horizontal" hAlign="end" style={{ gap: '12px', width: '988px', marginTop: '4px' }}>
         <Button
           label="취소"
           isDisabled={saving}
