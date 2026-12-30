@@ -190,7 +190,7 @@ export default function WikiPage() {
                   return [...groups.entries()].map(([communityId, pages]) => (
                     <div key={communityId} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginTop: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{/^c\d+$/.test(communityId) ? `커뮤니티 ${communityId.slice(1)}` : communityId} ({pages.length})</span>
-                      {pages.map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '24px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '11px', fontWeight: selected?.slug === item.slug ? 600 : 400, justifyContent: 'flex-start', textAlign: 'left', marginLeft: '12px', width: 'calc(100% - 12px)' }} clickAction={() => openPage(item.slug)} />))}
+                      {pages.map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '24px', /* 지시 352 화면 09 항목 1: 페이지 줄 4px 들여쓰기 (목업 글자 x=264) — 안쪽 여백 4px, 왼쪽 여백 0, 폭 100%. */ padding: '0 4px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '11px', fontWeight: selected?.slug === item.slug ? 600 : 400, justifyContent: 'flex-start', textAlign: 'left', marginLeft: 0, width: '100%' }} clickAction={() => openPage(item.slug)} />))}
                     </div>
                   ));
                 })()}
@@ -215,13 +215,16 @@ export default function WikiPage() {
             )}
             {/* 지시 296 (나): 목업 «페이지 12 · 커뮤니티 4개» — 페이지 수는 기존 글,
                 커뮤니티 수는 목록 응답의 communityId (지시 292) 로 세는 실제 값.
-                지시 340 항목 4: 글자 10px (목업). */}
-            <div style={{ display: 'flex', gap: '4px', alignItems: 'baseline' }}>
-              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{query.trim() ? `페이지 ${filterPages(items, query).length} / ${items.length}` : `페이지 ${items.length}`}</Text>
-              <Text style={{ color: '#9ca3af', fontSize: '10px' }}>· 커뮤니티 {communityCount}개</Text>
+                지시 340 항목 4: 글자 10px (목업). 지시 352 화면 09 항목 2: 두 줄을
+                한 묶음으로 — 줄 간격 16px (목업 y=648/664). */}
+            <div data-testid="wiki-list-footer" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+              <div style={{ display: 'flex', gap: '4px', alignItems: 'baseline' }}>
+                <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>{query.trim() ? `페이지 ${filterPages(items, query).length} / ${items.length}` : `페이지 ${items.length}`}</Text>
+                <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>· 커뮤니티 {communityCount}개</Text>
+              </div>
+              {/* 지시 296 (다): 목업 «생성: 그래프 → 위키 변환» — 고정 안내 문구, 평시. */}
+              <span data-mock="true" style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>{SCREEN09_MOCK_GENERATED_NOTE}</span>
             </div>
-            {/* 지시 296 (다): 목업 «생성: 그래프 → 위키 변환» — 고정 안내 문구, 평시. */}
-            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN09_MOCK_GENERATED_NOTE}</span>
           </Stack>
         </Card>
         {/* 지시 340 항목 8: 가운데 카드 — 여백 24px 28px (글자 시작 x=528),
