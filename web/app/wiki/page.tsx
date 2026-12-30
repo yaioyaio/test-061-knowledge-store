@@ -7,7 +7,7 @@
  * 지시 39 H7: 목업의 '위키 전체 재생성' 자리에 다시 생성 버튼을 단다.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Stack, Text, TextInput } from '@astryxdesign/core';
 import { extractToc, filterPages } from '@/src/lib/wiki-toc';
@@ -52,10 +52,11 @@ export default function WikiPage() {
   }
   const router = useRouter();
 
+  const autoOpenedRef = useRef(false);
   useEffect(() => {
     wiki
       .listPages()
-      .then((res) => setItems(res.items))
+      .then((res) => { setItems(res.items); if (!autoOpenedRef.current && res.items.length > 0) { autoOpenedRef.current = true; void openPage(res.items[0].slug); } })
       .catch((err) => {
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
@@ -119,7 +120,7 @@ export default function WikiPage() {
             <TextInput label="페이지 검색" isLabelHidden placeholder="페이지 검색…" value={query} onChange={(v) => setQuery(v)} controlStyle={{ height: '28px', fontSize: '12px' }} />
             {items.length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>위키 페이지가 없습니다. 그래프 커뮤니티에서 생성됩니다.</Text>) : filterPages(items, query).length === 0 ? (<Text style={{ color: '#9ca3af', fontSize: '12px' }}>일치하는 페이지가 없습니다</Text>) : (
               <Stack gap={1}>
-                {filterPages(items, query).map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '26px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '12px', fontWeight: selected?.slug === item.slug ? 600 : 400 }} clickAction={() => openPage(item.slug)} />))}
+                {filterPages(items, query).map((item) => (<Button key={item.id} label={item.title} aria-current={selected?.slug === item.slug ? 'true' : 'false'} isDisabled={selected?.slug === item.slug} style={{ height: '26px', padding: '0 12px', borderRadius: '6px', background: selected?.slug === item.slug ? '#eff6ff' : '#ffffff', color: selected?.slug === item.slug ? '#1d4ed8' : '#374151', fontSize: '12px', fontWeight: selected?.slug === item.slug ? 600 : 400, justifyContent: 'flex-start', textAlign: 'left', width: '100%' }} clickAction={() => openPage(item.slug)} />))}
               </Stack>
             )}
             {/* 지시 296 (다): 목업 예시 트리 — 실제 페이지 목록이 화면에 없을 때만
@@ -155,7 +156,7 @@ export default function WikiPage() {
               {/* 지시 296 (다): 목업 브레드크럼 — 실제 그룹 값이 없어 목업 그대로. */}
               <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN09_MOCK_BREADCRUMB}</span>
               <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{selected.title}</Text>
-              <Stack direction="horizontal" gap={2}>
+              <Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
                 {/* 지시 296 (다): 목업 신뢰도 알약 — 위키 페이지에 신뢰도 태그 값이
                     없어 목업 그대로 (86×20 rx10 · #ecfdf5/#047857). */}
                 <span
@@ -164,8 +165,8 @@ export default function WikiPage() {
                 >
                   {SCREEN09_MOCK_CONFIDENCE.label}
                 </span>
-                <Badge label={selected.slug} style={{ background: '#f3f4f6', color: '#6b7280', fontSize: '11px' }} />
-                <Text style={{ color: '#6b7280', fontSize: '11px' }}>위키 생성: 그래프 변환 · 편집은 원본 노트에서</Text>
+                <Badge label={selected.slug} style={{ background: '#f3f4f6', color: '#6b7280', fontSize: '11px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} />
+                <Text style={{ color: '#6b7280', fontSize: '11px', whiteSpace: 'nowrap' }}>위키 생성: 그래프 변환 · 편집은 원본 노트에서</Text>
               </Stack>
               <Stack style={{ borderTop: '1px solid #e5e7eb' }} />
               <Text style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono, monospace)', fontSize: '13px', lineHeight: '1.7', color: '#374151' }}>{selected.bodyMarkdown}</Text>

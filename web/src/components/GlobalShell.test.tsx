@@ -92,14 +92,14 @@ describe('상단 바와 상태 바', () => {
   });
   it('하단 상태 바에 스토어 수가 나온다', async () => {
     vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 2 }, ingest: {} } as never);
-    pathnameRef.value = '/buckets';
+    pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(await screen.findByText(/스토어 2개 · 로컬 퍼스트/)).toBeTruthy();
   });
   it('워크스페이스·스토어 조회가 실패해도 내비와 본문이 보인다', async () => {
     vi.mocked(workspace.get).mockRejectedValue(new Error('실패'));
     vi.mocked(stores.list).mockRejectedValue(new Error('실패'));
-    pathnameRef.value = '/buckets';
+    pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(screen.getByText('지식 스튜디오')).toBeTruthy();
     expect(screen.getByText('본문')).toBeTruthy();
@@ -110,13 +110,13 @@ describe('상단 바와 상태 바', () => {
 describe('마지막 인제스트', () => {
   it('lastFinishedAt 이 있으면 상태 바에 마지막 인제스트가 나온다', async () => {
     vi.mocked(workspace.stats).mockResolvedValue({ ingest: { lastFinishedAt: '2026-12-25T14:02:00Z' } } as never);
-    pathnameRef.value = '/buckets';
+    pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(await screen.findByText(/마지막 인제스트/)).toBeTruthy();
   });
   it('lastFinishedAt 이 없으면 마지막 인제스트가 안 나온다', async () => {
     vi.mocked(workspace.stats).mockResolvedValue({ ingest: {} } as never);
-    pathnameRef.value = '/buckets';
+    pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(screen.getByText(/로컬 퍼스트/)).toBeTruthy();
     expect(screen.queryByText(/마지막 인제스트/)).toBeNull();
@@ -142,7 +142,7 @@ describe('예외 경로', () => {
       expect(navLinks()).toHaveLength(0);
       expect(isNavHidden(path)).toBe(true);
       expect(screen.getByText('지식 스튜디오')).toBeTruthy();
-      expect(screen.getByText(/로컬 퍼스트/)).toBeTruthy();
+      expect(screen.getByTestId('status-text')).toBeTruthy(); // 목업 상태 줄로 바뀌었다
     });
   it.each(['/buckets', '/dashboard', '/nodes/x'])(
     '%s 에서는 내비가 있다', (path) => {
@@ -155,6 +155,7 @@ describe('예외 경로', () => {
 
 describe('스토어 전체 수 (지시 135)', () => {
   it('목록 한 쪽 50개여도 통계의 전체 131을 보인다', async () => {
+    pathnameRef.value = '/';
     vi.mocked(stores.list).mockResolvedValue({ items: Array.from({ length: 50 }, () => ({})) } as never);
     vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 131 }, ingest: {} } as never);
     render(<GlobalShell><p>본문</p></GlobalShell>);
@@ -164,6 +165,7 @@ describe('스토어 전체 수 (지시 135)', () => {
 
 describe('스토어 보조 길 금지 (지시 138)', () => {
   it('통계가 실패하고 목록이 50개여도 50개가 보이지 않는다', async () => {
+    pathnameRef.value = '/';
     vi.mocked(stores.list).mockResolvedValue({ items: Array.from({ length: 50 }, () => ({})) } as never);
     vi.mocked(workspace.stats).mockRejectedValue(new Error('실패'));
     render(<GlobalShell><p>본문</p></GlobalShell>);
@@ -179,5 +181,35 @@ describe('지시 174 C — 셸 여백 예외', () => {
     cleanup();
     pathnameRef.value = '/wiki'; render(<GlobalShell><p>본문</p></GlobalShell>);
     expect(screen.getByRole('main').className).toContain('x1rey3nv');
+  });
+});
+
+describe('지시 329 — 화면별 글자', () => {
+  it('경로 /graph 면 상단 바 글자가 표의 글자이고 data-mock 이 있다', async () => {
+    pathnameRef.value = '/graph';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const el = await screen.findByTestId('top-nav-title');
+    expect(el.textContent).toBe('그래프 탐색기 — 전체 워크스페이스 그래프');
+    expect(el.getAttribute('data-mock')).toBe('true');
+  });
+  it('경로 / 면 워크스페이스 글자이고 data-mock 이 없고 상태 줄은 실제 값이다', async () => {
+    pathnameRef.value = '/';
+    vi.mocked(workspace.get).mockResolvedValue({ id: 'ws', name: '내 워크스페이스', integrationMode: 'logical' } as never);
+    vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 2 }, ingest: {} } as never);
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const el = await screen.findByTestId('top-nav-title');
+    expect(el.textContent).toBe('워크스페이스: 내 워크스페이스');
+    expect(el.getAttribute('data-mock')).toBeNull();
+    expect(await screen.findByText(/스토어 2개 · 로컬 퍼스트/)).toBeTruthy();
+  });
+  it('경로 /tags 면 상태 줄이 표의 글자이다', async () => {
+    pathnameRef.value = '/tags';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(await screen.findByTestId('status-text')).toHaveTextContent('태그 관리 (N12) · 태그 12개 · 수동 7 / 자동 5 · 태그는 버킷과 별축');
+  });
+  it('근거 문서 링크 글자가 있다', async () => {
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(await screen.findByTestId('status-doc-link')).toHaveTextContent('근거 문서 ↗');
   });
 });
