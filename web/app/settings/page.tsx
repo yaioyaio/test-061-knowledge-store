@@ -48,10 +48,12 @@ export const EXCLUDED_PATTERN_MAX_LEN = 200;
 export const EXCLUDED_PATTERNS_LIMIT_MESSAGE =
   '제외 패턴은 항목당 1줄, 최대 50개까지이며 각 패턴은 200자 이하여야 합니다.';
 
-/** LLM 공급자 선택지 (지시 117 D-103 결정 1) — 서버 허용 셋과 같다. */
+/** LLM 공급자 선택지 (지시 117 D-103 결정 1) — 서버 허용 셋과 같다.
+ *  지시 378 화면 15: ollama 표시 글자를 목업대로 «로컬 Ollama»로 (저장 값
+ *  'ollama'은 그대로 — 서버 허용 셋 유지). */
 export const LLM_PROVIDERS = [
   { value: 'none', label: '사용 안 함' },
-  { value: 'ollama', label: 'Ollama' },
+  { value: 'ollama', label: '로컬 Ollama' },
   { value: 'openai-compatible', label: 'OpenAI 호환' },
 ] as const;
 
@@ -87,6 +89,54 @@ function llmProviderRadioStyle(picked: boolean): React.CSSProperties {
     borderColor: picked ? '#2563eb' : '#9ca3af',
     borderWidth: '2px',
   };
+}
+
+/** 지시 378 화면 15: 공급자 카드 한 개 렌더 — 첫 줄 «로컬 Ollama»와 아래 줄
+ *  «사용 안 함»·«OpenAI 호환»이 같은 모양을 쓴다. 고른 공급자 글자 옆에
+ *  상태 알약(연결됨/도달 불가)을 붙인다 (지시 339 항목 1). */
+function renderLlmProviderCard(
+  p: (typeof LLM_PROVIDERS)[number],
+  cfg: Settings,
+  llmStatus: LlmBackendStatus | null,
+) {
+  const picked = cfg.llmBackend.provider === p.value;
+  return (
+    <SelectableCard
+      key={p.value}
+      value={p.value}
+      label={p.label}
+      style={llmProviderCardStyle(picked)}
+      renderIndicator={(props) => (
+        <RadioIndicator {...props} style={llmProviderRadioStyle(picked)}>
+          {picked && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }} />}
+        </RadioIndicator>
+      )}
+    >
+      <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+        <Text weight="semibold" style={{ color: picked ? '#111827' : '#374151' }}>{p.label}</Text>
+        {/* 지시 339 항목 1: 고른 공급자 옆 상태 알약 — «상태: 설정됨 ·
+            도달 불가» 글(구현 전 390~395행)을 이 알약으로 옮긴다. */}
+        {picked && llmStatus && (
+          <span
+            data-testid="llm-status-pill"
+            style={{
+              width: '60px',
+              height: '18px',
+              borderRadius: '9px',
+              background: llmStatus.reachable ? '#ecfdf5' : '#fef2f2',
+              color: llmStatus.reachable ? '#047857' : '#b91c1c',
+              fontSize: '9px',
+              lineHeight: '18px',
+              textAlign: 'center',
+              flex: '0 0 60px',
+            }}
+          >
+            {llmStatus.reachable ? '연결됨' : '도달 불가'}
+          </span>
+        )}
+      </Stack>
+    </SelectableCard>
+  );
 }
 
 export default function SettingsPage() {
@@ -324,61 +374,42 @@ export default function SettingsPage() {
         <Text style={{ color: '#6b7280', fontSize: '12px' }}>문서·이미지 시맨틱 추출에만 사용 — 코드 파싱은 로컬 AST로 처리 (R-ING-2)</Text>
         {/* 공급자 선택 (지시 117 D-103 결정 1) — 지시 339 항목 1: 한 줄 낮은
             라디오 줄로 (라벨 숨김, 카드 테두리 없음 — 고른 강조는 라디오 색으로만).
-            고른 공급자 글자 옆에 상태 알약(연결됨/도달 불가)을 붙인다. */}
-        <SelectableCardGroup
-          label="LLM 공급자"
-          isLabelHidden
-          value={cfg.llmBackend.provider}
-          onChange={(v) =>
-            setCfg({
-              ...cfg,
-              llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
-            })
-          }
-          orientation="horizontal"
-          controlStyle={{ gap: '24px' }}
-        >
-          {LLM_PROVIDERS.map((p) => {
-            const picked = cfg.llmBackend.provider === p.value;
-            return (
-              <SelectableCard
-                key={p.value}
-                value={p.value}
-                label={p.label}
-                style={llmProviderCardStyle(picked)}
-                renderIndicator={(props) => (
-                  <RadioIndicator {...props} style={llmProviderRadioStyle(picked)}>
-                    {picked && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }} />}
-                  </RadioIndicator>
-                )}
-              >
-                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
-                  <Text weight="semibold" style={{ color: picked ? '#111827' : '#374151' }}>{p.label}</Text>
-                  {/* 지시 339 항목 1: 고른 공급자 옆 상태 알약 — «상태: 설정됨 ·
-                      도달 불가» 글(구현 전 390~395행)을 이 알약으로 옮긴다. */}
-                  {picked && llmStatus && (
-                    <span
-                      data-testid="llm-status-pill"
-                      style={{
-                        width: '60px',
-                        height: '18px',
-                        borderRadius: '9px',
-                        background: llmStatus.reachable ? '#ecfdf5' : '#fef2f2',
-                        color: llmStatus.reachable ? '#047857' : '#b91c1c',
-                        fontSize: '9px',
-                        lineHeight: '18px',
-                        textAlign: 'center',
-                        flex: '0 0 60px',
-                      }}
-                    >
-                      {llmStatus.reachable ? '연결됨' : '도달 불가'}
-                    </span>
-                  )}
-                </Stack>
-              </SelectableCard>
-            );
-          })}
-        </SelectableCardGroup>
+            고른 공급자 글자 옆에 상태 알약(연결됨/도달 불가)을 붙인다.
+            지시 378 화면 15: 목업 자리대로 첫 줄 «로컬 Ollama» 라디오 맨 앞
+            (원 중심 x≈292) + 상태 알약(x≈420), «사용 안 함»·«OpenAI 호환»은
+            같은 카드 아래 줄로 — 지우지 않고 동작·저장 값은 그대로. */}
+        <Stack gap={2}>
+          <SelectableCardGroup
+            label="LLM 공급자"
+            isLabelHidden
+            value={cfg.llmBackend.provider}
+            onChange={(v) =>
+              setCfg({
+                ...cfg,
+                llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
+              })
+            }
+            orientation="horizontal"
+            controlStyle={{ gap: '24px' }}
+          >
+            {LLM_PROVIDERS.filter((p) => p.value === 'ollama').map((p) => renderLlmProviderCard(p, cfg, llmStatus))}
+          </SelectableCardGroup>
+          <SelectableCardGroup
+            label="LLM 공급자 추가"
+            isLabelHidden
+            value={cfg.llmBackend.provider}
+            onChange={(v) =>
+              setCfg({
+                ...cfg,
+                llmBackend: { ...cfg.llmBackend, provider: v ?? 'none' },
+              })
+            }
+            orientation="horizontal"
+            controlStyle={{ gap: '24px' }}
+          >
+            {LLM_PROVIDERS.filter((p) => p.value !== 'ollama').map((p) => renderLlmProviderCard(p, cfg, llmStatus))}
+          </SelectableCardGroup>
+        </Stack>
         {/* 지시 339 항목 1: 엔드포인트·모델 입력과 «연결 테스트» 단추를 한 줄로 —
             목업 SCREEN-15 :65-69 (입력 280×30 · 200×30, 단추 100×30).
             지시 348 화면 15 항목 2: 라벨 폭(72/32)과 «모델»·단추 왼쪽 여백 16px,
