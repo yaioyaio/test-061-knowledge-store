@@ -502,6 +502,7 @@ describe('지시 357 — 화면 18 보정', () => {
 });
 
 describe('지시 392 — 화면 18 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   it('버킷 예외 목록 스크롤 영역은 최대 높이 96px로 세 줄이 온전히 보인다', async () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
