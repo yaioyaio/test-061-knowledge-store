@@ -741,3 +741,16 @@ describe('지시 395 — 화면 24 보정', () => {
     expect(screen.getByText('b1.rl')).toHaveStyle({ color: 'rgb(156, 163, 175)' });
   });
 });
+
+describe('지시 397 — 화면 24 보정', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('스토어 파일 줄은 한 줄 말줄임·최대 폭 148px·title로 전체 이름이 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'bkt-06HBSG1234567890ABCDEF', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('bkt-06HBSG1234567890ABCDEF.rl')).toBeInTheDocument());
+    const line = screen.getByText('bkt-06HBSG1234567890ABCDEF.rl');
+    expect(line).toHaveAttribute('data-mock', 'true');
+    expect(line.getAttribute('title')).toBe('bkt-06HBSG1234567890ABCDEF.rl');
+    expect(line).toHaveStyle({ display: 'block', maxWidth: '148px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: '32px', fontSize: '11px' });
+  });
+});
