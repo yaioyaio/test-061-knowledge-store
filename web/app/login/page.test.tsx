@@ -550,3 +550,11 @@ describe('지시 338 — 화면 30 보정', () => {
     expect(box.style.whiteSpace).toBe('nowrap');
   });
 });
+
+describe('지시 343 — 화면 30 보정', () => {
+  it('세션 안내 줄이 한 줄이다', async () => {
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByLabelText('비밀번호')).toBeTruthy());
+    expect(screen.getByText('세션은 PostgreSQL app_session에 토큰 해시로만 보관됩니다 (DB §15)').style.whiteSpace).toBe('nowrap');
+  });
+});
