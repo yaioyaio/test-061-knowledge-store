@@ -313,7 +313,7 @@ export default function IngestPage() {
           <Stack direction="horizontal" hAlign="between" gap={3}>
             <Stack gap={1}>
               <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>문서 업로드 + 시맨틱 추출 미리보기</Text>
-              <Text style={{ color: '#6b7280', fontSize: '13px' }}>문서 버킷 반자동 인제스트 (R-ING) · 추출 결과</Text>
+              <Text style={{ color: '#6b7280', fontSize: '13px' }}>문서 버킷 반자동 인제스트 (R-ING) · 추출 결과는 적재 전 미리보기로 검수 가능</Text>
             </Stack>
             {llmStatus && (
               <Text style={{ height: '30px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#1d4ed8', fontSize: '12px', padding: '0 16px', lineHeight: '30px' }}>
@@ -387,7 +387,8 @@ export default function IngestPage() {
                     const conf = typeof node.confidence === 'number' ? node.confidence : typeof node.confidence === 'string' ? node.confidence : null;
                     const pill = tag === 'EXTRACTED' ? { bg: '#ecfdf5', color: '#047857' } : tag === 'INFERRED' ? { bg: '#fffbeb', color: '#b45309' } : tag === 'AMBIGUOUS' ? { bg: '#fef2f2', color: '#b91c1c' } : null;
                     return (
-                      <Stack key={idx} direction="horizontal" gap={2} hAlign="between">
+                      <Stack key={idx} gap={1}>
+                        <Stack direction="horizontal" gap={2} hAlign="between">
                         <Stack direction="horizontal" gap={1}>
                           <input type="checkbox" checked={!excludedGids.includes(gid)} onChange={() => toggleExclude(gid)} aria-label={String(node.label ?? gid ?? `(노드 ${idx + 1})`)} style={{ width: '14px', height: '14px' }} />
                           <Text style={{ color: '#111827', fontSize: '13px' }}>{String(node.label ?? node.gid ?? '(이름 없음)')}</Text>
@@ -396,6 +397,10 @@ export default function IngestPage() {
                           {pill && (<Text style={{ background: pill.bg, color: pill.color, fontSize: '9px', height: '18px', borderRadius: '9px', padding: '0 8px', lineHeight: '18px' }}>{tag}</Text>)}
                           {conf !== null && (<Text style={{ color: '#6b7280', fontSize: '11px' }}>{conf}</Text>)}
                         </Stack>
+                      </Stack>
+                        {tag === 'AMBIGUOUS' && (
+                          <Text style={{ color: '#9ca3af', fontSize: '10px', paddingLeft: '26px' }}>→ 검수 큐로 이동 (기본 적재 제외)</Text>
+                        )}
                       </Stack>
                     );
                   })}
