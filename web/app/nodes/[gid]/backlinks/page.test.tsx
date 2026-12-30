@@ -277,3 +277,97 @@ describe('지시 250 — 정방향·버킷 고르기·안내 줄', () => {
     expect(screen.queryByText(/크로스 버킷 링크는 gid 참조로 해석/)).not.toBeInTheDocument();
   });
 });
+
+// ── 지시 294 — 목업 복제 (SCREEN-27-BACKLINKS.svg) ─────────────────────────────
+// (나) 안내 줄의 버킷 이름 접두어 = 실제 값. (다) 목 자료 행 = 실제 목록이
+// 화면에 없을 때(빈 상태)만 그리며 data-mock="true" 를 단다.
+describe('지시 294 — 목업 복제', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  /** 역링크·노드·버킷을 각각 스텅하는 fetch. 목록은 비어 있다(빈 상태). */
+  function stubEmptyWithNode() {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/backlinks')) return new Response(JSON.stringify({ items: [], count: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes(`/nodes/${ENCODED_GID}`)) return new Response(JSON.stringify({ gid: GID, label: '스토어 분할 규칙', type: 'Decision', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '개인 노트' }], count: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response('{}', { status: 404 });
+    });
+  }
+
+  it('(나) 안내 줄에 실제 버킷 이름이 접두어로 붙는다', async () => {
+    stubBacklinksWithNode({ gid: GID, label: '스토어 분할 규칙', type: 'Decision', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    // 버킷 이름 조회를 같이 스텅한다 (stubBacklinksWithNode 는 버킷 경로를 404로 둠).
+    const outer = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '개인 노트' }], count: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return outer(input);
+    });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    expect(
+      screen.getByText('개인 노트 · 이 노드를 참조하는 모든 링크를 아래에 표시'),
+    ).toBeInTheDocument();
+  });
+
+  it('(나) 노드 머리를 못 얻으면 접두어 없이 기존 안내 줄만 보인다', async () => {
+    stubEmptyWithNode();
+    // 노드 읽기만 실패로 바꾼다.
+    const outer = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes(`/nodes/${ENCODED_GID}`) && !url.includes('/backlinks')) return new Response('{}', { status: 500 });
+      return outer(input);
+    });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    expect(
+      screen.getByText('이 노드를 참조하는 모든 링크를 아래에 표시'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/· 이 노드를 참조하는/)).not.toBeInTheDocument();
+  });
+
+  it('(다) 목록이 비어 있으면 목업 예시 행이 목 자료로 보인다', async () => {
+    stubEmptyWithNode();
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    // 대표 글자 — 목업 그대로 (그룹 제목 2 · 카드 제목 · 주석 · 점선 카드 2줄).
+    expect(screen.getByText('지식 / 문서 버킷 — 크로스 버킷 (3)')).toBeInTheDocument();
+    expect(screen.getByText('아키텍처 결정록.md — 본 노드의 원본 위치')).toBeInTheDocument();
+    expect(screen.getByText('원본 문서 · 클릭 시 해당 줄(L12)로 이동')).toBeInTheDocument();
+    expect(screen.getByText('통합 모드 비교 메모 — REFERENCES')).toBeInTheDocument();
+    expect(screen.getByText('confidence 0.85 · "보류 결정의 근거 문서"')).toBeInTheDocument();
+    expect(screen.getByText('코드 / 프로젝트 버킷 (1) — Symbol: RelateStoreRule · IMPLEMENTS (역방향)')).toBeInTheDocument();
+    expect(screen.getByText('크로스 버킷 링크는 gid 참조로 해석 — 버킷 재배치·모드 전환에도 생존 (R-ID-1)')).toBeInTheDocument();
+    // 빈 상태 글은 그대로 있다 (지시 294 규칙 6).
+    expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument();
+  });
+
+  it('(다) 목 자료 요소에 data-mock="true" 가 있고 목 «이동 →» 단추는 아무 일도 하지 않는다', async () => {
+    stubEmptyWithNode();
+    const { container } = render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    // 개수 확인 — 컨테이너 1 + 카드 4 + 단추 4 + 점선 카드 1 = 10개.
+    const mockNodes = container.querySelectorAll('[data-mock="true"]');
+    expect(mockNodes).toHaveLength(10);
+    // 목업 «이동 →» 단추 4개 — type="button", 눌러도 이동·재로그인 호출이 없다.
+    const mockButtons = Array.from(container.querySelectorAll('button[data-mock="true"]'));
+    expect(mockButtons).toHaveLength(4);
+    for (const b of mockButtons) {
+      expect(b).toHaveAttribute('type', 'button');
+      fireEvent.click(b as HTMLButtonElement);
+    }
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('(다) 실제 목록이 있는 화면에는 목 자료 행을 섞지 않는다 (규칙 6)', async () => {
+    stubBacklinksWithNode({ gid: GID, label: '스토어 분할 규칙', type: 'Decision', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null });
+    const { container } = render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 결정록')).toBeInTheDocument());
+    expect(container.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+    expect(screen.queryByText('아키텍처 결정록.md — 본 노드의 원본 위치')).not.toBeInTheDocument();
+  });
+});

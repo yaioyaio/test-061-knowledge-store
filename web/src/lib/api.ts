@@ -834,6 +834,8 @@ export interface WikiPageListItem {
   /** 버킷 없는 페이지(전역)면 서버가 생략한다 (wikihandler pageListItem — omitempty). */
   bucketId?: string;
   updatedAt: string;
+  /** 페이지가 만들어진 근거 (지시 292 — wiki_page.community_id). 커뮤니티 페이지는 "c"+번호, 개념 페이지는 대표 노드 gid, 값이 없으면 null. */
+  communityId?: string | null;
 }
 
 /** 위키 페이지 본문 (GET /wiki/pages/{slug} 응답). */
@@ -845,6 +847,8 @@ export interface WikiPageDetail {
   bucketId?: string;
   bodyMarkdown: string;
   updatedAt: string;
+  /** 페이지가 만들어진 근거 (지시 292 — wiki_page.community_id). 목록 항목과 같은 뜻·같은 값. */
+  communityId?: string | null;
 }
 
 export const wiki = {

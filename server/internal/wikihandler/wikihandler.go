@@ -72,6 +72,10 @@ type pageListItem struct {
 	Title     string  `json:"title"`
 	BucketID  *string `json:"bucketId,omitempty"`
 	UpdatedAt string  `json:"updatedAt"`
+	// CommunityID는 페이지가 만들어진 근거다 (지시 292 — wiki_page.community_id).
+	// 커뮤니티 페이지는 "c"+번호(예: c3), 개념 페이지는 대표 노드의 gid.
+	// 열이 NULL 이면 nil 이라 JSON 에서 null 로 나간다. 키는 항상 싣는다.
+	CommunityID *string `json:"communityId"`
 }
 
 // ListPages는 위키 페이지 목록을 반환한다 (GET /wiki/pages — R-VIS-3).
@@ -98,7 +102,7 @@ func (h *Handler) ListPages(w http.ResponseWriter, r *http.Request) {
 
 	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
-		`SELECT id, slug, title, bucket_id, generated_at
+		`SELECT id, slug, title, bucket_id, community_id, generated_at
 		 FROM wiki_page WHERE true`+where+`
 		 ORDER BY `+page.OrderSQL()+`
 		 LIMIT $`+strconv.Itoa(len(whereArgs)+1),
@@ -114,7 +118,7 @@ func (h *Handler) ListPages(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var p pageListItem
 		var generatedAt time.Time
-		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.BucketID, &generatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.BucketID, &p.CommunityID, &generatedAt); err != nil {
 			h.log.Error("위키 행 스캔 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
 			return
@@ -174,6 +178,9 @@ type pageDetail struct {
 	BucketID  *string `json:"bucketId,omitempty"`
 	Body      string  `json:"bodyMarkdown"`
 	UpdatedAt string  `json:"updatedAt"`
+	// CommunityID는 페이지가 만들어진 근거다 (지시 292 — wiki_page.community_id).
+	// 목록 항목(pageListItem)과 같은 뜻·같은 값. 열이 NULL 이면 JSON 에서 null.
+	CommunityID *string `json:"communityId"`
 }
 
 // GetPage는 위키 페이지 본문을 반환한다 (GET /wiki/pages/{slug}).
@@ -183,9 +190,9 @@ func (h *Handler) GetPage(w http.ResponseWriter, r *http.Request) {
 	var p pageDetail
 	var generatedAt time.Time
 	err := h.pool.QueryRow(r.Context(),
-		`SELECT id, slug, title, bucket_id, body_markdown, generated_at
+		`SELECT id, slug, title, bucket_id, community_id, body_markdown, generated_at
 		 FROM wiki_page WHERE slug = $1`, slug).
-		Scan(&p.ID, &p.Slug, &p.Title, &p.BucketID, &p.Body, &generatedAt)
+		Scan(&p.ID, &p.Slug, &p.Title, &p.BucketID, &p.CommunityID, &p.Body, &generatedAt)
 	if err != nil {
 		// 지시 112 D-98 3번: 일반 대상 없음은 not-found 다 —
 		// validation-failed 는 명세 표에서 400 에 속한다.
