@@ -428,7 +428,7 @@ export default function TagsPage() {
                   </Stack>
                   <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_BUCKET_RELATION_HEADER}</Text>
                   {SCREEN11_MOCK_BUCKET_RELATION_LINES.map((line) => (
-                    <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '11px' }}>{line}</Text>
+                    <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '11px', lineHeight: '12px' }}>{line}</Text>
                   ))}
                 </Stack>
                 {/* 지시 335 항목 5·8: «태그 삭제»는 상세 카드 아래(150×30), «일괄 부여 · 해제»는 누르면 펼쳐진다(156×30). */}
@@ -462,13 +462,13 @@ export default function TagsPage() {
       {/* 지시 312 (다): 목업 «태그 정책 (N12 반영)» 안내 카드 (SCREEN-11 :140-145) — 값·동작 없는
           정적 정책 문구, 목업 모양(파랑 안내 카드) 그대로. 본문 아래 전체 폭 자리.
           지시 335 항목 9: «주의:» 줄(목업 :145)을 본문 넷째 줄과 24px 간격으로 분리. */}
-      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px' }}>
+      <Card width={988} padding={6} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '20px 20px 12px' }}>
         <Stack gap={2}>
           <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 600 }}>{SCREEN11_MOCK_POLICY_TITLE}</Text>
           {SCREEN11_MOCK_POLICY_LINES.map((line) => (
-            <Text key={line} data-mock="true" style={{ color: '#1e40af', fontSize: '11px' }}>{line}</Text>
+            <Text key={line} data-mock="true" style={{ color: '#1e40af', fontSize: '11px', lineHeight: '12px' }}>{line}</Text>
           ))}
-          <Text data-mock="true" style={{ marginTop: '16px', color: '#1e40af', fontSize: '11px' }}>{SCREEN11_MOCK_POLICY_WARN}</Text>
+          <Text data-mock="true" style={{ marginTop: '4px', color: '#1e40af', fontSize: '11px', lineHeight: '12px' }}>{SCREEN11_MOCK_POLICY_WARN}</Text>
         </Stack>
       </Card>
       {selected && (
