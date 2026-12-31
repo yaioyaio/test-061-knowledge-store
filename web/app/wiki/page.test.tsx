@@ -214,7 +214,7 @@ describe('지시 296 — 목업 복제', () => {
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(16);
   });
 
-  it('«원본 노트 열기»·«그래프에서 보기»는 type="button"이고 눌러도 아무 일도 하지 않는다', async () => {
+  it('«원본 노트 열기»·«그래프에서 보기»는 준비 중 비활성(type="button", title «준비 중인 기능입니다»)이고 눌러도 아무 일도 하지 않는다 (지시 424)', async () => {
     const { fn } = stubFetch({
 
       '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n본문', updatedAt: '2026-12-28T00:00:00Z' } },
@@ -228,6 +228,11 @@ describe('지시 296 — 목업 복제', () => {
     const viewGraph = screen.getByRole('button', { name: '그래프에서 보기' });
     expect(openNote.getAttribute('type')).toBe('button');
     expect(viewGraph.getAttribute('type')).toBe('button');
+    // 지시 424: 비활성 + title.
+    expect(openNote).toHaveAttribute('aria-disabled', 'true');
+    expect(openNote).toHaveAttribute('title', '준비 중인 기능입니다');
+    expect(viewGraph).toHaveAttribute('aria-disabled', 'true');
+    expect(viewGraph).toHaveAttribute('title', '준비 중인 기능입니다');
     const before = fn.mock.calls.length;
     fireEvent.click(openNote);
     fireEvent.click(viewGraph);
@@ -527,9 +532,13 @@ describe('지시 378 — 화면 09 보정', () => {
     expect(screen.getByText('고아 노드 페이지')).toBeInTheDocument();
     expect(screen.getByText('검수 대기 페이지')).toBeInTheDocument();
     // 묶음 줄에 가로줄(위 테두리)이 있다 — 목업 y=540 가로줄.
-    const supplementary = screen.getByText('보조').parentElement;
+    // 지시 424: «보조» 머리글은 «예시» 표시(MockNote)와 한 줄 — 묶음 컨테이너는
+    // 머리글 줄의 조상이다.
+    const supplementary = screen.getByText('보조').parentElement?.parentElement;
     expect(supplementary?.getAttribute('style')).toContain('border-top: 1px solid');
     expect(supplementary?.getAttribute('data-mock')).toBe('true');
+    // 지시 424: «보조» 머리글 줄에 «예시» 표시 1개.
+    expect(screen.getByText('보조').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 
   it('«보조» 묶음은 누르는 동작이 없다 (신규 호출 없음)', async () => {
@@ -578,5 +587,45 @@ describe('지시 387 — 화면 09 보정', () => {
     const row = screen.getAllByText('스토어 분할 규칙')[0];
     expect(row.closest('button')?.style.width).toBe('100%');
     expect(row.closest('button')?.style.background).toBe('rgb(239, 246, 255)');
+  });
+});
+
+// 지시 424 — 사용성 보정 P4: 화면 09 반응 없는 단추·목 묶음 «예시» 표시.
+describe('지시 424 — 사용성 보정 (화면 09)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('«원본 노트 열기»·«그래프에서 보기» 단추가 비활성(aria-disabled)이고 title «준비 중인 기능입니다»를 가진다', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙').length).toBeGreaterThanOrEqual(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
+    const openNote = await screen.findByRole('button', { name: '원본 노트 열기' });
+    expect(openNote).toHaveAttribute('disabled');
+    expect(openNote).toHaveAttribute('aria-disabled', 'true');
+    expect(openNote).toHaveAttribute('title', '준비 중인 기능입니다');
+    const viewGraph = screen.getByRole('button', { name: '그래프에서 보기' });
+    expect(viewGraph).toHaveAttribute('disabled');
+    expect(viewGraph).toHaveAttribute('aria-disabled', 'true');
+    expect(viewGraph).toHaveAttribute('title', '준비 중인 기능입니다');
+  });
+
+  it('목 상수 묶음(«보조»·«관련 개념»·«이 페이지를 만든 결정»)에 «예시» 표시가 붙는다', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('위키 정책')).toBeInTheDocument());
+    // «보조» 머리글 줄.
+    expect(screen.getByText('보조').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+    // 본문 블록 제목 줄 2개.
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
+    const related = await screen.findByText('관련 개념');
+    expect(related.parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+    const decisions = screen.getByText('이 페이지를 만든 결정');
+    expect(decisions.parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });

@@ -226,7 +226,7 @@ describe('지시 303 — 목업 복제', () => {
     expect(document.querySelectorAll('[data-mock="true"]').length).toBeGreaterThanOrEqual(5);
   });
 
-  it('체크 상자 3개가 목업 모양(체크 2·빈 1)이고 눌러도 아무 일도 하지 않는다', async () => {
+  it('체크 상자 3개가 목업 모양(체크 2·빈 1)이고 준비 중 비활성이다 (지시 424)', async () => {
     stubFetch(CONTEXT);
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
@@ -234,6 +234,12 @@ describe('지시 303 — 목업 복제', () => {
     // 체크 상자만 목 자료 단추다 — «검수 큐로»·«노드 상세로» 등 기존 단추와 구분.
     expect(boxes).toHaveLength(3);
     expect(boxes[0].getAttribute('type')).toBe('button');
+    // 지시 424: 비활성 + title «준비 중인 기능입니다».
+    for (const box of boxes) {
+      expect(box).toHaveAttribute('disabled');
+      expect(box).toHaveAttribute('aria-disabled', 'true');
+      expect(box).toHaveAttribute('title', '준비 중인 기능입니다');
+    }
     const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     fireEvent.click(boxes[0]);
     fireEvent.click(boxes[2]);
@@ -650,7 +656,8 @@ describe('지시 403 — 화면 22 보정', () => {
     // 점수 줄 뒤 1 + 추정 관계 마지막 줄 뒤 1 + «관련 원문 노드» 뒤 1 +
     // «원문 클릭…» 안내 뒤 1 + 루브릭 제목 뒤 1 + 주석 첫 줄 뒤 1 = 6개
     // (원문 사용 불가 분기는 컨텍스트가 있어 해당 없음).
-    expect(notes).toHaveLength(6);
+    // 지시 424: «검수 체크리스트» 제목 뒤 1개가 추가돼 7개.
+    expect(notes).toHaveLength(7);
     // 모든 «예시» 알약이 같은 규격이다.
     for (const note of Array.from(notes)) {
       expect(note).toHaveTextContent('예시');
@@ -770,5 +777,19 @@ describe('지시 403 — 화면 22 보정', () => {
     // 404는 재시도 가능 — 단추 비활성 아님. 문구와 단추 갱신은 별 렌더일 수
     // 있어 실제 조건을 기다린다.
     await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).not.toHaveAttribute('aria-disabled', 'true'));
+  });
+});
+
+// 지시 424 — 사용성 보정 P4: 화면 22 반응 없는 단추·목 묶음 «예시» 표시.
+describe('지시 424 — 사용성 보정 (화면 22)', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('«검수 체크리스트» 제목 줄에 «예시» 표시가 붙는다 (체크 상태가 목업 고정값)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const header = screen.getByText('검수 체크리스트').parentElement as HTMLElement;
+    expect(header.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });
