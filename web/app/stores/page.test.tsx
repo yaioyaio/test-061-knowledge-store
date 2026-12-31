@@ -214,8 +214,9 @@ describe('지시 305 — 목업 복제', () => {
   it('빈 상태에서도 «단일 프로세스 제약» 안내 카드는 보인다', async () => {
     stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
     render(<StoreManagePage />);
-    // 지시 336 항목 7: 빈 상태 글 대신 표 머리 + 목업 예시 행 3개가 보인다.
-    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
+    // 지시 409: 빈 상태에 «없음» 안내가 보이고 예시 행은 없다. 제약 카드는 유지.
+    await waitFor(() => expect(screen.getByText('스토어가 없습니다. 버킷에 자료를 적재하면 스토어가 생깁니다.')).toBeInTheDocument());
+    expect(screen.queryByTestId('store-mock-list')).not.toBeInTheDocument();
     expect(screen.queryByText('등록된 스토어가 없습니다. 버킷을 생성하면 스토어가 초기화됩니다.')).not.toBeInTheDocument();
     expect(screen.getByTestId('constraint-card')).toBeInTheDocument();
     expect(screen.getByText('단일 프로세스 제약 (Relate 한계 — §2.1)')).toBeInTheDocument();
@@ -231,27 +232,38 @@ describe('지시 305 — 목업 복제', () => {
     // data-mock 8개 + 메모리 행 1 + 안내 카드 제목 1 + 불릿 4 = 14.
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(14);
   });
+
+  it('스토어 0건이면 예시 행 없이 «없음» 안내만 있고 목 요소는 0개다 (지시 409)', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('스토어가 없습니다. 버킷에 자료를 적재하면 스토어가 생깁니다.')).toBeInTheDocument());
+    // 지시 409: 예시 행 3개·«merged.rl (예정)» 행 미출력. 표 머리는 유지.
+    expect(screen.queryByTestId('store-mock-row')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('store-planned-row')).not.toBeInTheDocument();
+    expect(screen.getByText('스토어 / 버킷')).toBeInTheDocument();
+    // 설명 성격 고정 글(제약 상자)의 목 요소만 남는다 — 제목 1 + 불릿 4 = 5개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(5);
+  });
+
+  it('목록 조회 실패면 예시 행 없이 오류 문구만 보인다 (지시 409)', async () => {
+    stubFetch({ '/stores?': { status: 500, body: { type: 'about:blank', title: 'Error', status: 500 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('스토어 목록을 불러오지 못했습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('스토어가 없습니다. 버킷에 자료를 적재하면 스토어가 생깁니다.')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('store-mock-row')).not.toBeInTheDocument();
+  });
 });
 
 // 지시 336 — 화면 13 보정: 빈 상태 목업 예시 행, 예정 행, 헤더 표 머리, 행 칸 구성.
-describe('지시 336 — 화면 13 보정', () => {
-  it('스토어 0건이면 표 머리 + 목업 예시 행 3개가 목 자료로 그려진다 (항목 7)', async () => {
+describe('지시 336 — 화면 13 보정 (지시 409에서 반전)', () => {
+  it('스토어 0건이면 표 머리만 유지하고 예시 행은 그리지 않는다 (항목 7 반전)', async () => {
     stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
     render(<StoreManagePage />);
-    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
-    // 목업 예시 행 3개 — 값이 목 자료다.
-    const rows = screen.getAllByTestId('store-mock-row');
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('code.rl');
-    expect(rows[0]).toHaveTextContent('코드 / 프로젝트 버킷');
-    expect(rows[0]).toHaveTextContent('PID 4821');
-    expect(rows[0]).toHaveTextContent('412 MB');
-    expect(rows[1]).toHaveTextContent('knowledge.rl');
-    expect(rows[2]).toHaveTextContent('personal.rl');
-    // 예시 행 안 글자는 목 자료 — 행 전체가 data-mock.
-    expect(rows[0].getAttribute('data-mock')).toBe('true');
-    // 예시 행의 단추는 동작 없는 목 단추 («열기» 포함 3개).
-    expect(rows[0].querySelectorAll('button[data-mock="true"]')).toHaveLength(3);
+    // 지시 409: 예시 행 3개를 그리지 않고 «없음» 안내가 보인다.
+    await waitFor(() => expect(screen.getByText('스토어가 없습니다. 버킷에 자료를 적재하면 스토어가 생깁니다.')).toBeInTheDocument());
+    expect(screen.queryAllByTestId('store-mock-row')).toHaveLength(0);
+    // 표 머리는 목업 그대로 유지된다.
+    expect(screen.getByText('스토어 / 버킷')).toBeInTheDocument();
   });
 
   it('«merged.rl (예정)» 행이 실제 목록 끝에 항상 그려진다 (항목 4)', async () => {
@@ -320,16 +332,17 @@ describe('지시 336 — 화면 13 보정', () => {
   });
 });
 
-describe('지시 383 — 화면 13 보정', () => {
+describe('지시 383 — 화면 13 보정 (지시 409에서 대상 전환)', () => {
   it('제약 상자의 글 줄 간격은 20px이고 스토어 이름은 오른쪽 여백 12px·한 줄 말줄임이다', async () => {
-    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    // 지시 409: 0건에 예시 행이 없어져 이름 검사는 실제 행(1건)의 첫 칸으로 옮긴다 —
+    // 실제 행의 이름 칸도 목업대로 같은 스타일이다 (page.tsx store-col-target).
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
     render(<StoreManagePage />);
-    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
     const card = screen.getByTestId('constraint-card');
     expect(card.style.padding).toBe('10px 24px');
     expect((card.querySelectorAll('[data-mock="true"]')[1] as HTMLElement).style.lineHeight).toBe('20px');
-    const rows = screen.getAllByTestId('store-mock-row');
-    const firstName = rows[0].querySelectorAll('[data-mock="true"]')[0] as HTMLElement;
+    const firstName = screen.getByTestId('store-col-target').querySelector('span') as HTMLElement;
     expect(firstName.style.marginRight).toBe('12px');
     expect(firstName.style.textOverflow).toBe('ellipsis');
     expect(firstName.style.whiteSpace).toBe('nowrap');
@@ -340,13 +353,13 @@ describe('지시 383 — 화면 13 보정', () => {
   });
 });
 
-describe('지시 387 — 화면 13 보정', () => {
+describe('지시 387 — 화면 13 보정 (지시 409에서 대상 전환)', () => {
   it('스토어 이름은 최대 폭 240px·말줄임·title이 있고 오른쪽 끝이 x≈544를 넘지 않는다', async () => {
-    stubFetch({ '/stores?': { status: 200, body: { items: [], count: 0 } } });
+    // 지시 409: 예시 행이 없어져 실제 행(1건)의 이름 칸으로 검사를 옮긴다.
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
     render(<StoreManagePage />);
-    await waitFor(() => expect(screen.getByTestId('store-mock-list')).toBeInTheDocument());
-    const rows = screen.getAllByTestId('store-mock-row');
-    const name = rows[0].querySelectorAll('[data-mock="true"]')[0] as HTMLElement;
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    const name = screen.getByTestId('store-col-target').querySelector('span') as HTMLElement;
     expect(name.style.maxWidth).toBe('240px');
     expect(name.style.minWidth).toBe('0px');
     expect(name.style.overflow).toBe('hidden');
