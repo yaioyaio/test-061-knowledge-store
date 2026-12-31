@@ -64,6 +64,7 @@ export default function BackupsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [archives, setArchives] = useState<ArchiveItem[]>([]);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -120,6 +121,7 @@ export default function BackupsPage() {
     }
     setError(null);
     setMessage(null);
+    setBusyId(id);
     try {
       const res = await backups.restore(id);
       setMessage(`복원이 완료되었습니다. (${res.restoredFiles}개 파일)`);
@@ -133,6 +135,8 @@ export default function BackupsPage() {
       } else {
         setError(userMessage(err, '복원에 실패했습니다.'));
       }
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -141,11 +145,14 @@ export default function BackupsPage() {
     if (!ok) {
       return;
     }
+    setBusyId(id);
     try {
       await backups.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       setError(userMessage(err, '삭제에 실패했습니다.'));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -210,8 +217,8 @@ export default function BackupsPage() {
                 <Stack data-testid="backup-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 176px', width: '176px', gap: '8px', overflow: 'visible', minWidth: 0 }}>
                   {/* 지시 409: «더 보기» 시험의 무거운 getAllByRole 대상을 대체할
                       가벼운 셀렉터 — 행 하나에 하나만 단다 (기존 기대 건수 불변). */}
-                  <Button label="복원" data-testid="backup-restore-btn" style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRestore(item.id)} />
-                  <Button label="삭제" style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDelete(item.id)} />
+                  <Button label={busyId === item.id ? '처리 중…' : '복원'} isDisabled={busyId !== null} data-testid="backup-restore-btn" style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} onClick={() => { void handleRestore(item.id); }} />
+                  <Button label="삭제" isDisabled={busyId !== null} style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} onClick={() => { void handleDelete(item.id); }} />
                 </Stack>
               </Stack>
             </Card>
