@@ -444,7 +444,7 @@ describe('지시 282 — 수동/자동 배지 (지시 335 6·7 — 상세 머리
   it('manual 2·auto 0 → 수동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2, manualCount: 2, autoCount: 0 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('수동'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('manual'); });
   it('0·3 → 자동', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 3, manualCount: 0, autoCount: 3 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('자동'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('auto'); });
   it('2·3 → 수동 2 · 자동 3', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 5, manualCount: 2, autoCount: 3 }]); await waitFor(() => expect(screen.getByTestId('tag-origin')).toBeInTheDocument()); expect(screen.getByTestId('tag-origin').textContent).toBe('수동 2 · 자동 3'); expect(screen.getByTestId('tag-origin').getAttribute('data-origin')).toBe('mixed'); });
-  it('값이 없으면 목 수동 tag-origin이 있다 (지시 347)', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1)); expect(screen.getByTestId('tag-origin').textContent).toBe('수동'); expect(screen.getByTestId('tag-origin').getAttribute('data-mock')).toBe('true'); });
+  it('값이 없으면 부여 배지가 없다 (지시 413 — 지시 347 목 수동 배지 대체: 출처를 모르는 «수동»을 지어내지 않는다)', async () => { renderTags([{ id: 'tag-1', name: '보류', usageCount: 2 }]); await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1)); expect(screen.queryByTestId('tag-origin')).toBeNull(); });
 });
 
 describe('지시 312 — 목업 복제', () => {
@@ -470,12 +470,12 @@ describe('지시 312 — 목업 복제', () => {
     expect(screen.getByText('총 2개 태그')).toBeInTheDocument();
     expect(screen.getByText('· 수동 1 / 자동 1')).toBeInTheDocument();
   });
-  it('«적용 대상 버킷»·«전체 버킷»이 목 자료로 보인다 (지시 312 (다))', async () => {
+  it('«적용 대상 버킷» 섹션이 없다 (지시 413 — 지시 312 (다) 목업 섹션 대체: 버킷별 적용 수는 주는 API 가 없는 가짜 고정 글)', async () => {
     stubMockCopy();
     render(<TagsPage />);
     await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
-    expect(screen.getByText('적용 대상 버킷').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('전체 버킷').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('적용 대상 버킷')).toBeNull();
+    expect(screen.queryByText('전체 버킷')).toBeNull();
   });
   it('«버킷과의 관계» 머리글과 본문 줄이 목 자료로 보인다 (지시 312 (다))', async () => {
     stubMockCopy();
@@ -494,11 +494,11 @@ describe('지시 312 — 목업 복제', () => {
     expect(screen.getByText('· 한 노드에 복수 태그를 부여할 수 있습니다. 태그는 메타데이터이므로 노드 삭제·버킷 재배치와 무관하게 정의가 남습니다.').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('주의: 버킷을 태그처럼 쓰지 마십시오 — 버킷은 스토어 분할(격리)에 영향을 줍니다. 분류는 태그, 격리는 버킷이 담당합니다.').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — 적용 대상 2 + 관계 4 + 정책 6 + 규칙 예시 3 + 각주 1 = 16개 (지시 335: 상세 규칙 상자의 목업 예시 추가)', async () => {
+  it('전체 목 요소 개수 — 관계 4 + 정책 6 + 규칙 예시 3 + 각주 1 = 14개 (지시 413: «적용 대상 버킷» 2개 제거 — 지시 335 카운트 대체)', async () => {
     stubMockCopy();
     render(<TagsPage />);
     await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(2));
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(16);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(14);
   });
   it('실제 태그 목록 옆 목업 예시 태그 행은 섞지 않는다 (규칙 6)', async () => {
     stubMockCopy();
@@ -582,35 +582,35 @@ describe('지시 335 — 화면 11 보정', () => {
     expect(screen.queryByText('대상 노드 gid를 줄바꿈 또는 쉼표로 구분해 넣습니다. 실행 전 대상 수를 확인합니다.')).not.toBeInTheDocument();
   });
 
-  it('태그 0건이면 목업 예시 행 5개가 목 자료로 그려진다 (빈 상태 «…없습니다» 글 없음)', async () => {
+  it('태그 0건이면 «없음» 안내가 보인다 — 목업 예시 행 없음 (지시 413: 지시 335 빈 상태 목업 예시 대체)', async () => {
     stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, { rules: [] }) },
       { match: (u) => u.includes('/tags'), response: json(200, { items: [], count: 0 }) },
     ]);
     render(<TagsPage />);
-    await waitFor(() => expect(screen.getAllByTestId('tag-mock-row').length).toBe(5));
-    // 빈 상태 «정의된 태그가 없습니다.» 류 글은 쓰지 않는다.
-    expect(screen.queryByText('정의된 태그가 없습니다.')).not.toBeInTheDocument();
-    // 목업 예시 첫 행 «아키텍처-결정»이 보인다 — 실제 목록이 없을 때만. 행 전체가 목 자료다.
-    expect(screen.getByText('아키텍처-결정')).toBeInTheDocument();
-    expect(screen.getAllByTestId('tag-mock-row')[0]).toHaveAttribute('data-mock', 'true');
-    expect(screen.getAllByTestId('tag-mock-row')[0]).toHaveTextContent('설계 근거가 있는 노드 (Decision · ADR)');
+    await waitFor(() => expect(screen.getByText('태그가 없습니다. «+ 태그 생성» 단추로 첫 태그를 만드세요.')).toBeInTheDocument());
+    // 지시 413: 예시 태그 행(«아키텍처-결정» 등)과 예시 «편집» 단추가 없다.
+    expect(document.querySelectorAll('[data-testid="tag-mock-row"]')).toHaveLength(0);
+    expect(screen.queryByText('아키텍처-결정')).toBeNull();
+    expect(screen.queryByText('검수-대기')).toBeNull();
+    expect(screen.queryByText('크로스-레포')).toBeNull();
+    expect(screen.queryByText('민감')).toBeNull();
+    expect(screen.queryByText('설계 근거가 있는 노드 (Decision · ADR)')).toBeNull();
     // 요약 «총 0개 태그»는 실제 값 그대로.
     expect(screen.getByText('총 0개 태그')).toBeInTheDocument();
   });
 });
 
 describe('지시 347 — 화면 11 보정', () => {
-  it('사용 0인 태그 행에 목 수동 알약이 있다', async () => {
+  it('사용 0인 태그 행에도 부여 배지가 없다 (지시 413 — 지시 347 목 수동 알약 대체: 출처를 모르는 «수동»을 지어내지 않는다)', async () => {
     stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: new Response(JSON.stringify({ rules: [], nextCursor: null, hasMore: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }) },
       { match: () => true, response: new Response(JSON.stringify({ items: [{ id: 'tag-1', name: '보류', usageCount: 0 }], nextCursor: null, hasMore: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }) },
     ]);
     render(<TagsPage />);
     await waitFor(() => expect(screen.getAllByText('보류').length).toBeGreaterThan(0));
-    const badge = screen.getByTestId('tag-origin');
-    expect(badge.textContent).toBe('수동');
-    expect(badge.getAttribute('data-mock')).toBe('true');
+    // 사용 0·카운트 없음 — 부여 출처를 알 수 없어 배지 자리은 비어 있다.
+    expect(screen.queryByTestId('tag-origin')).toBeNull();
   });
 });
 describe('지시 353 — 화면 11 보정', () => {
@@ -654,10 +654,10 @@ describe('지시 373 — 화면 11 보정', () => {
 });
 
 describe('지시 379 — 화면 11 보정', () => {
-  it('상세 카드 머리의 부여 알약 오른쪽에 12px 여백이 있다', async () => {
+  it('상세 카드 머리의 부여 알약 오른쪽에 12px 여백이 있다 (지시 413: 카운트 없는 태그는 배지가 없으므로 카운트 있는 태그로 확인)', async () => {
     stubFetch([
       { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
-      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+      { match: (u) => u.includes('/tags'), response: json(200, { items: [{ id: 'tag-1', name: '보류', usageCount: 2, manualCount: 2, autoCount: 0 }], count: 1 }) },
     ]);
     render(<TagsPage />);
     await waitFor(() => expect(screen.getByTestId('tag-detail-dot')).toBeInTheDocument());
@@ -693,5 +693,61 @@ describe('지시 405 — 화면 11 보정', () => {
     fireEvent.click(screen.getByRole('button', { name: '태그 삭제' }));
     await waitFor(() => expect(calls.filter((c) => c.init?.method === 'DELETE' && c.url.includes('/tags/tag-1')).length).toBeGreaterThanOrEqual(1));
     confirmSpy.mockRestore();
+  });
+});
+
+// 지시 413 — 사용성 보정 P3: 실제 값과 예시(data-mock) 분리.
+describe('지시 413 — 화면 11 실제·예시 분리', () => {
+  it('규칙이 있으면 «자동 부여 규칙» 제목 옆 «예시» 표시가 없다 (실제 값 자리)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
+    const title = screen.getByText('자동 부여 규칙');
+    expect(title.parentElement?.querySelector('[data-mock-note="true"]')).toBeNull();
+    // 규칙 상자는 실제 규칙 표현식만 보인다 — 예시 줄 없음.
+    expect(screen.getByTestId('tag-rule-box').textContent).toContain('.archived=true');
+  });
+
+  it('규칙이 없으면 «자동 부여 규칙» 제목 옆 «예시» 표시 1개가 있다 (남는 예시 묶음)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, { rules: [] }) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
+    const title = screen.getByText('자동 부여 규칙');
+    expect(title.parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
+  it('뺀 가짜 글 — «적용 대상 버킷»·«전체 버킷» 칩·예시 태그가 없다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByTestId('tag-row').length).toBe(1));
+    expect(screen.queryByText('적용 대상 버킷')).toBeNull();
+    expect(screen.queryByText('전체 버킷')).toBeNull();
+    expect(screen.queryByText('아키텍처-결정')).toBeNull();
+    expect(screen.queryByText('검수-대기')).toBeNull();
+  });
+
+  it('태그 0건이면 예시 태그·예시 규칙 없이 «태그가 없습니다…» 안내와 실제 «+ 태그 생성» 단추가 있다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, { rules: [] }) },
+      { match: () => true, response: json(200, { items: [], count: 0 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByText('태그가 없습니다. «+ 태그 생성» 단추로 첫 태그를 만드세요.')).toBeInTheDocument());
+    // 예시 태그 행·예시 규칙이 없다.
+    expect(screen.queryByText('아키텍처-결정')).toBeNull();
+    expect(screen.queryByText('보류 자동')).toBeNull();
+    // «+ 태그 생성»은 실제 생성 단추다 — 목 자료가 아니다.
+    const create = screen.getByRole('button', { name: '+ 태그 생성' });
+    expect(create.getAttribute('data-mock')).toBeNull();
   });
 });

@@ -16,12 +16,11 @@ import {
 } from '@astryxdesign/core';
 import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader } from '@/src/components/bucket-screen';
+import { MockNote } from '@/src/components/mock-note';
 import { tags, TagItem, TagRule, ApiError } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { tagOriginKind, tagOriginLabel } from '@/src/lib/tag-origin';
 import {
-  SCREEN11_MOCK_ALL_BUCKETS_CHIP,
-  SCREEN11_MOCK_APPLY_TARGET_HEADER,
   SCREEN11_MOCK_BUCKET_RELATION_HEADER,
   SCREEN11_MOCK_BUCKET_RELATION_LINES,
   SCREEN11_MOCK_POLICY_LINES,
@@ -29,17 +28,22 @@ import {
   SCREEN11_MOCK_POLICY_WARN,
   SCREEN11_MOCK_RULE_LINES,
   SCREEN11_MOCK_RULE_NOTE,
-  SCREEN11_MOCK_TAG_ROWS,
+  // 지시 413: 예시 태그 행(SCREEN11_MOCK_TAG_ROWS)·«적용 대상 버킷» 섹션
+  // (SCREEN11_MOCK_APPLY_TARGET_HEADER·SCREEN11_MOCK_ALL_BUCKETS_CHIP)은 제거 —
+  // 태그 목록은 실제 API 에서 오고 버킷별 적용 수는 주는 API 가 없다. 목 상수
+  // 파일 상수는 삭제하지 않는다.
 } from '@/src/lib/mock/screen-11';
 
 function tagDotColor(color?: string): string { return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#2563eb'; }
 
-/** 수동/자동 부여 배지 (지시 312 (나)) — 행에서는 testId="tag-origin", 상세 머리에서는 testid 없이 그린다. */
+/** 수동/자동 부여 배지 (지시 312 (나)) — 행에서는 testId="tag-origin", 상세 머리에서는 testid 없이 그린다.
+ *  지시 413: 카운트가 둘 다 없으면(kind === 'none') 부여 출처를 알 수 없는 태그다 —
+ *  «수동» 배지를 지어내지 않고 배지 자리를 비운다 (값처럼 읽히는데 사실이 아닌 고정 글 — 규칙 (B)). */
 function OriginBadge({ item, testId }: { item: TagItem; testId?: string }) {
   const kind = tagOriginKind(item.manualCount, item.autoCount);
   const label = tagOriginLabel(kind, item.manualCount, item.autoCount);
   if (kind === 'none') {
-    return <Text data-mock="true" data-testid={testId} data-origin="manual" style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0', width: '60px', flex: '0 0 auto', minWidth: '60px', background: '#ecfdf5', color: '#047857' }}>수동</Text>;
+    return null;
   }
   const base: Record<string, string> = { height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0', width: '60px', flex: '0 0 auto', minWidth: '60px', alignSelf: 'flex-start' };
   const extra: Record<string, string> = kind === 'manual' ? { background: '#ecfdf5', color: '#047857' } : kind === 'auto' ? { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' } : { background: '#f3f4f6', color: '#374151' };
@@ -323,23 +327,11 @@ export default function TagsPage() {
               <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, flex: '0 0 auto', whiteSpace: 'nowrap' }}>작업</Text>
             </Stack>
             {items.length === 0 ? (
-              /* 지시 335: 태그 0건 빈 상태 — 목업 예시 행 5개를 목 자료로 그린다 (빈 상태 «…없습니다» 글은 쓰지 않는다). */
+              /* 지시 413: 태그 0건 빈 상태 — 목업 예시 행 5개를 그리지 않고 안내 문구로
+                 대체한다 («+ 태그 생성» 단추는 실제 생성 단추라 그대로 안내에 인용).
+                 지시 335 «빈 상태 «…없습니다» 글은 쓰지 않는다»는 지시 413 로 대체된다. */
               <Stack gap={1}>
-                {SCREEN11_MOCK_TAG_ROWS.map((row) => (
-                  <Stack key={row.name} data-mock="true" data-testid="tag-mock-row" direction="horizontal" gap={0} style={{ width: '572px', height: '52px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0 16px', alignItems: 'center' }}>
-                    <Stack style={{ width: '14px', height: '14px', borderRadius: '50%', background: row.color, flex: '0 0 14px', marginRight: '13px' }} />
-                    <Stack style={{ flex: '0 0 244px', minWidth: 0 }}>
-                      <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{row.name}</Text>
-                      <Text style={{ color: '#9ca3af', fontSize: '10px' }}>{row.desc}</Text>
-                    </Stack>
-                    <Text style={{ color: '#374151', fontSize: '13px', flex: '0 0 106px' }}>{row.usage}</Text>
-                    <Stack style={{ flex: '0 0 106px', alignItems: 'flex-start' }}>
-                      <Text style={{ height: '20px', lineHeight: '20px', borderRadius: '10px', fontSize: '10px', textAlign: 'center', padding: '0 10px', minWidth: '60px', flex: '0 0 auto', alignSelf: 'flex-start', ...(row.origin === 'manual' ? { background: '#ecfdf5', color: '#047857' } : { background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8' }) }}>{row.origin === 'manual' ? '수동' : '자동'}</Text>
-                    </Stack>
-                    {/* 목업 행의 «편집» 조작부 — 목 자료라 무동작 단추로 그린다. */}
-                    <button type="button" data-mock="true" style={{ minWidth: '56px', height: '24px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }}>편집</button>
-                  </Stack>
-                ))}
+                <Text style={{ color: '#6b7280', fontSize: '13px' }}>태그가 없습니다. «+ 태그 생성» 단추로 첫 태그를 만드세요.</Text>
               </Stack>
             ) : (() => { const q = tagQuery.trim().toLowerCase(); const shown = q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items; return shown.length === 0 ? (<Text color="secondary">일치하는 태그가 없습니다</Text>) : (
               <Stack gap={1}>
@@ -407,7 +399,12 @@ export default function TagsPage() {
                 </Stack>
                 <Text style={{ color: '#9ca3af', fontSize: '11px', fontFamily: 'monospace' }}>tag: {selected.name} · 적용 노드 {selected.usageCount}</Text>
                 <Stack style={{ borderBottom: '1px solid #e5e7eb' }} />
-                <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>자동 부여 규칙</Text>
+                {/* 지시 413: «자동 부여 규칙» 제목 — 규칙이 없으면 예시 줄이 남으므로
+                    제목 옆에 «예시» 표시를 붙인다 (묶음마다 하나, 조건부). */}
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>자동 부여 규칙</Text>
+                  {selectedRules.length === 0 && <MockNote />}
+                </Stack>
                 {/* 규칙 상자 316×88 — 선택 태그의 규칙이 있으면 그 표현식, 없으면 목업 예시 3줄(목 자료). */}
                 <Stack data-testid="tag-rule-box" style={{ width: '316px', maxWidth: '100%', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px 16px', gap: 1 }}>
                   {selectedRules.length > 0 ? (
@@ -419,15 +416,14 @@ export default function TagsPage() {
                       <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{line}</Text>
                     ))
                   )}
+                  {/* 지시 413: 규칙 각주(RULE_NOTE)는 뜻 설명 글(규칙 동작 설명)이라 유지. */}
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN11_MOCK_RULE_NOTE}</Text>
                 </Stack>
-                {/* 지시 312 (다): 목업 «적용 대상 버킷»·«버킷과의 관계» 섹션 (SCREEN-11 :127-133) —
-                    버킷별 적용 수는 주는 API 가 없어 목업 글자·모양 그대로 목 자료로 그린다. 지시 335: 칩 140×24 중앙 글자. */}
+                {/* 지시 413: 목업 «적용 대상 버킷» 섹션(«전체 버킷» 칩 포함) 제거 —
+                    버킷별 적용 수는 주는 API 가 없고(스키마 확인됨) 값처럼 읽히는데
+                    사실이 아닌 고정 글이다. «버킷과의 관계»·정책 카드는 정책 안내
+                    글(설명)이라 유지한다. 지시 312 (다)의 목업 섹션 결정은 지시 413 로 대체. */}
                 <Stack gap={2}>
-                  <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_APPLY_TARGET_HEADER}</Text>
-                  <Stack direction="horizontal">
-                    <Text data-mock="true" style={{ minWidth: '140px', textAlign: 'center', background: '#111827', color: '#ffffff', fontSize: '11px', height: '24px', borderRadius: '12px', lineHeight: '24px' }}>{SCREEN11_MOCK_ALL_BUCKETS_CHIP}</Text>
-                  </Stack>
                   <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN11_MOCK_BUCKET_RELATION_HEADER}</Text>
                   {SCREEN11_MOCK_BUCKET_RELATION_LINES.map((line) => (
                     <Text key={line} data-mock="true" style={{ color: '#374151', fontSize: '11px', lineHeight: '12px' }}>{line}</Text>
