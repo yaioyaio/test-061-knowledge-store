@@ -308,11 +308,11 @@ describe('지시 309 — 목업 복제', () => {
     expect(screen.getByTestId('chip-inferred')).toHaveTextContent('INFERRED 1');
   });
 
-  it('«승인률 91%»가 검수 대기 줄에 목 자료로 보인다', async () => {
+  it('승인률 글은 그리지 않는다 (지시 444)', async () => {
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
-    expect(screen.getByText('· 승인률 91%').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText(/승인률/)).not.toBeInTheDocument();
   });
 
   it('«검수 정책» 카드와 표 머리는 기존 그대로다 (목 자료가 아니다)', async () => {
@@ -324,15 +324,15 @@ describe('지시 309 — 목업 복제', () => {
     expect(screen.getByText('전체 1').getAttribute('data-mock')).toBeNull();
   });
 
-  it('전체 목 요소 개수 — «승인률 91%» + 행마다 스토어 이름 1개 + «일괄 승인» 단추', async () => {
+  it('전체 목 요소 개수 — «일괄 승인» 단추', async () => {
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
-    // 지시 334 3·4: 행마다 출처 둘째 줄 «knowledge.rl» 1개 + «일괄 승인» 1개가
-    // 더해져 «승인률 91%»와 함께 총 3개. 지시 382 화면 06: «일괄 승인»이 목업
+    // 지시 334 4: «일괄 승인» 1개. 지시 382 화면 06: «일괄 승인»이 목업
     // 카드 행(행 4)으로 바뀌며 그 행 안 목 자료 4개(안내 글·점수 범위·«혼합»·
-    // «전 버킷»)가 더해져 총 7개가 된다 — 정확한 값 갱신(지시 334 주석 기준).
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
+    // «전 버킷»)가 더해져 총 5개가 된다 — 지시 444에서 승인률, 지시 447에서
+    // 스토어 이름 목 요소가 빠져 정확한 값 갱신(지시 334 주석 기준).
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(5);
   });
 
   it('목록이 있어도 목업 예시 행(통합 모드 파사드 등)은 섞지 않는다', async () => {
@@ -365,15 +365,13 @@ describe('지시 334 — 화면 06 보정', () => {
     expect(screen.getByTestId('review-col-source').style.width).toBe('230px');
   });
 
-  it('3: 출처 칸에 둘째 줄 «스토어 이름»이 목 자료로 보인다', async () => {
+  it('스토어 이름 글은 그리지 않는다 (지시 447)', async () => {
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } }, '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '개인 노트' }], count: 1 } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
-    const store = screen.getByText('knowledge.rl');
-    expect(store.getAttribute('data-mock')).toBe('true');
-    // 버킷명(첫째 줄)과 행 안에 같이 있다.
+    expect(screen.queryByText('knowledge.rl')).not.toBeInTheDocument();
+    // 버킷명(첫째 줄)은 행 안에 같이 있다.
     const source = screen.getByTestId('review-col-source');
-    expect(source).toContainElement(store);
     expect(source.textContent).toContain('개인 노트');
   });
 
