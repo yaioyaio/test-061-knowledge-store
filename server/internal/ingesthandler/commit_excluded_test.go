@@ -258,3 +258,44 @@ func TestCommitEmptyExcludedListLoadsAll(t *testing.T) {
 
 // 빈 줄 방지 — 미사용 import 정리용.
 var _ = strings.TrimSpace
+
+// 지시 432 (D3) 시험 — 미리보기 노드가 0건인 묶음의 적재(커밋)는 422이고
+// 아무것도 쓰지 않는다 ( UpsertNodes 호출 없음, 잡 상태 preview_ready 유지).
+func TestCommitZeroNodesIs422(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+
+	writer := &fakeGraphWriter{}
+	h.SetGraphWriter(writer)
+
+	// 노드 0건 미리보기 — 빈 배열.
+	jobID := seedJobWithPreview(t, pool, bktID, "preview_ready", []previewNode{})
+
+	rec := do(t, h, "POST", "/ingest/jobs/"+jobID+"/commit", "jobId", jobID, "")
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("커밋 상태 = %d, 기대 422 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var p struct {
+		Type   string `json:"type"`
+		Status int    `json:"status"`
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+		t.Fatalf("오류 본문 파싱 실패: %v", err)
+	}
+	if p.Detail != "적재할 노드가 없습니다. 파일 내용이나 추출 설정을 확인하세요." {
+		t.Errorf("세부 내용 = %q, 기대 «적재할 노드가 없습니다. 파일 내용이나 추출 설정을 확인하세요.»", p.Detail)
+	}
+	if len(writer.calls) != 0 {
+		t.Fatalf("UpsertNodes 호출 = %d, 기대 0 (0건은 쓰기 없음)", len(writer.calls))
+	}
+	// 잡 상태 — 거부됐으므로 그대로 preview_ready (다시 시도 가능).
+	var state string
+	if err := pool.QueryRow(context.Background(),
+		"SELECT state::text FROM ingest_job WHERE id = $1", jobID).Scan(&state); err != nil {
+		t.Fatalf("잡 상태 조회 실패: %v", err)
+	}
+	if state != "preview_ready" {
+		t.Errorf("잡 상태 = %s, 기대 preview_ready (거부는 아무것도 바꾸지 않는다)", state)
+	}
+}
