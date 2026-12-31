@@ -59,7 +59,7 @@ _SYSTEM_PROMPT = """당신은 지식 그래프 추출기입니다.
 {"label": "이름", "type": "개념|결정|사실|작업|인물", "confidence": 0.0~1.0, "excerpt": "근거 문장"}
 
 규칙:
-- 확신 없으면 confidence를 0.3 미만으로.
+- 확신 없으면 confidence를 0.3 이하로.
 - 텍스트에 없는 내용은 추측하지 말 것.
 - 설명·마크다운 fences 없이 JSON 배열만 출력.
 """
@@ -352,10 +352,10 @@ class LlmClient:
                 conf = 0.5
             conf = max(0.0, min(1.0, conf))
 
-            # 신뢰도 태그 — 추출 단계 규칙: 0.7 이상 EXTRACTED, 미만 AMBIGUOUS
+            # 신뢰도 태그 — 추출 단계 규칙: 0.7 이상 EXTRACTED, 0.3 초과 INFERRED, 0.3 이하 AMBIGUOUS (지시 462 — 잠정 결정)
             if conf >= 0.7:
                 tag = "EXTRACTED"
-            elif conf >= 0.3:
+            elif conf > 0.3:
                 tag = "INFERRED"
             else:
                 tag = "AMBIGUOUS"
