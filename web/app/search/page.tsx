@@ -26,6 +26,7 @@ import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
+import { MockNote } from '@/src/components/mock-note';
 import { TransitionBanner } from '@/src/components/TransitionBanner';
 
 // Table 제네릭 제약(Record<string, unknown>)에 맞추어 타입 별칭으로 정의.
@@ -217,7 +218,7 @@ export default function SearchPage() {
             <div data-mock="true"><Card width={988} padding={6} style={{ background: '#ffffff', border: '1px dashed #e5e7eb', borderRadius: '10px', padding: '13px 24px 11px', minHeight: '88px' }}>
               <Stack style={{ gap: '6px' }}>
                 <Stack direction="horizontal" hAlign="between">
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '15px', fontWeight: 600 }}>{SCREEN25_MOCK_MERGING_CARD_TITLE}</Text>
+                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}><Text data-mock="true" style={{ color: '#9ca3af', fontSize: '15px', fontWeight: 600 }}>{SCREEN25_MOCK_MERGING_CARD_TITLE}</Text><MockNote /></Stack>
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '14px', fontWeight: 700 }}>?</Text>
                 </Stack>
                 <Stack direction="horizontal" gap={2}>

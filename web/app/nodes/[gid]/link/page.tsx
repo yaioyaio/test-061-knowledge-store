@@ -22,6 +22,7 @@ import {
   SCREEN23_MOCK_SOURCE_SEARCH_HINT,
   SCREEN23_MOCK_TARGET_ROW,
 } from '@/src/lib/mock/screen-23';
+import { MockNote } from '@/src/components/mock-note';
 
 // 이 화면은 라우트 파라미터 gid로 동작한다 — 정적 프리렌더 금지.
 export const dynamic = 'force-dynamic';
@@ -302,7 +303,7 @@ export default function LinkCreatePage() {
                 justifyContent: 'center',
               }}
             >
-              <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{SCREEN23_MOCK_TARGET_ROW.title}</Text>
+              <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}><Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{SCREEN23_MOCK_TARGET_ROW.title}</Text><MockNote /></Stack>
               <Text data-mock="true" style={{ color: '#6b7280', fontSize: '10px', fontFamily: 'var(--font-mono, monospace)' }}>{SCREEN23_MOCK_TARGET_ROW.sub}</Text>
             </Stack>
           )}
