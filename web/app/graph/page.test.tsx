@@ -7,7 +7,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GraphExplorerPage from './page';
-import { MOCK_SCREEN_08_SELECTED } from '@/src/lib/mock/screen-08';
 import { fatalErrors, watchUnhandledErrors } from '@/src/test-utils/unhandled';
 
 const replaceMock = vi.fn();
@@ -236,14 +235,13 @@ describe('지시 211 CD — 선택 노드 카드', () => {
       '/graph/communities': { status: 200, body: { items: communities } },
     });
   }
-  it('처음에는 목업 예시 선택 카드가 목 자료로 보인다', async () => {
+  it('처음에는 «노드를 선택하면 상세가 여기에 보입니다.» 한 줄이 보인다 (지시 422)', async () => {
     stubGraph([node]);
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
-    // 지시 349 화면 08 항목 2: 아무 노드도 고르지 않은 처음 상태에서 목업 예시
-    // «선택: Decision — 스토어 분할 규칙» 카드를 목 자료로 그린다 (지휘자 결정).
-    const mockTitle = screen.getByText('선택: Decision — 스토어 분할 규칙');
-    expect(mockTitle.closest('[data-mock="true"]')).not.toBeNull();
+    // 지시 422: 아무 노드도 고르지 않은 상태 — 목업 예시 카드 대신 한 줄 안내.
+    expect(screen.getByText('노드를 선택하면 상세가 여기에 보입니다.')).toBeInTheDocument();
+    expect(screen.queryByText('선택: Decision — 스토어 분할 규칙')).toBeNull();
   });
   it('노드 줄을 누르면 선택 카드가 보인다', async () => {
     stubGraph([node]);
@@ -267,7 +265,7 @@ describe('지시 211 CD — 선택 노드 카드', () => {
     fireEvent.click(screen.getByRole('button', { name: '맥락 보기' }));
     expect(routerStub.push).toHaveBeenCalledWith(expect.stringContaining('/nodes/ws1%3Abkt-1%3An1/context'));
   });
-  it('같은 줄을 다시 누르면 실제 카드는 사라지고 목업 예시 카드로 돌아간다', async () => {
+  it('같은 줄을 다시 누르면 실제 카드는 사라지고 «노드를 선택하면…» 한 줄로 돌아간다 (지시 422)', async () => {
     stubGraph([node]);
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
@@ -275,8 +273,8 @@ describe('지시 211 CD — 선택 노드 카드', () => {
     fireEvent.click(row);
     await waitFor(() => expect(screen.getAllByText(/선택:/).length).toBeGreaterThanOrEqual(1));
     fireEvent.click(row);
-    // 지시 349 화면 08 항목 2: 선택 해제면 목업 예시 카드가 다시 보인다.
-    await waitFor(() => expect(screen.getByText('선택: Decision — 스토어 분할 규칙')).toBeInTheDocument());
+    // 지시 422: 선택 해제면 «노드를 선택하면 상세가 여기에 보입니다.» 한 줄이 보인다.
+    await waitFor(() => expect(screen.getByText('노드를 선택하면 상세가 여기에 보입니다.')).toBeInTheDocument());
     expect(screen.queryByText(/선택: Concept/)).toBeNull();
   });
   it('communityId가 communities에 있으면 커뮤니티가 보이고 없으면 안 보인다', async () => {
@@ -341,15 +339,15 @@ describe('지시 221 JA — 선택 카드 연결 수', () => {
     expect(screen.queryByText(/연결 /)).toBeNull();
     expect(screen.getByRole('button', { name: '상세 보기' })).toBeInTheDocument();
   });
-  it('선택을 해제하면 요청이 더 나가지 않는다', async () => {
+  it('선택을 해제하면 요청이 더 나가지 않는다 (지시 422: 해제 후 한 줄 안내)', async () => {
     const { calls } = stubWithNeighbors({ status: 200, body: { items: [{}, {}, {}], count: 3 } });
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getAllByText(/스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
     fireEvent.click(selectNode());
     await waitFor(() => expect(screen.getByText('연결 3')).toBeInTheDocument());
     fireEvent.click(screen.getAllByText(/스토어 분할 규칙/)[0].closest('[role="button"]') as HTMLElement);
-    // 지시 349 화면 08 항목 2: 해제하면 실제 카드(«연결 3») 대신 목업 예시 카드가 보인다.
-    await waitFor(() => expect(screen.getByText('선택: Decision — 스토어 분할 규칙')).toBeInTheDocument());
+    // 지시 422: 해제하면 실제 카드(«연결 3») 대신 «노드를 선택하면…» 한 줄이 보인다.
+    await waitFor(() => expect(screen.getByText('노드를 선택하면 상세가 여기에 보입니다.')).toBeInTheDocument());
     expect(screen.queryByText('연결 3')).toBeNull();
     expect(calls.filter((c) => c.includes('/graph/neighbors'))).toHaveLength(1);
   });
@@ -627,24 +625,16 @@ describe('지시 349 — 화면 08 보정', () => {
     expect(force.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('아무 노드도 고르지 않으면 목업 예시 선택 카드가 목 자료로 보인다 — 단추는 무동작 (항목 2)', async () => {
+  it('아무 노드도 고르지 않으면 «노드를 선택하면 상세가 여기에 보입니다.» 한 줄이 보인다 (지시 422 — 항목 2 대체)', async () => {
     stubOne349();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
-    const title = screen.getByText('선택: Decision — 스토어 분할 규칙');
-    expect(title.closest('[data-mock="true"]')).not.toBeNull();
-    expect(screen.getByText('ws-local:personal:node-0042')).toBeInTheDocument();
-    expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
-    expect(screen.getByText('연결 6 · 커뮤니티: 아키텍처 규칙')).toBeInTheDocument();
-    expect(screen.getByText('경로 모드: 이 노드에서 2홉 경로 표시 중')).toBeInTheDocument();
-    // 단추 2개 — 눌러도 화면 이동이 없다 (목 조작부).
-    const detail = screen.getByRole('button', { name: '상세 보기' });
-    const context = screen.getByRole('button', { name: '맥락 보기' });
-    expect(detail.getAttribute('data-mock')).toBe('true');
-    expect(context.getAttribute('data-mock')).toBe('true');
-    fireEvent.click(detail);
-    fireEvent.click(context);
-    expect(routerStub.push).not.toHaveBeenCalled();
+    expect(screen.getByText('노드를 선택하면 상세가 여기에 보입니다.')).toBeInTheDocument();
+    // 목업 예시 카드와 그 안 단추 2개는 없다 (지시 422).
+    expect(screen.queryByText('선택: Decision — 스토어 분할 규칙')).toBeNull();
+    expect(screen.queryByText('ws-local:personal:node-0042')).toBeNull();
+    expect(screen.queryByRole('button', { name: '상세 보기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '맥락 보기' })).toBeNull();
   });
 
   // 지시 370 화면 08 항목 1: «노드 유형» 머리글 아래가 8px → 4px 로 줄었다
@@ -680,7 +670,7 @@ describe('지시 356 — 화면 08 보정', () => {
     expect(splitNodeLabel('아키텍처', 22)).toEqual({ lines: ['아키텍처'], fontSize: 9 });
   });
 
-  it('선택 카드 — 위 여백 12px, 아래 22px (항목 선택 2)', async () => {
+  it('선택 안내 줄 — 왼쪽 24px, 아래 22px (지시 422 — 목업 예시 카드 대체)', async () => {
     stubFetch({
       '/graph/explore': {
         status: 200,
@@ -689,11 +679,10 @@ describe('지시 356 — 화면 08 보정', () => {
       '/graph/communities': { status: 200, body: { items: [], count: 0 } },
     });
     render(<GraphExplorerPage />);
-    // 고른 노드 없음 → 목 자료 카드가 뜬다 (지시 349 항목 2).
-    await waitFor(() => expect(screen.getByText(MOCK_SCREEN_08_SELECTED.title)).toBeInTheDocument());
-    const card = screen.getByText(MOCK_SCREEN_08_SELECTED.title).closest('[data-mock="true"][style]') as HTMLElement;
-    expect(card).not.toBeNull();
-    expect(card).toHaveStyle({ padding: '12px 20px 20px', bottom: '22px' });
+    // 고른 노드 없음 → «노드를 선택하면…» 한 줄이 뜬다 (지시 422).
+    await waitFor(() => expect(screen.getByText('노드를 선택하면 상세가 여기에 보입니다.')).toBeInTheDocument());
+    const hint = screen.getByText('노드를 선택하면 상세가 여기에 보입니다.');
+    expect(hint).toHaveStyle({ left: '24px', bottom: '22px' });
   });
 });
 
@@ -710,11 +699,14 @@ describe('지시 370 — 화면 08 보정', () => {
     });
   }
 
-  it('«버킷»·«표시 옵션» 머리글 아래 1px, «노드 유형» 4px (항목 1)', async () => {
+  it('«버킷»·«표시 옵션» 머리글 아래 1px, «노드 유형» 4px (지시 422: «버킷»은 «예시» 묶음 머리글 줄에)', async () => {
     stubOne370();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
-    expect(screen.getByText('버킷')).toHaveStyle({ marginBottom: '1px' });
+    // 지시 422: «버킷» 머리글은 «예시» 표시(MockNote)와 한 줄 — 아래 1px은 그 줄 묶음에 있다.
+    const bucketHeader = screen.getByText('버킷').parentElement as HTMLElement;
+    expect(bucketHeader).toHaveStyle({ marginBottom: '1px' });
+    expect(bucketHeader.querySelector('[data-mock-note="true"]')).not.toBeNull();
     expect(screen.getByText('표시 옵션')).toHaveStyle({ marginBottom: '1px' });
     expect(screen.getByText('노드 유형')).toHaveStyle({ marginBottom: '4px' });
   });
@@ -809,5 +801,56 @@ describe('지시 378 — 화면 08 보정', () => {
     expect(routerStub.push).toHaveBeenCalledWith('/browser');
     fireEvent.click(code);
     expect(routerStub.push).toHaveBeenCalledWith('/code-graph');
+  });
+});
+
+// 지시 422 — 사용성 보정 P4: 화면 08 반응 없는 단추·목 자료 처리.
+describe('지시 422 — 사용성 보정 (화면 08)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  function stubOne() {
+    return stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+  }
+
+  it('버킷 묶음에 «예시» 표시가 있고 단추 3개는 비활성(title «예시 화면의 단추입니다»)이다', async () => {
+    stubOne();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    // «버킷» 머리글 줄에 «예시» 표시 1개.
+    const header = screen.getByText('버킷').parentElement as HTMLElement;
+    expect(header.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+    // 단추 3개 — 비활성 + title, 눌러도 화면 이동이 없다.
+    for (const label of ['코드 / 프로젝트', '지식 / 문서', '개인 노트']) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
+      expect(btn).toHaveAttribute('title', '예시 화면의 단추입니다');
+      fireEvent.click(btn);
+    }
+    expect(routerStub.push).not.toHaveBeenCalled();
+  });
+
+  it('«정렬»·«엣지 신뢰도 태그 표시» 단추는 비활성(title «준비 중인 기능입니다»)이다', async () => {
+    stubOne();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
+    const sort = screen.getByRole('button', { name: '정렬' });
+    expect(sort).toHaveAttribute('aria-disabled', 'true');
+    expect(sort).toHaveAttribute('title', '준비 중인 기능입니다');
+    const tag = screen.getByRole('button', { name: '엣지 신뢰도 태그 표시' });
+    expect(tag).toHaveAttribute('aria-disabled', 'true');
+    expect(tag).toHaveAttribute('title', '준비 중인 기능입니다');
+  });
+
+  it('노드를 고르면 실제 선택 카드가 실제 값(이름·종류)으로 그리고 단추는 동작한다', async () => {
+    stubOne();
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getAllByTestId('graph-node').length).toBeGreaterThanOrEqual(1));
+    fireEvent.click(screen.getAllByTestId('graph-node')[0].closest('[role="button"]') as HTMLElement);
+    await waitFor(() => expect(screen.getAllByText(/선택: Concept — 스토어 분할 규칙/).length).toBeGreaterThanOrEqual(1));
+    // 실제 카드의 «상세 보기»는 동작한다 — 이동 주소가 있다.
+    fireEvent.click(screen.getByRole('button', { name: '상세 보기' }));
+    expect(routerStub.push).toHaveBeenCalledWith(expect.stringContaining('/nodes/'));
   });
 });

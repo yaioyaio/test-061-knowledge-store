@@ -18,7 +18,8 @@ import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
-import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL, MOCK_SCREEN_08_SELECTED } from '@/src/lib/mock/screen-08';
+import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
+import { MockNote } from '@/src/components/mock-note';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체 (AMBIGUOUS 포함)' },
@@ -114,10 +115,16 @@ export default function GraphExplorerPage() {
           {/* 지시 341 항목 10: 줄 간격 — 체크 줄 24px, 머리글 아래 4px.
               지시 370 화면 08 항목 1: 머리글 아래 간격이 묶음마다 누적돼 카드
               아래쪽으로 11~21px 밀리던 것 — 아래 값들로 ±5px 이내 맞춤. */}
+          {/* 지시 422: 버킷 목록은 목 상수(화면 08 이 버킷 목록 API 를 부르지 않는다 —
+              새 요청을 더하지 않는다) — 묶음에 «예시» 표시를 붙이고 단추는
+              비활성 + title «예시 화면의 단추입니다» 로 둔다. */}
           <Stack gap={0}>
-            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '1px' }}>버킷</Text>
+            <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', marginBottom: '1px' }}>
+              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷</Text>
+              <MockNote />
+            </Stack>
             {MOCK_SCREEN_08_BUCKETS.map((b) => (
-              <button key={b.label} type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}>
+              <button key={b.label} type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'default' }}>
                 <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: b.checked ? '#2563eb' : '#ffffff', border: b.checked ? 'none' : '1px solid #9ca3af' }} />
                 {b.label}
               </button>
@@ -156,7 +163,8 @@ export default function GraphExplorerPage() {
           <Stack gap={0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
             {/* 지시 370 화면 08 항목 1: «표시 옵션» 머리글 아래 4px→1px. */}
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '1px' }}>표시 옵션</Text>
-            <button type="button" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: '1px solid #2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
+            {/* 지시 422: «엣지 신뢰도 태그 표시» — 주는 API 가 없어 준비 중 비활성. */}
+            <button type="button" disabled aria-disabled="true" title="준비 중인 기능입니다" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'default' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: '1px solid #2563eb' }} />{MOCK_SCREEN_08_EDGE_TAG_LABEL}</button>
             <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
             <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>
           </Stack>
@@ -207,7 +215,8 @@ export default function GraphExplorerPage() {
               <Button label="코드 그래프" style={{ height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }} clickAction={() => router.push('/code-graph')} />
             </Stack>
             <Stack direction="horizontal" gap={2}>
-              <button type="button" data-mock="true" style={{ width: '80px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: 0 }}>정렬</button>
+              {/* 지시 422: «정렬» — 정렬을 주는 API 가 없어 준비 중 비활성. */}
+            <button type="button" disabled aria-disabled="true" title="준비 중인 기능입니다" data-mock="true" style={{ width: '80px', height: '24px', borderRadius: '6px', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', padding: 0, cursor: 'default' }}>정렬</button>
               <Button label="내보내기" isDisabled={nodes.length === 0} style={{ width: '76px', height: '24px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '11px' }} clickAction={handleExport} />
             </Stack>
           </Stack>
@@ -289,25 +298,11 @@ export default function GraphExplorerPage() {
                   </Card>
                 );
               })()}
-              {/* 지시 349 화면 08 항목 2: 아무 노드도 고르지 않은 처음 상태 —
-                  목업 예시 선택 카드를 목 자료로 그린다 (노드를 고르면 위 실제
-                  카드가 그린다). 단추 2개는 무동작 목 조작부. */}
+              {/* 지시 422: 아무 노드도 고르지 않은 상태 — 목업 예시 선택 카드 대신
+                  «노드를 선택하면 상세가 여기에 보입니다.» 한 줄을 그린다. 노드를
+                  고르면 위 실제 카드가 실제 값(이름·종류·신뢰도·연결 수)으로 그린다. */}
               {!selectedGid && (
-                <Card width={300} padding={6} data-mock="true" style={{ position: 'absolute', left: '24px', bottom: '22px', width: '300px', background: '#ffffff', border: '2px solid #2563eb', borderRadius: '10px', padding: '12px 20px 20px' }}>
-                  <Stack gap={2} data-mock="true">
-                    <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{MOCK_SCREEN_08_SELECTED.title}</Text>
-                    <Text style={{ color: '#6b7280', fontSize: '11px', fontFamily: 'monospace' }}>{MOCK_SCREEN_08_SELECTED.gid}</Text>
-                    <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '86px', height: '18px', borderRadius: '9px', background: MOCK_SCREEN_08_SELECTED.tagBg, color: MOCK_SCREEN_08_SELECTED.tagColor, fontSize: '9px' }}>{MOCK_SCREEN_08_SELECTED.tag}</span>
-                      <Text style={{ color: '#6b7280', fontSize: '10px' }}>{MOCK_SCREEN_08_SELECTED.meta}</Text>
-                    </Stack>
-                    <Text style={{ color: '#f97316', fontSize: '11px', fontWeight: 600 }}>{MOCK_SCREEN_08_SELECTED.pathNote}</Text>
-                    <Stack direction="horizontal" gap={2}>
-                      <button type="button" data-mock="true" style={{ width: '120px', height: '28px', background: '#2563eb', color: '#ffffff', fontSize: '11px', borderRadius: '6px', border: 'none', cursor: 'pointer' }}>{MOCK_SCREEN_08_SELECTED.detailLabel}</button>
-                      <button type="button" data-mock="true" style={{ width: '120px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', borderRadius: '6px', cursor: 'pointer' }}>{MOCK_SCREEN_08_SELECTED.contextLabel}</button>
-                    </Stack>
-                  </Stack>
-                </Card>
+                <Text style={{ position: 'absolute', left: '24px', bottom: '22px', color: '#6b7280', fontSize: '11px' }}>노드를 선택하면 상세가 여기에 보입니다.</Text>
               )}
             </Stack>
           )}
