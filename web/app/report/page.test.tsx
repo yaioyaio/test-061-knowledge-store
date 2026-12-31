@@ -184,7 +184,7 @@ describe('지시 313 — 목업 복제', () => {
   function stubFull() {
     stubReport({ keyConcepts: ['실제 핵심 개념'], subsystems: ['실제 서브시스템'], surprisingLinks: ['실제 놀라운 연결'], questions: ['실제 추천 질문'], meta: mockMeta });
   }
-  it('노드·엣지 카드 각주는 실제 글, 고아 노드 카드 각주는 목 자료로 보인다 (지시 442)', async () => {
+  it('노드·엣지 카드 각주는 실제 글, 고아 노드 카드 각주는 «연결이 없는 노드»로 보인다 (지시 446)', async () => {
     stubFull();
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
@@ -192,7 +192,9 @@ describe('지시 313 — 목업 복제', () => {
     expect(screen.getByText('리포트에 모은 연결 수').getAttribute('data-mock')).toBeNull();
     expect(screen.queryByText('EXTRACTED 1,382 · INFERRED 245')).toBeNull();
     expect(screen.queryByText('결정적 3,914 · 추론 1,009')).toBeNull();
-    expect(screen.getByText('문서 추출 8 · 코드 4 — 연결 검토 필요').getAttribute('data-mock')).toBe('true');
+    // 지시 446: 고아 각주의 가짜 수(«문서 추출 8 · 코드 4»)는 지웠다.
+    expect(screen.getByText('연결이 없는 노드').getAttribute('data-mock')).toBeNull();
+    expect(screen.queryByText(/문서 추출 8 · 코드 4/)).toBeNull();
   });
   it('«자동 클러스터링 결과» 각주는 기존 각주라 목 자료가 아니다', async () => {
     stubFull();
@@ -206,15 +208,13 @@ describe('지시 313 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
     expect(screen.getByText('내보내기 형식은 Graphify의 GRAPH_REPORT.md와 동일한 구조를 따릅니다.').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — 실제 목록 옆에도 붙는 목 자료까지 세면 9개 (지시 442)', async () => {
+  it('전체 목 요소 개수 — 실제 목록이 있어도 목 자료는 3개뿐이다 (지시 446)', async () => {
     stubFull();
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
-    // 지시 442: 노드·엣지 각주는 실제 글로 바꿔 목 자료 2개가 빠진다.
-    // 지시 335: 통계 각주 1 + 안내 카드 목 줄2 1 + 목 줄3 1 = 3. 실제 목록이 있어도
-    // 핵심 개념 행의 막대·수 2개와 서브시스템 행의 노드 수·내부 엣지 수 2개는
-    // 응답에 없는 값이라 목 자료로 붙는다 (이름만 실제).
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
+    // 지시 446: 고아 각주(1)와 실제 행 옆 막대·수·노드/엣지 수 목 값(4)을 지웠다.
+    // 남은 목 자료는 안내 카드 목 줄2 1 + 목 줄3 1 = 2 (통계 각주는 전부 실제 글).
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2);
   });
   it('실제 목록 옆 목업 예시 행은 섞지 않는다 (규칙 6)', async () => {
     stubFull();
@@ -268,24 +268,36 @@ describe('지시 335 — 화면 10 보정', () => {
     expect(screen.getByText('신뢰도가 낮은 연결(0.85 미만)은 "확인 필요"로 분리 표기하고 검수 큐로 보냅니다 (R-SEA-4). 원본 데이터는 변경되지 않습니다.').getAttribute('data-mock')).toBe('true');
   });
 
-  it('1: 핵심 개념은 실제 이름이 있어도 상위 4개만 그리고 수·막대는 목 자료로 붙인다', async () => {
+  it('1: 핵심 개념은 실제 이름이 있어도 상위 4개만 그리고 수·막대는 그리지 않는다 (지시 446)', async () => {
     stubReport({ keyConcepts: ['가', '나', '다', '라', '마'], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 0, note: '', nodeTotal: 1, edgeTotal: 1, communityCount: 1, orphanCount: 0 } });
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('핵심 개념 — 연결 수 상위')).toBeInTheDocument());
     expect(screen.getByText('가')).toBeInTheDocument();
     expect(screen.queryByText('마')).not.toBeInTheDocument();
-    // 수·막대는 응답에 없는 값 — 목 자료로 붙는다.
-    expect(screen.getByText('38').getAttribute('data-mock')).toBe('true');
+    // 지시 446: 수·막대는 응답에 없는 값 — 가짜 수(38 등)와 목 표기는 남지 않는다.
+    expect(screen.queryByText('38')).not.toBeInTheDocument();
+    expect(screen.queryByText('31')).not.toBeInTheDocument();
+  });
+
+  it('0건 묶음 머리에 «예시» 표시가 붙는다 (지시 446)', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
+    // 핵심 개념·서브시스템·놀라운 연결 묶음 머리 각각에 «예시» 알약이 있다.
+    expect(screen.getAllByText('예시')).toHaveLength(3);
+    expect(screen.getAllByText('예시').every((el) => el.getAttribute('data-mock') === 'true' || el.closest('[data-mock="true"]') || el.tagName === 'SPAN')).toBe(true);
   });
 });
 
 describe('지시 347 — 화면 10 보정', () => {
-  it('실제 놀라운 연결은 3개만 두 줄로 그린다', async () => {
+  it('실제 놀라운 연결은 3개만 그리고 설명·점수는 그리지 않는다 (지시 446)', async () => {
     stubReport({ keyConcepts: ['A'], subsystems: ['S'], surprisingLinks: ['링크1', '링크2', '링크3', '링크4'], questions: ['질문1'], meta: { nodeCount: 1, edgeCount: 1, communityCount: 1, orphanCount: 1 } });
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('링크1')).toBeInTheDocument());
     expect(screen.queryByText('링크4')).not.toBeInTheDocument();
-    expect(screen.getByText('개인 노트 ↔ 지식 버킷 · 크로스 버킷 · 확인 필요')).toBeInTheDocument();
+    // 지시 446: 실제 항목의 목업 설명·점수는 지웠다.
+    expect(screen.queryByText('개인 노트 ↔ 지식 버킷 · 크로스 버킷 · 확인 필요')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.65 확인')).not.toBeInTheDocument();
   });
 });
 describe('지시 353 — 화면 10 보정', () => {
