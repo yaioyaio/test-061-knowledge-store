@@ -35,10 +35,12 @@ import {
   SCREEN15_MOCK_ACCOUNT_NOTES,
   SCREEN15_MOCK_DISPLAY_CARD,
   SCREEN15_MOCK_LLM_API_KEY_NOTE,
-  SCREEN15_MOCK_MCP_CARD,
+  // 지시 413: «저장소 / 데이터 위치» 카드(SCREEN15_MOCK_STORAGE_CARD)와 «에이전트
+  // 연동 (MCP)» 카드(SCREEN15_MOCK_MCP_CARD)는 제거 — 주는 API 가 없는 가짜 경로·
+  // 엔드포인트다. 목 상수 파일 상수는 삭제하지 않는다.
   SCREEN15_MOCK_NOTIFICATION_NOTES,
-  SCREEN15_MOCK_STORAGE_CARD,
 } from '@/src/lib/mock/screen-15';
+import { MockNote } from '@/src/components/mock-note';
 
 /** 인제스트 제외 패턴 한도 (지시 114 D-100 2번) — 서버 검증(지시 113 D-99 5번)
  *  과 같은 숫자. 한 곳의 상수로 둔다: 화면도 같은 한도로 막고 같은 문구를 낸다. */
@@ -474,42 +476,12 @@ export default function SettingsPage() {
         <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', marginTop: '8px' }}>{SCREEN15_MOCK_LLM_API_KEY_NOTE}</Text>
         </Stack>
       </Card>
-      {/* 지시 314 (다): 목업 «저장소 / 데이터 위치»·«에이전트 연동 (MCP)» 행 (SCREEN-15 :73-87) —
-          스토어 루트·MCP 엔드포인트는 주는 API 가 없어 목업 글자·모양 그대로. «복사» 단추는 무동작.
-          지시 339 항목 5: 카드 패딩 '24px' → '20px 24px' (목업 높이 150 맞춤). */}
-      <Stack direction="horizontal" gap={5}>
-        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
-          <Stack gap={2}>
-            <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_STORAGE_CARD.title}</Text>
-            <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_STORAGE_CARD.rootLabel}</Text>
-            <span style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '7px 14px', width: '340px' }}>
-              <Text data-mock="true" style={{ color: '#111827', fontSize: '12px', fontFamily: 'monospace' }}>{SCREEN15_MOCK_STORAGE_CARD.rootValue}</Text>
-            </span>
-            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_STORAGE_CARD.note}</Text>
-          </Stack>
-        </Card>
-        <Card data-testid="settings-card" width={484} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px' }}>
-          <Stack gap={2}>
-            <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN15_MOCK_MCP_CARD.title}</Text>
-            <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN15_MOCK_MCP_CARD.endpointLabel}</Text>
-            {/* 지시 369 화면 15 항목 2: 안쪽 주소 상자가 36px 라 24px 로 묶으면
-                각주가 딸려 올라온다 — 묶음 높이를 36px 로 (각주 468 예상). */}
-            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', height: '36px' }}>
-              <span style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', padding: '7px 14px', width: '340px' }}>
-                <Text data-mock="true" style={{ color: '#111827', fontSize: '12px', fontFamily: 'monospace' }}>{SCREEN15_MOCK_MCP_CARD.endpointValue}</Text>
-              </span>
-              <button
-                type="button"
-                data-mock="true"
-                style={{ width: '60px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flex: '0 0 60px' }}
-              >
-                {SCREEN15_MOCK_MCP_CARD.copyButton}
-              </button>
-            </Stack>
-            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN15_MOCK_MCP_CARD.note}</Text>
-          </Stack>
-        </Card>
-      </Stack>
+      {/* 지시 413: 목업 «저장소 / 데이터 위치»·«에이전트 연동 (MCP)» 카드 제거 —
+          스토어 루트(~/knowledge-studio/ws-local)·MCP 엔드포인트(127.0.0.1:7475/mcp)는
+          주는 API 가 없고(서버 코드에 해당 문자열 없음 확인) 새 요청·새 엔드포인트 없이
+          실제 값으로 바꿀 수 없다. 값처럼 읽히는데 사실이 아닌 고정 글(규칙 (B))이라
+          카드 전체와 «복사» 무동작 단추를 함께 뺀다. 목 상수 파일 상수는 삭제하지
+          않는다. 지시 314 (다)의 목업 카드 결정과 지시 339 항목 5는 지시 413 으로 대체. */}
       {/* 지시 339 항목 2: 셋째 줄 — 목업대로 폭 316 카드 3개 «표시»«알림»
           «세션 · 계정» (SCREEN-15 :89-118). 목업에 없는 «통합 모드» 카드는
           지웠다(오른쪽 위 «통합 모드 설정» 단추가 같은 일을 한다). 실제 기능
@@ -527,7 +499,12 @@ export default function SettingsPage() {
       <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 24px' }}>
       {/* 지시 348 화면 15 항목 1(나): 카드 안 줄 간격 5px, 제목 아래 3px — 목업 높이 110. */}
       <Stack style={{ gap: '5px' }}>
-        <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700, marginBottom: '3px' }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
+        {/* 지시 413: «표시» 카드는 남는 예시 묶음(테마·검색 정렬은 주는 API 가 없음) —
+            제목 옆에 «예시» 표시를 붙인다. 묶음마다 MockNote 는 하나. */}
+        <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', marginBottom: '3px' }}>
+          <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 700 }}>{SCREEN15_MOCK_DISPLAY_CARD.title}</Text>
+          <MockNote />
+        </Stack>
         <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '54px' }}>{SCREEN15_MOCK_DISPLAY_CARD.themeLabel}</Text>
           <button

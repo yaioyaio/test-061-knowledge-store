@@ -232,10 +232,13 @@ describe('지시 333 — 화면 03 보정', () => {
     { match: (u: string) => u.includes('/buckets/bkt-2/ingest/status'), response: json(200, jobs) },
     { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
   ];
-  it('부제가 스토어 경로와 시맨틱 추출을 적는다', async () => {
+  it('부제에서 스토어 경로를 뺀다 (지시 413에서 반전)', async () => {
     stubFetch(routes(ingestStatus));
     render(<KnowledgeBucketPage />);
-    await waitFor(() => expect(screen.getByText('스토어: ws-local/knowledge.rl · 반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)')).toBeInTheDocument());
+    // 지시 413: «스토어: ws-local/knowledge.rl» 는 실제 값이 있는 자리가 아니라
+    // 가짜 고정 글 — 대체 없이 뺀다.
+    expect(screen.queryByText(/스토어:/)).toBeNull();
   });
   it('값이 없으면 최종 업로드 «—»이고 제목이 (0)이다 (지시 410에서 반전)', async () => {
     stubFetch(routes({ items: [], count: 0 }));
@@ -306,5 +309,42 @@ describe('지시 410 — 화면 03 보정', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: '인제스트로' })).toBeInTheDocument());
     const link = screen.getByRole('link', { name: '인제스트로' });
     expect(link).toHaveAttribute('href', '/ingest');
+  });
+});
+
+// 지시 413 — 사용성 보정 P3: 실제 값과 예시(data-mock) 분리.
+describe('지시 413 — 화면 03 실제·예시 분리', () => {
+  const routes = (jobs: unknown) => [
+    { match: (u: string) => u.includes('/buckets/bkt-2/stats'), response: json(200, statsResponse) },
+    { match: (u: string) => u.includes('/buckets/bkt-2/ingest/status'), response: json(200, jobs) },
+    { match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+  ];
+
+  it('«인제스트로» 아래 안쪽 여백 20px — 최근 문서 카드 패딩 «18px 0 20px»', async () => {
+    // «인제스트로» 링크는 문서 0건일 때 보인다 — 빈 상태로 전제를 맞춘다.
+    stubFetch(routes({ items: [], count: 0 }));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('최근 문서 (0)')).toBeInTheDocument());
+    const link = screen.getByRole('link', { name: '인제스트로' });
+    // 카드는 부품이 패딩을 CSS 변수로 내보낸다 — 계산 스타일로 확인한다.
+    let card: HTMLElement | null = link;
+    while (card && !(card.getAttribute('style') ?? '').includes('--x-width: 988px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ paddingTop: '18px', paddingBottom: '20px' });
+  });
+
+  it('화면에 남는 예시(data-mock)가 하나도 없고 «예시» 표시도 없다', async () => {
+    stubFetch(routes(ingestStatus));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('10')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(0);
+  });
+
+  it('뺀 가짜 글 — «스토어: …» 부제가 없다', async () => {
+    stubFetch(routes(ingestStatus));
+    render(<KnowledgeBucketPage />);
+    await waitFor(() => expect(screen.getByText('반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)')).toBeInTheDocument());
+    expect(screen.queryByText(/스토어:/)).toBeNull();
   });
 });
