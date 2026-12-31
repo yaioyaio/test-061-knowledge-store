@@ -14,7 +14,7 @@ import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Stack, Text } from '@astryxdesign/core';
 import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
-import { shellTitle, shellStatus, BUCKET_SIDEBAR_COUNTS } from '@/src/lib/mock/shell';
+import { shellTitle, shellStatus } from '@/src/lib/mock/shell';
 import { SCREEN25_MOCK_TRANSITION_PILL, SCREEN25_MOCK_TRANSITION_STATUS } from '@/src/lib/mock/screen-25';
 import { getShellStatusText, getShellTransitioning, subscribeShellTransitioning } from '@/src/lib/shell-state';
 
@@ -169,7 +169,6 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                   const count =
                     item.badgeKey === 'review' ? reviewCount :
                     item.badgeKey === 'notifications' ? notificationCount : null;
-                  const bucketCount = BUCKET_SIDEBAR_COUNTS[item.href];
                   return (
                     <SideNavItem
                       key={item.href}
@@ -192,8 +191,6 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
                       endContent={
                         count !== null && count > 0 ? (
                           <Badge variant="red" label={String(count)} style={{ background: '#fef2f2', color: '#b91c1c', height: '16px', minHeight: '16px', fontSize: '10px', borderRadius: '8px', padding: '0 6px' }} />
-                        ) : bucketCount ? (
-                          <span data-mock="true" data-testid={`nav-count-${item.href}`} style={{ color: '#9ca3af', fontSize: '11px' }}>{bucketCount}</span>
                         ) : undefined
                       }
                     />

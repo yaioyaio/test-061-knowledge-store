@@ -218,16 +218,13 @@ describe('지시 329 — 화면별 글자', () => {
 });
 
 describe('지시 346 — 공통 틀 보정', () => {
-  it('버킷 세 줄에 목 자료 수(코드 1,204 · 지식 356 · 노트 89)가 data-mock 으로 붙는다', async () => {
+  it('버킷 세 줄에 숫자를 그리지 않는다 (지시 412에서 반전)', async () => {
     pathnameRef.value = '/';
     render(<GlobalShell><p>본문</p></GlobalShell>);
-    const codeCount = await screen.findByTestId('nav-count-/code-bucket');
-    expect(codeCount.textContent).toBe('1,204');
-    expect(codeCount.getAttribute('data-mock')).toBe('true');
-    const knowledgeCount = screen.getByTestId('nav-count-/knowledge-bucket');
-    expect(knowledgeCount.textContent).toBe('356');
-    const notesCount = screen.getByTestId('nav-count-/notes');
-    expect(notesCount.textContent).toBe('89');
+    await screen.findAllByTestId('nav-item');
+    expect(screen.queryByTestId('nav-count-/code-bucket')).toBeNull();
+    expect(screen.queryByTestId('nav-count-/knowledge-bucket')).toBeNull();
+    expect(screen.queryByTestId('nav-count-/notes')).toBeNull();
   });
   it('하위 경로도 사이드바에서 속한 항목이 고른다 (문서 C-6)', async () => {
     pathnameRef.value = '/browser';
