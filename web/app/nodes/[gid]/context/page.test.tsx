@@ -793,3 +793,33 @@ describe('지시 424 — 사용성 보정 (화면 22)', () => {
     expect(header.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });
+
+// 지시 438 — 화면 22: 승인·거부 성공 뒤 셸 갱신.
+describe('지시 438 — 화면 22 판정 성공 뒤 셸 갱신', () => {
+  it('승인 성공 뒤 knowledge:shell-refresh 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    let resolveApprove: () => void;
+    const gate = new Promise<void>((res) => { resolveApprove = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/approve')) {
+        await gate;
+        return new Response(JSON.stringify({ gid: GID, confidenceTag: 'EXTRACTED', confidence: 0.9 }), { status: 200 });
+      }
+      return new Response(JSON.stringify(CONTEXT), { status: 200 });
+    }));
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+
+    const approveBtn = screen.getByRole('button', { name: '승인' });
+    fireEvent.click(approveBtn);
+
+    await waitFor(() => {
+      expect(approveBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveApprove!();
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+});

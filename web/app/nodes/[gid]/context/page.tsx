@@ -13,6 +13,7 @@ import { Button, Heading, Stack, Text } from '@astryxdesign/core';
 import { graph, review, ApiError, NodeContextResponse } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
+import { notifyShellRefresh } from '@/src/lib/shell-state';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { MockNote } from '@/src/components/mock-note';
 import {
@@ -105,6 +106,8 @@ export default function NodeContextPage() {
       }
       // 지시 403 (나): 성공 — 판정 결과를 보여 주고 단추를 비활성으로 둔다.
       setJudged(true);
+      // 지시 438: 성공 뒤 셸 갱신 — 사이드바 «검수 큐» 배지가 다시 조회된다.
+      notifyShellRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 409) {
         // 지시 403 (나): 이미 판정된 항목 — 문구 + 비활성.

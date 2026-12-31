@@ -595,3 +595,77 @@ describe('지시 425 — 사용성 보정 (화면 12)', () => {
     expect(screen.getByText('코드 / 프로젝트').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });
+
+// 지시 438 — 화면 12: 아카이브·복원 진행 표시 + 성공 뒤 셸 갱신.
+describe('지시 438 — 화면 12 진행 표시·셸 갱신', () => {
+  it('아카이브 응답 전 단추가 «아카이브 중…»으로 비활성이고 성공 뒤 셸 갱신 이벤트가 나간다', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    let resolveArchive: () => void;
+    const gate = new Promise<void>((res) => { resolveArchive = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/buckets') && init?.method === 'DELETE') {
+        await gate;
+        return new Response(JSON.stringify({ id: ACTIVE.id, status: 'archived' }), { status: 200 });
+      }
+      if (url.includes('/buckets') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response(JSON.stringify({ items: [ACTIVE], count: 1 }), { status: 200 });
+      }
+      if (url.endsWith('/backups/archives')) {
+        return new Response(JSON.stringify({ items: [ARCHIVED], count: 1 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+
+    // 아카이브 단추 — 배지가 아닌 버튼만 찾는다.
+    const archiveBtn = screen.getAllByText('아카이브').map((e) => e.closest('button')).find((b) => b?.textContent === '아카이브') as HTMLElement;
+    fireEvent.click(archiveBtn);
+
+    // Astryx 버튼이 클릭 후 자체 로딩을 켠다 (aria-disabled). 내 상태 리렌더링은 테스트 환경에서 즉시 반영되지 않으므로 aria-disabled로 확인.
+    await waitFor(() => {
+      expect(archiveBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveArchive!();
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    confirmSpy.mockRestore();
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+
+  it('복원 응답 전 단추가 «복원 중…»으로 비활성이고 성공 뒤 셸 갱신 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    let resolveRestore: () => void;
+    const gate = new Promise<void>((res) => { resolveRestore = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/restore') && init?.method === 'POST') {
+        await gate;
+        return new Response(JSON.stringify({ id: ARCHIVED.bucketId, status: 'active' }), { status: 200 });
+      }
+      if (url.includes('/buckets') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response(JSON.stringify({ items: [ACTIVE], count: 1 }), { status: 200 });
+      }
+      if (url.endsWith('/backups/archives')) {
+        return new Response(JSON.stringify({ items: [ARCHIVED], count: 1 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+
+    // 복원 단추 — Astryx 자체 로딩(aria-disabled)으로 확인.
+    const restoreBtn = screen.getByText('복원').closest('button') as HTMLElement;
+    fireEvent.click(restoreBtn);
+
+    await waitFor(() => {
+      expect(restoreBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveRestore!();
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+});

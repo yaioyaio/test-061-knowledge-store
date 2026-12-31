@@ -21,6 +21,7 @@ import {
 } from '@/src/lib/api';
 import Link from 'next/link';
 import { formatDateTime } from '@/src/lib/datetime';
+import { notifyShellRefresh } from '@/src/lib/shell-state';
 import { MockNote } from '@/src/components/mock-note';
 import { userMessage } from '@/src/lib/user-message';
 import {
@@ -58,6 +59,9 @@ export default function NotificationsPage() {
   const [purgedCount, setPurgedCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<'all' | 'action' | 'unread'>('all');
+  // 지시 438: 읽음 처리 중 상태 — 응답 전 단추 비활성.
+  const [markingId, setMarkingId] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -78,24 +82,34 @@ export default function NotificationsPage() {
   }, [router]);
 
   async function handleMarkRead(id: string) {
+    setMarkingId(id);
     try {
       await notifications.markRead(id);
       setItems((prev) =>
         prev.map((item) => (item.id === id ? { ...item, read: true } : item)),
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      // 지시 438: 성공 뒤 셸 갱신 — 사이드바 «알림» 배지가 다시 조회된다.
+      notifyShellRefresh();
     } catch {
       // 읽음 처리 실패는 조용히 무시 (재시도 가능)
+    } finally {
+      setMarkingId(null);
     }
   }
 
   async function handleMarkAllRead() {
+    setMarkingAll(true);
     try {
       await notifications.markAllRead();
       setItems((prev) => prev.map((item) => ({ ...item, read: true })));
       setUnreadCount(0);
+      // 지시 438: 성공 뒤 셸 갱신.
+      notifyShellRefresh();
     } catch {
       // 전체 읽음 실패는 조용히 무시
+    } finally {
+      setMarkingAll(false);
     }
   }
 
@@ -188,7 +202,7 @@ export default function NotificationsPage() {
   const filtered = filter === 'action' ? items.filter((i) => i.severity === 'action-required') : filter === 'unread' ? items.filter((i) => !i.read) : items;
   return (
     <Stack gap={4} style={{ padding: '16px 16px 16px' }}>
-      <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" style={{ gap: '12px' }}>{unreadCount > 0 && (<Button label="모두 읽음" style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleMarkAllRead} />)}<Button label="설정" style={{ width: '80px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => router.push('/settings')} /></Stack>} />
+      <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" style={{ gap: '12px' }}>{unreadCount > 0 && (<Button label={markingAll ? '읽는 중…' : '모두 읽음'} isDisabled={markingAll} style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleMarkAllRead} />)}<Button label="설정" style={{ width: '80px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => router.push('/settings')} /></Stack>} />
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
@@ -262,7 +276,7 @@ export default function NotificationsPage() {
                         {item.targetScreen && !TARGET_SCREENS[item.targetScreen] && (<Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.targetScreen}</Text>)}
                       </Stack>
                     </Stack>
-                    {item.severity === 'action-required' && item.targetScreen ? (<a href={item.targetScreen} style={{ width: '88px', height: '26px', background: '#b91c1c', color: '#ffffff', fontSize: '12px', textAlign: 'center', lineHeight: '26px', borderRadius: '6px', flex: '0 0 88px' }}>열기</a>) : !item.read && (<Button label="읽음" style={{ flex: '0 0 auto', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
+                    {item.severity === 'action-required' && item.targetScreen ? (<a href={item.targetScreen} style={{ width: '88px', height: '26px', background: '#b91c1c', color: '#ffffff', fontSize: '12px', textAlign: 'center', lineHeight: '26px', borderRadius: '6px', flex: '0 0 88px' }}>열기</a>) : !item.read && (<Button label={markingId === item.id ? '읽는 중…' : '읽음'} isDisabled={markingId === item.id} style={{ flex: '0 0 auto', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 12px' }} clickAction={() => handleMarkRead(item.id)} />)}
                   </Stack>
                 </Card>
               ))}
