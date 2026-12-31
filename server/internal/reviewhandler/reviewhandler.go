@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pagination"
 	"github.com/yaioyaio/knowledge-studio/server/internal/pathparam"
@@ -42,6 +43,12 @@ type GraphStore interface {
 	Promote(ctx context.Context, bucketID, gid, tag string, confidence float64) error
 }
 
+// NodeLookup은 검수 대상 노드의 이름·지금 신뢰도 표기를 읽는 선택 인터페이스다 (지시 466).
+// graphstore.StoreManager가 구현한다. GraphStore가 이것을 구현하지 않으면 두 값은 null이다.
+type NodeLookup interface {
+	Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]graphstore.NodeResult, error)
+}
+
 // New는 검수 큐 핸들러를 생성한다. graphStores는 선택 (nil 허용).
 func New(store *reviewstore.Store, log *logging.Logger, graphStores GraphStore, wikiTrigger WikiTrigger) *Handler {
 	return &Handler{store: store, graphStores: graphStores, log: log, wikiTrigger: wikiTrigger}
@@ -59,6 +66,8 @@ type itemResponse struct {
 	TargetKind         string   `json:"targetKind"`
 	ConfidenceAtSubmit *float64 `json:"confidenceAtSubmit"` // 스키마상 NULL 가능
 	PromotedTag        string   `json:"promotedTag"`
+	Label              *string  `json:"label"`         // 노드 이름 — 그래프에서 못 읽으면 null (지시 466)
+	ConfidenceTag      *string  `json:"confidenceTag"` // 지금 신뢰도 표기 — 못 읽으면 null (지시 466)
 	CreatedAt          string   `json:"createdAt"`
 }
 
@@ -85,9 +94,12 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 지시 466: 노드 이름·지금 신뢰도 표기를 그래프에서 읽어 싣는다. 못 읽으면 null 로 둔다
+	// (목록 자체는 실패시키지 않는다). 한 쪽은 최대 200건이라 항목마다 한 번 조회한다.
+	lookup, _ := h.graphStores.(NodeLookup)
 	resps := make([]itemResponse, 0, len(items))
 	for _, it := range items {
-		resps = append(resps, itemResponse{
+		resp := itemResponse{
 			ID:                 it.ID,
 			BucketID:           it.BucketID,
 			TargetGID:          it.TargetGID,
@@ -95,7 +107,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 			ConfidenceAtSubmit: it.ConfidenceAtSubmit,
 			PromotedTag:        it.PromotedTag,
 			CreatedAt:          it.CreatedAt,
-		})
+		}
+		if lookup != nil && it.TargetKind == "node" {
+			nodes, qerr := lookup.Query(r.Context(), it.BucketID, "node_detail", map[string]any{"gid": it.TargetGID})
+			if qerr == nil && len(nodes) > 0 {
+				label, tag := nodes[0].Label, nodes[0].ConfidenceTag
+				resp.Label = &label
+				resp.ConfidenceTag = &tag
+			}
+		}
+		resps = append(resps, resp)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{

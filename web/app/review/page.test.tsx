@@ -299,13 +299,33 @@ describe('지시 156 J', () => {
 
 describe('지시 309 — 목업 복제', () => {
   it('«AMBIGUOUS»·«INFERRED» 칩이 실제 카운트로 보인다', async () => {
-    const ambiguous = { ...itemA, id: 'rv-3', targetGid: 'ws01:bkt-1:node-c', promotedTag: 'AMBIGUOUS' };
-    const inferred = { ...itemA, id: 'rv-4', targetGid: 'ws01:bkt-1:node-d', promotedTag: 'INFERRED' };
+    const ambiguous = { ...itemA, id: 'rv-3', targetGid: 'ws01:bkt-1:node-c', promotedTag: 'EXTRACTED', confidenceTag: 'AMBIGUOUS' };
+    const inferred = { ...itemA, id: 'rv-4', targetGid: 'ws01:bkt-1:node-d', promotedTag: 'EXTRACTED', confidenceTag: 'INFERRED' };
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA, ambiguous, inferred], count: 3 } }, '/review/queue/stats': { status: 200, body: { pending: 3, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText(/전체 3/)).toBeInTheDocument());
     expect(screen.getByTestId('chip-ambiguous')).toHaveTextContent('AMBIGUOUS 1');
     expect(screen.getByTestId('chip-inferred')).toHaveTextContent('INFERRED 1');
+  });
+
+  it('지시 467: 서버가 준 노드 이름·지금 신뢰도 표기를 행에 보여 준다', async () => {
+    const named = { ...itemA, id: 'rv-9', targetGid: 'ws01:bkt-1:node-z', label: '그래프 저장소', confidenceTag: 'AMBIGUOUS' };
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [named], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('그래프 저장소')).toBeInTheDocument());
+    expect(screen.getByTestId('chip-ambiguous')).toHaveTextContent('AMBIGUOUS 1');
+    expect(screen.getByText('AMBIGUOUS')).toBeInTheDocument();
+    expect(screen.queryByText('승인 시 EXTRACTED')).not.toBeInTheDocument();
+    expect(screen.queryByText('ws01:bkt-1:node-z')).not.toBeInTheDocument();
+  });
+
+  it('지시 467: 이름·지금 표기가 null 이면 gid 와 «승인 시 …» 를 보인다', async () => {
+    const bare = { ...itemA, id: 'rv-10', targetGid: 'ws01:bkt-1:node-y', label: null, confidenceTag: null };
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [bare], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('ws01:bkt-1:node-y')).toBeInTheDocument());
+    expect(screen.getByText('승인 시 EXTRACTED')).toBeInTheDocument();
+    expect(screen.getByTestId('chip-ambiguous')).toHaveTextContent('AMBIGUOUS 0');
   });
 
   it('승인률 글은 그리지 않는다 (지시 444)', async () => {
