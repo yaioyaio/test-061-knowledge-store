@@ -455,6 +455,7 @@ export function normalizeBucketItem(raw: unknown): {
   id: string;
   name: string;
   ingestMode: string;
+  kind: string;
   sortOrder: number;
   integrationException: boolean;
   state: string;
@@ -465,6 +466,7 @@ export function normalizeBucketItem(raw: unknown): {
     id: asText(obj.id),
     name: asText(obj.name),
     ingestMode: asText(obj.ingestMode),
+    kind: asText(obj.kind),
     sortOrder: asNumber(obj.sortOrder),
     integrationException: asBool(obj.integrationException),
     state: asText(obj.state),

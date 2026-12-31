@@ -112,6 +112,7 @@ type bucketResponse struct {
 	ID                   string `json:"id"`
 	Name                 string `json:"name"`
 	IngestMode           string `json:"ingestMode"`
+	Kind                 string `json:"kind"` // 버킷 종류 code·knowledge·personal (R-BKT-5, 지시 470)
 	SortOrder            int    `json:"sortOrder"`
 	IntegrationException bool   `json:"integrationException"`
 	State                string `json:"state"`
@@ -140,7 +141,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	where, whereArgs := page.Where()
 	rows, err := h.pool.Query(r.Context(),
-		`SELECT id, name, ingest_mode::text, sort_order, integration_exception,
+		`SELECT id, name, ingest_mode::text, kind::text, sort_order, integration_exception,
 		        state::text, created_at
 		 FROM bucket WHERE state = 'active'`+where+`
 		 ORDER BY `+page.OrderSQL()+`
@@ -157,7 +158,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var b bucketResponse
 		var createdAt time.Time
-		if err := rows.Scan(&b.ID, &b.Name, &b.IngestMode, &b.SortOrder,
+		if err := rows.Scan(&b.ID, &b.Name, &b.IngestMode, &b.Kind, &b.SortOrder,
 			&b.IntegrationException, &b.State, &createdAt); err != nil {
 			h.log.Error("버킷 행 스캔 실패", err)
 			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -213,8 +214,14 @@ func (h *Handler) writeBadRequest(w http.ResponseWriter, _ *http.Request, cause 
 type createRequest struct {
 	Name                 string `json:"name"`
 	IngestMode           string `json:"ingestMode"`
+	Kind                 string `json:"kind"` // 생략(빈 값)이면 생성은 knowledge, 수정은 그대로 둔다 (지시 470)
 	SortOrder            *int   `json:"sortOrder"`
 	IntegrationException *bool  `json:"integrationException"`
+}
+
+// validBucketKind는 버킷 종류 허용 값인지 본다 (지시 470 — 스키마 열거형 bucket_kind).
+func validBucketKind(kind string) bool {
+	return kind == "code" || kind == "knowledge" || kind == "personal"
 }
 
 // Create는 버킷을 생성한다 (POST /buckets — R-BKT-3).
@@ -237,6 +244,16 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		mode = "manual"
 	}
 	if mode != "manual" && mode != "semi_auto" && mode != "auto" {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	// 지시 470: 버킷 종류 (R-BKT-5) — 생략하면 knowledge, 허용 값이 아니면 400.
+	kind := req.Kind
+	if kind == "" {
+		kind = "knowledge"
+	}
+	if !validBucketKind(kind) {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
 	}
@@ -284,10 +301,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var createdAt time.Time
 	var integrationException bool
 	err = tx.QueryRow(r.Context(),
-		`INSERT INTO bucket (id, workspace_id, name, ingest_mode, sort_order, state)
-		 VALUES ($1, $2, $3, $4::ingest_mode, $5, 'active')
+		`INSERT INTO bucket (id, workspace_id, name, ingest_mode, sort_order, state, kind)
+		 VALUES ($1, $2, $3, $4::ingest_mode, $5, 'active', $6::bucket_kind)
 		 RETURNING created_at, integration_exception`,
-		id, wsID, req.Name, mode, *order).Scan(&createdAt, &integrationException)
+		id, wsID, req.Name, mode, *order, kind).Scan(&createdAt, &integrationException)
 	if err != nil {
 		h.log.Error("버킷 생성 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
@@ -316,6 +333,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		ID:                   id,
 		Name:                 req.Name,
 		IngestMode:           mode,
+		Kind:                 kind,
 		SortOrder:            *order,
 		IntegrationException: integrationException,
 		State:                "active",
@@ -337,6 +355,12 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req createRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
+		return
+	}
+
+	// 지시 470: 버킷 종류 — 허용 값이 아니면 다른 열을 고치기 전에 400 으로 끝낸다.
+	if req.Kind != "" && !validBucketKind(req.Kind) {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
 	}
@@ -375,6 +399,18 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		updated = true
 	}
 
+	// 지시 470: 버킷 종류 수정 (R-BKT-5) — 키가 있으면 저장, 없으면 기존 값 유지
+	if req.Kind != "" {
+		if _, err := h.pool.Exec(r.Context(),
+			"UPDATE bucket SET kind = $1::bucket_kind, updated_at = now() WHERE id = $2 AND state = 'active'",
+			req.Kind, bucketID); err != nil {
+			h.log.Error("버킷 종류 수정 실패", err)
+			problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))
+			return
+		}
+		updated = true
+	}
+
 	if !updated {
 		problem.Write(w, problem.New(problem.CodeValidationFailed, http.StatusBadRequest))
 		return
@@ -384,10 +420,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	var b bucketResponse
 	var createdAt time.Time
 	err := h.pool.QueryRow(r.Context(),
-		`SELECT id, name, ingest_mode::text, sort_order, integration_exception,
+		`SELECT id, name, ingest_mode::text, kind::text, sort_order, integration_exception,
 		        state::text, created_at
 		 FROM bucket WHERE id = $1`, bucketID).
-		Scan(&b.ID, &b.Name, &b.IngestMode, &b.SortOrder,
+		Scan(&b.ID, &b.Name, &b.IngestMode, &b.Kind, &b.SortOrder,
 			&b.IntegrationException, &b.State, &createdAt)
 	if err != nil {
 		problem.Write(w, problem.New(problem.CodeBucketNotFound, http.StatusNotFound))

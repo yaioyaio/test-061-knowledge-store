@@ -57,7 +57,7 @@ export default function CodeBucketPage() {
       .then((res) => {
         setBucketList(res.items);
         if (res.items.length > 0) {
-          setSelectedBucket(res.items[0].id);
+          setSelectedBucket((res.items.find((b) => b.kind === 'code') ?? res.items[0]).id); // 지시 473: 제 종류의 버킷 먼저 (R-BKT-5)
         }
       })
       .catch((err) => {

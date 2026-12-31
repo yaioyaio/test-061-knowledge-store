@@ -5554,6 +5554,10 @@
           "ingestMode": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "description": "code·knowledge·personal"
+          },
           "sortOrder": {
             "type": "integer"
           },
@@ -5572,6 +5576,7 @@
           "id",
           "name",
           "ingestMode",
+          "kind",
           "sortOrder",
           "integrationException",
           "state",
@@ -8433,6 +8438,10 @@
             "type": "string",
             "description": "manual·semi_auto·auto (생략 시 manual)"
           },
+          "kind": {
+            "type": "string",
+            "description": "code·knowledge·personal (생략 시 knowledge)"
+          },
           "sortOrder": {
             "type": "integer"
           },
@@ -8452,6 +8461,10 @@
           },
           "ingestMode": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "code·knowledge·personal"
           },
           "sortOrder": {
             "type": "integer"

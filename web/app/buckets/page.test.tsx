@@ -669,3 +669,35 @@ describe('지시 438 — 화면 12 진행 표시·셸 갱신', () => {
     window.removeEventListener('knowledge:shell-refresh', refreshListener);
   });
 });
+
+describe('지시 471 — 버킷 종류', () => {
+  it('새 버킷을 만들 때 고른 종류를 요청 본문에 싣는다', async () => {
+    const { calls } = stubFetch(baseRoutes([
+      { match: (u, init) => u.endsWith('/buckets') && init?.method === 'POST', body: { ...ACTIVE, id: 'bkt-NEW0000000001', name: '새 코드 버킷', kind: 'code' }, status: 201 },
+    ]));
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getAllByText('현재 리서치').length).toBeGreaterThanOrEqual(1));
+    fireEvent.change(screen.getByPlaceholderText('예: 업무 / 회의록'), { target: { value: '새 코드 버킷' } });
+    fireEvent.change(screen.getByTestId('new-bucket-kind'), { target: { value: 'code' } });
+    fireEvent.click(screen.getByText('버킷 생성').closest('button') as HTMLElement);
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/buckets') && c.init?.method === 'POST')).toBe(true));
+    const post = calls.find((c) => c.url.endsWith('/buckets') && c.init?.method === 'POST');
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ name: '새 코드 버킷', ingestMode: 'manual', kind: 'code' });
+  });
+
+  it('행의 종류 상자는 서버 값을 보이고, 바꾸면 PATCH 로 보낸다', async () => {
+    const { calls } = stubFetch([
+      { match: (u, init) => u.includes('/buckets/bkt-ACTIVE000001') && init?.method === 'PATCH', body: { ...ACTIVE, kind: 'personal' } },
+      { match: (u, init) => u.endsWith('/buckets') && (!init || init.method === undefined || init.method === 'GET'), body: { items: [{ ...ACTIVE, kind: 'code' }], count: 1 } },
+      { match: (u) => u.endsWith('/backups/archives'), body: { items: [], count: 0 } },
+    ]);
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByTestId('kind-select-bkt-ACTIVE000001')).toBeInTheDocument());
+    expect((screen.getByTestId('kind-select-bkt-ACTIVE000001') as HTMLSelectElement).value).toBe('code');
+    fireEvent.change(screen.getByTestId('kind-select-bkt-ACTIVE000001'), { target: { value: 'personal' } });
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true));
+    const patch = calls.find((c) => c.init?.method === 'PATCH');
+    expect(patch?.url).toContain('/buckets/bkt-ACTIVE000001');
+    expect(JSON.parse(String(patch?.init?.body))).toEqual({ kind: 'personal' });
+  });
+});

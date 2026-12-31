@@ -1,6 +1,6 @@
 # 지식 스튜디오 DB 스키마 (DB SCHEMA)
 
-- 문서 버전: 0.12
+- 문서 버전: 0.13
 - 작성일: 2026-12-26
 - 상위 문서: [[`KNOWLEDGE-STUDIO-API-SPEC.md`](KNOWLEDGE-STUDIO-API-SPEC.html)](KNOWLEDGE-STUDIO-API-SPEC.html) v0.7 (이 문서가 미결정 U2를 해소), [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.2
 - 대상 독자: 백엔드(Go/Python/Rust) 개발자, 마이그레이션 작성자
@@ -184,6 +184,7 @@ CREATE TYPE integration_mode     AS ENUM ('logical', 'physical');
 CREATE TYPE ingest_mode          AS ENUM ('auto', 'semi_auto', 'manual');
 CREATE TYPE store_state          AS ENUM ('running', 'stopped', 'archived', 'error');
 CREATE TYPE bucket_state         AS ENUM ('active', 'archived', 'purged');
+CREATE TYPE bucket_kind          AS ENUM ('code', 'knowledge', 'personal');
 CREATE TYPE confidence_tag       AS ENUM ('EXTRACTED', 'INFERRED', 'AMBIGUOUS');
 CREATE TYPE job_kind             AS ENUM ('repository', 'document', 'note');
 CREATE TYPE job_state            AS ENUM ('queued', 'running', 'preview_ready', 'committed', 'failed', 'cancelled');
@@ -255,6 +256,7 @@ CREATE TABLE bucket (
   sort_order              INTEGER     NOT NULL,
   integration_exception   BOOLEAN     NOT NULL DEFAULT FALSE,  -- R-INT-1 버킷 단위 예외
   state                   bucket_state NOT NULL DEFAULT 'active',
+  kind                    bucket_kind NOT NULL DEFAULT 'knowledge',  -- R-BKT-5 버킷 종류 (마이그레이션 000004)
   archived_at             TIMESTAMPTZ,
   purged_at               TIMESTAMPTZ,
   created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -988,3 +990,4 @@ COMMIT;
 | 0.10 | 2026-12-29 | 지시 88 D-74 — §4 workspace 주석에 서버 시작 시 워크스페이스 행 보장 사실을 한 줄 추가했다(지시 88 D-74). DDL·제약·인덱스는 그대로다 |
 | 0.11 | 2026-12-29 | 지시 98 D-84 — 멱등 키(API 명세 §2.5) 열과 인덱스를 마이그레이션 000003 으로 더했다. 종이에만 있던 약속이었다 — 명세는 쓰여 있었지만 열도 인덱스도 Go 코드에도 없었다. 새 테이블은 만들지 않고(테이블 수 17 유지) `backup`·`migration` 에 `idempotency_key VARCHAR(128)` 열을 더하고, 세 테이블(`ingest_job`·`backup`·`migration`)에 `idempotency_key IS NOT NULL` 조건의 부분 유니크 인덱스를 둔다. 열은 nullable 이라 헤더 없는 요청은 NULL 로 남고 기존 동작과 같으며, 부분 인덱스라 키 없는 잡은 얼마든 만들 수 있다. 버킷과 무관한 전역 유일이라야 다른 버킷에 같은 키가 들어와도 DB 가 잡아 409 로 답할 수 있다(명세 §2.5). 인제스트 잡의 열은 000001 에 이미 있고 예전 유일 제약 `(bucket_id, idempotency_key)` 은 남아 있다 — 버킷별로 나눈 규칙이라 더 느슨하고 새 전역 인덱스가 그 역할을 대신한다. 예전 제약을 지우는 문장은 이 문서의 대조 도구가 지원하지 않으므로 남기기로 했다(결과가 같다). 인덱스 23개·이름 붙은 CONSTRAINT 54개 — 대조 도구와 문서가 같은 모습을 본다 |
 | 0.12 | 2026-12-29 | 지시 101 D-87 — §5.3 에 한 줄을 더했다: 스토어 조회 넷의 커서 정렬용 복합 인덱스는 추가하지 않는다. 대상은 스토어(그래프)이지 이 스키마가 아니고 단일 사용자 제품이라 행이 수백~수천이다. 느려졌다는 측정이 나오면 그때 더한다. 스키마 변경 없음(테이블·열·인덱스 수 그대로) |
+| 0.13 | 2027-01-01 | 지시 469 — 버킷 종류(요구사항 R-BKT-5)를 마이그레이션 000004 로 더했다: 열거형 `bucket_kind`(`code`·`knowledge`·`personal`)와 `bucket.kind`(NOT NULL, 기본 `knowledge`). 기존 행은 모두 `knowledge` 가 된다. 새 테이블·인덱스·제약 없음(테이블 수 17 유지) |
