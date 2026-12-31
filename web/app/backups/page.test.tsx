@@ -401,3 +401,24 @@ describe('지시 348 — 화면 14 보정', () => {
     expect(card).toHaveStyle({ padding: '14px 24px' });
   });
 });
+
+describe('지시 404 — 화면 14 보정', () => {
+  it('삭제 확인을 취소하면 삭제 호출이 없다', async () => {
+    const fn = stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('삭제'));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(confirmSpy).toHaveBeenCalledWith('이 백업을 삭제할까요? 삭제하면 되돌릴 수 없습니다.');
+    expect(fn.mock.calls.filter((c) => String(c[0]).includes('bkp-1'))).toHaveLength(0);
+  });
+  it('삭제 확인을 하면 삭제 호출이 있다', async () => {
+    const fn = stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('삭제')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('삭제'));
+    await waitFor(() => expect(fn.mock.calls.filter((c) => String(c[0]).includes('bkp-1')).length).toBeGreaterThanOrEqual(1));
+  });
+});
