@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/yaioyaio/knowledge-studio/server/internal/graphstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/reviewstore"
 	"github.com/yaioyaio/knowledge-studio/server/internal/testdb"
@@ -318,6 +319,70 @@ func TestListOK(t *testing.T) {
 	}
 	if resp.Count != len(resp.Items) {
 		t.Errorf("count = %d, items 길이 = %d — 불일치", resp.Count, len(resp.Items))
+	}
+}
+
+// 가짜 NodeLookup — 지시 466: 목록 응답의 label·confidenceTag 확인용.
+type fakeLookupStore struct {
+	fakeGraphStore
+	nodes map[string]graphstore.NodeResult
+}
+
+func (f *fakeLookupStore) Query(_ context.Context, _ string, viewName string, params map[string]any) ([]graphstore.NodeResult, error) {
+	gid, _ := params["gid"].(string)
+	if n, ok := f.nodes[gid]; ok && viewName == "node_detail" {
+		return []graphstore.NodeResult{n}, nil
+	}
+	return nil, nil
+}
+
+// TestListCarriesLabelAndTag는 목록 항목에 노드 이름과 지금 신뢰도 표기가 실리는지 본다 (지시 466).
+// 그래프에서 못 읽은 항목은 두 값이 null 이다.
+func TestListCarriesLabelAndTag(t *testing.T) {
+	h, pool := setup(t)
+	bktID := seedBucket(t, pool)
+	known := "ws01:" + bktID + ":review-test-label"
+	unknown := "ws01:" + bktID + ":review-test-nolabel"
+	seedItem(t, pool, bktID, known)
+	seedItem(t, pool, bktID, unknown)
+	h.graphStores = &fakeLookupStore{nodes: map[string]graphstore.NodeResult{
+		known: {GID: known, Label: "그래프 저장소", ConfidenceTag: "AMBIGUOUS"},
+	}}
+
+	rec := do(t, h, "GET", "/review/queue?bucketId="+bktID, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200", rec.Code)
+	}
+	var resp struct {
+		Items []struct {
+			TargetGID     string  `json:"targetGid"`
+			Label         *string `json:"label"`
+			ConfidenceTag *string `json:"confidenceTag"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	seen := 0
+	for _, it := range resp.Items {
+		switch it.TargetGID {
+		case known:
+			seen++
+			if it.Label == nil || *it.Label != "그래프 저장소" {
+				t.Errorf("label = %v, 기대 그래프 저장소", it.Label)
+			}
+			if it.ConfidenceTag == nil || *it.ConfidenceTag != "AMBIGUOUS" {
+				t.Errorf("confidenceTag = %v, 기대 AMBIGUOUS", it.ConfidenceTag)
+			}
+		case unknown:
+			seen++
+			if it.Label != nil || it.ConfidenceTag != nil {
+				t.Errorf("그래프에 없는 항목인데 label·confidenceTag 가 null 이 아님")
+			}
+		}
+	}
+	if seen != 2 {
+		t.Errorf("확인한 항목 = %d, 기대 2", seen)
 	}
 }
 

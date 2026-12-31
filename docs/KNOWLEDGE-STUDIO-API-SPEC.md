@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 1.00
+- 문서 버전: 1.01
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -745,7 +745,7 @@ Content-Type: multipart/form-data
 
 | 메서드 | 경로 | 설명 | 요구사항 |
 |---|---|---|---|
-| GET | `/review/queue` | 검수 대상 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-SEA-4 |
+| GET | `/review/queue` | 검수 대상 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3). 항목마다 `label`(노드 이름)·`confidenceTag`(지금 신뢰도 표기)를 싣는다 — 그래프에서 못 읽으면 `null` | R-SEA-4 |
 | GET | `/review/queue/stats` | 큐 통계 (임계 초과 여부) | R-NTF-1 |
 | POST | `/review/items/{gid}/approve` | 승인 → EXTRACTED 승격 | F6 |
 | POST | `/review/items/{gid}/reject` | 거부 → 큐 제외 (원본 보존) | F6 |
@@ -1849,3 +1849,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.98 | 2026-12-30 | 지시 292 — 위키 페이지 응답(목록·상세)에 communityId 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 0.99 | 2026-12-31 | 지시 431 — 그래프 리포트의 노드 수는 워크스페이스 전체 합계다 (개요와 같은 집계). 응답 모양·엔드포인트 수 87 유지 |
 | 1.00 | 2026-12-31 | 지시 432 — 적재(커밋)에서 만들어질 노드가 0건이면 아무것도 쓰지 않고 422다 (빈 버킷·깨진 스토어 행 방지). 기존 오류 코드 `unprocessable` 재사용. 응답 모양·엔드포인트 수 87 유지 |
+| 1.01 | 2027-01-01 | 지시 466 — 검수 큐 목록(`GET /review/queue`) 항목에 `label`(노드 이름)·`confidenceTag`(지금 신뢰도 표기)를 더했다. 둘 다 문자열 또는 null·필수(키는 항상 싣는다)이고, 그래프에서 노드를 못 읽으면 null 이다. `promotedTag`(승인하면 붙을 표기)와 뜻이 다르다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |

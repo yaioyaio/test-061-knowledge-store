@@ -5684,6 +5684,14 @@
           "promotedTag": {
             "type": "string"
           },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidenceTag": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -5696,6 +5704,8 @@
           "targetKind",
           "confidenceAtSubmit",
           "promotedTag",
+          "label",
+          "confidenceTag",
           "createdAt"
         ]
       },
