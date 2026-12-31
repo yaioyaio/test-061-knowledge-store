@@ -395,12 +395,12 @@ describe('지시 349 — 화면 28 보정', () => {
   it('머리 카드 패딩 «14px 24px», 카드 사이 간격 18px (항목 4 — 지시 399 에서 값 갱신)', async () => {
     stubFetch(bothResponses349());
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
-    // 머리 카드 — «Symbol · 코드 / 프로젝트 버킷» 을 담은 카드의 패딩.
+    await waitFor(() => expect(screen.getByText('Symbol')).toBeInTheDocument());
+    // 머리 카드 — «Symbol» 을 담은 카드의 패딩.
     // 지시 349 항목 4 는 «16px 24px» 였으나 지시 399 화면 28 에서 gid 없는
     // 갈래(:114 «14px 24px», 카드 높이 76 = 목업)와 같은 «14px 24px» 로 맞춤 —
     // 비교 문서 «머리 카드 80 → 76». 값만 갱신(이름·까닭은 지시 399 보고 참조).
-    let card: HTMLElement | null = screen.getByText('Symbol · 코드 / 프로젝트 버킷').parentElement;
+    let card: HTMLElement | null = screen.getByText('Symbol').parentElement;
     while (card && !(card.getAttribute('style') ?? '').includes('padding: 14px 24px')) card = card.parentElement;
     expect(card).not.toBeNull();
     // 최상위 묶음 — 카드 사이 간격 18px.
@@ -568,17 +568,17 @@ describe('지시 370 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
 
-  it('머리 카드 묶음 내림 14px — 심볼 분기 (항목 1)', async () => {
+  it('머리 카드 묶음 내림 0px — 심볼 분기 (항목 1)', async () => {
     stubFetch([
       { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
       { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
     ]);
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
-    // 건수 줄 «호출자 2 · 피호출 1» 의 묶음 — position relative + top 14px.
+    // 건수 줄 «호출자 2 · 피호출 1» 의 묶음 — position relative + top 0px.
     const count = screen.getByText('호출자 2 · 피호출 1');
     let group: HTMLElement | null = count;
-    while (group && !(group.getAttribute('style') ?? '').includes('top: 14px')) group = group.parentElement;
+    while (group && !(group.getAttribute('style') ?? '').includes('top: 0px')) group = group.parentElement;
     expect(group).not.toBeNull();
   });
 
@@ -682,8 +682,8 @@ describe('지시 399 — 화면 28 보정', () => {
   it('머리 카드 패딩 «14px 24px» — gid 없는 갈래(:114)·목업 높이 76과 같은 값', async () => {
     stubFetch(bothResponses399());
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
-    const head = screen.getByText('Symbol · 코드 / 프로젝트 버킷').closest('[style*="padding: 14px 24px"]') as HTMLElement;
+    await waitFor(() => expect(screen.getByText('Symbol')).toBeInTheDocument());
+    const head = screen.getByText('Symbol').closest('[style*="padding: 14px 24px"]') as HTMLElement;
     expect(head).not.toBeNull();
   });
 
@@ -797,5 +797,24 @@ describe('지시 420 — 화면 28 준비 중 안내', () => {
     expect(screen.getByRole('tab', { name: /^테스트/ })).toHaveAttribute('title', '준비 중인 기능입니다');
     expect(screen.getByRole('tab', { name: /^계약/ })).toHaveAttribute('title', '준비 중인 기능입니다');
     expect(screen.getByRole('tab', { name: /^호출자/ })).not.toHaveAttribute('title');
+  });
+});
+
+describe('지시 426 — 화면 28 머리 카드 글 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  const bothResponses426 = () => [
+    { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+    { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+  ];
+
+  it('심볼이 있는 진입에서 «코드 / 프로젝트 버킷» 글이 화면에 없다', async () => {
+    stubFetch(bothResponses426());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    expect(screen.getByText('Symbol')).toBeInTheDocument();
+    expect(screen.queryByText('코드 / 프로젝트 버킷')).toBeNull();
+    expect(screen.queryByText('Symbol · 코드 / 프로젝트 버킷')).toBeNull();
   });
 });

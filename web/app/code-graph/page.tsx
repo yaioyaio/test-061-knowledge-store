@@ -162,7 +162,7 @@ function CodeGraphContent() {
                 {headerName}
               </Text>
               <Text style={{ color: '#6b7280', fontSize: '12px', flexShrink: 0 }}>
-                Symbol · 코드 / 프로젝트 버킷
+                Symbol
               </Text>
             </Stack>
             {/* 지시 413: 목업 소스 메타줄(«src/store/rule.ts:44 · Gortex 실시간
@@ -175,7 +175,7 @@ function CodeGraphContent() {
               지시 370 화면 28 항목 1: 목 자료 분기와 같은 내림 14px. 지시 399:
               머리 카드 패딩을 16→14 로 맞춰도 내림은 양 갈래 같은 14 유지
               (알약·건수 묶음의 카드 기준 위치는 지시 370 값 그대로). */}
-          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '26px', position: 'relative', top: '14px' }}>
+          <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '26px', position: 'relative', top: '0px' }}>
             {/* 지시 413: 목업 신뢰도 알약(«EXTRACTED»)과 «· 크로스레포 계약 1» 제거 —
                 심볼 응답에 없고 계약 수를 주는 API 도 없다 (값처럼 읽히는데 사실이
                 아닌 고정 글 — 규칙 (B)). «호출자 N · 피호출 M»는 실제 값이라 유지. */}
