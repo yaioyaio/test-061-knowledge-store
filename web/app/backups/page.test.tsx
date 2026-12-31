@@ -432,3 +432,45 @@ describe('지시 404 — 화면 14 보정', () => {
     await waitFor(() => expect(fn.mock.calls.filter((c) => String(c[0]).includes('bkp-1')).length).toBeGreaterThanOrEqual(1));
   });
 });
+
+describe('지시 436 — 백업 복원·삭제 중 단추 비활성', () => {
+  const btnOf = (el: Element) => (el.closest('button') as HTMLButtonElement | null) ?? (el as HTMLButtonElement);
+  const isOff = (el: Element) => btnOf(el).getAttribute('aria-disabled') === 'true';
+  it('복원 중에는 단추 글이 «처리 중…»이고 모든 행의 복원·삭제가 비활성, 응답 후 다시 활성', async () => {
+    let resolveRestore!: (r: Response) => void;
+    const restorePromise = new Promise<Response>((resolve) => { resolveRestore = resolve; });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/restore')) return restorePromise;
+      return new Response(JSON.stringify({ items: [backupItem], count: 1 }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '복원' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/restore'))).toBe(true));
+    await waitFor(() => expect(btnOf(screen.getByTestId('backup-restore-btn')).textContent).toContain('처리 중…'), { timeout: 3000 });
+    expect(btnOf(screen.getByTestId('backup-restore-btn')).textContent).toContain('처리 중…');
+    expect(screen.getAllByTestId('backup-restore-btn').every((el) => isOff(el))).toBe(true);
+    expect(screen.getAllByText('삭제').every((el) => isOff(el))).toBe(true);
+    resolveRestore(new Response(JSON.stringify({ id: 'bkp-1', restoredFiles: 3 }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    }));
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+    expect(screen.getAllByTestId('backup-restore-btn').every((el) => !isOff(el))).toBe(true);
+  });
+  it('확인 창을 취소하면 단추가 비활성으로 바뀌지 않는다', async () => {
+    stubFetch({ '/backups': { status: 200, body: { items: [backupItem], count: 1 } } });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('복원')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('복원'));
+    await waitFor(() => expect(isOff(screen.getByTestId('backup-restore-btn'))).toBe(false));
+    expect(screen.getByText('복원')).toBeInTheDocument();
+    expect(btnOf(screen.getByTestId('backup-restore-btn')).textContent).not.toContain('처리 중…');
+    expect(isOff(screen.getByText('삭제'))).toBe(false);
+  });
+});
