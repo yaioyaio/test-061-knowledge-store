@@ -93,9 +93,10 @@ describe('역링크 뷰 화면 (27)', () => {
     render(<BacklinksPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument();
+      expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument();
     });
-    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
+    // 지시 410: 예시 묶음·무동작 «이동 →» 단추 없이 «없음» 안내만 있다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('항목의 이동 → 클릭 시 그 노드 상세로 간다', async () => {
@@ -274,6 +275,14 @@ describe('지시 250 — 정방향·버킷 고르기·안내 줄', () => {
     await waitFor(() => expect(screen.getByText(/^아키텍처 결정록 — REFERENCES/)).toBeInTheDocument());
     expect(screen.queryByText(/크로스 버킷 링크는 gid 참조로 해석/)).not.toBeInTheDocument();
   });
+  it('역링크 조회가 실패하면 오류 문구만 있고 예시 행이 없다 (지시 410)', async () => {
+    global.fetch = vi.fn(async () => new Response(JSON.stringify({ detail: '실패' }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } }));
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    // 실패 갈래는 지금대로 — 예시 행도 «없음» 안내도 없다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).not.toBeInTheDocument();
+  });
 });
 
 // ── 지시 294 — 목업 복제 (SCREEN-27-BACKLINKS.svg) ─────────────────────────────
@@ -320,45 +329,34 @@ describe('지시 294 — 목업 복제', () => {
       return outer(input);
     });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument());
     expect(
       screen.getByText('이 노드를 참조하는 모든 링크를 아래에 표시'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/· 이 노드를 참조하는/)).not.toBeInTheDocument();
   });
 
-  it('(다) 목록이 비어 있으면 목업 예시 행이 목 자료로 보인다', async () => {
+  it('(다) 목록이 비어 있으면 목업 예시 행 없이 «없음» 안내가 보인다 (지시 410에서 반전)', async () => {
     stubEmptyWithNode();
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
-    // 대표 글자 — 목업 그대로 (그룹 제목 2 · 카드 제목 · 주석 · 점선 카드 2줄).
-    expect(screen.getByText('지식 / 문서 버킷 — 크로스 버킷 (3)')).toBeInTheDocument();
-    expect(screen.getByText('아키텍처 결정록.md — 본 노드의 원본 위치')).toBeInTheDocument();
-    expect(screen.getByText('원본 문서 · 클릭 시 해당 줄(L12)로 이동')).toBeInTheDocument();
-    expect(screen.getByText('통합 모드 비교 메모 — REFERENCES')).toBeInTheDocument();
-    expect(screen.getByText('confidence 0.85 · "보류 결정의 근거 문서"')).toBeInTheDocument();
-    expect(screen.getByText('코드 / 프로젝트 버킷 (1) — Symbol: RelateStoreRule · IMPLEMENTS (역방향)')).toBeInTheDocument();
-    expect(screen.getByText('크로스 버킷 링크는 gid 참조로 해석 — 버킷 재배치·모드 전환에도 생존 (R-ID-1)')).toBeInTheDocument();
-    // 지시 320 B4: 목 예시 행을 그릴 때는 빈 상태 글은 그리지 않는다.
-    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
+    await waitFor(() => expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument());
+    // 지시 410: 목업 예시 묶음(버킷 제목·카드 제목·주석·점선 카드)을 그리지 않는다.
+    expect(screen.queryByText('개인 노트 버킷 (2)')).toBeNull();
+    expect(screen.queryByText('지식 / 문서 버킷 — 크로스 버킷 (3)')).toBeNull();
+    expect(screen.queryByText('아키텍처 결정록.md — 본 노드의 원본 위치')).toBeNull();
+    expect(screen.queryByText('코드 / 프로젝트 버킷 (1) — Symbol: RelateStoreRule · IMPLEMENTS (역방향)')).toBeNull();
+    // 목 요소가 하나도 없다 (예시 행·«이동 →» 단추·점선 카드 포함).
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('(다) 목 자료 요소에 data-mock="true" 가 있고 목 «이동 →» 단추는 아무 일도 하지 않는다', async () => {
+  it('(다) 0건 화면에는 목 «이동 →» 단추가 없고 «노드 상세로» 단추만 있다 (지시 410)', async () => {
     stubEmptyWithNode();
-    const { container } = render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
-    // 개수 확인 — 컨테이너 1 + 카드 4 + 단추 4 + 점선 카드 1 = 10개.
-    const mockNodes = container.querySelectorAll('[data-mock="true"]');
-    expect(mockNodes).toHaveLength(10);
-    // 목업 «이동 →» 단추 4개 — type="button", 눌러도 이동·재로그인 호출이 없다.
-    const mockButtons = Array.from(container.querySelectorAll('button[data-mock="true"]'));
-    expect(mockButtons).toHaveLength(4);
-    for (const b of mockButtons) {
-      expect(b).toHaveAttribute('type', 'button');
-      fireEvent.click(b as HTMLButtonElement);
-    }
-    expect(pushMock).not.toHaveBeenCalled();
-    expect(replaceMock).not.toHaveBeenCalled();
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument());
+    // 지시 410: 무동작 «이동 →» 단추가 사라지고 «노드 상세로» 단추가 있다.
+    expect(screen.queryByRole('button', { name: '이동 →' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '노드 상세로' }));
+    expect(pushMock).toHaveBeenCalledWith(`/nodes/${ENCODED_GID}`);
   });
 
   it('(다) 실제 목록이 있는 화면에는 목 자료 행을 섞지 않는다 (규칙 6)', async () => {
@@ -382,11 +380,11 @@ describe('지시 320 — 화면 보정', () => {
     expect(head.textContent).toContain('정방향');
     expect(head.textContent).toContain('역링크');
   });
-  it('역링크 0건이면 예시 행은 보이고 빈 상태 글은 없다', async () => {
+  it('역링크 0건이면 «없음» 안내가 보이고 예시 행은 없다 (지시 410에서 반전)', async () => {
     stubFetch({ items: [], count: 0 });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
-    expect(screen.queryByText('이 노드를 참조하는 역링크가 없습니다.')).toBeNull();
+    await waitFor(() => expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
 
@@ -432,20 +430,20 @@ describe('지시 356 — 화면 27 보정', () => {
     expect(second).toHaveStyle({ marginTop: '2px', marginBottom: '4px' });
   });
 
-  it('목 자료 묶음 머리글도 같은 값 — 위 6px, 둘째 묶음 위 2px', async () => {
+  it('목 자료 묶음 머리글은 이제 그리지 않는다 (지시 410에서 반전)', async () => {
     stubFetch({ items: [], count: 0 });
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument());
+    // 지시 410: 목 묶음이 사라져 data-mock 묶음 머리글이 없다.
     const heads = Array.from(document.querySelectorAll('[data-mock="true"] span')).filter((el) => /버킷 \(\d\)/.test(el.textContent ?? ''));
-    expect(heads.length).toBeGreaterThanOrEqual(2);
-    expect(heads[0]).toHaveStyle({ marginTop: '6px', marginBottom: '4px' });
-    expect(heads[1]).toHaveStyle({ marginTop: '2px', marginBottom: '4px' });
+    expect(heads).toHaveLength(0);
   });
 });
 
 // 지시 375 — 화면 27 보정: 맨 아래 점선 카드 위아래 패딩 14→8 («8px 24px») —
-// 카드 아랫변을 목업(644~700, 높이 56)에 묶는다.
-describe('지시 375 — 화면 27 보정', () => {
+// 카드 아랫변을 목업(644~700, 높이 56)에 묶는다. 지시 410으로 점선 카드(목
+// 자료 묶음 일부)가 사라져 새 동작 확인으로 바꾼다.
+describe('지시 375 — 화면 27 보정 (지시 410에서 반전)', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -459,12 +457,12 @@ describe('지시 375 — 화면 27 보정', () => {
     });
   }
 
-  it('점선 카드 패딩 «8px 24px», minHeight 56 유지 (항목 1)', async () => {
+  it('점선 카드(목 자료 묶음)는 이제 그리지 않는다', async () => {
     stubEmptyWithNode375();
     render(<BacklinksPage />);
-    await waitFor(() => expect(screen.getByText('개인 노트 버킷 (2)')).toBeInTheDocument());
-    const line1 = screen.getByText(SCREEN27_MOCK_DASHED.line1);
-    const dashed = line1.parentElement as HTMLElement;
-    expect(dashed).toHaveStyle({ padding: '8px 24px', 'min-height': '56px' });
+    await waitFor(() => expect(screen.getByText('이 노드를 참조하는 역링크가 없습니다.')).toBeInTheDocument());
+    // 지시 410: 점선 카드가 사라져 목업 점선 카드 글자가 없다.
+    expect(screen.queryByText(SCREEN27_MOCK_DASHED.line1)).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
