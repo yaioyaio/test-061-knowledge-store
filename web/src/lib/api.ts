@@ -1264,6 +1264,8 @@ export interface BucketItem {
   id: string;
   name: string;
   ingestMode: string;
+  /** 버킷 종류 code·knowledge·personal (R-BKT-5, 지시 470). */
+  kind: string;
   sortOrder: number;
   integrationException: boolean;
   state: string;
@@ -1328,15 +1330,15 @@ export const buckets = {
       (raw) => normalizeBucketStats(raw) as BucketStats | null,
     ),
 
-  /** 버킷 생성. */
-  create: (name: string, ingestMode = 'manual') =>
+  /** 버킷 생성 — kind 는 생략하면 서버 기본(knowledge). */
+  create: (name: string, ingestMode = 'manual', kind?: string) =>
     request<BucketItem>('/buckets', {
       method: 'POST',
-      body: JSON.stringify({ name, ingestMode }),
+      body: JSON.stringify({ name, ingestMode, kind }),
     }),
 
-  /** 이름·순서 수정. */
-  update: (id: string, patch: { name?: string; sortOrder?: number }) =>
+  /** 이름·순서·종류 수정. */
+  update: (id: string, patch: { name?: string; sortOrder?: number; kind?: string }) =>
     request<BucketItem>(`/buckets/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),

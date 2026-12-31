@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 1.01
+- 문서 버전: 1.02
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -249,6 +249,7 @@ Workspace (1)
 | `id` | string | `bkt-{ulid}` | |
 | `name` | string | 표시 이름 | R-CONF |
 | `ingestMode` | enum | `auto` \| `semi-auto` \| `manual` | §5.3 |
+| `kind` | enum | `code` \| `knowledge` \| `personal` — 버킷 종류. 생성 때 생략하면 `knowledge`, `PATCH /buckets/{bucketId}` 로 바꿀 수 있다. 그 밖의 값은 400 | R-BKT-5 |
 | `storePath` | string | Relate 스토어 파일 경로 — **응답에 싣지 않는다** (지시 56 W2: 서버 경로 노출 금지) | R-STORE |
 | `storeStatus` | enum | `running` \| `stopped` \| `archived` \| `error` | F5 |
 | `nodeCount` / `edgeCount` | integer | 통계 | |
@@ -430,7 +431,7 @@ DELETE /api/v1/buckets/{bucketId}
 ```
 POST /api/v1/buckets
 { "name": "리서치", "ingestMode": "semi-auto" }
-→ 201 { "id": "bkt-...", "name": "리서치", "ingestMode": "semi-auto", "sortOrder": 0, "state": "active", "createdAt": "..." }
+→ 201 { "id": "bkt-...", "name": "리서치", "ingestMode": "semi-auto", "kind": "knowledge", "sortOrder": 0, "state": "active", "createdAt": "..." }
 ```
 
 > 지시 56 W2: 스토어 파일 경로는 어떤 응답에도 싣지 않는다 — 서버 정보다.
@@ -1850,3 +1851,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.99 | 2026-12-31 | 지시 431 — 그래프 리포트의 노드 수는 워크스페이스 전체 합계다 (개요와 같은 집계). 응답 모양·엔드포인트 수 87 유지 |
 | 1.00 | 2026-12-31 | 지시 432 — 적재(커밋)에서 만들어질 노드가 0건이면 아무것도 쓰지 않고 422다 (빈 버킷·깨진 스토어 행 방지). 기존 오류 코드 `unprocessable` 재사용. 응답 모양·엔드포인트 수 87 유지 |
 | 1.01 | 2027-01-01 | 지시 466 — 검수 큐 목록(`GET /review/queue`) 항목에 `label`(노드 이름)·`confidenceTag`(지금 신뢰도 표기)를 더했다. 둘 다 문자열 또는 null·필수(키는 항상 싣는다)이고, 그래프에서 노드를 못 읽으면 null 이다. `promotedTag`(승인하면 붙을 표기)와 뜻이 다르다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
+| 1.02 | 2027-01-01 | 지시 470 — 버킷 종류(요구사항 R-BKT-5): 버킷 응답(목록·생성·수정)에 `kind`(`code`·`knowledge`·`personal`, 필수)를 더했다. `POST /buckets` 는 `kind` 를 선택으로 받고(생략 시 `knowledge`), `PATCH /buckets/{bucketId}` 는 `kind` 변경을 받는다. 허용 값이 아니면 400(validation-failed). 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
