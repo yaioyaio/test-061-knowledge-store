@@ -490,18 +490,21 @@ describe('지시 286 — 잘림 알림', () => {
 });
 
 describe('지시 300 — 목업 복제', () => {
-  function stubEmpty() { return stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } } }); }
-  it('버킷·신뢰도 선택·노드 유형·정렬·엣지 태그가 보인다', async () => {
+  function stubEmpty() { return stubFetch({ '/graph/explore': { status: 200, body: { nodes: [], meta: { storesQueried: 1, nodeCount: 0 } } }, '/graph/communities': { status: 200, body: { items: [], count: 0 } }, '/buckets': { status: 200, body: { items: [{ id: 'bkt-1', name: '코드 / 프로젝트', ingestMode: 'auto', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-12-27T00:00:00Z' }], count: 1 } } }); }
+  it('버킷·신뢰도 선택·노드 유형·정렬·엣지 태그가 보인다 (지시 428: 버킷은 실제 목록)', async () => {
     stubEmpty();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
+    // 지시 428: «버킷» 묶음은 실제 버킷 이름을 그린다 — «예시» 표시·예시 단추는 없다.
+    await waitFor(() => expect(screen.getByTestId('graph-bucket-row')).toBeInTheDocument());
     expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument();
     expect(screen.getByText('전체 (AMBIGUOUS 제외)')).toBeInTheDocument();
     expect(screen.getByText('Decision · Concept · Symbol')).toBeInTheDocument();
     expect(screen.getByText('엣지 신뢰도 태그 표시')).toBeInTheDocument();
     expect(screen.getByText('정렬')).toBeInTheDocument();
     expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(12); // 신뢰도 목 단추를 지시 302에서 지웠다
+    // 지시 428: 버킷 예시 단추 3개(data-mock)가 빠진 개수 — 신뢰도 목 단추를 지시 302에서 지웠다.
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(9);
   });
 });
 
@@ -699,14 +702,14 @@ describe('지시 370 — 화면 08 보정', () => {
     });
   }
 
-  it('«버킷»·«표시 옵션» 머리글 아래 1px, «노드 유형» 4px (지시 422: «버킷»은 «예시» 묶음 머리글 줄에)', async () => {
+  it('«버킷»·«표시 옵션» 머리글 아래 1px, «노드 유형» 4px (지시 428: «버킷»은 실제 목록 — «예시» 표시 없음)', async () => {
     stubOne370();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
-    // 지시 422: «버킷» 머리글은 «예시» 표시(MockNote)와 한 줄 — 아래 1px은 그 줄 묶음에 있다.
-    const bucketHeader = screen.getByText('버킷').parentElement as HTMLElement;
+    // 지시 428: «버킷» 머리글에 «예시» 표시(MockNote)가 없다 — 아래 1px은 머리글 줄에 있다.
+    const bucketHeader = screen.getByText('버킷');
     expect(bucketHeader).toHaveStyle({ marginBottom: '1px' });
-    expect(bucketHeader.querySelector('[data-mock-note="true"]')).not.toBeNull();
+    expect(bucketHeader.parentElement?.querySelector('[data-mock-note="true"]')).toBeNull();
     expect(screen.getByText('표시 옵션')).toHaveStyle({ marginBottom: '1px' });
     expect(screen.getByText('노드 유형')).toHaveStyle({ marginBottom: '4px' });
   });
@@ -814,20 +817,17 @@ describe('지시 422 — 사용성 보정 (화면 08)', () => {
     });
   }
 
-  it('버킷 묶음에 «예시» 표시가 있고 단추 3개는 비활성(title «예시 화면의 단추입니다»)이다', async () => {
+  it('버킷 묶음에 «예시» 표시가 없고 목업 예시 단추 3개가 없다 (지시 428: 실제 목록)', async () => {
     stubOne();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument());
-    // «버킷» 머리글 줄에 «예시» 표시 1개.
-    const header = screen.getByText('버킷').parentElement as HTMLElement;
-    expect(header.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
-    // 단추 3개 — 비활성 + title, 눌러도 화면 이동이 없다.
-    for (const label of ['코드 / 프로젝트', '지식 / 문서', '개인 노트']) {
-      const btn = screen.getByRole('button', { name: label });
-      expect(btn).toHaveAttribute('aria-disabled', 'true');
-      expect(btn).toHaveAttribute('title', '예시 화면의 단추입니다');
-      fireEvent.click(btn);
-    }
+    // 지시 428: 실제 버킷 목록으로 바뀌어 «예시» 표시가 없다. 버킷 라우트를 스텁하지
+    // 않은 이 시험에서는 실패 안내가 보인다 — 예시 단추(버킷 이름 3개)는 어디에도 없다.
+    await waitFor(() => expect(screen.getByText('버킷 목록을 불러오지 못했습니다.')).toBeInTheDocument());
+    expect(screen.getByText('버킷').parentElement?.querySelector('[data-mock-note="true"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: '코드 / 프로젝트' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '지식 / 문서' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '개인 노트' })).toBeNull();
     expect(routerStub.push).not.toHaveBeenCalled();
   });
 
@@ -870,5 +870,49 @@ describe('지시 427 — 안내 줄 가림 보정 (화면 08)', () => {
     expect(hint.style.zIndex).toBeTruthy();
     // 위치·글자 색·크기는 지시 422 그대로.
     expect(hint).toHaveStyle({ left: '24px', bottom: '22px', color: '#6b7280', fontSize: '11px' });
+  });
+});
+
+// 지시 428 — 그래프 필터 버킷 목록을 실제 버킷으로.
+describe('지시 428 — 필터 버킷 목록 실제 값 (화면 08)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const bucketRoutes = (buckets: unknown[]) => ({
+    '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+    '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    '/buckets': { status: 200, body: { items: buckets, count: buckets.length } },
+  });
+  const realBucket = { id: 'bkt-x', name: '리서치 노트', ingestMode: 'auto', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-12-27T00:00:00Z' };
+
+  it('실제 버킷 이름을 목업 행 모양(색 네모 + 이름)의 표시 줄로 그린다 — button이 아니고 «예시» 표시가 없다', async () => {
+    stubFetch(bucketRoutes([realBucket]));
+    render(<GraphExplorerPage />);
+    const row = await screen.findByTestId('graph-bucket-row');
+    expect(row).toHaveTextContent('리서치 노트');
+    expect(row.tagName).not.toBe('BUTTON');
+    expect(screen.getByText('버킷').parentElement?.querySelector('[data-mock-note="true"]')).toBeNull();
+    // 눌러도 화면 이동이 없다 (버킷으로 거르는 기능 없음).
+    fireEvent.click(row);
+    expect(routerStub.push).not.toHaveBeenCalled();
+  });
+
+  it('버킷이 0건이면 «버킷이 없습니다.» 한 줄', async () => {
+    stubFetch(bucketRoutes([]));
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('버킷이 없습니다.')).toBeInTheDocument());
+    expect(screen.queryByTestId('graph-bucket-row')).toBeNull();
+    // 그래프 본문은 그대로 — 노드 1개가 보인다.
+    expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument();
+  });
+
+  it('버킷 목록 조회가 실패하면 «버킷 목록을 불러오지 못했습니다.» 한 줄 — 그래프 본문은 그대로', async () => {
+    stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+      '/buckets': { status: 500, body: { type: 'about:blank', title: 'ServerError', status: 500 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('버킷 목록을 불러오지 못했습니다.')).toBeInTheDocument());
+    expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument();
+    expect(screen.queryByTestId('graph-bucket-row')).toBeNull();
   });
 });

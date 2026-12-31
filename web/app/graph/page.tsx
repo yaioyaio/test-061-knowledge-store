@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Card, Heading, Stack, Text } from '@astryxdesign/core';
-import { graph, GraphNode, GraphExploreEdge, CommunityItem, ApiError } from '@/src/lib/api';
+import { graph, GraphNode, GraphExploreEdge, CommunityItem, ApiError, buckets, BucketItem } from '@/src/lib/api';
 import GraphCanvas from '@/src/components/GraphCanvas';
 import { LayoutMode } from '@/src/lib/graph-layout';
 import { formatNodeLabel } from '@/src/lib/node-label';
@@ -18,8 +18,7 @@ import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
-import { MOCK_SCREEN_08_BUCKETS, MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
-import { MockNote } from '@/src/components/mock-note';
+import { MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체 (AMBIGUOUS 포함)' },
@@ -45,6 +44,23 @@ export default function GraphExplorerPage() {
   const [hideOrphans, setHideOrphans] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [pathMode, setPathMode] = useState(false);
+  // 지시 428: 필터 «버킷» 목록 — 실제 버킷(buckets.list())을 그린다.
+  // 불러오는 중·0건·실패는 각 한 줄 안내, 행은 표시 줄(button 아님).
+  const [bucketList, setBucketList] = useState<BucketItem[] | null>(null);
+  const [bucketError, setBucketError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await buckets.list();
+        if (!cancelled) setBucketList(res.items);
+      } catch {
+        if (!cancelled) setBucketError(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   function handleExport() {
     const svg = document.querySelector('svg[aria-label="그래프"]');
@@ -115,19 +131,26 @@ export default function GraphExplorerPage() {
           {/* 지시 341 항목 10: 줄 간격 — 체크 줄 24px, 머리글 아래 4px.
               지시 370 화면 08 항목 1: 머리글 아래 간격이 묶음마다 누적돼 카드
               아래쪽으로 11~21px 밀리던 것 — 아래 값들로 ±5px 이내 맞춤. */}
-          {/* 지시 422: 버킷 목록은 목 상수(화면 08 이 버킷 목록 API 를 부르지 않는다 —
-              새 요청을 더하지 않는다) — 묶음에 «예시» 표시를 붙이고 단추는
-              비활성 + title «예시 화면의 단추입니다» 로 둔다. */}
+          {/* 지시 428: 버킷 목록은 실제 버킷(buckets.list())으로 그린다 — 불러오는 중·
+              0건·실패는 한 줄 안내. 행은 목업 모양(색 네모 + 이름)이지만 걸러 보는
+              기능이 없어 누를 수 없는 표시 줄(button 아님)이다. 실제 목록이 있으면
+              «예시» 표시와 예시 단추는 없다. */}
           <Stack gap={0}>
-            <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', marginBottom: '1px' }}>
-              <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>버킷</Text>
-              <MockNote />
-            </Stack>
-            {MOCK_SCREEN_08_BUCKETS.map((b) => (
-              <button key={b.label} type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '12px', color: '#374151', textAlign: 'left', cursor: 'default' }}>
-                <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: b.checked ? '#2563eb' : '#ffffff', border: b.checked ? 'none' : '1px solid #9ca3af' }} />
-                {b.label}
-              </button>
+            <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginBottom: '1px' }}>버킷</Text>
+            {bucketList === null && !bucketError && (
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '24px' }}>불러오는 중…</Text>
+            )}
+            {bucketError && (
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '24px' }}>버킷 목록을 불러오지 못했습니다.</Text>
+            )}
+            {bucketList !== null && bucketList.length === 0 && (
+              <Text style={{ color: '#6b7280', fontSize: '12px', lineHeight: '24px' }}>버킷이 없습니다.</Text>
+            )}
+            {bucketList?.map((b) => (
+              <span key={b.id} data-testid="graph-bucket-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '24px', fontSize: '12px', color: '#374151' }}>
+                <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af' }} />
+                {b.name}
+              </span>
             ))}
           </Stack>
           {/* 지시 370 화면 08 항목 1: 신뢰도 묶음 간격 2→1 (고르기 상자 높이 26). */}
