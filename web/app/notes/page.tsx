@@ -54,6 +54,8 @@ export default function NotesPage() {
   const [dirty, setDirty] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [showNewForm, setShowNewForm] = useState(false);
+  // 지시 438: 새 노트 생성 중 상태 — 응답 전 «생성 중…»으로 비활성.
+  const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   // 지시 409: 노트 목록 조회가 실패했는지 — 실패면 예시 행 대신 오류 문구만 본다.
   const [listError, setListError] = useState(false);
@@ -187,6 +189,7 @@ export default function NotesPage() {
     if (!newTitle.trim() || !selectedBucket) return;
     setError(null);
     setNotice(null);
+    setCreating(true);
     try {
       await notes.create(selectedBucket, newTitle.trim());
       setNewTitle('');
@@ -195,6 +198,8 @@ export default function NotesPage() {
       setNotice('노트를 생성했습니다.');
     } catch (err) {
       setError(userMessage(err, '노트 생성에 실패했습니다.'));
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -235,7 +240,7 @@ export default function NotesPage() {
         {showNewForm && (
           <Stack gap={2}>
             <TextInput label="노트 제목" value={newTitle} onChange={setNewTitle} placeholder="예: 아키텍처 결정록" />
-            <Button label="생성" isDisabled={newTitle.trim().length === 0 || !selectedBucket} clickAction={handleCreate} />
+            <Button label={creating ? '생성 중…' : '생성'} isDisabled={newTitle.trim().length === 0 || !selectedBucket || creating} clickAction={handleCreate} />
           </Stack>
         )}
       </Stack>

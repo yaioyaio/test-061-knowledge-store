@@ -20,6 +20,7 @@ import {
   TextInput,
 } from '@astryxdesign/core';
 import { review, buckets, ReviewItem, ReviewStats, ApiError } from '@/src/lib/api';
+import { notifyShellRefresh } from '@/src/lib/shell-state';
 import { ScreenHeader, NoticeBox, TableHeaderBand, colStyle } from '@/src/components/bucket-screen';
 import { Card } from '@astryxdesign/core/Card';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
@@ -48,6 +49,9 @@ export default function ReviewQueuePage() {
   const [bucketMap, setBucketMap] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [saving, setSaving] = useState(false);
+  // 지시 437: 판정 중 상태 — 응답이 올 때까지 그 행의 승인·거부 단추를 비활성
+  // 으로 둔다 (중복 요청 방지). gid 하나만 판정 중일 수 있다.
+  const [judgingGid, setJudgingGid] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -75,28 +79,40 @@ export default function ReviewQueuePage() {
   }, [router]);
 
   async function handleApprove(gid: string) {
+    if (judgingGid) return;
+    setJudgingGid(gid);
     try {
       await review.approve(gid);
       setItems((prev) => prev.filter((item) => item.targetGid !== gid));
       setStats((prev) =>
         prev ? { ...prev, pending: Math.max(0, prev.pending - 1), overThreshold: Math.max(0, prev.pending - 1) > prev.threshold } : prev,
       );
+      // 지시 437: 성공 뒤 셸 갱신 — 사이드바 «검수 큐» 배지가 다시 조회된다.
+      notifyShellRefresh();
     } catch (err) {
       setError(userMessage(err, '승인에 실패했습니다.'));
+    } finally {
+      setJudgingGid(null);
     }
   }
 
   async function handleReject(gid: string) {
     const ok = window.confirm('이 항목을 거부할까요? 거부하면 그래프에 포함되지 않습니다.');
     if (!ok) return;
+    if (judgingGid) return;
+    setJudgingGid(gid);
     try {
       await review.reject(gid);
       setItems((prev) => prev.filter((item) => item.targetGid !== gid));
       setStats((prev) =>
         prev ? { ...prev, pending: Math.max(0, prev.pending - 1), overThreshold: Math.max(0, prev.pending - 1) > prev.threshold } : prev,
       );
+      // 지시 437: 성공 뒤 셸 갱신 — 사이드바 «검수 큐» 배지가 다시 조회된다.
+      notifyShellRefresh();
     } catch (err) {
       setError(userMessage(err, '거부에 실패했습니다.'));
+    } finally {
+      setJudgingGid(null);
     }
   }
 
@@ -210,8 +226,9 @@ export default function ReviewQueuePage() {
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN06_MOCK_STORE_NAME}</Text>
                 </Stack>
                 <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
-                  <Button label="승인" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleApprove(item.targetGid)} />
-                  <Button label="거부" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleReject(item.targetGid)} />
+                  {/* 지시 437: 판정 중에는 이 행의 승인·거부 단추를 비활성으로 둔다. */}
+                  <Button label="승인" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#10b981', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} isDisabled={judgingGid === item.targetGid} clickAction={() => handleApprove(item.targetGid)} />
+                  <Button label="거부" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} isDisabled={judgingGid === item.targetGid} clickAction={() => handleReject(item.targetGid)} />
                   <Button label="고쳐서 승인" style={{ minWidth: '64px', padding: '0 12px',  height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => openEdit(item)} />
                 </Stack>
               </Stack>

@@ -26,6 +26,7 @@ import {
   graph,
   SymbolCallsResponse,
   SymbolImpactResponse,
+  NodeDetail,
   ApiError,
 } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
@@ -76,6 +77,9 @@ function CodeGraphContent() {
   const [tab, setTab] = useState<TabKey>('callers');
   const [loadedGid, setLoadedGid] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  // 지시 434: 머리 카드 이름용 실제 노드 — 불러오는 중·실패·빈 값이면 내부 ID 를
+  // 그대로 보여 준다 (오류 줄 없음 — 본문은 그대로 보인다).
+  const [node, setNode] = useState<NodeDetail | null>(null);
 
   // 로딩은 파생 상태 — gid가 바뀐 직후 응답이 오기 전까지 true (동기 setState 금지).
   const loading = gid !== '' && loadedGid !== gid;
@@ -83,6 +87,17 @@ function CodeGraphContent() {
   useEffect(() => {
     if (!gid) return;
     let cancelled = false;
+    // 지시 434: 머리 카드 이름용 노드 한 건 조회 (화면 17 과 같은 graph.getNode).
+    // 실패·빈 값은 내부 ID 유지 — 오류 줄을 새로 만들지 않는다.
+    graph.getNode(gid)
+      .then((res) => {
+        if (cancelled) return;
+        setNode(res);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setNode(null);
+      });
     Promise.all([graph.symbolCalls(gid), graph.symbolImpact(gid)])
       .then(([callsRes, impactRes]) => {
         if (cancelled) return;
@@ -138,10 +153,13 @@ function CodeGraphContent() {
     );
   }
 
-  // 머리 카드의 심볼 이름 — 실제 라벨이 있는 호출 응답은 없고 gid 뿐이라
-  // (지시 331 2) 라벨을 못 얻으면 gid 의 마지막 마디를 쓴다. 긴 gid 는 카드 폭을
+  // 머리 카드의 심볼 이름 — 지시 434: 실제 노드 조회 (화면 17 과 같은
+  // graph.getNode) 라벨을 쓴다. 라벨을 못 얻으면(불러오는 중·실패·빈 값)
+  // 지금처럼 gid 의 마지막 마디(내부 ID)를 쓴다. 긴 gid 는 카드 폭을
   // 넘기지 않게 생략 부호로 자른다.
-  const headerName = gid.split(':').pop() || gid;
+  const headerName = (node?.label && node.label.trim() !== '') ? node.label : (gid.split(':').pop() || gid);
+  // 지시 434: 이름 옆 글 — 실제 노드 종류(type) 값이 있으면 그 값, 없으면 «Symbol».
+  const headerType = node?.type && node.type.trim() !== '' ? node.type : 'Symbol';
 
   return (
     // 지시 349 화면 28 항목 4: 카드 사이 18px (목업) — 기본 간격 20px 를 덮는다.
@@ -162,7 +180,7 @@ function CodeGraphContent() {
                 {headerName}
               </Text>
               <Text style={{ color: '#6b7280', fontSize: '12px', flexShrink: 0 }}>
-                Symbol
+                {headerType}
               </Text>
             </Stack>
             {/* 지시 413: 목업 소스 메타줄(«src/store/rule.ts:44 · Gortex 실시간
