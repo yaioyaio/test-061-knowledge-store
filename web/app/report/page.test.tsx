@@ -97,6 +97,20 @@ describe('리포트 화면 (10)', () => {
     expect(screen.getByText('· 질문2')).toBeInTheDocument();
     expect(screen.queryByText('추천 질문은 아직 지원하지 않습니다')).not.toBeInTheDocument();
   });
+
+  it('추천 질문 0건일 때 «추천 질문» 안에 예시 알약 1개가 있다 (지시 458)', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 0, questionsSupported: false } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('추천 질문')).toBeInTheDocument());
+    expect(screen.getByText('추천 질문').parentElement?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
+  it('추천 질문이 1건 이상일 때 «추천 질문» 안에 예시 알약이 0개다 (지시 458)', async () => {
+    stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: ['질문1'], meta: { bucketCount: 1, wikiCount: 0, nodeTotal: 0, questionsSupported: true } });
+    render(<ReportPage />);
+    await waitFor(() => expect(screen.getByText('· 질문1')).toBeInTheDocument());
+    expect(screen.getByText('추천 질문').parentElement?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(0);
+  });
 });
 
 describe('지시 172 U', () => {
@@ -283,8 +297,8 @@ describe('지시 335 — 화면 10 보정', () => {
     stubReport({ keyConcepts: [], subsystems: [], surprisingLinks: [], questions: [], meta: { bucketCount: 3, wikiCount: 5, note: '', nodeTotal: 1649, edgeTotal: 4923, communityCount: 4, orphanCount: 12 } });
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
-    // 핵심 개념·서브시스템·놀라운 연결 묶음 머리 각각에 «예시» 알약이 있다.
-    expect(screen.getAllByText('예시')).toHaveLength(3);
+    // 핵심 개념·서브시스템·놀라운 연결·추천 질문 묶음 머리 각각에 «예시» 알약이 있다 (지시 458에서 추천 질문이 1개 늘었다).
+    expect(screen.getAllByText('예시')).toHaveLength(4);
     expect(screen.getAllByText('예시').every((el) => el.getAttribute('data-mock') === 'true' || el.closest('[data-mock="true"]') || el.tagName === 'SPAN')).toBe(true);
   });
 });
