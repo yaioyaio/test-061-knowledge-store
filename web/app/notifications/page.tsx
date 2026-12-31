@@ -203,6 +203,7 @@ export default function NotificationsPage() {
   return (
     <Stack gap={4} style={{ padding: '16px 16px 16px' }}>
       <ScreenHeader title="알림" subtitle="인제스트 완료 · 검수 큐 임계 초과 · 마이그레이션 결과 · 백업 결과 · 스토어 이상 — 로컬 이벤트 기반 (N11)" right={<Stack direction="horizontal" style={{ gap: '12px' }}>{unreadCount > 0 && (<Button label={markingAll ? '읽는 중…' : '모두 읽음'} isDisabled={markingAll} style={{ width: '96px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={handleMarkAllRead} />)}<Button label="설정" style={{ width: '80px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }} clickAction={() => router.push('/settings')} /></Stack>} />
+      <Text data-testid="ntf-badge-hint" style={{ display: 'block', color: '#6b7280', fontSize: '11px', margin: '4px 0 8px' }}>사이드바 배지는 조치가 필요한 알림 중 안 읽은 수입니다.</Text>
       {rebuildResult && (<Text color="secondary" size="xsm">재구축 완료 — 원천 {rebuildResult.scanned}건 스캔 · 새로 생성 {rebuildResult.created}건 · 건너뜀 {rebuildResult.skipped}건</Text>)}
       {purgedCount != null && (<Text color="secondary" size="xsm">경과분 {purgedCount}건 정리</Text>)}
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>

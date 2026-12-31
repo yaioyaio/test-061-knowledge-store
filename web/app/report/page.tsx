@@ -16,13 +16,11 @@ import { userMessage } from '@/src/lib/user-message';
 import { buildReportMarkdown } from '@/src/lib/report-md';
 import { formatCount } from '@/src/lib/bucket-graph-counts';
 import {
-  SCREEN10_MOCK_EDGE_NOTE,
   SCREEN10_MOCK_EXPORT_NOTE,
   SCREEN10_MOCK_KEY_BARS,
   SCREEN10_MOCK_KEY_CONCEPTS,
   SCREEN10_MOCK_KEY_COUNTS,
   SCREEN10_MOCK_LOW_CONF_NOTE,
-  SCREEN10_MOCK_NODE_NOTE,
   SCREEN10_MOCK_ORPHAN_NOTE,
   SCREEN10_MOCK_QUESTIONS,
   SCREEN10_MOCK_SUBSYSTEMS,
@@ -86,8 +84,8 @@ export default function ReportPage() {
           <Stack direction="horizontal" gap={3}>
             {/* 지시 313: 목업 통계 카드 각주 (SCREEN-10 :54·58·66) — 신뢰도·결정/추론·출처 분해는
                 주는 API 가 없어 목업 글자 그대로 목 자료로 그린다. «자동 클러스터링 결과»(:62)는 기존 각주(가). */}
-            {stat('노드', data.meta.nodeTotal, { note: SCREEN10_MOCK_NODE_NOTE, noteMock: true })}
-            {stat('엣지', data.meta.edgeTotal, { note: SCREEN10_MOCK_EDGE_NOTE, noteMock: true })}
+            {stat('노드', data.meta.nodeTotal, { note: '워크스페이스 전체 합계' })}
+            {stat('엣지', data.meta.edgeTotal, { note: '리포트에 모은 연결 수' })}
             {stat('커뮤니티 (서브시스템)', data.meta.communityCount, { note: '자동 클러스터링 결과' })}
             {stat('고아 노드', data.meta.orphanCount, { note: SCREEN10_MOCK_ORPHAN_NOTE, noteMock: true, warn: true })}
           </Stack>

@@ -184,12 +184,14 @@ describe('지시 313 — 목업 복제', () => {
   function stubFull() {
     stubReport({ keyConcepts: ['실제 핵심 개념'], subsystems: ['실제 서브시스템'], surprisingLinks: ['실제 놀라운 연결'], questions: ['실제 추천 질문'], meta: mockMeta });
   }
-  it('노드·엣지·고아 노드 카드 각주가 목 자료로 보인다 (지시 313 (다))', async () => {
+  it('노드·엣지 카드 각주는 실제 글, 고아 노드 카드 각주는 목 자료로 보인다 (지시 442)', async () => {
     stubFull();
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
-    expect(screen.getByText('EXTRACTED 1,382 · INFERRED 245').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('결정적 3,914 · 추론 1,009').getAttribute('data-mock')).toBe('true');
+    expect(screen.getByText('워크스페이스 전체 합계').getAttribute('data-mock')).toBeNull();
+    expect(screen.getByText('리포트에 모은 연결 수').getAttribute('data-mock')).toBeNull();
+    expect(screen.queryByText('EXTRACTED 1,382 · INFERRED 245')).toBeNull();
+    expect(screen.queryByText('결정적 3,914 · 추론 1,009')).toBeNull();
     expect(screen.getByText('문서 추출 8 · 코드 4 — 연결 검토 필요').getAttribute('data-mock')).toBe('true');
   });
   it('«자동 클러스터링 결과» 각주는 기존 각주라 목 자료가 아니다', async () => {
@@ -204,14 +206,15 @@ describe('지시 313 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
     expect(screen.getByText('내보내기 형식은 Graphify의 GRAPH_REPORT.md와 동일한 구조를 따릅니다.').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — 실제 목록 옆에도 붙는 목 자료까지 세면 11개 (지시 347)', async () => {
+  it('전체 목 요소 개수 — 실제 목록 옆에도 붙는 목 자료까지 세면 9개 (지시 442)', async () => {
     stubFull();
     render(<ReportPage />);
     await waitFor(() => expect(screen.getByText('1,649')).toBeInTheDocument());
-    // 지시 335: 통계 각주 3 + 안내 카드 목 줄2 1 + 목 줄3 1 = 5. 실제 목록이 있어도
+    // 지시 442: 노드·엣지 각주는 실제 글로 바꿔 목 자료 2개가 빠진다.
+    // 지시 335: 통계 각주 1 + 안내 카드 목 줄2 1 + 목 줄3 1 = 3. 실제 목록이 있어도
     // 핵심 개념 행의 막대·수 2개와 서브시스템 행의 노드 수·내부 엣지 수 2개는
     // 응답에 없는 값이라 목 자료로 붙는다 (이름만 실제).
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(11);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(9);
   });
   it('실제 목록 옆 목업 예시 행은 섞지 않는다 (규칙 6)', async () => {
     stubFull();

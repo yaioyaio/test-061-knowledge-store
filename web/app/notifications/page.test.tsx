@@ -633,3 +633,18 @@ describe('지시 438 — 화면 16 읽음 중 비활성·셸 갱신', () => {
     window.removeEventListener('knowledge:shell-refresh', refreshListener);
   });
 });
+
+describe('지시 442 — 배지 기준 안내', () => {
+  it('배지 기준 안내 글이 화면에 있다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 3 } },
+      '/notifications?': {
+        status: 200,
+        body: { items: [notif('n1', 'info', false)], count: 1 },
+      },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByTestId('ntf-badge-hint')).toBeInTheDocument());
+    expect(screen.getByTestId('ntf-badge-hint').textContent).toBe('사이드바 배지는 조치가 필요한 알림 중 안 읽은 수입니다.');
+  });
+});
