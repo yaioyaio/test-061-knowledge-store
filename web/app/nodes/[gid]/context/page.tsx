@@ -448,16 +448,24 @@ export default function NodeContextPage() {
               <span key={line} data-mock="true" style={{ color: '#6b7280', fontSize: '11px', lineHeight: '16px' }}>{line}</span>
             ))}
           </div>
-          {/* 지시 340 항목 9: «검수 체크리스트» 11px 700 #6b7280. */}
-          <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>검수 체크리스트</Text>
+          {/* 지시 340 항목 9: «검수 체크리스트» 11px 700 #6b7280.
+              지시 424: 체크 상태(체크 2·빈 1)가 목업 고정값이라 «예시» 표시를 붙인다. */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Text style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>검수 체크리스트</Text>
+            <MockNote />
+          </span>
           {/* 지시 303 (다): 목업 체크 상자 3개 — 글자는 기존 화면 그대로(가), 상자 모양만
-              목 자료 (type="button", 눌러도 아무 일도 하지 않는다). 체크된 2개는 목업 모양. */}
+              목 자료. 지시 424 (나): 체크 상태를 주는 API 가 없어 자리·크기·색 유지 +
+              비활성 + title «준비 중인 기능입니다». 체크된 2개는 목업 모양. */}
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
+              disabled
+              aria-disabled="true"
+              title="준비 중인 기능입니다"
               data-mock="true"
               aria-label="두 개념이 실제로 관련 있는가?"
-              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'default', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                 <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
@@ -471,9 +479,12 @@ export default function NodeContextPage() {
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
             <button
               type="button"
+              disabled
+              aria-disabled="true"
+              title="준비 중인 기능입니다"
               data-mock="true"
               aria-label="관계 방향이 맞는가? (A→B vs B→A)"
-              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#2563eb', border: 'none', padding: 0, cursor: 'default', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                 <path d="M3 7 l3 3 l6 -7" stroke="#ffffff" strokeWidth="2" fill="none" />
@@ -484,9 +495,12 @@ export default function NodeContextPage() {
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
             <button
               type="button"
+              disabled
+              aria-disabled="true"
+              title="준비 중인 기능입니다"
               data-mock="true"
               aria-label="관계 타입이 적절한가? (REFERENCES 외)"
-              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af', padding: 0, cursor: 'pointer', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #9ca3af', padding: 0, cursor: 'default', flex: '0 0 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             />
             <Text style={{ fontSize: '12px', color: '#374151' }}>관계 타입이 적절한가? (REFERENCES 외)</Text>
           </span>

@@ -460,7 +460,7 @@ describe('지시 304 — 목업 복제', () => {
     expect(screen.getByText('AMBIGUOUS 링크는 검수 승인 후 기본 그래프에 포함됩니다')).toBeInTheDocument();
   });
 
-  it('«원본 열기» 단추는 목업 모양 그대로이고 눌러도 아무 일도 하지 않는다', async () => {
+  it('«원본 열기» 단추는 목업 모양 그대로이고 준비 중 비활성이다 (지시 425)', async () => {
     const fn = stubFetch();
     render(<NodeDetailPage />);
     await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
@@ -471,8 +471,10 @@ describe('지시 304 — 목업 복제', () => {
     expect(fn.mock.calls.length).toBe(before);
     expect(pushMock).not.toHaveBeenCalled();
     expect(replaceMock).not.toHaveBeenCalled();
-    // 비활성 모양 금지 — 눌러도 되는 단정이다.
-    expect(button).not.toBeDisabled();
+    // 지시 425 (나): 자리·크기·색 유지 + 비활성 + title «준비 중인 기능입니다».
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('title', '준비 중인 기능입니다');
   });
 
   it('전체 목 요소 개수 — 스토어 경로 1 + 속성 묶음 1 + 검수 건수 1 + 원본 열기 1 = 4개', async () => {
@@ -600,5 +602,19 @@ describe('지시 375 — 화면 17 보정', () => {
     while (card && !(card.getAttribute('style') ?? '').includes('width: 460px')) card = card.parentElement;
     expect(card).not.toBeNull();
     expect(card).toHaveStyle({ padding: '18px 24px 24px', 'min-height': '600px' });
+  });
+});
+
+// 지시 425 — 사용성 보정 P4: 화면 17 반응 없는 단추 처리.
+describe('지시 425 — 사용성 보정 (화면 17)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('«원본 열기» 단추가 준비 중 비활성(disabled + aria-disabled + title)이다', async () => {
+    stubFetch();
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
+    const button = screen.getByRole('button', { name: '원본 열기' });
+    expect(button).toHaveAttribute('disabled');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('title', '준비 중인 기능입니다');
   });
 });

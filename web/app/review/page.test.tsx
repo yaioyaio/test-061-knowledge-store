@@ -437,7 +437,7 @@ describe('지시 382 — 화면 06 보정', () => {
     expect(screen.getByTestId('review-bulk-source').style.width).toBe('230px');
   });
 
-  it('«일괄 승인» 단추는 눌러도 아무 일 없다 — 승인 요청이 나가지 않는다', async () => {
+  it('«일괄 승인» 단추는 눌러도 아무 일 없다 — 승인 요청이 나가지 않는다 (지시 425: 예시 비활성)', async () => {
     const fn = stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
     await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
@@ -445,7 +445,9 @@ describe('지시 382 — 화면 06 보정', () => {
     fireEvent.click(screen.getByText('일괄 승인').closest('button') as HTMLElement);
     // 목업대로 무동작 — 새 요청이 없다 (기존 조회 요청분만).
     expect(fn.mock.calls.length).toBe(before);
-    expect(screen.getByTestId('review-bulk-actions').querySelector('button')?.hasAttribute('disabled')).toBe(false);
+    // 지시 425 (다): 예시 묶음 안 단추 — 비활성 + title «예시 화면의 단추입니다».
+    expect(screen.getByTestId('review-bulk-actions').querySelector('button')?.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByTestId('review-bulk-actions').querySelector('button')).toHaveAttribute('title', '예시 화면의 단추입니다');
   });
 });
 
@@ -501,5 +503,21 @@ describe('지시 405 — 화면 06 보정', () => {
     await waitFor(() => expect(fn.mock.calls.filter((c) => String(c[0]).includes('/approve')).length).toBeGreaterThanOrEqual(1));
     expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
+  });
+});
+
+// 지시 425 — 사용성 보정 P4: 화면 06 반응 없는 단추 처리.
+describe('지시 425 — 사용성 보정 (화면 06)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('«일괄 승인» 목 단추와 목 카드 묶음에 «예시» 표시가 붙는다', async () => {
+    stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('검수 대기 1건')).toBeInTheDocument());
+    const bulk = screen.getByTestId('review-bulk-actions').querySelector('button') as HTMLElement;
+    expect(bulk).toHaveAttribute('disabled');
+    expect(bulk).toHaveAttribute('aria-disabled', 'true');
+    expect(bulk).toHaveAttribute('title', '예시 화면의 단추입니다');
+    // «… 외 0건 (스크롤)» 머리글 줄에 «예시» 표시.
+    expect(screen.getByText('… 외 0건 (스크롤)').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });

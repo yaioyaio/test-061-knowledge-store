@@ -184,8 +184,9 @@ export default function RepoIngestPage() {
                   controlStyle={{ height: '40px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}
                 />
                 {/* 지시 319 (다): 목업 «백엔드 선택» 라디오 2개 (SCREEN-20 :55-60) —
-                    백엔드 선택을 주는 API 가 없어 목업 모양 그대로 무동작. 지시 336 항목 3:
-                    입력줄 같은 줄 (목업은 입력·라벨·라디오가 같은 y 줄). */}
+                    백엔드 선택을 주는 API 가 없어 지시 421 기준 유지: 자리·크기·색
+                    그대로 비활성(disabled + aria-disabled) + title «준비 중인 기능입니다».
+                    지시 336 항목 3: 입력줄 같은 줄 (목업은 입력·라벨·라디오가 같은 y 줄). */}
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', flexShrink: 0 }}>{SCREEN20_MOCK_BACKEND_LABEL}</Text>
                 {/* 지시 348 화면 20 항목 2: 라디오 2개 사이 35px — 목업 «Gortex 실시간» 위치. */}
                 <Stack direction="horizontal" style={{ alignItems: 'center', flexShrink: 0, gap: '35px' }}>
@@ -193,8 +194,11 @@ export default function RepoIngestPage() {
                     <button
                       key={opt.label}
                       type="button"
+                      disabled
+                      aria-disabled="true"
+                      title="준비 중인 기능입니다"
                       data-mock="true"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', padding: 0, cursor: 'default' }}
                     >
                       <span style={{ width: '16px', height: '16px', borderRadius: '50%', border: opt.selected ? '2px solid #2563eb' : '2px solid #9ca3af', background: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 16px' }}>
                         {opt.selected && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }} />}
@@ -244,13 +248,18 @@ export default function RepoIngestPage() {
                         <Text style={{ color: '#6b7280', fontSize: '12px' }}>{row.desc}</Text>
                         <ProgressBar pct={row.pct} color={row.bar} />
                       </Stack>
+                      {/* 지시 422 (다): 예시 행 안 단추 2개 — «예시» 묶음이므로
+                          비활성 + title «예시 화면의 단추입니다». */}
                       <Stack style={{ width: '72px', gap: '6px', marginRight: '64px', flex: '0 0 72px' }}>
                         {['상세', '해제'].map((label) => (
                           <button
                             key={label}
                             type="button"
+                            disabled
+                            aria-disabled="true"
+                            title="예시 화면의 단추입니다"
                             data-mock="true"
-                            style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'default' }}
                           >
                             {label}
                           </button>
@@ -284,11 +293,15 @@ export default function RepoIngestPage() {
                         {/* 지시 348 화면 20 항목 1: marginRight 64px — 목업대로 25px 오른쪽. */}
                         <Stack style={{ width: '72px', gap: '6px', marginRight: '64px', flex: '0 0 72px' }}>
                           {/* 지시 319 (다): 목업 행 «상세» 단추 (SCREEN-20 :74-75·:85-86 —
-                              모든 행) — 저장소 상세 API 가 없어 목업 모양 그대로 무동작. */}
+                              모든 행) — 저장소 상세 API 가 없어 지시 421 기준 유지:
+                              자리·크기·색 그대로 비활성 + title «준비 중인 기능입니다». */}
                           <button
                             type="button"
+                            disabled
+                            aria-disabled="true"
+                            title="준비 중인 기능입니다"
                             data-mock="true"
-                            style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'default' }}
                           >
                             {SCREEN20_MOCK_DETAIL_LABEL}
                           </button>

@@ -267,7 +267,7 @@ describe('지시 159 O', () => {
   it('O-1 부제와 머리 버튼 둘, O-2 카드, O-3 이름 셋이 있다', async () => {
     stubDefault({ provider: 'none', endpoint: '', model: '' });
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText(/LLM 백엔드 · 저장소 · 에이전트/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/LLM 백엔드 · 표시 · 알림 · 세션/)).toBeInTheDocument());
     expect(screen.getByText('마이그레이션')).toBeInTheDocument();
     expect(screen.getByText('통합 모드 설정')).toBeInTheDocument();
     expect(screen.getByText('LLM 백엔드')).toBeInTheDocument();

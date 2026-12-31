@@ -568,3 +568,30 @@ describe('지시 404 — 화면 12 보정', () => {
     expect(screen.getAllByText('아카이브').length).toBeGreaterThanOrEqual(1);
   });
 });
+
+// 지시 425 — 사용성 보정 P4: 화면 12 반응 없는 단추 처리.
+describe('지시 425 — 사용성 보정 (화면 12)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  /** 활성 버킷을 비운 목록 라우트 — 빈 상태 시험용 (지시 324 것과 동일). */
+  const emptyRoutes425 = () =>
+    baseRoutes([
+      {
+        match: (u: string, init?: RequestInit) =>
+          u.endsWith('/buckets') && (!init || init.method === undefined || init.method === 'GET'),
+        body: { items: [], count: 0 },
+      },
+    ]);
+  it('목업 예시 행 «작업» 단추가 예시 비활성(title «예시 화면의 단추입니다»)이고 행 이름 줄에 «예시» 표시가 있다', async () => {
+    stubFetch(emptyRoutes425());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('활성 버킷이 없습니다.')).toBeInTheDocument());
+    const buttons = screen.getAllByText('삭제').filter((el) => el.tagName === 'BUTTON');
+    expect(buttons).toHaveLength(3);
+    for (const el of buttons) {
+      expect(el).toHaveAttribute('disabled');
+      expect(el).toHaveAttribute('aria-disabled', 'true');
+      expect(el).toHaveAttribute('title', '예시 화면의 단추입니다');
+    }
+    expect(screen.getByText('코드 / 프로젝트').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+  });
+});

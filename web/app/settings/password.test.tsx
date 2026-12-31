@@ -342,7 +342,7 @@ describe('지시 314 — 목업 복제', () => {
     expect(screen.queryByText('에이전트 지침: 구조 질문→그래프, 의미 질문→하이브리드, 코드 실시간→Gortex')).toBeNull();
     expect(screen.queryByRole('button', { name: '복사' })).toBeNull();
   });
-  it('«표시» 카드의 선택 상자 2개가 무동작 목 자료다 (지시 314 (다))', async () => {
+  it('«표시» 카드의 선택 상자 2개가 준비 중 비활성 목 자료다 (지시 421)', async () => {
     stubFull();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
@@ -353,9 +353,14 @@ describe('지시 314 — 목업 복제', () => {
     const theme = screen.getByRole('button', { name: '시스템 따름 ▾' });
     expect(theme.getAttribute('data-mock')).toBe('true');
     expect(theme.getAttribute('type')).toBe('button');
+    // 지시 421: 비활성 선택 상자 — aria-disabled, title «준비 중인 기능입니다».
+    expect(theme).toHaveAttribute('aria-disabled', 'true');
+    expect(theme).toHaveAttribute('title', '준비 중인 기능입니다');
     const sort = screen.getByRole('button', { name: '신뢰도 순 ▾' });
     expect(sort.getAttribute('data-mock')).toBe('true');
     expect(sort.getAttribute('type')).toBe('button');
+    expect(sort).toHaveAttribute('aria-disabled', 'true');
+    expect(sort).toHaveAttribute('title', '준비 중인 기능입니다');
   });
   it('알림·계정 카드 각주가 목 자료로 보인다 (지시 314 (다))', async () => {
     stubFull();
@@ -403,5 +408,28 @@ describe('지시 413 — 화면 15 실제·예시 분리', () => {
     // «로컬 Ollama» 선택지는 실제 설정(provider: ollama) 자리다 — 목 표시가 아니다.
     expect(screen.getByText('로컬 Ollama')).toBeInTheDocument();
     expect(screen.queryByText('로컬 Ollama [data-mock]')).toBeNull();
+  });
+});
+
+// 지시 421 — 사용성 보정 P4: 화면 15 설명 줄 보정 + 준비 중 비활성 선택 상자.
+describe('지시 421 — 사용성 보정 (화면 15)', () => {
+  it('제목 아래 설명 줄은 지시 413 으로 없어진 카드 이름을 빼고 «LLM 백엔드 · 표시 · 알림 · 세션» 이다', async () => {
+    stubFetch({ '/settings': { status: 200, body: testSettings } });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.getByText('LLM 백엔드 · 표시 · 알림 · 세션 (Q3 확정: 웹 설정 화면 필수)')).toBeInTheDocument();
+  });
+
+  it('«표시» 카드 선택 상자는 눌러도 확인 대화·요청이 나가지 않는다', async () => {
+    const fn = stubFetch({ '/settings': { status: 200, body: testSettings } });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const before = fn.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '시스템 따름 ▾' }));
+    fireEvent.click(screen.getByRole('button', { name: '신뢰도 순 ▾' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(fn.mock.calls.length).toBe(before);
+    confirmSpy.mockRestore();
   });
 });
