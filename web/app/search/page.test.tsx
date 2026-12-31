@@ -7,14 +7,15 @@ vi.mock('next/navigation', () => ({ useRouter: () => routerStub }));
 function stub(body: unknown) { vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))); }
 beforeEach(() => vi.clearAllMocks()); afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('지시 153 I', () => {
-  it('I-3 검색 전에는 실제 스토어 문구가 없고 목업 문구만 보인다, I-2 입력 이름이 있다', async () => {
+  it('I-3 검색 전에는 실제 스토어 문구도 목업 문구도 없고 «없음» 안내가 보인다, I-2 입력 이름이 있다', async () => {
     stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 1, transitioning: false } });
     render(<SearchPage />);
     expect(screen.getByLabelText('검색어')).toBeInTheDocument();
-    // 지시 334 2: 검색 전 칩 줄 오른쪽은 목업 문구 «스토어 3개 쿼리 · 42ms»(목 자료) —
-    // 실제 응답의 «스토어 2개 쿼리» 문구는 검색 뒤에야 보인다.
+    // 지시 409: 검색 전에는 «스토어 3개 쿼리 · 42ms» 목 문구를 그리지 않는다.
     expect(screen.queryByText(/스토어 2개 쿼리/)).not.toBeInTheDocument();
-    expect(screen.getByText('스토어 3개 쿼리 · 42ms').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('스토어 3개 쿼리 · 42ms')).not.toBeInTheDocument();
+    // 대신 «없음» 안내 한 줄 + 다음 할 일이 보인다.
+    expect(screen.getByText('검색어를 입력하고 검색을 누르세요.')).toBeInTheDocument();
   });
   it('I-4 결과 카드와 표 없음, excerpt 없음 줄 없음', async () => {
     stub({ items: [{ gid: 'g1', label: '노드', type: 'concept', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, source: 's', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 1, transitioning: false } });
@@ -164,38 +165,34 @@ describe('지시 310 — 목업 복제', () => {
   });
 });
 
-describe('지시 334 — 화면 07 보정', () => {
+describe('지시 334 — 화면 07 보정 (지시 409에서 반전)', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it('1·2: 검색 전 상태에 목업 예시 카드 4장과 «스토어 3개 쿼리 · 42ms»가 목 자료로 보인다', async () => {
+  it('1·2: 검색 전 상태에는 예시 카드와 «스토어 3개 쿼리 · 42ms» 없이 «없음» 안내가 보인다', async () => {
     stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 3, tookMs: 42, excludedAmbiguous: 0, transitioning: false } });
     render(<SearchPage />);
-    // 예시 카드 4장 — 제목과 오른쪽 점수.
-    expect(screen.getByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('0.94').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('REQUIREMENTS — §3.2 저장·프로세스 매핑').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('Symbol: RelateStoreRule (code.rl)').getAttribute('data-mock')).toBe('true');
-    // 넷째 카드(AMBIGUOUS)와 그 알약·문구.
-    expect(screen.getByText('Concept: 통합 모드 파사드 (검수 큐 이동)').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('AMBIGUOUS').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('지식 / 문서 · 기본 검색 제외 · R-SEA-4').getAttribute('data-mock')).toBe('true');
-    // 칩 줄 오른쪽 목업 문구.
-    expect(screen.getByText('스토어 3개 쿼리 · 42ms').getAttribute('data-mock')).toBe('true');
-    // 목 카드에는 조작부가 없다 — 카드 안에는 단추·링크가 none.
-    const card = screen.getByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)').closest('[data-mock="true"]');
-    expect(card?.querySelector('button, a')).toBeNull();
+    // 지시 409: 예시 카드 4장과 칩 줄 오른쪽 목업 문구를 그리지 않는다.
+    expect(screen.queryByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)')).toBeNull();
+    expect(screen.queryByText('REQUIREMENTS — §3.2 저장·프로세스 매핑')).toBeNull();
+    expect(screen.queryByText('Symbol: RelateStoreRule (code.rl)')).toBeNull();
+    expect(screen.queryByText('Concept: 통합 모드 파사드 (검수 큐 이동)')).toBeNull();
+    expect(screen.queryByText('스토어 3개 쿼리 · 42ms')).toBeNull();
+    // «없음» 안내 한 줄 + 다음 할 일이 보인다.
+    expect(screen.getByText('검색어를 입력하고 검색을 누르세요.')).toBeInTheDocument();
+    // 그릴 자료가 없으므로 목 요소가 0개다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('9: 검색 결과가 0건이면 «결과가 없습니다.» 없이 목업 예시 카드를 그린다', async () => {
-    // 실제 메타는 목 문구(«스토어 3개 쿼리 · 42ms»)와 다른 값으로 둔다 — 검색
-    // 완료 대기가 목 자료 문자열에 걸리지 않게 한다.
+  it('9: 검색 결과가 0건이면 «결과가 없습니다.» 안내가 보이고 예시 카드는 없다', async () => {
     stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 5, tookMs: 7, excludedAmbiguous: 0, transitioning: false } });
     render(<SearchPage />);
     fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
     await waitFor(() => expect(screen.getByText('스토어 5개 쿼리 · 7ms')).toBeInTheDocument());
-    expect(screen.queryByText('결과가 없습니다.')).not.toBeInTheDocument();
-    expect(screen.getByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)').getAttribute('data-mock')).toBe('true');
+    // 지시 409: 0건에 예시 카드를 그리지 않고 «없음» 안내가 보인다.
+    expect(screen.getByText('결과가 없습니다. 다른 검색어를 쓰거나 검색 범위를 넓혀 보세요.')).toBeInTheDocument();
+    expect(screen.queryByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('8: «결과 N건 · AMBIGUOUS N건 제외» 글은 그리지 않는다', async () => {
@@ -207,15 +204,28 @@ describe('지시 334 — 화면 07 보정', () => {
     expect(screen.queryByText(/결과 1건/)).not.toBeInTheDocument();
     expect(screen.queryByText(/AMBIGUOUS 1건 제외/)).not.toBeInTheDocument();
   });
+
+  it('검색 실패면 오류 문구만 보이고 예시 카드가 없다 (지시 409)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ type: 'about:blank', title: 'Error', status: 500 }), { status: 500, headers: { 'Content-Type': 'application/json' } })));
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    // 실패 갈래는 지금대로 오류 문구만 — 예시 카드·«없음» 안내 없다.
+    expect(screen.queryByText('아키텍처 결정록 — 스토어 분할 결정 (2026-12-25)')).toBeNull();
+    expect(screen.queryByText('검색어를 입력하고 검색을 누르세요.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/결과가 없습니다/)).not.toBeInTheDocument();
+  });
 });
 
-describe('지시 347 — 화면 07 보정', () => {
-  it('목 카드 높이가 96px이다', async () => {
+describe('지시 347 — 화면 07 보정 (지시 409에서 반전)', () => {
+  it('검색 전에 목 카드가 그려지지 않는다', async () => {
+    // 지시 347: 목 카드 높이 96px 을 확인했다. 지시 409로 검색 전 예시 카드를
+    // 그리지 않게 되어, 이제 그 자리에 «없음» 안내만 있는 것을 확인한다.
     stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 2, tookMs: 9, excludedAmbiguous: 1, transitioning: false } });
     render(<SearchPage />);
-    const card = document.querySelectorAll('div[data-mock="true"]')[0] as HTMLElement;
-    expect(card.style.height).toBe('96px');
-    expect(card.style.padding).toBe('13px 24px 11px');
+    expect(screen.getByText('검색어를 입력하고 검색을 누르세요.')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
 
@@ -226,7 +236,9 @@ describe('지시 363 — 화면 25 보정', () => {
     fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
     await waitFor(() => expect(screen.getByText('부분 결과 — 병합 완료된 스토어만 조회됨')).toBeInTheDocument());
-    expect(screen.getAllByText('REQUIREMENTS — §3.2 저장·프로세스 매핑').length).toBe(2);
+    // 지시 409: 검색 전 예시 카드가 사라져 «REQUIREMENTS — §3.2…» 는 병합 중
+    // 카드 한 번만 남는다 (예전에는 예시 카드 1 + 병합 카드 1 = 2).
+    expect(screen.getAllByText('REQUIREMENTS — §3.2 저장·프로세스 매핑').length).toBe(1);
     expect(screen.getByText('병합 중 — 부분')).toBeInTheDocument();
     expect(screen.getByText('전환 완료 시')).toBeInTheDocument();
   });

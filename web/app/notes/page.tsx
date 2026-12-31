@@ -29,7 +29,6 @@ import {
 import { userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 import { formatDateTime } from '@/src/lib/datetime';
-import { SCREEN04_MOCK_NOTE_ROWS, SCREEN04_MOCK_EDITOR } from '@/src/lib/mock/screen-04';
 
 /** 재색인 잡 폴링 — 간격 2초, 최대 60초 (지시 61 D-47 (2)). */
 const REINDEX_POLL_MS = 2000;
@@ -56,6 +55,8 @@ export default function NotesPage() {
   const [newTitle, setNewTitle] = useState('');
   const [showNewForm, setShowNewForm] = useState(false);
   const [loading, setLoading] = useState(true);
+  // 지시 409: 노트 목록 조회가 실패했는지 — 실패면 예시 행 대신 오류 문구만 본다.
+  const [listError, setListError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // 지시 61 D-47 — 재색인 뒤 잡 상태 폴링 결과.
@@ -95,8 +96,8 @@ export default function NotesPage() {
     const trimmed = query.trim();
     notes
       .list(trimmed.length > 0 ? trimmed : undefined, selectedBucket)
-      .then((res) => setItems(res.items))
-      .catch((err) => setError(userMessage(err, '노트 목록을 불러오지 못했습니다.')));
+      .then((res) => { setItems(res.items); setListError(false); })
+      .catch((err) => { setListError(true); setError(userMessage(err, '노트 목록을 불러오지 못했습니다.')); });
   }, [selectedBucket, query]);
 
   async function openNote(id: string) {
@@ -209,26 +210,13 @@ export default function NotesPage() {
     <Stack direction="horizontal" gap={0} style={{ padding: '0', minHeight: 'calc(100vh - 80px)', alignItems: 'flex-start' }}>
       <Stack gap={3} style={{ width: '280px', flex: '0 0 280px', background: '#ffffff', borderRight: '1px solid #d1d5db', padding: '16px', minHeight: 'calc(100vh - 80px)' }}>
         <TextInput controlClassName="ks-search-control" label="노트 검색" isLabelHidden value={query} onChange={setQuery} placeholder="노트 검색…" controlStyle={{ height: '32px', background: '#f3f4f6', borderRadius: '6px', fontSize: '12px', border: 'none', paddingLeft: '14px' }} />
-        {items.length === 0 ? (
-          <Stack gap={0}>
-            {/* 지시 317 (다): 실제 노트 목록이 없을 때(빈 상태)만 목업 SCREEN-04 의
-                예시 행 4개를 목 자료로 그린다 (규칙 6 — 실제 목록 옆 미혼합, 지시 294 의
-                화면 27 과 같은 꼴). 행은 눌러도 아무 일도 하지 않는다. 지시 334 3:
-                목업에 없는 «이 버킷에 노트가 없습니다.» 글은 그리지 않는다. 지시 334 5:
-                행 간격은 첫 행 아래 4px, 그 뒤는 간격 0 (목업 간격). */}
-            {SCREEN04_MOCK_NOTE_ROWS.map((row, idx) => (
-              <button
-                key={row.title}
-                type="button"
-                data-mock="true"
-                style={{ width: 'calc(100% + 16px)', margin: '0 -8px', height: `${row.height}px`, background: row.selected ? '#eff6ff' : 'transparent', border: 'none', borderRadius: '6px', padding: '12px 16px', textAlign: 'left', cursor: 'pointer', marginBottom: idx === 0 ? '4px' : 0 }}
-              >
-                <Stack gap={1}>
-                  <Text data-mock="true" style={{ color: row.selected ? '#111827' : '#374151', fontSize: '13px', fontWeight: row.selected ? 600 : 400 }}>{row.title}</Text>
-                  <Text data-mock="true" style={{ color: row.selected ? '#6b7280' : '#9ca3af', fontSize: '11px' }}>{row.meta}</Text>
-                </Stack>
-              </button>
-            ))}
+        {items.length === 0 && listError ? null : items.length === 0 ? (
+          /* 지시 409: 노트 0건에 자료처럼 보이는 예시 행을 그리지 않고 «없음»
+             안내 한 줄 + 다음 할 일 한 줄만 보여 준다 (단추 이름은 실제 글자 «+ 새 노트»).
+             목록 조회 실패면 예시 행 없이 오류 문구만 본다 (오류는 위/error 경로로). */
+          <Stack gap={1}>
+            <Text style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6' }}>이 버킷에 노트가 없습니다.</Text>
+            <Text style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6' }}>«+ 새 노트» 단추로 첫 노트를 만드세요.</Text>
           </Stack>
         ) : (
           <Stack gap={0}>
@@ -274,35 +262,16 @@ export default function NotesPage() {
               {/* 지시 334 8: 목업에는 «재색인은 인제스트 잡을 생성합니다.» 글이 없다 (:66-83). 재색인 안내는 재색인 결과 폴링 안내로만 남긴다. */}
             </Stack>
           </Stack>
+        ) : items.length === 0 && listError ? (
+          /* 지시 409: 목록 조회 실패 — 예시 편집 영역 없이 오류 문구만 본다. */
+          <Stack gap={2} style={{ padding: '24px' }}>{error && (<Text color="accent" role="alert">{error}</Text>)}</Stack>
         ) : items.length === 0 ? (
-          /* 지시 334 1: 노트 0건(왼쪽 목 행을 그리는 바로 그 조건)일 때 오른쪽
-             편집 영역도 목업 SCREEN-04 (:66-83) 대로 목 자료로 그린다 — 머리
-             띠 파일 이름 + 무동작 «저장»·«재색인» 단추, 본문 줄, «관련» 줄,
-             아래 상자. 실제 노트를 고르면 위 실제 편집 영역이 그려진다. */
-          <Stack gap={0} style={{ background: '#ffffff', minHeight: 'calc(100vh - 80px)' }}>
-            <Stack direction="horizontal" gap={2} style={{ height: '44px', background: '#f9fafb', borderBottom: '1px solid #d1d5db', padding: '0 24px', alignItems: 'center', flex: '0 0 auto' }}>
-              <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{SCREEN04_MOCK_EDITOR.fileName}</Text>
-              <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto' }}>
-                {/* 목업 단추 — 눌러도 아무 일도 하지 않는다 (지시 334). */}
-                <button type="button" data-mock="true" style={{ width: '72px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', cursor: 'default' }}>저장</button>
-                <button type="button" data-mock="true" style={{ width: '84px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '12px', borderRadius: '6px', cursor: 'default' }}>재색인</button>
-              </Stack>
-            </Stack>
-            <Stack gap={0} style={{ padding: '20px 24px 24px' }}>
-              {/* 지시 334: 빈 상태에서도 오류·알림 문구는 그대로 보인다. */}
-              {error && (<Text color="accent" role="alert">{error}</Text>)}
-              {notice && (<Text color="primary" role="status">{notice}</Text>)}
-              {SCREEN04_MOCK_EDITOR.bodyLines.map((line) => (
-                <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: `${line.size}px`, fontWeight: line.weight, lineHeight: '20px', height: '20px', marginBottom: `${line.lineHeight - 20}px` }}>{line.text}</Text>
-              ))}
-              {SCREEN04_MOCK_EDITOR.relatedLines.map((line) => (
-                <Text key={line.label} data-mock="true" style={{ fontSize: '13px', lineHeight: '20px', height: '20px', marginBottom: `${line.lineHeight - 20}px` }}>
-                  <span style={{ color: '#374151' }}>{line.label}</span>
-                  <span style={{ color: '#2563eb' }}>{line.link}</span>
-                </Text>
-              ))}
-              <Text data-mock="true" style={{ width: '420px', height: '28px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '4px', fontSize: '11px', color: '#6b7280', padding: '0 12px', lineHeight: '26px', marginTop: '16px' }}>{SCREEN04_MOCK_EDITOR.noteBox}</Text>
-            </Stack>
+          /* 지시 409: 노트 0건에 목업 예시 편집 영역을 그리지 않는다. «없음»
+             안내는 왼쪽 목록 쪽 한 곳만 그리고 오른쪽은 고를 노트가 없다는
+             한 줄만 보여 준다 (같은 글 두 번이면 getByText 가 흔들린다). */
+          <Stack gap={2} style={{ padding: '24px' }}>
+            {error && (<Text color="accent" role="alert">{error}</Text>)}
+            <Text style={{ color: '#9ca3af', fontSize: '13px', textAlign: 'center' }}>편집할 노트를 고르거나 만드세요.</Text>
           </Stack>
         ) : (
           <Stack gap={2} style={{ padding: '24px' }}>{error && (<Text color="accent" role="alert">{error}</Text>)}<Text color="primary" role="status">{notice}</Text><Text style={{ color: '#9ca3af', fontSize: '13px', textAlign: 'center' }}>왼쪽에서 노트를 고르거나 새 노트를 만드세요.</Text></Stack>

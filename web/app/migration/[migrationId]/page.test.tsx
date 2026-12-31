@@ -615,6 +615,11 @@ describe('지시 348 — 화면 19 보정', () => {
 });
 
 describe('지시 353 — 화면 19 보정', () => {
+  // 지시 409: 같은 파일의 다른 묶음(지시 369 등)과 같은 정리 — 남아 있는
+  // 렌더가 «단계 선 색» 확인을 흔들지 않게 한다.
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
   it('단계 선 색이 뒤 단계 상태 색이다', async () => {
     stubFetch([{ status: 200, body: { migrationId: 'mig-1', direction: 'logical_to_physical', status: 'running', sourceBuckets: ['b1'], steps: stepsBody(['done', 'running', 'pending', 'pending']), targetBucket: 'merged' } }]);
     render(<MigrationStatusPage />);
@@ -625,6 +630,10 @@ describe('지시 353 — 화면 19 보정', () => {
 });
 
 describe('지시 357 — 화면 19 보정', () => {
+  // 지시 409: 위 지시 353 묶음과 같은 정리.
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
   it('단계 카드가 8px 아래로 온다', async () => {
     stubFetch([{ status: 200, body: RUNNING }]);
     render(<MigrationStatusPage />);
