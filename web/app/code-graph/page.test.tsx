@@ -159,44 +159,44 @@ describe('코드 그래프 뷰 화면', () => {
     expect(screen.getByRole('tab', { name: /^계약/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('심볼이 지정되지 않으면 목업 화면 전체를 목 자료로 그린다 (지시 331 1 — 방침 변경)', async () => {
+  it('심볼이 지정되지 않으면 안내 카드가 보인다 (지시 410에서 반전)', async () => {
     const { calls } = stubFetch([]);
     searchParamsStub.gid = null;
 
     render(<CodeGraphPage />);
 
-    // 예전 확인 «심볼이 지정되지 않았습니다» 카드는 지시 331 1 방침(값이 없으면
-    // 목업 예시로 그린다)으로 더 이상 그리지 않는다 — 목업 머리 카드가 보인다.
+    // 지시 410: 목업 화면 전체 대신 안내 카드 하나 — «볼 심볼이…» 글자가 보인다.
     await waitFor(() => {
-      expect(screen.getByText('RelateStoreRule')).toBeInTheDocument();
+      expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument();
     });
-    expect(screen.queryByText(/심볼이 지정되지 않았습니다/)).not.toBeInTheDocument();
+    expect(screen.getByText('노드 상세 화면의 코드 그래프 단추로 들어오거나, 통합 검색에서 심볼을 찾아 여세요.')).toBeInTheDocument();
+    // «통합 검색으로» 링크 — /search 로 간다.
+    const link = screen.getByRole('link', { name: '통합 검색으로' });
+    expect(link).toHaveAttribute('href', '/search');
     // 심볼 없이는 코드 API를 호출하지 않는다.
     expect(calls).toHaveLength(0);
   });
 });
 
-describe('지시 187 AG — 빈 상태 카드', () => {
-  it('심볼이 없으면 목업 머리 카드(흰 카드) 안에 심볼 이름이 있다 (지시 331 — 방침 변경)', async () => {
+describe('지시 187 AG — 빈 상태 카드 (지시 410에서 반전)', () => {
+  it('심볼이 없으면 «볼 심볼이…» 안내 카드가 보인다', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    // 예전 확인 «코드 그래프 뷰» 제목+«심볼이 지정되지 않았습니다» 안내 카드는
-    // 지시 331 1 방침으로 더 이상 그리지 않는다 — 목업 머리 카드 안 심볼 이름을 확인한다.
-    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
-    expect(screen.queryByText(/심볼이 지정되지 않았습니다/)).not.toBeInTheDocument();
-    const card = screen.getByText('RelateStoreRule').closest('[data-mock="true"]');
+    // 지시 410: 목업 머리 카드 대신 안내 카드가 보인다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    const card = screen.getByText('볼 심볼이 지정되지 않았습니다.').closest('div[style]');
     expect(card).toBeTruthy();
   });
 });
 
 describe('지시 188 AI — 빈 상태 바탕', () => {
-  it('빈 상태 바깥 묶음에 바탕 #eef1f5가 있다', async () => {
+  it('빈 상태 바깥 묶음에 바탕 #eef1f5가 있다 (지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    // 대기 대상만 지시 331 1의 새 동작(목업 머리 카드)으로 교체 — 바탕 확인은 그대로.
-    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
+    // 대기 대상을 지시 410의 새 동작(안내 카드)으로 교체 — 바탕 확인은 그대로.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
     const outer = document.querySelector('.astryx-stack');
     expect(outer?.getAttribute('style')?.includes('background: rgb(238, 241, 245)')).toBe(true);
   });
@@ -247,7 +247,7 @@ describe('지시 298 — 목업 복제', () => {
     expect(screen.queryByText('StoreManager.validate()')).not.toBeInTheDocument();
   });
 
-  it('호출자가 없으면 목업 예시 행 3개가 목 자료로 보인다 (지시 331 5 — «호출자가 없습니다.» 는 안 그림)', async () => {
+  it('호출자가 없으면 «호출자가 없습니다.»가 보이고 예시 행이 없다 (지시 410에서 반전)', async () => {
     stubFetch([
       {
         match: (u) => u.includes('/code/symbols/sym-1/calls'),
@@ -256,15 +256,12 @@ describe('지시 298 — 목업 복제', () => {
       ...bothResponses().slice(1),
     ]);
     render(<CodeGraphPage />);
-    // 예전에는 이 자리에서 «호출자가 없습니다.» 를 기다렸지만, 지시 331 5 대로
-    // 예시 행을 그릴 때 그 글자는 그리지 않는다 — 예시 행을 직접 기다린다.
-    await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
-    expect(screen.queryByText('호출자가 없습니다.')).not.toBeInTheDocument();
-    expect(screen.getByText('src/store/manager.ts:120 · 깊이 1')).toBeInTheDocument();
-    expect(screen.getByText('MigrationRunner.run()')).toBeInTheDocument();
-    // 개수 확인 — 헤더 3 + 탭 목업 수 3 + 예시행 컨테이너 1 + 행 알약 3 + 주석 2
-    // + 영향 범위 카드 3 + 경로 뷰 3 = 18개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(18);
+    // 지시 410: 예시 행 3개를 그리지 않고 «호출자가 없습니다.» 만 보인다.
+    await waitFor(() => expect(screen.getByText('호출자가 없습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('StoreManager.validate()')).toBeNull();
+    expect(screen.queryByText('MigrationRunner.run()')).toBeNull();
+    // 개수 확인 — 헤더 3 + 탭 목업 수 3 + 주석 2 + 영향 범위 카드 3 + 경로 뷰 3 = 14개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(14);
   });
 
   it('영향 범위 탭에 통계 카드 2개·계약 줄·«변경 Previews»가 보인다', async () => {
@@ -309,33 +306,21 @@ describe('지시 331 — 화면 28 배치 보정', () => {
     { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
   ];
 
-  it('① gid 없으면 목업 화면 전체(머리·탭 여섯·호출자 3행·영향 범위·경로 뷰)가 목 자료로 보이고 서버 요청이 0번이다', async () => {
+  it('① gid 없으면 안내 카드만 보인다 (지시 410에서 반전 — 서버 요청 0번)', async () => {
     const { calls } = stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    // 머리 — 목업 «RelateStoreRule» + «Symbol · 코드 / 프로젝트 버킷» + 소스 메타줄.
-    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
-    expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument();
-    expect(screen.getByText('src/store/rule.ts:44 · Gortex 실시간 인덱스 · 갱신 2026-12-25 14:02:11')).toBeInTheDocument();
-    // 탭 여섯 — 목업 수 그대로.
-    expect(screen.getByRole('button', { name: '호출자 (3)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '피호출 (5)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '영향 범위 (8)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '경로' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '테스트 (5)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '계약 (1)' })).toBeInTheDocument();
-    // 호출자 3행 — 예시 행 그대로.
-    expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument();
-    expect(screen.getByText('IngestPipeline.ingest()')).toBeInTheDocument();
-    expect(screen.getByText('MigrationRunner.run()')).toBeInTheDocument();
-    // 영향 범위 카드 + 경로 뷰.
-    expect(screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시')).toBeInTheDocument();
-    expect(screen.getByText('깨지는 호출자')).toBeInTheDocument();
-    expect(screen.getByText('경로 뷰 — 두 심볼 사이 연결 (예: 프론트엔드 fetch → 핸들러)')).toBeInTheDocument();
-    // 서버 요청 0번 — 목업 화면은 어떤 API도 호출하지 않는다.
+    // 지시 410: 목업 화면 전체 대신 안내 카드 하나.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    // 탭 여섯·호출자 예시 행·영향 범위 카드·경로 뷰를 그리지 않는다.
+    expect(screen.queryByRole('button', { name: '호출자 (3)' })).toBeNull();
+    expect(screen.queryByText('StoreManager.validate()')).toBeNull();
+    expect(screen.queryByText('깨지는 호출자')).toBeNull();
+    expect(screen.queryByText('경로 뷰 — 두 심볼 사이 연결 (예: 프론트엔드 fetch → 핸들러)')).toBeNull();
+    // 서버 요청 0번 — 안내 카드도 어떤 API도 호출하지 않는다.
     expect(calls).toHaveLength(0);
-    // «심볼이 지정되지 않았습니다» 는 더 그리지 않는다 (지시 331 1).
-    expect(screen.queryByText(/심볼이 지정되지 않았습니다/)).not.toBeInTheDocument();
+    // 목 요소가 하나도 없다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('② gid 있으면 머리에 실제 값(gid 마지막 마디)이 들어가고 호출자·영향 범위 두 카드가 함께 있다', async () => {
@@ -352,7 +337,7 @@ describe('지시 331 — 화면 28 배치 보정', () => {
     expect(screen.queryByText('StoreManager.validate()')).not.toBeInTheDocument();
   });
 
-  it('③ 예시 행을 그릴 때 «호출자가 없습니다.»가 없다', async () => {
+  it('③ 호출자 0건이면 «호출자가 없습니다.»가 보이고 예시 행이 없다 (지시 410에서 반전)', async () => {
     stubFetch([
       {
         match: (u) => u.includes('/code/symbols/sym-1/calls'),
@@ -361,8 +346,9 @@ describe('지시 331 — 화면 28 배치 보정', () => {
       ...bothResponses().slice(1),
     ]);
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
-    expect(screen.queryByText('호출자가 없습니다.')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('호출자가 없습니다.')).toBeInTheDocument());
+    // 지시 410: 예시 행 3개를 그리지 않는다.
+    expect(screen.queryByText('StoreManager.validate()')).toBeNull();
   });
 });
 
@@ -414,18 +400,16 @@ describe('지시 349 — 화면 28 보정', () => {
     expect(document.querySelector('.astryx-stack[style*="gap: 18px"]')).not.toBeNull();
   });
 
-  it('호출자 목 행 여백 «13px 20px», 계약 상자 여백 «14px 20px» (항목 5)', async () => {
+  it('호출자 0건이면 목 행 없이 «호출자가 없습니다.»만 있고 주석 여백은 그대로 (지시 410에서 반전)', async () => {
     stubFetch([
       { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, { gid: 'sym-1', callers: [], callees: [], count: 0, meta: { note: 'stub' } }) },
       { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
     ]);
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
-    // 목 행 — 패딩 «13px 20px» (행 높이 64px).
-    let row: HTMLElement | null = screen.getByText('StoreManager.validate()').parentElement;
-    while (row && !(row.getAttribute('style') ?? '').includes('padding: 13px 20px')) row = row.parentElement;
-    expect(row).not.toBeNull();
-    // 계약 상자 — 패딩 «14px 20px».
+    // 지시 410: 예시 행을 그리지 않고 «호출자가 없습니다.» 가 보인다.
+    await waitFor(() => expect(screen.getByText('호출자가 없습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('StoreManager.validate()')).toBeNull();
+    // 계약 상자 — 패딩 «14px 20px» (영향 범위 카드의 목업 구조는 지시 410 범위 밖).
     let box: HTMLElement | null = screen.getByText('크로스레포 계약: HTTP GET /api/stores/{id}').parentElement;
     while (box && !(box.getAttribute('style') ?? '').includes('padding: 14px 20px')) box = box.parentElement;
     expect(box).not.toBeNull();
@@ -438,52 +422,41 @@ describe('지시 352 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); searchParamsStub.gid = null; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('머리 카드 패딩 «14px 24px», 카드 사이 간격 18px (지시 352 항목 1 → 지시 356 항목 1)', async () => {
+  it('머리 카드 패딩 «14px 24px», 카드 사이 간격 18px (지시 352 항목 1 → 지시 410에서 반전)', async () => {
     stubFetch([]);
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
-    // 머리 카드 — 심볼 이름을 담은 data-mock 카드의 패딩. 지시 356 항목 1: 16 → 14.
-    const card = screen.getByText('RelateStoreRule').closest('[data-mock="true"]') as HTMLElement;
-    expect(card).toHaveStyle({ padding: '14px 24px' });
+    // 지시 410: gid 없는 갈래는 안내 카드 하나 — 목업 머리 카드가 없다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    // 안내 카드 — 지시 349 항목 4 의 카드 틀(패딩 «16px 24px»)로 새 동작 확인.
+    const card = screen.getByText('볼 심볼이 지정되지 않았습니다.').closest('div[style]') as HTMLElement;
+    expect(card).toHaveStyle({ padding: '16px 24px' });
     // 최상위 묶음 — 카드 사이 간격 18px.
     const outer = document.querySelector('.astryx-stack') as HTMLElement;
     expect(outer).toHaveStyle({ gap: '18px' });
   });
 
-  it('호출자 행 «13px 20px», 계약 상자 «14px 20px», 주석 위 여백 (지시 352 항목 2 → 지시 361 항목 2)', async () => {
+  it('호출자 예시 행·계약 상자·주석을 그리지 않는다 (지시 352 항목 2 → 지시 410에서 반전)', async () => {
     stubFetch([]);
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('StoreManager.validate()')).toBeInTheDocument());
-    // 호출자 행 — 패딩 «13px 20px» (행 높이 64px).
-    const row = screen.getByText('StoreManager.validate()').closest('div[style]') as HTMLElement;
-    let rowBox: HTMLElement | null = row;
-    while (rowBox && !(rowBox.getAttribute('style') ?? '').includes('padding: 13px 20px')) rowBox = rowBox.parentElement;
-    expect(rowBox).not.toBeNull();
-    // 계약 상자 — 패딩 «14px 20px» (높이 64px).
-    const contract = screen.getByText(/크로스레포 계약: HTTP GET/);
-    let box: HTMLElement | null = contract;
-    while (box && !(box.getAttribute('style') ?? '').includes('padding: 14px 20px')) box = box.parentElement;
-    expect(box).not.toBeNull();
-    // 주석 두 줄 — 지시 352 에서 둘 다 위 여백 4px 였으나 지시 361 화면 28 항목 2:
-    // 첫 주석만 12px (목업 «호출 체인» y=504), 둘째는 그대로 4px.
-    expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '12px' });
-    expect(screen.getByText(/해소 방식\(tree-sitter/)).toHaveStyle({ marginTop: '4px' });
-    // 두 카드가 같은 높이로 (stretch).
-    const pair = screen.getByText('호출자 — 이 심볼을 사용하는 곳').closest('div[style*="display: flex"]')?.parentElement as HTMLElement;
-    expect(pair).toHaveStyle({ alignItems: 'stretch' });
+    // 지시 410: gid 없는 갈래는 안내 카드 하나 — 목업 호출자 행·계약 상자·주석·
+    // 두 카드 배치을 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('StoreManager.validate()')).toBeNull();
+    expect(screen.queryByText(/크로스레포 계약: HTTP GET/)).toBeNull();
+    expect(screen.queryByText(/호출 체인: IngestPipeline/)).toBeNull();
+    expect(screen.queryByText('호출자 — 이 심볼을 사용하는 곳')).toBeNull();
+    // 목 요소가 하나도 없다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('머리 카드 가운데 묶음 — 이름 사이 36px, 묶음 왼쪽 여백 26px (지시 352 항목 3 → 지시 356 항목 2)', async () => {
+  it('머리 카드 가운데 묶음을 그리지 않는다 (지시 352 항목 3 → 지시 410에서 반전)', async () => {
     stubFetch([]);
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('Symbol · 코드 / 프로젝트 버킷')).toBeInTheDocument());
-    // 이름과 «Symbol · …» 사이 36px.
-    const kind = screen.getByText('Symbol · 코드 / 프로젝트 버킷');
-    expect(kind.parentElement).toHaveStyle({ gap: '36px' });
-    // «EXTRACTED» 알약 묶음 — 왼쪽 여백 26px (지시 356 항목 2: 16 → 26, 폭 86).
-    const pills = screen.getAllByText('EXTRACTED');
-    const headPill = pills.find((p) => (p.getAttribute('style') ?? '').includes('min-width: 86px')) as HTMLElement;
-    expect(headPill.parentElement).toHaveStyle({ marginLeft: '26px' });
+    // 지시 410: 머리 카드(이름·«Symbol ·…»·«EXTRACTED» 알약)를 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('Symbol · 코드 / 프로젝트 버킷')).toBeNull();
+    expect(screen.queryByText('EXTRACTED')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
 
@@ -493,30 +466,26 @@ describe('지시 356 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('머리 카드 «14px 24px», 왼쪽 카드 «16px 24px 12px», 가운데 묶음 간격 12px (항목 1·2)', async () => {
+  it('머리 카드·왼쪽 카드·가운데 묶음을 그리지 않는다 (항목 1·2 — 지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('RelateStoreRule')).toBeInTheDocument());
-    // 머리 카드 — 세로 14 (지시 356 항목 1).
-    const head = screen.getByText('RelateStoreRule').closest('[data-mock="true"]') as HTMLElement;
-    expect(head).toHaveStyle({ padding: '14px 24px' });
-    // 왼쪽 호출자 카드 — «16px 24px 12px» (항목 1).
-    let left: HTMLElement | null = screen.getByText('호출자 — 이 심볼을 사용하는 곳').parentElement;
-    while (left && !(left.getAttribute('style') ?? '').includes('padding: 16px 24px 12px')) left = left.parentElement;
-    expect(left).not.toBeNull();
-    // 가운데 묶음 — 간격 12px, 왼쪽 여백 26px (항목 2).
-    const pills = screen.getAllByText('EXTRACTED');
-    const headPill = pills.find((p) => (p.getAttribute('style') ?? '').includes('min-width: 86px')) as HTMLElement;
-    expect(headPill.parentElement).toHaveStyle({ gap: '12px', marginLeft: '26px' });
+    // 지시 410: gid 없는 갈래는 안내 카드 하나.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('RelateStoreRule')).toBeNull();
+    expect(screen.queryByText('호출자 — 이 심볼을 사용하는 곳')).toBeNull();
+    expect(screen.queryByText('EXTRACTED')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('경로 뷰 카드 위 여백 «16px 24px 32px» — 제목이 위 변에서 25px (항목 1)', async () => {
+  it('경로 뷰 카드를 그리지 않는다 (항목 1 — 지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByTestId('path-view-card')).toBeInTheDocument());
-    expect(screen.getByTestId('path-view-card')).toHaveStyle({ padding: '16px 24px 32px' });
+    // 지시 410: 경로 뷰 카드(목 자료)를 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByTestId('path-view-card')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('gid 분기 탭 — 고른 탭은 검은 알약 하나, 밑줄 없는 직접 tablist 버튼 (항목 3)', async () => {
@@ -550,38 +519,39 @@ describe('지시 361 — 화면 28 보정', () => {
 
   // 지시 370 화면 28 항목 3: 오른쪽 카드 오른쪽 여백이 24px → 40px 로 바뀌었다
   // («16px 40px 12px 24px» — 숫자 칸·계약 상자가 카드 오른쪽 변에서 40px 안쪽).
-  it('오른쪽 카드 패딩 «16px 40px 12px 24px», 수치 상자 «4px 16px 12px», 주석 위 4px (지시 370)', async () => {
+  it('오른쪽 카드·수치 상자·주석을 그리지 않는다 (지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시')).toBeInTheDocument());
-    // 오른쪽 카드 — PANEL_STYLE(24) 대신 «16px 40px 12px 24px».
-    let card: HTMLElement | null = screen.getByText('영향 범위 (Blast Radius) — 시그니처 변경 시').parentElement;
-    while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 40px 12px 24px')) card = card.parentElement;
-    expect(card).not.toBeNull();
-    // 수치 상자 두 개 — «4px 16px 12px».
-    const stat = screen.getByText('깨지는 호출자').closest('div[style]') as HTMLElement;
-    expect(stat).toHaveStyle({ padding: '4px 16px 12px' });
-    // 상자 안 주석 줄 — 위 여백 4px.
-    expect(screen.getByText(/매개변수 타입 변경 기준/)).toHaveStyle({ marginTop: '4px' });
+    // 지시 410: gid 없는 갈래는 안내 카드 하나 — 오른쪽 «영향 범위» 카드·수치
+    // 상자·«깨지는 호출자» 주석을 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('영향 범위 (Blast Radius) — 시그니처 변경 시')).toBeNull();
+    expect(screen.queryByText('깨지는 호출자')).toBeNull();
+    expect(screen.queryByText(/매개변수 타입 변경 기준/)).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('변경 Previews 묶음 — 간격 4px, 위 여백 8px (항목 1)', async () => {
+  it('«변경 Previews» 묶음을 그리지 않는다 (지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText('변경 Previews (디스크 미변경)')).toBeInTheDocument());
-    const title = screen.getByText('변경 Previews (디스크 미변경)');
-    expect(title.parentElement).toHaveStyle({ gap: '4px', marginTop: '8px' });
+    // 지시 410: «변경 Previews (디스크 미변경)»(목 자료)를 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText('변경 Previews (디스크 미변경)')).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('왼쪽 카드 첫 주석 위 여백 12px, 둘째는 4px (항목 2)', async () => {
+  it('주석 두 줄을 그리지 않는다 (항목 2 — 지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText(/호출 체인: IngestPipeline/)).toBeInTheDocument());
-    expect(screen.getByText(/호출 체인: IngestPipeline/)).toHaveStyle({ marginTop: '12px' });
-    expect(screen.getByText(/해소 방식\(tree-sitter/)).toHaveStyle({ marginTop: '4px' });
+    // 지시 410: gid 없는 갈래는 안내 카드 하나 — «호출 체인…» «해소 방식…»
+    // 주석(목 자료)을 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText(/호출 체인: IngestPipeline/)).toBeNull();
+    expect(screen.queryByText(/해소 방식\(tree-sitter/)).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
 
@@ -606,28 +576,24 @@ describe('지시 370 — 화면 28 보정', () => {
     expect(group).not.toBeNull();
   });
 
-  it('머리 카드 묶음 내림 14px — 목 자료 분기 (항목 1)', async () => {
+  it('머리 카드 묶음 내림 — 목 자료 분기에는 머리 카드가 없다 (항목 1 — 지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_HEADER.countLine)).toBeInTheDocument());
-    const count = screen.getByText(SCREEN28_MOCK_HEADER.countLine);
-    let group: HTMLElement | null = count;
-    while (group && !(group.getAttribute('style') ?? '').includes('top: 14px')) group = group.parentElement;
-    expect(group).not.toBeNull();
+    // 지시 410: gid 없는 갈래는 안내 카드 하나 — 머리 카드(건수 줄 묶음)가 없다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText(SCREEN28_MOCK_HEADER.countLine)).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('경로 뷰 요약 넷째 줄 위 여백 6px — 묶음 간격 5px (항목 2)', async () => {
+  it('경로 뷰 요약을 그리지 않는다 (항목 2 — 지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeInTheDocument());
-    const last = screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[3]);
-    expect(last).toHaveStyle({ marginTop: '6px' });
-    const group = last.parentElement as HTMLElement;
-    expect(group).toHaveStyle({ gap: '5px' });
-    // 첫째 줄은 위 여백 없다.
-    expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toHaveStyle({ marginTop: '0px' });
+    // 지시 410: 경로 뷰 카드(목 자료)를 그리지 않는다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('영향 범위 카드 여백 «16px 40px 12px 24px» — 심볼 분기 (항목 3)', async () => {
@@ -649,13 +615,14 @@ describe('지시 375 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); searchParamsStub.gid = 'sym-1'; });
 
-  it('경로 뷰 요약 묶음 내림 9px — 목 자료 분기 (항목 1)', async () => {
+  it('경로 뷰 요약 묶음 내림 — 목 자료 분기에는 경로 뷰가 없다 (항목 1 — 지시 410에서 반전)', async () => {
     stubFetch([]);
     searchParamsStub.gid = null;
     render(<CodeGraphPage />);
-    await waitFor(() => expect(screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeInTheDocument());
-    const group = screen.getByText(SCREEN28_MOCK_PATH_SUMMARY[0]).parentElement as HTMLElement;
-    expect(group).toHaveStyle({ position: 'relative', top: '9px' });
+    // 지시 410: gid 없는 갈래는 안내 카드 하나 — 경로 뷰 카드가 없다.
+    await waitFor(() => expect(screen.getByText('볼 심볼이 지정되지 않았습니다.')).toBeInTheDocument());
+    expect(screen.queryByText(SCREEN28_MOCK_PATH_SUMMARY[0])).toBeNull();
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('경로 뷰 요약 묶음 내림 9px — 심볼 분기 (항목 1)', async () => {
@@ -671,9 +638,11 @@ describe('지시 375 — 화면 28 보정', () => {
 });
 
 // 지시 399 — 화면 28 gid 상태 보정: (1) 머리 카드 «소스 보기»·«영향 분석» 단추를
-// gid 없는 갈래와 같은 크기·모양으로 (너비 100·92, 높이 30, 글 12px, 테두리,
-// 둥근 6px — 소스 보기 계속 비활성, 색만 흐림). (2) 머리 카드 패딩 «14px 24px»,
-// 호출자 카드 «16px 24px 12px» — gid 없는 갈래와 같은 값.
+// 지시 410 이전 gid 없는 갈래와 같은 크기·모양으로 (너비 100·92, 높이 30, 글 12px,
+// 테두리, 둥근 6px — 소스 보기 계속 비활성, 색만 흐림). 지시 410으로 gid 없는 갈래는
+// 안내 카드 하나로 바뀌어 «소스 보기»가 사라졌지만, 이 묶음은 심볼 분기(gid 있음)
+// 배치라 대상이 그대로다. (2) 머리 카드 패딩 «14px 24px», 호출자 카드 «16px 24px
+// 12px».
 describe('지시 399 — 화면 28 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -712,12 +681,41 @@ describe('지시 399 — 화면 28 보정', () => {
     expect(head).not.toBeNull();
   });
 
-  it('호출자 카드 패딩 «16px 24px 12px» — gid 없는 갈래(:181)와 같은 값', async () => {
+  it('호출자 카드 패딩 «16px 24px 12px» — 지시 410 이전 갈래(:181)와 같은 값', async () => {
     stubFetch(bothResponses399());
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('호출자 — 이 심볼을 사용하는 곳')).toBeInTheDocument());
     let card: HTMLElement | null = screen.getByText('호출자 — 이 심볼을 사용하는 곳').parentElement;
     while (card && !(card.getAttribute('style') ?? '').includes('padding: 16px 24px 12px')) card = card.parentElement;
     expect(card).not.toBeNull();
+  });
+});
+
+// 지시 410 — 화면 28 사용성 보정: 조회 실패 때 예시 행 없음, «노드 상세로» 링크.
+describe('지시 410 — 화면 28 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('조회 실패면 오류 문구만 보이고 호출자 예시 행이 없다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(500, { detail: '실패' }) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(500, { detail: '실패' }) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    // 실패 갈래는 지금대로 — 예시 행도 «호출자가 없습니다.» 도 없다.
+    expect(screen.queryByText('StoreManager.validate()')).toBeNull();
+    expect(screen.queryByText('호출자가 없습니다.')).toBeNull();
+  });
+
+  it('gid 있으면 «노드 상세로» 링크가 /nodes/{gid} 로 간다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    const link = screen.getByRole('link', { name: '노드 상세로' });
+    expect(link).toHaveAttribute('href', `/nodes/${encodeURIComponent('sym-1')}`);
   });
 });

@@ -146,17 +146,15 @@ describe('지시 197 AT — 아카이브 구역', () => {
     expect(screen.getByText('bkt-1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '완전 삭제' })).toBeNull();
   });
-  it('0개면 목업 예시 행이 목 자료로 보인다 (빈 상태 글 없음)', async () => {
+  it('0개면 «아카이브가 없습니다.» 안내가 보인다 (지시 409)', async () => {
     stubFetch({
       '/backups/archives': { status: 200, body: { items: [], count: 0 } },
       '/backups': { status: 200, body: { items: [backupItem], count: 1 } },
     });
     render(<BackupsPage />);
-    // 지시 339 항목 8(다): 아카이브 0건 — 목업 예시 행(code.rl 아카이브)을 그린다.
-    await waitFor(() => expect(screen.getByTestId('archive-mock-row')).toBeInTheDocument());
-    expect(screen.getByTestId('archive-mock-row')).toHaveTextContent('code.rl (아카이브)');
-    expect(screen.getByTestId('archive-mock-row')).toHaveTextContent('물리적 통합 전환 시 원본 보존 (R-INT-3)');
-    // «아카이브된 버킷이 없습니다.» 빈 상태 글은 쓰지 않는다.
+    // 지시 409: 아카이브 0건 — 목업 예시 행(code.rl 아카이브) 없이 «없음» 안내만.
+    await waitFor(() => expect(screen.getByText('아카이브가 없습니다.')).toBeInTheDocument());
+    expect(screen.queryByTestId('archive-mock-row')).not.toBeInTheDocument();
     expect(screen.queryByText('아카이브된 버킷이 없습니다.')).not.toBeInTheDocument();
   });
   it('아카이브 불러오기가 실패해도 백업 목록은 보이고 구역 안에 오류 글자가 있다', async () => {
@@ -227,33 +225,38 @@ describe('지시 231 — 백업 목록 50건씩', () => {
   function stubMany(n: number) {
     return stubFetch({ '/backups': { status: 200, body: { items: manyItems(n), count: n } } });
   }
+  /* 지시 409: 간헐 실패 안정화 — getAllByRole('button', …)는 120행 리렌더마다
+     전체 단추를 스캔해 비싸다(지시 407 관문에서 «한 번 더…» 타임아웃의 주 원인).
+     행마다 data-testid="backup-restore-btn" 하나를 달아 getAllByTestId로 세고,
+     단계마다 확인값을 나눠 본다. 기대 건수(50→100→120)·단추 소멸은 그대로다. */
   function restoreCount() {
-    return screen.getAllByRole('button', { name: '복원' }).length;
+    return screen.getAllByTestId('backup-restore-btn').length;
   }
   it('120건이면 처음에 50건만 그리고 더 보기 (남은 70건)이 보인다', async () => {
     stubMany(120);
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getByText('백업 스냅샷 (120)')).toBeInTheDocument(), { timeout: 5000 });
-    await waitFor(() => expect(restoreCount()).toBe(50), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (120)')).toBeInTheDocument(), { timeout: 15000 });
+    await waitFor(() => expect(restoreCount()).toBe(50), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 15000 });
   });
   it('한 번 누르면 100건과 더 보기 (남은 20건)', async () => {
     stubMany(120);
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 15000 });
     fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 70건)' }));
-    await waitFor(() => expect(restoreCount()).toBe(100), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText('백업 스냅샷 (120)')).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(restoreCount()).toBe(100), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument(), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (120)')).toBeInTheDocument(), { timeout: 15000 });
   });
   it('한 번 더 누르면 120건이고 단추가 없다', async () => {
     stubMany(120);
     render(<BackupsPage />);
     // 지시 344: 전체 시험 실행에서 이 시험만 간헐 5초 타임아웃이 났다(단독·전체
-    // 격리 실행에서는 통과) — 같은 파일의 위 두 시험과 같은 waitFor 패턴이라
-    // 시험 로직은 그대로 두지 않고, 로더가 무겁될 수 있는 첫 대기를 넉넉히 둔다.
+    // 격리 실행에서는 통과). 지시 409: 셀렉터를 가벼운 getAllByTestId로 바꾸고
+    // 대기 한도를 15초로 통일해 흔들림을 줄였다 — 단계별 확인값은 그대로 둔다.
     await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 70건)' })).toBeInTheDocument(), { timeout: 15000 });
     fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 70건)' }));
+    await waitFor(() => expect(restoreCount()).toBe(100), { timeout: 15000 });
     await waitFor(() => expect(screen.getByRole('button', { name: '더 보기 (남은 20건)' })).toBeInTheDocument(), { timeout: 15000 });
     fireEvent.click(screen.getByRole('button', { name: '더 보기 (남은 20건)' }));
     await waitFor(() => expect(restoreCount()).toBe(120), { timeout: 15000 });
@@ -262,9 +265,9 @@ describe('지시 231 — 백업 목록 50건씩', () => {
   it('50건 이하면 단추가 없다', async () => {
     stubMany(50);
     render(<BackupsPage />);
-    await waitFor(() => expect(restoreCount()).toBe(50), { timeout: 5000 });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText('백업 스냅샷 (50)')).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(restoreCount()).toBe(50), { timeout: 15000 });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull(), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByText('백업 스냅샷 (50)')).toBeInTheDocument(), { timeout: 15000 });
   });
 });
 
@@ -336,24 +339,31 @@ describe('지시 339 — 화면 14 보정', () => {
     expect(target).not.toHaveTextContent('manual');
   });
 
-  it('백업 0건이면 표 머리 + 목업 예시 행 3개가 목 자료로 그려진다 (항목 9)', async () => {
+  it('백업 0건이면 표 머리 + «없음» 안내만 있고 예시 행은 없다 (항목 9 반전)', async () => {
     stubFetch({
       '/backups/archives': { status: 200, body: { items: [], count: 0 } },
       '/backups': { status: 200, body: { items: [], count: 0 } },
     });
     render(<BackupsPage />);
-    await waitFor(() => expect(screen.getByTestId('backup-mock-list')).toBeInTheDocument());
-    // «백업이 없습니다.» 빈 상태 글은 쓰지 않는다.
+    // 지시 409: 예시 행 3개를 그리지 않고 «없음» 안내 + 다음 할 일이 보인다.
+    await waitFor(() => expect(screen.getByText('백업이 없습니다.')).toBeInTheDocument());
+    expect(screen.getByText('«+ 전체 백업 생성» 단추로 첫 백업을 만드세요.')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('backup-mock-row')).toHaveLength(0);
+    // 표 머리는 목업 그대로 유지된다.
+    expect(screen.getByText('포함 스토어')).toBeInTheDocument();
+    // 목 자료는 «복원 정책» 본문 줄 2개(설명 성격 고정 글)만 남는다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2);
+  });
+
+  it('백업 목록 조회 실패면 예시 행 없이 오류 문구만 보인다 (지시 409)', async () => {
+    stubFetch({
+      '/backups/archives': { status: 200, body: { items: [], count: 0 } },
+      '/backups': { status: 500, body: { type: 'about:blank', title: 'Error', status: 500 } },
+    });
+    render(<BackupsPage />);
+    await waitFor(() => expect(screen.getByText('백업 목록을 불러오지 못했습니다.')).toBeInTheDocument());
     expect(screen.queryByText('백업이 없습니다.')).not.toBeInTheDocument();
-    const rows = screen.getAllByTestId('backup-mock-row');
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('전체 백업 — 2026-12-25');
-    expect(rows[0]).toHaveTextContent('자동 (일 1회) · WAL 체크포인트 이후');
-    expect(rows[0]).toHaveTextContent('1.2 GB');
-    expect(rows[1]).toHaveTextContent('개인 노트 백업 — 2026-12-24');
-    expect(rows[2]).toHaveTextContent('코드 그래프 백업 — 2026-12-23');
-    // 예시 행 단추는 동작 없는 목 단추.
-    expect(rows[0].querySelectorAll('button[data-mock="true"]')).toHaveLength(2);
+    expect(screen.queryAllByTestId('backup-mock-row')).toHaveLength(0);
   });
 
   it('백업 목록 묶음 높이가 제한된다 — 아카이브 구역이 첫 화면에서 밀리지 않는다 (항목 10)', async () => {

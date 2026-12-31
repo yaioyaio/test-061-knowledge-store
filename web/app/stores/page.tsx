@@ -17,7 +17,7 @@ import { buckets } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
-import { SCREEN13_MOCK_CONSTRAINT, SCREEN13_MOCK_MEMORY_HEADER, SCREEN13_MOCK_MEMORY_EMPTY, SCREEN13_MOCK_EMPTY_ROWS, SCREEN13_MOCK_PLANNED_ROW } from '@/src/lib/mock/screen-13';
+import { SCREEN13_MOCK_CONSTRAINT, SCREEN13_MOCK_MEMORY_HEADER, SCREEN13_MOCK_MEMORY_EMPTY, SCREEN13_MOCK_PLANNED_ROW } from '@/src/lib/mock/screen-13';
 
 const STATE_LABEL: Record<string, string> = {
   running: '실행 중',
@@ -118,51 +118,13 @@ export default function StoreManagePage() {
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
       <ScreenHeader title="스토어 관리" subtitle="버킷당 Relate 프로세스 1개 (F5 오케스트레이션) · 단일 프로세스 제약 — 동시 쓰기는 충돌 처리됨" />
       {error && (<Text color="accent" role="alert">{error}</Text>)}
-      {items.length === 0 ? (
-        /* 지시 336 항목 7: 스토어 0건 — 표 머리 + 목업 예시 행 3개(code.rl ·
-           knowledge.rl · personal.rl, 목업 SCREEN-13 :58-109)를 목 자료로 그린다.
-           «등록된 스토어가 없습니다…» 빈 상태 글은 쓰지 않는다 (지시 규칙).
-           예시 행의 단추(중지·재시작·열기)는 동작 없는 목 단추. */
-        <Stack gap={2} data-testid="store-mock-list" data-mock="true">
+      {error ? null : items.length === 0 ? (
+        /* 지시 409: 스토어 0건 — 표 머리는 유지하되 예시 행 3개와 «merged.rl
+           (예정)» 행을 그리지 않고 «없음» 안내 한 줄 + 다음 할 일 한 줄만 보여
+           준다. 제약 설명 상자(아래)는 설명 성격 고정 글이라 그대로 둔다. */
+        <Stack gap={2}>
           <TableHeaderBand cols={[{ label: '스토어 / 버킷', width: 284 }, { label: '프로세스', width: 160 }, { label: SCREEN13_MOCK_MEMORY_HEADER, width: 120 }, { label: '마지막 체크포인트', width: 180 }, { label: '작업', width: 196 }]} />
-          {SCREEN13_MOCK_EMPTY_ROWS.map((row) => (
-            <Card key={row.name} width={988} padding={6} data-testid="store-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '80px', padding: '16px 24px', boxSizing: 'border-box' }}>
-              <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
-                <Stack gap={1} style={colStyle(284)}>
-                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                    <Stack style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981', flex: '0 0 10px' }} />
-                    <Stack gap={1}>
-                      <span data-mock="true" aria-label={row.name} title={row.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, marginRight: '12px', display: 'block', maxWidth: '240px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</span>
-                      <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.sub}</Text>
-                    </Stack>
-                  </Stack>
-                </Stack>
-                <Stack gap={1} style={colStyle(160)}>
-                  <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', fontFamily: 'monospace' }}>{row.pid}</Text>
-                  <Text data-mock="true" style={{ background: '#ecfdf5', color: '#047857', fontSize: '10px', width: '72px', height: '20px', borderRadius: '10px', padding: 0, lineHeight: '20px', textAlign: 'center', display: 'inline-block', alignSelf: 'flex-start' }}>실행 중</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(120)}>
-                  <Text data-mock="true" style={{ color: '#374151', fontSize: '13px' }}>{row.memory}</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(180)}>
-                  <Text data-mock="true" style={{ color: '#374151', fontSize: '12px' }}>{row.checkpoint}</Text>
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.checkpointSub}</Text>
-                </Stack>
-                <Stack direction="horizontal" gap={2} style={{ flex: '0 0 208px', width: '208px', gap: '8px', flexWrap: 'wrap', rowGap: '4px' }}>
-                  {['중지', '재시작', '열기'].map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      data-mock="true"
-                      style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </Stack>
-              </Stack>
-            </Card>
-          ))}
+          <Text style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6' }}>스토어가 없습니다. 버킷에 자료를 적재하면 스토어가 생깁니다.</Text>
         </Stack>
       ) : (
         <Stack gap={2}>
