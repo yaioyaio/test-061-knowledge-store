@@ -1144,3 +1144,31 @@ describe('지시 421 — 사용성 보정 (화면 05)', () => {
     confirmSpy.mockRestore();
   });
 });
+
+// 지시 432 — 노드 0건 적재 거부를 화면이 보여 준다.
+describe('지시 432 — 노드 0건 적재 422 안내 (화면 05)', () => {
+  it('적재가 422로 거부되면 서버 메시지를 그대로 오류 안내 줄에 보여 준다', async () => {
+    stubFetch({
+      '/buckets': { status: 200, body: bucketList },
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/commit': {
+        status: 422,
+        body: {
+          type: 'about:blank',
+          title: 'unprocessable',
+          status: 422,
+          detail: '적재할 노드가 없습니다. 파일 내용이나 추출 설정을 확인하세요.',
+        },
+      },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('적재할 노드가 없습니다. 파일 내용이나 추출 설정을 확인하세요.'),
+    );
+  });
+});

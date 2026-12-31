@@ -614,17 +614,44 @@ func (h *Handler) Purge(w http.ResponseWriter, r *http.Request) {
 	// DB 제약 bucket_archive_coherent 는 (state='archived') = (archived_at IS NOT NULL)을
 	// 강제한다 — state를 'purged'로 바꾸면서 archived_at을 남기면 제약을 위반한다.
 	// 아카이브 이력은 삭제 시각(purged_at)이 대신 대체한다.
-	tag, err := h.pool.Exec(r.Context(),
+	// 지시 431 (가): 완전 삭제 때 이 버킷의 bucket_store 행도 같은 트랜잭션에서 지운다 —
+	// 행이 남으면 스토어 화면·상태 줄에 없는 버킷의 스토어가 세어진다 (조사 402 D4 (가)).
+	// 스키마는 바꾸지 않는다 (마이그레이션 없음) — 기존 행 정리는 별도 (지휘 세션).
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		h.log.Error("버킷 완전 삭제 트랜잭션 시작 실패", err)
+		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
+		p.Detail = "버킷을 완전히 삭제하지 못했습니다."
+		problem.Write(w, p)
+		return
+	}
+	tag, err := tx.Exec(r.Context(),
 		`UPDATE bucket SET state = 'purged', archived_at = NULL,
 		        purged_at = now(), updated_at = now()
 		 WHERE id = $1 AND state = 'archived'`, bucketID)
+	if err == nil && tag.RowsAffected() > 0 {
+		_, err = tx.Exec(r.Context(),
+			`DELETE FROM bucket_store WHERE bucket_id = $1`, bucketID)
+	}
 	if err != nil || tag.RowsAffected() == 0 {
+		_ = tx.Rollback(r.Context())
 		// DB 실패 — 파일을 원위치로 되돌린다 (이동 전 상태로).
 		if rbErr := h.restoreFromArchive(r, bucketID, archivePath); rbErr != nil {
 			h.log.Error("버킷 스토어 원위치 되돌리기 실패", rbErr)
 		}
 		if err != nil {
 			h.log.Error("버킷 완전 삭제 실패", err)
+		}
+		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
+		p.Detail = "버킷을 완전히 삭제하지 못했습니다."
+		problem.Write(w, p)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		h.log.Error("버킷 완전 삭제 커밋 실패", err)
+		// 커밋 실패 — 파일을 원위치로 되돌린다 (되돌릴 여지를 남긴다).
+		if rbErr := h.restoreFromArchive(r, bucketID, archivePath); rbErr != nil {
+			h.log.Error("버킷 스토어 원위치 되돌리기 실패", rbErr)
 		}
 		p := problem.New(problem.CodeInternalError, http.StatusInternalServerError)
 		p.Detail = "버킷을 완전히 삭제하지 못했습니다."

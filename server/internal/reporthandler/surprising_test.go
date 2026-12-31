@@ -43,6 +43,12 @@ func (f *fakeReportStore) ListEdges(_ context.Context, bucketID string) ([]graph
 	return f.edges[bucketID], nil
 }
 
+// GetStats는 지시 431 (나) — 노드 수 칸(nodeTotal)이 쓰는 집계 스텁이다.
+// 스텁이 든 노드 수를 그대로 돌려준다 (전체 합계 — limit 200 절단 없음).
+func (f *fakeReportStore) GetStats(_ context.Context, bucketID string) (*graphstore.Stats, error) {
+	return &graphstore.Stats{NodeCount: int64(len(f.nodes[bucketID]))}, nil
+}
+
 // reportResponseTest는 리포트 응답에서 놀라운 연결·질문만 꺼낸다.
 func reportResponseTest(t *testing.T, rec *httptest.ResponseRecorder) (surprising []string, questions []string, meta map[string]any) {
 	t.Helper()
@@ -429,3 +435,72 @@ func contains(s, sub string) bool { return strings.Contains(s, sub) }
 
 // itoa는 0~9 정수를 문자로 바꾼다 (테스트 노드 이름용).
 func itoa(i int) string { return string(rune('0' + i)) }
+
+// 지시 431 (나) 시험 — 리포트의 노드 수(meta.nodeTotal)는 버킷당 limit 200 절단
+// 값이 아니라 워크스페이스 전체 합계다 (개요 GetStats 와 같은 집계 — 조사 406 D4 (나)).
+// 스텁의 GetStats 는 절단 없는 전체 수를, Query 는 limit 200 대로 돌려준다.
+func TestReportNodeTotalIsWorkspaceSumNotLimit200(t *testing.T) {
+	pool := testPool(t)
+	bkt := ownBucketID(t, pool)
+
+	// 스텁: 전체 250개 — Query(limit 200)는 200개만, GetStats 는 250.
+	const total = 250
+	nodes := make([]graphstore.NodeResult, 0, total)
+	for i := 0; i < total; i++ {
+		nodes = append(nodes, graphstore.NodeResult{
+			GID:   "ws1:" + bkt + ":n" + strconv.Itoa(i),
+			Label: "개념" + strconv.Itoa(i),
+			Type:  "Concept", ConfidenceTag: "EXTRACTED", Confidence: 0.9,
+		})
+	}
+	store := &limit200ReportStore{
+		nodes: map[string][]graphstore.NodeResult{bkt: nodes},
+	}
+	h := New(pool, newLogger(), store)
+
+	req := httptest.NewRequest(http.MethodGet, "/graph/report", nil)
+	rec := httptest.NewRecorder()
+	h.Report(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	_, _, meta := reportResponseTest(t, rec)
+	got, ok := meta["nodeTotal"].(float64)
+	if !ok {
+		t.Fatalf("meta.nodeTotal 이 숫자가 아니다: %v", meta["nodeTotal"])
+	}
+	if int(got) != total {
+		t.Errorf("nodeTotal = %v, 기대 %d (버킷당 200 절단 값이 아님)", got, total)
+	}
+}
+
+// limit200ReportStore는 GetStats 는 전체 수, Query 는 limit 파라미터 절단을
+// 흉내낸다 — 지시 431 (나) 차이를 만들는 스텁이다.
+type limit200ReportStore struct {
+	nodes map[string][]graphstore.NodeResult
+}
+
+func (f *limit200ReportStore) Query(_ context.Context, bucketID, viewName string, params map[string]any) ([]graphstore.NodeResult, error) {
+	if viewName != "all_nodes" {
+		return nil, nil
+	}
+	all := f.nodes[bucketID]
+	limit := 200
+	if v, ok := params["limit"].(int); ok {
+		limit = v
+	} else if v, ok := params["limit"].(int64); ok {
+		limit = int(v)
+	}
+	if len(all) > limit {
+		return all[:limit], nil
+	}
+	return all, nil
+}
+
+func (f *limit200ReportStore) ListEdges(_ context.Context, _ string) ([]graphstore.EdgeResult, error) {
+	return nil, nil
+}
+
+func (f *limit200ReportStore) GetStats(_ context.Context, bucketID string) (*graphstore.Stats, error) {
+	return &graphstore.Stats{NodeCount: int64(len(f.nodes[bucketID]))}, nil
+}
