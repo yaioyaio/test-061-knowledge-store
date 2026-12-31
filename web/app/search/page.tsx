@@ -18,7 +18,6 @@ import {
 } from '@astryxdesign/core';
 import type { SelectorRenderTriggerProps } from '@astryxdesign/core';
 import { search, buckets, ApiError, SearchFilters } from '@/src/lib/api';
-import { SCREEN07_MOCK_CARDS, SCREEN07_MOCK_CONFIDENCE_PILL, SCREEN07_MOCK_META } from '@/src/lib/mock/screen-07';
 import { SCREEN25_MOCK_PARTIAL_LINE, SCREEN25_MOCK_MERGING_CARD_TITLE, SCREEN25_MOCK_MERGING_CARD_DESC, SCREEN25_MOCK_AFTER_TITLE, SCREEN25_MOCK_AFTER_BODY } from '@/src/lib/mock/screen-25';
 import { setShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 import { ScreenHeader } from '@/src/components/bucket-screen';
@@ -144,30 +143,9 @@ export default function SearchPage() {
     };
   }
 
-  /* 지시 334 1·9: 목업 결과 카드 4장 (SCREEN-07 :64-102)을 목 자료로 그린다 —
-     검색 전 상태와 검색 결과 0건 상태 양쪽에서 쓴다 (실제 자료가 0건인 빈
-     상태에는 목업 예시 행을 그리고 «…없습니다» 류 빈 상태 글은 그리지 않는다).
-     실제 검색 결과가 있으면 실제 카드만 그린다 (규칙 6). */
-  const mockResultCards = (
-    <Stack gap={3} style={{ marginTop: '4px' }}>
-      {SCREEN07_MOCK_CARDS.map((card) => (
-        <div key={card.title} data-mock="true" style={{ width: '988px', height: '96px', background: '#ffffff', border: card.ambiguous ? '1px dashed #e5e7eb' : '1px solid #d1d5db', borderRadius: '10px', padding: '13px 24px 11px', boxSizing: 'border-box' }}>
-          <Stack style={{ gap: '6px' }}>
-            <Stack direction="horizontal" hAlign="between">
-              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#111827', fontSize: '15px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.title}</Text>
-              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#2563eb', fontSize: '14px', fontWeight: 700 }}>{card.score}</Text>
-            </Stack>
-            <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-              <Text data-mock="true" style={{ background: '#f3f4f6', color: '#4b5563', fontSize: '10px', width: '64px', height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' }}>{card.type}</Text>
-              <Text data-mock="true" style={{ background: SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].background, color: SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].color, fontSize: '10px', width: `${SCREEN07_MOCK_CONFIDENCE_PILL[card.confidenceTag].width}px`, height: '20px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', display: 'inline-block' }}>{card.confidenceTag}</Text>
-              <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '11px', lineHeight: '20px' }}>{card.meta}</Text>
-            </Stack>
-            <Text data-mock="true" style={{ color: card.ambiguous ? '#9ca3af' : '#6b7280', fontSize: '12px', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.excerpt}</Text>
-          </Stack>
-        </div>
-      ))}
-    </Stack>
-  );
+  /* 지시 409: 검색 전·결과 0건에는 자료처럼 보이는 예시 카드(data-mock 행)를
+     그리지 않는다 — «없음» 안내 한 줄 + 다음 할 일만 보여 준다 (다음 할 일은
+     각 갈래에서 직접 그린다). 실제 검색 결과가 있으면 실제 카드만 그린다. */
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
@@ -193,18 +171,24 @@ export default function SearchPage() {
         {hasSearched && meta ? (
           <Text style={{ color: '#9ca3af', fontSize: '11px' }}>스토어 {meta.storesQueried}개 쿼리 · {meta.tookMs}ms</Text>
         ) : (
-          /* 지시 334 2: 검색 전에는 목업 문구 (SCREEN-07 :62)를 목 자료로 그린다. */
-          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN07_MOCK_META}</Text>
+          /* 지시 409: 검색 전에는 «스토어 3개 쿼리 · 42ms» 목 문구를 그리지 않는다. */
+          <span />
         )}
       </Stack>
       {error && (<Text color="accent" role="alert">{error}</Text>)}
-      {!hasSearched && mockResultCards}
+      {!hasSearched && (
+        /* 지시 409: 검색 전 — 예시 카드 4장 대신 «없음» 안내 한 줄 + 다음 할 일. */
+        <p style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6', margin: 0 }}>
+          검색어를 입력하고 검색을 누르세요.
+        </p>
+      )}
       {hasSearched && !error && (
         <Stack gap={3} style={{ marginTop: '4px' }}>
           {items.length === 0 && !searching ? (
-            /* 지시 334 9: 결과 0건에도 목업 예시 카드를 그린다 — «결과가
-               없습니다.» 류 빈 상태 글은 목업에 없어 그리지 않는다. */
-            mockResultCards
+            /* 지시 409: 결과 0건 — 예시 카드 대신 «없음» 안내 한 줄. */
+            <p style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6', margin: 0 }}>
+              결과가 없습니다. 다른 검색어를 쓰거나 검색 범위를 넓혀 보세요.
+            </p>
           ) : (
             <Stack gap={3}>
               {items.map((row) => (

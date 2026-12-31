@@ -15,7 +15,7 @@ import { ScreenHeader, TableHeaderBand, colStyle } from '@/src/components/bucket
 import { backups, BackupItem, ArchiveItem, ApiError } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
-import { SCREEN14_MOCK_RESTORE_POLICY_LINES, SCREEN14_MOCK_BACKUP_ROWS, SCREEN14_MOCK_ARCHIVE_ROW } from '@/src/lib/mock/screen-14';
+import { SCREEN14_MOCK_RESTORE_POLICY_LINES } from '@/src/lib/mock/screen-14';
 
 /** 지시 339 항목 3: 상태·종류 영어 원문 → 한국어 표기. 표에 없는 값만 원문
  *  그대로 보여 준다 (서버가 주는 값 전체 목록은 확인 못 함 — 지어내지 않음). */
@@ -160,44 +160,15 @@ export default function BackupsPage() {
       {message && (<Text color="primary" role="status">{message}</Text>)}
       {/* 지시 348 화면 14 항목 3: 아래 구역이 밀리지 않게 제목 줄 간격을 좁힌다. */}
       <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: '-4px', marginBottom: '-6px' }}>백업 스냅샷 ({items.length})</Text>
-      {items.length === 0 ? (
-        /* 지시 339 항목 9: 백업 0건 — 표 머리 + 목업 예시 행 3개(전체/개인 노트/코드
-           그래프 백업, 목업 SCREEN-14 :66-95)를 목 자료로 그린다. «백업이 없습니다.»
-           빈 상태 글은 쓰지 않는다 (지시 규칙). 예시 행 단추는 동작 없는 목 단추. */
-        <Stack gap={2} data-testid="backup-mock-list" data-mock="true">
+      {error ? null : items.length === 0 ? (
+        /* 지시 409: 백업 0건 — 표 머리는 유지하되 목업 예시 행 3개를 그리지
+           않고 «없음» 안내 한 줄 + 다음 할 일 한 줄만 보여 준다 (단추 이름은
+           실제 글자 «+ 전체 백업 생성»). 목록 조회 실패면 예시 행 없이 오류
+           문구만 본다 (오류는 위 role="alert" 로). */
+        <Stack gap={2}>
           <TableHeaderBand cols={[{ label: '백업', width: 284 }, { label: '포함 스토어', width: 200 }, { label: '크기', width: 120 }, { label: '생성 시각', width: 160 }, { label: '작업', width: 176 }]} />
-          {SCREEN14_MOCK_BACKUP_ROWS.map((row) => (
-            <Card key={row.name} width={988} padding={6} data-testid="backup-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '14px 24px', boxSizing: 'border-box' }}>
-              <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
-                <Stack gap={1} style={colStyle(284)}>
-                  <Text data-mock="true" style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{row.name}</Text>
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.sub}</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(200)}>
-                  <Text data-mock="true" style={{ color: '#374151', fontSize: '12px' }}>{row.stores}</Text>
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.storesSub}</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(120)}>
-                  <Text data-mock="true" style={{ color: '#374151', fontSize: '13px' }}>{row.size}</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(160)}>
-                  <Text data-mock="true" style={{ color: '#374151', fontSize: '12px' }}>{row.created}</Text>
-                </Stack>
-                <Stack direction="horizontal" gap={2} style={{ flex: '0 0 176px', width: '176px', gap: '8px' }}>
-                  {['복원', '삭제'].map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      data-mock="true"
-                      style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </Stack>
-              </Stack>
-            </Card>
-          ))}
+          <Text style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6' }}>백업이 없습니다.</Text>
+          <Text style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6' }}>«+ 전체 백업 생성» 단추로 첫 백업을 만드세요.</Text>
         </Stack>
       ) : (
         <>
@@ -233,7 +204,9 @@ export default function BackupsPage() {
                 </Stack>
                 {/* 지시 339 항목 1: 작업 칸 폭 176 — 단추 2개(64×26)가 카드 안에 든다. */}
                 <Stack data-testid="backup-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 176px', width: '176px', gap: '8px', overflow: 'visible', minWidth: 0 }}>
-                  <Button label="복원" style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRestore(item.id)} />
+                  {/* 지시 409: «더 보기» 시험의 무거운 getAllByRole 대상을 대체할
+                      가벼운 셀렉터 — 행 하나에 하나만 단다 (기존 기대 건수 불변). */}
+                  <Button label="복원" data-testid="backup-restore-btn" style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleRestore(item.id)} />
                   <Button label="삭제" style={{ width: '64px', minWidth: '64px', padding: 0, flex: '0 0 64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDelete(item.id)} />
                 </Stack>
               </Stack>
@@ -255,35 +228,10 @@ export default function BackupsPage() {
               칸 폭 284/200/280/176. */}
           <TableHeaderBand cols={[{ label: '아카이브', width: 284 }, { label: '출처', width: 200 }, { label: '보존일', width: 280 }, { label: '작업', width: 176 }]} />
           {archives.length === 0 && !archiveError ? (
-            /* 지시 339 항목 8(다): 아카이브 0건 — 목업 예시 행 1개(code.rl 아카이브,
-               목업 :102-110)를 목 자료로 그린다. «아카이브된 버킷이 없습니다.» 빈 상태
-               글은 쓰지 않는다. 예시 행 단추는 동작 없는 목 단추. */
-            <Card data-testid="archive-mock-row" data-mock="true" width={988} padding={6} style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '14px 24px', boxSizing: 'border-box' }}>
-              <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
-                <Stack gap={1} style={colStyle(284)}>
-                  <Text data-mock="true" style={{ color: '#6b7280', fontSize: '13px', fontWeight: 600 }}>{SCREEN14_MOCK_ARCHIVE_ROW.name}</Text>
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN14_MOCK_ARCHIVE_ROW.sub}</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(200)}>
-                  <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{SCREEN14_MOCK_ARCHIVE_ROW.source}</Text>
-                </Stack>
-                <Stack gap={1} style={colStyle(280)}>
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px' }}>{SCREEN14_MOCK_ARCHIVE_ROW.kept}</Text>
-                </Stack>
-                <Stack direction="horizontal" gap={2} style={{ flex: '0 0 176px', width: '176px', gap: '8px' }}>
-                  {['복원 원본', '완전 삭제'].map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      data-mock="true"
-                      style={{ width: '90px', minWidth: '90px', padding: 0, flex: '0 0 90px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#9ca3af', fontSize: '12px', cursor: 'pointer' }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </Stack>
-              </Stack>
-            </Card>
+            /* 지시 409: 아카이브 0건 — 목업 예시 행 대신 «없음» 안내 한 줄만
+               보여 준다. 실패면 위 archiveError(role="alert") 문구만 본다.
+               실제 목록이 있으면 아래처럼 실제 값(이름·아카이브 시각)을 그린다. */
+            <Text style={{ color: '#6b7280', fontSize: '13px', lineHeight: '1.6' }}>아카이브가 없습니다.</Text>
           ) : (
             archives.map((item) => (
               <Card key={item.bucketId} width={988} padding={6} style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', minHeight: '68px', padding: '14px 24px' }}>
