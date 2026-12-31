@@ -300,9 +300,12 @@ export default function GraphExplorerPage() {
               })()}
               {/* 지시 422: 아무 노드도 고르지 않은 상태 — 목업 예시 선택 카드 대신
                   «노드를 선택하면 상세가 여기에 보입니다.» 한 줄을 그린다. 노드를
-                  고르면 위 실제 카드가 실제 값(이름·종류·신뢰도·연결 수)으로 그린다. */}
+                  고르면 위 실제 카드가 실제 값(이름·종류·신뢰도·연결 수)으로 그린다.
+                  지시 427: 그래프 원들에 가려지므로 범례 상자와 같은 방식(흰 배경·
+                  테두리 1px #e5e7eb·반지름 8·패딩 6px 10px)으로 읽히게 하고
+                  zIndex 를 준다. 위치·글자 색·크기는 지시 422 그대로. */}
               {!selectedGid && (
-                <Text style={{ position: 'absolute', left: '24px', bottom: '22px', color: '#6b7280', fontSize: '11px' }}>노드를 선택하면 상세가 여기에 보입니다.</Text>
+                <Text style={{ position: 'absolute', left: '24px', bottom: '22px', color: '#6b7280', fontSize: '11px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '6px 10px', zIndex: 2 }}>노드를 선택하면 상세가 여기에 보입니다.</Text>
               )}
             </Stack>
           )}

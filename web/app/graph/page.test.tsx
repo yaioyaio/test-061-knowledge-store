@@ -854,3 +854,21 @@ describe('지시 422 — 사용성 보정 (화면 08)', () => {
     expect(routerStub.push).toHaveBeenCalledWith(expect.stringContaining('/nodes/'));
   });
 });
+
+// 지시 427 — 사용성 보정: 그래프 선택 안내 줄 가림 보정.
+describe('지시 427 — 안내 줄 가림 보정 (화면 08)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('«노드를 선택하면…» 안내 줄에 흰 배경(#ffffff)이 있다', async () => {
+    stubFetch({
+      '/graph/explore': { status: 200, body: { nodes: [node], edges: [], meta: { storesQueried: 1, nodeCount: 1 } } },
+      '/graph/communities': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('노드를 선택하면 상세가 여기에 보입니다.')).toBeInTheDocument());
+    const hint = screen.getByText('노드를 선택하면 상세가 여기에 보입니다.');
+    expect(hint).toHaveStyle({ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '6px 10px' });
+    expect(hint.style.zIndex).toBeTruthy();
+    // 위치·글자 색·크기는 지시 422 그대로.
+    expect(hint).toHaveStyle({ left: '24px', bottom: '22px', color: '#6b7280', fontSize: '11px' });
+  });
+});
