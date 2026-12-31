@@ -196,7 +196,7 @@ function CodeGraphContent() {
                 지시 399 화면 28: gid 없는 갈래(:150)와 같은 크기·모양 (너비 100·
                 높이 30·글 12px·테두리·둥근 6px) — 비활성이라 색만 흐리게
                 (배경 #f9fafb·글 #9ca3af). 비교 문서 «너비 −24px, 모양 다름». */}
-            <button type="button" disabled aria-disabled="true" style={{ width: '100px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#9ca3af', fontSize: '12px', cursor: 'not-allowed' }}>소스 보기</button>
+            <button type="button" disabled aria-disabled="true" title="준비 중인 기능입니다" style={{ width: '100px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#9ca3af', fontSize: '12px', cursor: 'not-allowed' }}>소스 보기</button>
             {/* 지시 298 (나): «영향 분석» — 영향 범위 API가 이미 있어 영향 범위 탭으로
                 전환하는 실제 동작. 지시 399: gid 없는 갈래(:151)와 같은 크기·모양
                 (너비 92·높이 30·글 12px·둥근 6px) — 기존 동작 그대로. */}
@@ -242,6 +242,7 @@ function CodeGraphContent() {
               aria-selected={tab === key}
               aria-disabled={disabled || undefined}
               disabled={disabled}
+              title={disabled ? '준비 중인 기능입니다' : undefined}
               onClick={() => { if (!disabled) setTab(key); }}
               style={
                 tab === key
