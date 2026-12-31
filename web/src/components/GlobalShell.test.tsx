@@ -205,10 +205,19 @@ describe('지시 329 — 화면별 글자', () => {
     expect(el.getAttribute('data-mock')).toBeNull();
     expect(await screen.findByText(/스토어 2개 · 로컬 퍼스트/)).toBeTruthy();
   });
-  it('경로 /tags 면 상태 줄이 표의 글자이다', async () => {
+  it('경로 /tags 면 상태 줄이 실제 상태 글이다 (지시 416에서 반전)', async () => {
     pathnameRef.value = '/tags';
     render(<GlobalShell><p>본문</p></GlobalShell>);
-    expect(await screen.findByTestId('status-text')).toHaveTextContent('태그 관리 (N12) · 태그 12개 · 수동 7 / 자동 5 · 태그는 버킷과 별축');
+    const status = await screen.findByTestId('status-text');
+    expect(status).toHaveTextContent('로컬 퍼스트');
+    expect(status).not.toHaveTextContent('태그 12개');
+  });
+  it('경로 /tags 에서 상태 줄에 data-mock이 없고 «태그 12개» 글이 없다', async () => {
+    pathnameRef.value = '/tags';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    const status = await screen.findByTestId('status-text');
+    expect(status.getAttribute('data-mock')).toBeNull();
+    expect(status).not.toHaveTextContent('태그 12개');
   });
   it('근거 문서 링크 글자가 있다', async () => {
     pathnameRef.value = '/';
@@ -345,13 +354,14 @@ describe('지시 365 — 화면 25 보정', () => {
     expect(status.getAttribute('data-mock')).toBe('true');
   });
 
-  it('전환 중이 아니면 보통 알약 «통합 모드: 논리적 (기본)»·경로별 상태 줄 그대로', async () => {
+  it('전환 중이 아니면 보통 알약 «통합 모드: 논리적 (기본)»·상태 줄이 실제 상태 글이다 (지시 416에서 반전)', async () => {
     pathnameRef.value = '/search';
     render(<GlobalShell><p>본문</p></GlobalShell>);
     const pill = await screen.findByText(/통합 모드: 논리적 \(기본\)/);
     expect(pill).toHaveStyle({ background: 'rgb(31, 41, 55)', color: 'rgb(147, 197, 253)' });
     const status = screen.getByTestId('status-text');
-    expect(status).toHaveTextContent('결과 4건 (스토어 3개 병합) · 재정렬: 신뢰도 · 최신성 · 버킷 우선순위');
+    expect(status).toHaveTextContent('로컬 퍼스트');
+    expect(status).not.toHaveTextContent('결과 4건');
     expect(status).toHaveStyle({ color: 'rgb(107, 114, 128)' });
   });
 });
