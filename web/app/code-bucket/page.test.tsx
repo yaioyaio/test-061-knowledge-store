@@ -115,6 +115,19 @@ describe('코드 / 프로젝트 버킷 화면', () => {
     expect(screen.queryByText('2026-12-28T10:05:00Z')).not.toBeInTheDocument();
   });
 
+  it('지시 473: 종류가 code 인 버킷을 먼저 고른다 — 목록 첫 버킷이 아니어도', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/stats'), response: json(200, { ...statsResponse, bucketId: 'bkt-2' }) },
+      { match: (u) => u.includes('/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: [
+        { id: 'bkt-1', name: '문서 모음', state: 'active', ingestMode: 'manual', kind: 'knowledge' },
+        { id: 'bkt-2', name: '핵심 서비스', state: 'active', ingestMode: 'auto', kind: 'code' },
+      ], count: 2 }) },
+    ]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect((screen.getByLabelText('버킷 선택') as HTMLSelectElement).value).toBe('bkt-2'));
+  });
+
   it('연결 소스 목록에 저장소 인제스트 잡만 표시한다', async () => {
     stubFetch([
       { match: (u) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) },
