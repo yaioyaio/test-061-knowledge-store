@@ -773,3 +773,29 @@ describe('지시 413 — 화면 28 실제·예시 분리', () => {
     expect(note.getAttribute('data-mock')).toBeNull();
   });
 });
+
+describe('지시 420 — 화면 28 준비 중 안내', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  const bothResponses420 = () => [
+    { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+    { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+  ];
+
+  it('«소스 보기» 단추에 준비 중 안내가 붙는다', async () => {
+    stubFetch(bothResponses420());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '소스 보기' })).toHaveAttribute('title', '준비 중인 기능입니다');
+  });
+  it('비활성 탭 셋에 준비 중 안내가 붙고, 쓸 수 있는 탭에는 없다', async () => {
+    stubFetch(bothResponses420());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    expect(screen.getByRole('tab', { name: /^경로/ })).toHaveAttribute('title', '준비 중인 기능입니다');
+    expect(screen.getByRole('tab', { name: /^테스트/ })).toHaveAttribute('title', '준비 중인 기능입니다');
+    expect(screen.getByRole('tab', { name: /^계약/ })).toHaveAttribute('title', '준비 중인 기능입니다');
+    expect(screen.getByRole('tab', { name: /^호출자/ })).not.toHaveAttribute('title');
+  });
+});
