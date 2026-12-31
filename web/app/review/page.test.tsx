@@ -521,3 +521,53 @@ describe('지시 425 — 사용성 보정 (화면 06)', () => {
     expect(screen.getByText('… 외 0건 (스크롤)').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });
+
+// 지시 437 — 판정 중 비활성 · 성공 뒤 셸 갱신 이벤트.
+describe('지시 437 — 판정 중 비활성 · 셸 갱신', () => {
+  it('승인 응답이 올 때까지 그 행의 승인·거부 단추가 비활성이다', async () => {
+    let resolveApprove: () => void;
+    const approveGate = new Promise<void>((res) => { resolveApprove = res; });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/review/queue?')) {
+        return new Response(JSON.stringify({ items: [itemA], count: 1 }), { status: 200 });
+      }
+      if (url.includes('/review/queue/stats')) {
+        return new Response(JSON.stringify({ pending: 1, threshold: 5, overThreshold: false }), { status: 200 });
+      }
+      if (url.includes('/approve')) {
+        await approveGate;
+        return new Response(JSON.stringify({ gid: itemA.targetGid }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await new Promise((r) => setTimeout(r, 50));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '승인' })).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveApprove!();
+  });
+
+  it('승인 성공 뒤 knowledge:shell-refresh 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': { status: 200, body: { gid: itemA.targetGid } },
+    });
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('승인')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('승인'));
+
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+});

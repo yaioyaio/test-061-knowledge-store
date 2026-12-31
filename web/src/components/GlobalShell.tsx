@@ -4,7 +4,7 @@
  * 전역 내비 셸 (지시 126 D-112, 지시 127 D-113) — 목업 SCREEN-01의 상단 바·내비·상태 바를
  * Astryx AppShell·TopNav·SideNav로 옮긴다. 항목 16개와 예외 판정은 이 파일 한 곳에서 관리한다.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@astryxdesign/core/AppShell';
@@ -91,22 +91,52 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
   // 안 넘기면 기존 문구(화면 25) 그대로. 색은 지금처럼 주황(#b45309).
   const statusTextOverride = useSyncExternalStore(subscribeShellTransitioning, getShellStatusText, () => null);
 
+  // 지시 437: 배지·상태 줄 다시 조회 — 처음 한 번(workspace.get 포함)과
+  // 경로 변경· 셸 갱신 이벤트(knowledge:shell-refresh) 때 부르는 조회다.
+  // 조회 실패는 지금 값 유지 (catch 가 setState 하지 않는다). 언마운트 뒤
+  // setState 를 막는 alive 플래그를 클로저로 공유한다.
+  const aliveRef = useRef(true);
   useEffect(() => {
-    let cancelled = false;
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
+
+  const loadShellData = useCallback(() => {
+    if (!aliveRef.current) return;
     review.stats()
-      .then((s) => { if (!cancelled && s) setReviewCount(s.pending); })
+      .then((s) => { if (aliveRef.current && s) setReviewCount(s.pending); })
       .catch(() => { /* 배지 조회 실패는 내비를 막지 않는다 */ });
     notifications.unreadCount()
-      .then((r) => { if (!cancelled) setNotificationCount(r.count); })
+      .then((r) => { if (aliveRef.current && r) setNotificationCount(r.count); })
       .catch(() => { /* 배지 조회 실패는 내비를 막지 않는다 */ });
-    workspace.get()
-      .then((w) => { if (!cancelled) { setWsName(w.name ?? ''); setIntegrationMode(w.integrationMode ?? 'logical'); } })
-      .catch(() => { /* 조회 실패해도 바는 그대로 보인다 */ });
     workspace.stats()
-      .then((s) => { if (!cancelled && s) { if (s.stores?.total != null) setStoreCount(s.stores.total); setLastFinishedAt(s.ingest?.lastFinishedAt ?? null); } })
+      .then((s) => { if (aliveRef.current && s) { if (s.stores?.total != null) setStoreCount(s.stores.total); setLastFinishedAt(s.ingest?.lastFinishedAt ?? null); } })
       .catch(() => { /* 조회 실패해도 상태 바는 그대로 보인다 */ });
-    return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!aliveRef.current) return;
+    // 워크스페이스 이름·통합 모드는 처음 한 번만 (지시 437 — 다시 조회하지
+    // 않는 함수 4개 목록에 없는 유일한 값).
+    workspace.get()
+      .then((w) => { if (aliveRef.current && w) { setWsName(w.name ?? ''); setIntegrationMode(w.integrationMode ?? 'logical'); } })
+      .catch(() => { /* 조회 실패해도 바는 그대로 보인다 */ });
+  }, []);
+
+  // 지시 437 (가): 경로가 바뀔 때 배지·상태 줄을 다시 조회한다.
+  useEffect(() => {
+    loadShellData();
+  }, [pathname, loadShellData]);
+
+  // 지시 437 (나): 화면이 동작을 끝낸 뒤 보내는 셸 갱신 이벤트를 듣는다.
+  // 리스너는 언마운트 때 정리한다.
+  useEffect(() => {
+    const onRefresh = () => loadShellData();
+    window.addEventListener('knowledge:shell-refresh', onRefresh);
+    return () => {
+      window.removeEventListener('knowledge:shell-refresh', onRefresh);
+    };
+  }, [loadShellData]);
 
   if (isShellHidden(pathname)) {
     return <>{children}</>;

@@ -402,3 +402,33 @@ describe('지시 382 — 공통 틀 보정', () => {
     expect(dotIdx).toBeGreaterThan(connIdx);
   });
 });
+
+// 지시 437 — 배지·상태 줄 다시 조회: 경로 변경과 셸 갱신 이벤트.
+describe('지시 437 — 배지·상태 줄 다시 조회', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('경로가 바뀌면 배지·상태 줄 조회가 다시 불린다 (처음 한 번 더)', async () => {
+    vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 3 }, ingest: {} } as never);
+    pathnameRef.value = '/';
+    const { rerender } = render(<GlobalShell><p>본문</p></GlobalShell>);
+    // 처음 조회 — 스토어 수 표시로 확인.
+    expect(await screen.findByText(/스토어 3개 · 로컬 퍼스트/)).toBeTruthy();
+    const afterFirst = vi.mocked(workspace.stats).mock.calls.length;
+    expect(afterFirst).toBeGreaterThanOrEqual(1);
+    // 경로 변경 — usePathname 스텁이 새 값을 내게 하고 다시 그린다.
+    pathnameRef.value = '/review';
+    rerender(<GlobalShell><p>본문</p></GlobalShell>);
+    await waitFor(() => expect(vi.mocked(workspace.stats).mock.calls.length).toBeGreaterThan(afterFirst));
+  });
+
+  it('knowledge:shell-refresh 이벤트가 오면 다시 불린다', async () => {
+    vi.mocked(workspace.stats).mockResolvedValue({ stores: { total: 4 }, ingest: {} } as never);
+    pathnameRef.value = '/';
+    render(<GlobalShell><p>본문</p></GlobalShell>);
+    expect(await screen.findByText(/스토어 4개 · 로컬 퍼스트/)).toBeTruthy();
+    const afterFirst = vi.mocked(workspace.stats).mock.calls.length;
+    window.dispatchEvent(new Event('knowledge:shell-refresh'));
+    await waitFor(() => expect(vi.mocked(workspace.stats).mock.calls.length).toBeGreaterThan(afterFirst));
+  });
+});
