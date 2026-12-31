@@ -140,6 +140,25 @@ describe('노트 화면 기본 기능', () => {
     expect(put).toBeTruthy();
   });
 
+  it('저장 뒤 목록을 다시 불러 새 크기·시각이 목록에 보인다 (지시 460)', async () => {
+    let putCount = 0;
+    const { calls } = stubFetch({ state: 'queued' }, (url, init) => {
+      if (url.includes('/notes/') && init?.method === 'PUT') { putCount += 1; return null; }
+      if (url.includes('/notes') && (init?.method ?? 'GET') === 'GET' && putCount > 0) {
+        return new Response(JSON.stringify({ items: [{ id: 'note-1', bucketId: 'bkt-1', title: '테스트 노트', path: 'notes/note-1.md', sizeBytes: 456, updatedAt: '2026-12-29T00:00:00Z' }], count: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return null;
+    });
+    render(<NotesPage />);
+    await openEditor();
+    fireEvent.change(screen.getByLabelText('본문 (마크다운)'), { target: { value: '# 수정' } });
+    fireEvent.click(screen.getByText('저장'));
+    await waitFor(() => expect(screen.getByText('저장했습니다.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('· 456B')).toBeInTheDocument());
+    const listCalls = calls.filter((c) => c.method === 'GET' && c.url.includes('/notes'));
+    expect(listCalls.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('새 노트를 생성하면 POST /notes가 나간다', async () => {
     const { calls } = stubFetch({ state: 'queued' });
     render(<NotesPage />);

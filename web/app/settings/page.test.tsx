@@ -60,6 +60,12 @@ afterEach(() => {
 });
 
 describe('지시 348 — 화면 15 보정', () => {
+  it('연결 테스트 안내가 항상 보인다 (지시 460)', async () => {
+    stubFetch();
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('연결 테스트는 저장된 설정으로 확인합니다. 주소나 모델을 바꿨으면 먼저 아래 «저장»을 누르세요.')).toBeInTheDocument());
+  });
+
   it('3열 카드 줄이 세로 정렬이다 — 가장 높은 카드에 못 늘어난다 (항목 1 가)', async () => {
     stubFetch();
     render(<SettingsPage />);
