@@ -430,19 +430,101 @@ describe('지시 336 — 화면 19 보정', () => {
     vi.restoreAllMocks();
   });
 
-  it('조회 실패해도 목업 예시 화면 전체가 보인다 — 오류 글 + 목업 단계 4개 + 목업 설명 3줄 (항목 1)', async () => {
+  it('조회 실패하면 예시 진행 화면 대신 오류 화면이 보인다 (지시 403 (가))', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    // 지시 348 화면 19 항목 6: 오류 글은 제목 줄 오른쪽(role="alert")으로 갔다.
+    // 지시 403 (가): 오류 문구 + «통합 모드 설정으로» 단추만 보인다.
     expect(screen.getByRole('alert')).toHaveTextContent('불러오지 못했습니다');
-    // 지시 348 화면 19 항목 1: «단계 진행» 제목은 실제 자료가 있을 때만 그린다.
+    expect(screen.getByRole('button', { name: '통합 모드 설정으로' })).toBeInTheDocument();
+    // 지시 336의 목업 예시 본문은 그리지 않는다 — 지시 403이 대신한다.
     expect(screen.queryByText('단계 진행')).not.toBeInTheDocument();
-    // 본문이 거의 빘지지 않는다 — 목업 예시 단계·설명이 목 자료로 그려진다.
-    expect(screen.getAllByText('대상 선택')).toHaveLength(1);
-    expect(screen.getByText('노드 1,432 / 1,560').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('대상 스토어: ws-local/merged.rl (신규 생성)').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('병합 완료 후 구조')).toBeInTheDocument();
+    expect(screen.queryByText('대상 선택')).not.toBeInTheDocument();
+    expect(screen.queryByText('병합 완료 후 구조')).not.toBeInTheDocument();
+    // 지시 403 (가): 되돌리기 단추는 오류 화면에 없다.
+    expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument();
+    // 지시 403 (나): «설정으로 돌아가기» 단추도 오류 화면에 없다 —
+    // 실제 자료가 없는 화면에서 설정 이동 단추를 둘 이유가 없다.
+    expect(screen.queryByRole('button', { name: '설정으로 돌아가기' })).not.toBeInTheDocument();
+  });
+
+  it('404면 «마이그레이션을 찾을 수 없습니다» 문구가 보인다 (지시 403 (가))', async () => {
+    stubFetch([{ status: 404, body: { type: 'about:blank', title: 'not-found', status: 404 } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('마이그레이션을 찾을 수 없습니다.');
+    expect(screen.getByRole('button', { name: '통합 모드 설정으로' })).toBeInTheDocument();
+  });
+
+  it('«통합 모드 설정으로» 단추를 누르면 /integration으로 이동한다 (지시 403 (가))', async () => {
+    stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '통합 모드 설정으로' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '통합 모드 설정으로' }));
+    expect(pushMock).toHaveBeenCalledWith('/integration');
+  });
+
+  it('조회 실패가 3번 연속이면 재조회를 멈추고 «다시 시도» 단추가 보인다 (지시 403 (다))', async () => {
+    const fetchMock = stubFetch([
+      { status: 500, body: { detail: '서버 오류' } },
+      { status: 500, body: { detail: '서버 오류' } },
+      { status: 500, body: { detail: '서버 오류' } },
+    ]);
+    render(<MigrationStatusPage />);
+    // 실패 1회 즉시 — 재시도 예약(2초)을 밀어 2·3회 실패를 소진한다.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    // 3회 연속 실패 뒤에는 재요청이 없다 — 재조회 멈춤.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument());
+    // «다시 시도»를 누르면 카운터가 리셋되고 재조회가 재개된다.
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+  });
+
+  it('성공 한 번이 있으면 실패 카운터가 리셋된다 (지시 403 (다))', async () => {
+    const fetchMock = vi.fn(async () => {
+      const n = fetchMock.mock.calls.length;
+      // 실패, 실패, 성공(3번째) — 성공 뒤 실패 2회는 3연속이 아니다.
+      if (n === 3) {
+        return new Response(JSON.stringify(RUNNING), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ detail: '서버 오류' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fetchMock;
+    render(<MigrationStatusPage />);
+    // 실패 1회 → 예약 → 실패 2회 → 예약 → 성공(3회).
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    // 성공(running) 뒤 2초 간격 폴링이 이어진다 — 실패가 2회+n여도
+    // 「다시 시도」(3연속 멈춤)까지 가지 않는다. 카운터가 리셋되지
+    // 않았다면 실패 3회에서 멈췄을 것이다.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5));
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
   it('단계 표시가 가로 원·잇는 선 구조다 — 실제 단계가 있어도 (항목 2)', async () => {
@@ -488,15 +570,13 @@ describe('지시 348 — 화면 19 보정', () => {
     vi.restoreAllMocks();
   });
 
-  it('조회 실패 시에도 경고 상자 «전환 중 검색 상태 (R-INT-4)»가 목 자료로 그려진다 (항목 3)', async () => {
+  it('조회 실패 시에는 오류 화면이라 경고 상자를 그리지 않는다 (지시 403 (가))', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    const warning = screen.getByText('전환 중 검색 상태 (R-INT-4)');
-    // 경고 상자는 목업 모양(노랑 바탕·옅노랑 테두리)이고 목 자료로 표시된다.
-    const box = warning.closest('div[style]') as HTMLElement;
-    expect(box).toHaveStyle({ background: '#fffbeb', border: '1px solid #fde68a', width: '988px' });
-    expect(warning).toHaveStyle({ color: '#b45309', fontSize: '13px', fontWeight: '700' });
+    // 지시 403 (가): 조회 실패는 예시 본문(경고 상자 포함) 대신 오류 화면이다.
+    expect(screen.queryByText('전환 중 검색 상태 (R-INT-4)')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '통합 모드 설정으로' })).toBeInTheDocument();
   });
 
   it('단계 카드가 목업 모양이다 — 흰 바탕·폭 988·테두리 #d1d5db (항목 1)', async () => {
@@ -519,14 +599,18 @@ describe('지시 348 — 화면 19 보정', () => {
     expect(screen.queryByText('단계 진행')).not.toBeInTheDocument();
   });
 
-  it('하단 단추 — 취소 100×34, 되돌리기 116×34 (항목 5)', async () => {
+  it('하단 단추 — «설정으로 돌아가기» 140×34, 되돌리기 116×34 (지시 403 (나))', async () => {
     stubFetch([{ status: 200, body: RUNNING }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument());
-    const cancel = screen.getByRole('button', { name: '취소' });
+    // 지시 403 (나): «취소» → «설정으로 돌아가기» — 동작(/settings)은 그대로.
+    const goSettings = screen.getByRole('button', { name: '설정으로 돌아가기' });
+    expect(screen.queryByRole('button', { name: '취소' })).not.toBeInTheDocument();
     const restore = screen.getByRole('button', { name: '되돌리기' });
-    expect(cancel).toHaveStyle({ width: '100px', height: '34px', fontSize: '13px' });
+    expect(goSettings).toHaveStyle({ width: '140px', height: '34px', fontSize: '13px' });
     expect(restore).toHaveStyle({ width: '116px', height: '34px', fontSize: '13px' });
+    fireEvent.click(goSettings);
+    expect(pushMock).toHaveBeenCalledWith('/settings');
   });
 });
 
@@ -576,9 +660,15 @@ describe('지시 369 — 화면 19 보정', () => {
     // 채움 — 폭 862px (막대 안).
     const fill = bar.firstElementChild as HTMLElement;
     expect(fill).toHaveStyle({ width: '862px' });
-    // «92%» — 막대 오른쪽 끝에 겹침 (absolute).
+    // «92%» — 막대 오른쪽 끝에 겹침 (absolute). 지시 403 (라): 예시 표시
+    // (MockNote)와 함께 감싼 묶음에 절대 위치가 있다.
     const label = screen.getByText('92%');
-    expect(label).toHaveStyle({ position: 'absolute', right: '0px', top: '50%', transform: 'translateY(-50%)' });
+    let posEl: HTMLElement | null = label;
+    while (posEl && posEl.style.position !== 'absolute') posEl = posEl.parentElement;
+    expect(posEl).not.toBeNull();
+    expect(posEl).toHaveStyle({ right: '0px', top: '50%', transform: 'translateY(-50%)' });
+    // 예시 표시 — «92%» 옆에 «예시» 알약이 붙는다 (지시 403 (라)).
+    expect(posEl).toContainElement(screen.getByText('예시'));
   });
 
   it('«병합 완료 후 구조» 카드 — 패딩 «16px 24px»·간격 4px, 알약 위 8px (항목 2)', async () => {
@@ -630,11 +720,10 @@ describe('지시 374 — 화면 19 보정', () => {
   });
 });
 
-// 지시 378 — 화면 19 보정: 대상 없어 예시 본문(목업)일 때 제목 줄 오른쪽 오류
-// 문구를 목업 영역 아래(취소·되돌리기 단추 줄 아래)로 옮긴다. 예시 상태
-// 머무는 동안만 공통 틀 «전환 중» 표시 (shell-state.ts 기존 통로) — 화면을
-// 떠나면 되돌린다.
-describe('지시 378 — 화면 19 보정', () => {
+// 지시 378 → 지시 403 (가): 조회 실패 시 예시 본문(목업) 대신 오류 화면으로
+// 반환하므로 «전환 중» 켜짐 자리도 없어졌다 — 실패 화면에서는 쉘 «전환 중»을
+// 켜지 않는다. 실제 자료가 오는 경우의 켜짐 금지(지시 378)는 그대로 검사한다.
+describe('지시 378 · 지시 403 — 화면 19 보정', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -649,28 +738,30 @@ describe('지시 378 — 화면 19 보정', () => {
     clearShellTransitioning();
   });
 
-  it('예시 본문일 때 오류 문구는 단추 줄 아래 — 제목 줄 오른쪽이 아니다', async () => {
+  it('조회 실패 화면에서는 오류 문구와 «통합 모드 설정으로» 단추만 보인다', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     const alert = screen.getByRole('alert');
     const title = screen.getByText('마이그레이션 실행 + 상태');
-    const cancel = screen.getByRole('button', { name: '취소' });
-    // 문서 순서: 제목 < 취소 단추 < 오류 문구 — 오류는 단추 줄 아래.
-    expect(title.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(cancel.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // 오류 문구는 단추 줄 스택의 형제(본문 스택 안)다 — 단추 줄 아래 위치.
-    const buttonRow = cancel.parentElement as HTMLElement;
-    expect(buttonRow.parentElement).toContainElement(alert);
-    // 오류 문구는 제목 줄(헤더) 안에 없다 — 제목의 직접 조상 안에 없어야 한다.
-    expect(title.parentElement?.contains(alert)).toBe(false);
+    const goIntegration = screen.getByRole('button', { name: '통합 모드 설정으로' });
+    // 문서 순서: 제목 < 오류 문구 < 단추 — 오류 화면 구조.
+    expect(title.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alert.compareDocumentPosition(goIntegration) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 지시 403 (나): 예 본문(«설정으로 돌아가기»·«되돌리기»)은 실패 화면에 없다.
+    expect(screen.queryByRole('button', { name: '설정으로 돌아가기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument();
   });
 
-  it('예시 본문이 보이는 동안 공통 틀 «전환 중»이 켜진다', async () => {
+  it('조회 실패해도 공통 틀 «전환 중»을 켜지 않는다 (지시 403 (가))', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(getShellTransitioning()).toBe(true);
+    // 지시 403 (가): 실패 화면에는 «전환 중»을 켜지 않는다 — 지시 378의
+    // 「예시 본문 동안 켜짐」은 예시 본문이 사라지면서 자리가 없어졌다.
+    // 초기 마운트(로딩 중, 오류 아직 없음)에 잠시 켜질 수 있어 이펙트
+    // 완료(오류 표시) 이후 값을 기다린다 (지시 391 주석과 같은 이유).
+    await waitFor(() => expect(getShellTransitioning()).toBe(false));
   });
 
   it('실제 자료가 오면 «전환 중»을 켜지 않는다', async () => {
@@ -684,20 +775,19 @@ describe('지시 378 — 화면 19 보정', () => {
     await waitFor(() => expect(getShellTransitioning()).toBe(false));
   });
 
-  it('화면을 떠나면 «전환 중»이 꺼진다 (언마운트 되돌림)', async () => {
+  it('조회 실패 화면을 떠나도 «전환 중»이 켜진 채 남지 않는다', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     const { unmount } = render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(getShellTransitioning()).toBe(true);
     unmount();
     expect(getShellTransitioning()).toBe(false);
   });
 });
 
-// 지시 388 — 화면 19 보정: 예시 상태에서 공통 틀 상태 줄 왼쪽 글이 목업 25
-// 문구가 아니라 목업 19 문구(«전환 진행 중 — 완료까지 약 1분 …»)로 나온다.
-// shell-state 통로의 선택 값 — 안 넘기면 기존 문구(화면 25 동작 불변).
-describe('지시 388 — 화면 19 보정', () => {
+// 지시 388 → 지시 403 (가): 예시 본문이 사라지면서 상태 줄 선택 글 자리도
+// 없어졌다 — 실패·실제 자료 모두 선택 글이 켜지지 않는다(지시 388의 실패
+// 시 켜짐 기대는 지시 403이 대신한다).
+describe('지시 388 · 지시 403 — 화면 19 보정', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -710,18 +800,19 @@ describe('지시 388 — 화면 19 보정', () => {
     clearShellTransitioning();
   });
 
-  it('예시 본문일 때 상태 줄 선택 글이 목업 19 문구다', async () => {
+  it('조회 실패 화면에서는 상태 줄 선택 글이 켜지지 않는다 (지시 403 (가))', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(getShellStatusText()).toBe('전환 진행 중 — 완료까지 약 1분 · 완료 시 통합 모드가 "물리적"으로 전환됩니다');
+    // 초기 마운트(로딩 중, 오류 아직 없음)에 잠시 켜질 수 있어 이펙트
+    // 완료(오류 표시) 이후 값을 기다린다 (지시 391 주석과 같은 이유).
+    await waitFor(() => expect(getShellStatusText()).toBeNull());
   });
 
-  it('화면을 떠나면 선택 글도 되돌아간다 (null)', async () => {
+  it('조회 실패 화면을 떠나도 선택 글이 남지 않는다 (null)', async () => {
     stubFetch([{ status: 500, body: { detail: '서버 오류' } }]);
     const { unmount } = render(<MigrationStatusPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(getShellStatusText()).not.toBeNull();
     unmount();
     expect(getShellStatusText()).toBeNull();
   });

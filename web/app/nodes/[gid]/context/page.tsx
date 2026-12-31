@@ -14,6 +14,7 @@ import { graph, review, ApiError, NodeContextResponse } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { nodePath, decodeGid } from '@/src/lib/gid';
 import { ScreenHeader } from '@/src/components/bucket-screen';
+import { MockNote } from '@/src/components/mock-note';
 import {
   SCREEN22_MOCK_INFERRED_SENTENCE,
   SCREEN22_MOCK_RELATED_NODES,
@@ -40,6 +41,9 @@ export default function NodeContextPage() {
   const [judging, setJudging] = useState(false);
   const [confidenceTag, setConfidenceTag] = useState<string | null>(null);
   const [judgeMessage, setJudgeMessage] = useState<string | null>(null);
+  // 지시 403 (나): 판정 성공·409 뒤 단추 비활성, 실패 문구는 단추 줄 아래.
+  const [judged, setJudged] = useState(false);
+  const [judgeError, setJudgeError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,10 +87,14 @@ export default function NodeContextPage() {
     return () => { active = false; };
   }, [gid]);
 
-  /** 검수 판정 — 승인/거부 (목업 헤더 버튼). 검수 큐 API를 그대로 쓴다. */
+  /** 검수 판정 — 승인/거부 (목업 헤더 버튼). 검수 큐 API를 그대로 쓴다.
+   *  지시 403 (나): 성공하면 판정 결과 문구를 단추 줄 아래에 보여 주고
+   *  단추를 비활성으로 둔다(judged). 실패하면 오류 문구를 단추 줄 아래에
+   *  보여 준다. 409(이미 판정된 항목)는 «이미 판정된 항목입니다» + 비활성. */
   async function judge(action: 'approve' | 'reject') {
     setJudging(true);
     setJudgeMessage(null);
+    setJudgeError(null);
     try {
       if (action === 'approve') {
         await review.approve(gid);
@@ -95,11 +103,17 @@ export default function NodeContextPage() {
         await review.reject(gid);
         setJudgeMessage('거부했습니다. 큐에서 제외되며 원본 데이터는 보존됩니다 (F6).');
       }
+      // 지시 403 (나): 성공 — 판정 결과를 보여 주고 단추를 비활성으로 둔다.
+      setJudged(true);
     } catch (err) {
-      if (err instanceof ApiError && err.problem.status === 404) {
-        setJudgeMessage('검수 큐에 없는 노드입니다.');
+      if (err instanceof ApiError && err.problem.status === 409) {
+        // 지시 403 (나): 이미 판정된 항목 — 문구 + 비활성.
+        setJudgeError('이미 판정된 항목입니다.');
+        setJudged(true);
+      } else if (err instanceof ApiError && err.problem.status === 404) {
+        setJudgeError('검수 큐에 없는 노드입니다.');
       } else {
-        setJudgeMessage(userMessage(err, '판정에 실패했습니다.'));
+        setJudgeError(userMessage(err, '판정에 실패했습니다.'));
       }
     } finally {
       setJudging(false);
@@ -195,48 +209,62 @@ export default function NodeContextPage() {
               {confidenceTag ?? 'AMBIGUOUS'}
             </span>
             {confidenceTag === 'EXTRACTED' ? (
-              <span style={{ fontSize: '11px', color: '#6b7280' }}>검수 대상이 아닙니다 (EXTRACTED)</span>
+              // 지시 403 (다): 검수 큐가 아닌 항목 — «검수 대기 항목이 아닙니다».
+              <span style={{ fontSize: '11px', color: '#6b7280' }}>검수 대기 항목이 아닙니다</span>
             ) : (
               // 점수 줄 — 실제 점수·출처 API가 없어 목업 글자 그대로 (data-mock).
-              <span data-mock="true" style={{ fontSize: '11px', color: '#6b7280' }}>
-                {SCREEN22_MOCK_SCORE_LINE}
+              // 지시 403 (라): 고정 예시 자리 — «예시» 표시를 붙인다.
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span data-mock="true" style={{ fontSize: '11px', color: '#6b7280' }}>
+                  {SCREEN22_MOCK_SCORE_LINE}
+                </span>
+                <MockNote />
               </span>
-            )}
-            {judgeMessage && (
-              <span style={{ fontSize: '11px', color: '#6b7280' }}>{judgeMessage}</span>
             )}
           </Stack>
         </Stack>
-        {confidenceTag !== 'EXTRACTED' && (
+        {confidenceTag !== 'EXTRACTED' ? (
           <Stack direction="horizontal" gap={2} style={{ flex: '0 0 auto' }}>
             <Button
               label="승인"
-              isDisabled={judging}
+              isDisabled={judging || judged}
               clickAction={() => void judge('approve')}
               style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff' }}
             />
             <Button
               label="거부"
-              isDisabled={judging}
+              isDisabled={judging || judged}
               clickAction={() => void judge('reject')}
               style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}
             />
           </Stack>
-        )}
-        {/* 지시 349 화면 22 항목 2: EXTRACTED 노드라도 목업대로 «승인» «거부» 자리는
-            그린다 — 검수 판정 API 를 쓰는 위 단추와 달리 눌러도 아무 일 하지 않는
-            목 조작부 (지휘자 결정: 이미 승인·거부 함수가 연결돼 있으면 그것을
-            쓰고, 없는 상태는 목 조작부. 새 요청은 추가하지 않는다). 지시 229
-            «INFERRED만» 규칙과 충돌하지만 목업 복제가 우선이다.
-            지시 352 화면 22 항목 1: 목업대로 불투명하게 그린다 — 반투명(opacity
-            0.5)과 비활성(disabled) 모양을 빼고 무동작 단추로 둔다. */}
-        {confidenceTag === 'EXTRACTED' && (
-          <Stack direction="horizontal" gap={2} data-mock="true" aria-hidden="true" style={{ flex: '0 0 auto' }}>
-            <button type="button" style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff', border: 'none' }}>승인</button>
-            <button type="button" style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}>거부</button>
+        ) : (
+          // 지시 403 (다): 검수 대기 항목이 아니면 단추 자리에 비활성 실제 단추
+          // 2개를 둔다 (목업 모양 유지 — 지시 349·352의 목 조작부는 지시 403이
+          // 대신한다: 눌러도 아무 일 하지 않는 조작부 대신 비활성 단추).
+          <Stack direction="horizontal" gap={2} style={{ flex: '0 0 auto' }}>
+            <Button
+              label="승인"
+              isDisabled
+              style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#10b981', color: '#ffffff' }}
+            />
+            <Button
+              label="거부"
+              isDisabled
+              style={{ width: '72px', height: '30px', borderRadius: '6px', fontSize: '12px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151' }}
+            />
           </Stack>
         )}
       </Stack>
+
+      {/* 지시 403 (나): 판정 결과 문구(성공·실패 모두)는 머리 카드 안이 아니라
+          카드 아래 전체 폭 줄에 둔다 — 판정 결과가 단추와 함께 읽힌다. */}
+      {judgeMessage && (
+        <Text style={{ fontSize: '12px', color: '#374151', width: '988px' }}>{judgeMessage}</Text>
+      )}
+      {judgeError && (
+        <Text color="accent" role="alert" style={{ fontSize: '12px', width: '988px' }}>{judgeError}</Text>
+      )}
 
       {/* 지시 340 항목 1·2: 두 카드(원문 맥락 560 + 추정 근거 408) 좌우 배치 —
           사이 20px, 흰 바탕, 반지름 10, 패딩 24. 검수 체크리스트는 추정 근거
@@ -262,9 +290,14 @@ export default function NodeContextPage() {
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
             <Text style={{ fontSize: '11px', color: '#9ca3af' }}>{context.source}</Text>
             {!context.contextAvailable && (
-              <Text color="secondary" size="xsm" role="status">
-                {context.reason || '원문 맥락을 사용할 수 없습니다.'}
-              </Text>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Text color="secondary" size="xsm" role="status">
+                  {context.reason || '원문 맥락을 사용할 수 없습니다.'}
+                </Text>
+                {/* 지시 403 (가): 원문 맥락 사용 불가 분기의 인용 상자는 목 자료다 —
+                    «예시» 표시를 붙인다. 안내 글 옆(출처 줄과 같은 줄). */}
+                <MockNote />
+              </span>
             )}
           </Stack>
           <Stack style={{ borderTop: '1px solid #e5e7eb' }} />
@@ -331,16 +364,24 @@ export default function NodeContextPage() {
           )}
           {/* 지시 303 (다): 목업 «추정 관계가 발견된 문장…» 2줄 — 추정 문장 식별은
               API에 없어 목업 그대로. 지시 375 화면 22 항목 1: 위 여백 10px —
-              인용 상자 아랫변(396)과 첫 줄(415) 사이를 목업 19px 로. */}
+              인용 상자 아랫변(396)과 첫 줄(415) 사이를 목업 19px 로.
+              지시 403 (가): 줄 전체가 예시 — 마지막 줄 뒤에 «예시» 표시. */}
           <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '10px' }}>
-            {SCREEN22_MOCK_INFERRED_SENTENCE.map((line) => (
-              <span key={line} style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
+            {SCREEN22_MOCK_INFERRED_SENTENCE.map((line, li) => (
+              <span key={line} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ color: '#6b7280', fontSize: '11px' }}>{line}</span>
+                {li === SCREEN22_MOCK_INFERRED_SENTENCE.length - 1 && <MockNote />}
+              </span>
             ))}
           </div>
           {/* 지시 303 (다): 목업 «관련 원문 노드» 행 2개 — 관련 노드 목록 API가 없어
               목업 그대로 (목록 행이 아니라 카드 안 정적 섹션이라 평시 표시).
-              지시 370 화면 22 항목 1: 위 변경으로 17px 올라간 자리 보정 — 위 여백 14px. */}
-          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, marginTop: '14px' }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
+              지시 370 화면 22 항목 1: 위 변경으로 17px 올라간 자리 보정 — 위 여백 14px.
+              지시 403 (가): 제목 뒤에 «예시» 표시. */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '14px' }}>
+            <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RELATED_NODES.heading}</span>
+            <MockNote />
+          </span>
           {SCREEN22_MOCK_RELATED_NODES.nodes.map((n) => (
             <div
               key={n.title}
@@ -362,8 +403,11 @@ export default function NodeContextPage() {
               <span style={{ color: '#9ca3af', fontSize: '10px' }}>{n.meta}</span>
             </div>
           ))}
-          {/* 지시 303 (다): 목업 카드 하단 안내 줄. */}
-          <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_ORIGINAL_NOTE}</span>
+          {/* 지시 303 (다): 목업 카드 하단 안내 줄. 지시 403 (가): 예시 표시. */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_ORIGINAL_NOTE}</span>
+            <MockNote />
+          </span>
         </Stack>
 
         {/* 우측: 추정 근거 — 목업 문구 (정적 설명). 지시 303: 신뢰도 루브릭 바도
@@ -384,8 +428,12 @@ export default function NodeContextPage() {
           {/* 지시 340 항목 8·9: 제목 14px 700 아래 가로줄. */}
           <Text style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>추정 근거 (왜 INFERRED인가)</Text>
           <Stack style={{ borderTop: '1px solid #e5e7eb', margin: '4px 0' }} />
-          {/* 지시 303 (다): 목업 «신뢰도 루브릭 (Graphify)» — 바·값·스케일 목업 그대로. */}
-          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RUBRIC.title}</span>
+          {/* 지시 303 (다): 목업 «신뢰도 루브릭 (Graphify)» — 바·값·스케일 목업 그대로.
+              지시 403 (가): 제목 뒤에 «예시» 표시. */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN22_MOCK_RUBRIC.title}</span>
+            <MockNote />
+          </span>
           <div
             data-mock="true"
             style={{ width: '100%', maxWidth: '360px', height: '8px', borderRadius: '4px', background: '#e5e7eb' }}
@@ -451,8 +499,11 @@ export default function NodeContextPage() {
           {/* 지시 356 항목 1: 거부 줄 위 여백 -6px — 승인·거부 간격 26 → 20. */}
           <Text style={{ marginTop: '-6px', fontSize: '12px', color: '#b91c1c' }}>거부 → 큐 제외, 원본 데이터는 보존 (F6)</Text>
           {/* 지시 303 (다): 목업 카드 아래 주석 2줄. 지시 356 항목 1: 첫 주석 위
-              여백 8px (목업 주석 611). */}
-          <span data-mock="true" style={{ marginTop: '8px', color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
+              여백 8px (목업 주석 611). 지시 403 (가): 첫 주석 뒤에 «예시» 표시. */}
+          <span style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_BULK_NOTE}</span>
+            <MockNote />
+          </span>
           <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN22_MOCK_AGENT_NOTE}</span>
         </Stack>
       </Stack>
