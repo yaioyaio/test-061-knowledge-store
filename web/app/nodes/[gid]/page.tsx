@@ -337,15 +337,18 @@ export default function NodeDetailPage() {
           </Stack>
           </Stack>
 
-          {/* 지시 304 (다): 원본 열기 — 원본 마크다운 연동 API가 없어 목업 모양 그대로
-              무동작 단정 (type="button", 눌러도 아무 일도 하지 않는다). 비활성 모양 금지. */}
+          {/* 지시 304 (다): 원본 열기 — 원본 마크다운 연동 API가 없어 목업 모양 그대로.
+              지시 425 (나): 자리·크기·색 유지 + 비활성(disabled + aria-disabled) +
+              title «준비 중인 기능입니다». */}
           {/* 역링크 보기 — 화면 27로 이동 */}
           {/* 코드 그래프 뷰 (화면 28)로 이동 — 지시 38 G6. 유형 판정 기준이 없어
               유형 조건 없이 링크 단다. 목업에 없지만 지금 있는 기능이므로 남긴다 (지시 166). */}
           <Stack direction="horizontal" style={{ gap: '12px' }}>
-            <Button
-              label="원본 열기"
+            <button
               type="button"
+              disabled
+              aria-disabled="true"
+              title="준비 중인 기능입니다"
               data-mock="true"
               style={{
                 width: '120px',
@@ -355,8 +358,12 @@ export default function NodeDetailPage() {
                 borderRadius: '6px',
                 color: '#ffffff',
                 fontSize: '12px',
+                border: 'none',
+                cursor: 'default',
               }}
-            />
+            >
+              원본 열기
+            </button>
             <Button
               label="역링크 보기"
               clickAction={() => router.push(nodePath(gid, 'backlinks'))}

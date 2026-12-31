@@ -270,3 +270,20 @@ describe('지시 405 — 화면 01 보정', () => {
     expect(screen.getByText(/로그인 만료:/)).toBeInTheDocument();
   });
 });
+
+// 지시 425 — 사용성 보정 P4: 화면 01 예시 카드 단추·«예시» 표시.
+describe('지시 425 — 사용성 보정 (화면 01)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('예시 카드 «노트 열기 →» 단추는 비활성(title «예시 화면의 단추입니다»)이고 카드 제목 줄에 «예시» 표시가 있다', async () => {
+    stubFetch(200, { items: [], count: 0 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('코드 / 프로젝트')).toBeInTheDocument());
+    const open = screen.getByRole('button', { name: '노트 열기 →' });
+    expect(open).toHaveAttribute('disabled');
+    expect(open).toHaveAttribute('aria-disabled', 'true');
+    expect(open).toHaveAttribute('title', '예시 화면의 단추입니다');
+    const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
+    expect(screen.getByText('코드 / 프로젝트').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+  });
+});

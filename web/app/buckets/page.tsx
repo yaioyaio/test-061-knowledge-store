@@ -34,6 +34,7 @@ import { storeStatusText } from '@/src/lib/store-status';
 import { loadBucketGraphCounts, formatCount, GraphCounts } from '@/src/lib/bucket-graph-counts';
 import { INGEST_LABEL } from '@/src/lib/ingest-pill';
 import { SCREEN12_MOCK_ROW_ACTIONS, SCREEN12_MOCK_ROWS } from '@/src/lib/mock/screen-12';
+import { MockNote } from '@/src/components/mock-note';
 
 /** 완전 삭제 확인 상태 — 메모리에만 산다 (지시 51). */
 interface PurgeConfirm {
@@ -260,7 +261,11 @@ export default function BucketManagePage() {
           {SCREEN12_MOCK_ROWS.map((row) => (
             <Stack key={row.name} direction="horizontal" gap={0} style={{ width: '988px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', height: '76px' }}>
               <Stack gap={1} style={{ width: '248px', padding: '18px 0 0 24px' }}>
-                <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text>
+                {/* 지시 424: 예시 행은 목 상수로만 그려지는 묶음 — 이름 줄에 «예시» 표시. */}
+                <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text>
+                  <MockNote />
+                </span>
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{row.caption}</Text>
               </Stack>
               <Stack gap={1} style={{ width: '260px', padding: '18px 0 0 0' }}>
@@ -274,8 +279,9 @@ export default function BucketManagePage() {
                 <Text data-mock="true" style={{ background: row.pillBg, color: row.pillColor, fontSize: '10px', width: '72px', height: '22px', borderRadius: '11px', textAlign: 'center', lineHeight: '22px' }}>{row.pillLabel}</Text>
               </Stack>
               <Stack direction="horizontal" gap={2} style={{ width: '220px', padding: '20px 12px 0 0', flex: '0 0 220px' }}>
+                {/* 지시 425 (다): 예시 묶음 안 «작업» 단추 — 비활성 + title «예시 화면의 단추입니다». */}
                 {SCREEN12_MOCK_ROW_ACTIONS.map((action) => (
-                  <button key={action.label} type="button" data-mock="true" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: action.color, fontSize: '12px', cursor: 'pointer', flex: '0 0 64px', minWidth: '64px' }}>{action.label}</button>
+                  <button key={action.label} type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: action.color, fontSize: '12px', cursor: 'default', flex: '0 0 64px', minWidth: '64px' }}>{action.label}</button>
                 ))}
               </Stack>
             </Stack>

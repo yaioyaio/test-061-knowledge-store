@@ -785,7 +785,8 @@ describe('지시 357 — 화면 26 보정', () => {
     stubFetch(baseRoutes());
     render(<OnboardingWizardPage />);
     await waitFor(() => expect(screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5')).toBeInTheDocument());
-    const status = screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5').parentElement as HTMLElement;
+    // 지시 424: 상태 글자는 «예시» 표시(MockNote)와 한 줄 — sticky 줄은 그 조상이다.
+    const status = screen.getByText('온보딩 (N1) · 계정(1) · 워크스페이스(2) · 스토어 초기화(3) · LLM 백엔드(4) · 첫 버킷(5) · R-AUTH-5').parentElement?.parentElement as HTMLElement;
     expect(status.style.position).toBe('sticky');
   });
 });
@@ -847,5 +848,21 @@ describe('지시 374 — 화면 26 보정', () => {
     await waitFor(() => expect(screen.getByText('워크스페이스 이름')).toBeInTheDocument());
     const link = screen.getByRole('button', { name: '근거 문서 ↗' });
     expect(link).toHaveStyle({ marginRight: '67px', color: '#1d4ed8' });
+  });
+});
+
+// 지시 425 — 사용성 보정 P4: 화면 26 반응 없는 단추 처리.
+describe('지시 425 — 사용성 보정 (화면 26)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('«근거 문서 ↗» 단추가 예시 비활성(title «예시 화면의 단추입니다»)이고 상태 줄에 «예시» 표시가 있다', async () => {
+    stubFetch(baseRoutes());
+    render(<OnboardingWizardPage />);
+    await waitFor(() => expect(screen.getByText(/첫 버킷\(5\)/)).toBeInTheDocument());
+    const doc = screen.getByRole('button', { name: '근거 문서 ↗' });
+    expect(doc).toHaveAttribute('disabled');
+    expect(doc).toHaveAttribute('aria-disabled', 'true');
+    expect(doc).toHaveAttribute('title', '예시 화면의 단추입니다');
+    const status = screen.getByText(/첫 버킷\(5\)/);
+    expect(status.parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 });

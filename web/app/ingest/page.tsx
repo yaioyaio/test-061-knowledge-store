@@ -332,14 +332,19 @@ export default function IngestPage() {
                   </Stack>
                 </Stack>
                 {/* 지시 316 (다): 목업 버킷 행 «재색인» 단추 (SCREEN-05 :61-62·:72-73·
-                    :83-84 — 세 행 전부) — 버킷 단위 재색인 API 가 없어 목업 모양
-                    그대로 무동작 단추로 그린다. «일시정지» 단추(:63-64)는 목업 코드
-                    버킷 행 전용이라 실제 버킷 행에 붙이지 않음 (보고 ⑤). */}
+                    :83-84 — 세 행 전부) — 버킷 단위 재색인 API 가 없어 지시 418
+                    (나) «준비 중» 비활성 단추로 그린다. 자리·크기·색은 유지하고
+                    비활성 + title/aria-label «준비 중인 기능입니다».
+                    «일시정지» 단추(:63-64)는 목업 코드 버킷 행 전용이라 실제 버킷 행에
+                    붙이지 않음 (보고 ⑤). */}
                 <Stack style={{ gap: '6px', marginRight: '52px' }}>
                   <button
                     type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="준비 중인 기능입니다"
                     data-mock="true"
-                    style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'pointer', flexShrink: 0 }}
+                    style={{ width: '84px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', cursor: 'default', flexShrink: 0 }}
                   >
                     {SCREEN05_MOCK_REINDEX_LABEL}
                   </button>
@@ -455,8 +460,9 @@ export default function IngestPage() {
                 </Stack>
               )}
               {/* 지시 308 (다): 목업 «시맨틱 추출 실행 (선택 파일)» 단추 (SCREEN-21 :80) —
-                  파일 목록 아래 자리, 별도 추출 실행 API 가 없어 목업 모양 그대로 무동작. */}
-              <button type="button" data-mock="true" style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', marginTop: '16px' }}>{SCREEN21_MOCK_SEMANTIC_RUN_LABEL}</button>
+                  파일 목록 아래 자리. 별도 추출 실행 API 가 없어 지시 418 (나)
+                  «준비 중» 비활성 단추로 그린다 — 자리·크기·색 유지, 눌러도 요청 없음. */}
+              <button type="button" disabled aria-disabled="true" title="준비 중인 기능입니다" data-mock="true" style={{ width: '440px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', marginTop: '16px' }}>{SCREEN21_MOCK_SEMANTIC_RUN_LABEL}</button>
             </Stack>
             <Card width={528} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '15px 24px 24px', minHeight: '478px' }}>
               {preview ? (
@@ -580,10 +586,12 @@ export default function IngestPage() {
                   <Text style={{ color: '#9ca3af', fontSize: '11px', marginTop: '0px' }}>{SCREEN21_MOCK_PREVIEW_MORE}</Text>
                   <Stack style={{ height: '1px', background: '#e5e7eb', marginTop: '8px' }} />
                   <Text style={{ color: '#6b7280', fontSize: '11px', marginTop: '8px' }}>{SCREEN21_MOCK_PREVIEW_TARGET}</Text>
+                  {/* 지시 421 (나): 예시 카드 안 단추 3개 — «예시» 묶음이므로
+                      비활성 + title «예시 화면의 단추입니다». 실제 갈래의 «전체 적재»·«선택 항목 적재»는 실제 동작. */}
                   <Stack direction="horizontal" gap={1} style={{ gap: '12px', marginTop: '8px' }}>
-                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>{SCREEN21_MOCK_EXCLUDE_LABEL}</button>
-                    <button type="button" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>전체 적재</button>
-                    <button type="button" data-mock="true" style={{ width: '156px', height: '34px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '13px', cursor: 'default', flex: '0 0 156px' }}>선택 항목 적재</button>
+                    <button type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>{SCREEN21_MOCK_EXCLUDE_LABEL}</button>
+                    <button type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ width: '150px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px', cursor: 'default', flex: '0 0 150px' }}>전체 적재</button>
+                    <button type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ width: '156px', height: '34px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '13px', cursor: 'default', flex: '0 0 156px' }}>선택 항목 적재</button>
                   </Stack>
                   <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '10px', marginTop: '12px' }}>{SCREEN21_MOCK_COMMIT_NOTE}</Text>
                 </Stack>
