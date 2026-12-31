@@ -103,6 +103,10 @@ export default function BucketManagePage() {
   }
 
   async function handleArchive(id: string) {
+    const ok = window.confirm('이 버킷을 아카이브로 옮길까요? 아카이브에서 복원할 수 있습니다.');
+    if (!ok) {
+      return;
+    }
     try {
       await buckets.archive(id);
       await load();
@@ -318,7 +322,7 @@ export default function BucketManagePage() {
                   <>
                     <Button label="이름" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
                     <Button label="설정" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/settings')} />
-                    <Button label="삭제" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
+                    <Button label="아카이브" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
                   </>
                 )}
               </Stack>

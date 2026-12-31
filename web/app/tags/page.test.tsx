@@ -666,3 +666,32 @@ describe('지시 379 — 화면 11 보정', () => {
     expect(wrappers[0].querySelector('[data-origin]')).toBeTruthy();
   });
 });
+
+describe('지시 405 — 화면 11 보정', () => {
+  it('태그 삭제 확인을 취소하면 삭제 요청이 없다', async () => {
+    const { calls } = stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '태그 삭제' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '태그 삭제' }));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(confirmSpy).toHaveBeenCalledWith('이 태그를 삭제할까요? 노드에 붙은 이 태그와 자동 부여 규칙이 함께 사라집니다.');
+    expect(calls.filter((c) => c.init?.method === 'DELETE' && c.url.includes('/tags/tag-1'))).toHaveLength(0);
+    confirmSpy.mockRestore();
+  });
+  it('태그 삭제 확인을 하면 삭제 요청이 있다', async () => {
+    const { calls } = stubFetch([
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '태그 삭제' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '태그 삭제' }));
+    await waitFor(() => expect(calls.filter((c) => c.init?.method === 'DELETE' && c.url.includes('/tags/tag-1')).length).toBeGreaterThanOrEqual(1));
+    confirmSpy.mockRestore();
+  });
+});
