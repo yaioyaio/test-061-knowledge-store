@@ -24,6 +24,7 @@ import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { nodePath, decodeGid, codeGraphPath } from '@/src/lib/gid';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
+import { MockNote } from '@/src/components/mock-note';
 import {
   SCREEN17_MOCK_EXCERPT_LINES,
 } from '@/src/lib/mock/screen-17';
@@ -317,7 +318,7 @@ export default function NodeDetailPage() {
             </Stack>
           </Stack>
           <Field label="출처" value={node.source} valueColor="#2563eb" />
-          {node.excerpt ? (<Field label="본문 요약" value={node.excerpt} valueColor="#374151" />) : (<Stack style={{ gap: '4px' }}><Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>본문 요약</Text><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[0]}</span><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[1]}</span></Stack>)}
+          {node.excerpt ? (<Field label="본문 요약" value={node.excerpt} valueColor="#374151" />) : (<Stack style={{ gap: '4px' }}><Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}><Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>본문 요약</Text><MockNote /></Stack><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[0]}</span><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[1]}</span></Stack>)}
           <Stack style={{ gap: '4px' }}>
             <Field label="속성" value={node.createdAt ? (/^\d{4}-\d{2}-\d{2}/.test(node.createdAt.slice(0, 10)) ? `created_at: ${node.createdAt.slice(0, 10)}` : node.createdAt) : undefined} mono valueColor="#374151" />
           </Stack>
