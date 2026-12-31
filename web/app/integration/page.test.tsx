@@ -405,6 +405,22 @@ describe('지시 325 — 목업 복제', () => {
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
   });
 
+  it('버킷 0건일 때 화면 전체에 예시 알약이 1개 있다 (지시 452)', async () => {
+    stubEmptyBuckets();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument(),
+    );
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
+  it('실제 버킷이 있을 때 예시 알약은 0개다 (지시 452)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByText('코드')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(0);
+  });
+
   it('실제 버킷 행이 있으면 목업 예시 행을 섞지 않는다', async () => {
     stubFetch();
     render(<IntegrationSettingsPage />);

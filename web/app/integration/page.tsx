@@ -26,6 +26,7 @@ import {
 import { userMessage } from '@/src/lib/user-message';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { SCREEN18_MOCK_EXCEPTION_ROWS } from '@/src/lib/mock/screen-18';
+import { MockNote } from '@/src/components/mock-note';
 
 /** 확인 대화 상태 — 물리적 통합 2단계용. */
 interface ConfirmState {
@@ -381,7 +382,7 @@ export default function IntegrationSettingsPage() {
                 자리에는 섞지 않는다). 체크 상자는 목업 모양(16x16 · rx3)이고
                 눌러도 아무 일도 하지 않는다. */}
             {bucketItems.length === 0 &&
-              SCREEN18_MOCK_EXCEPTION_ROWS.map((row) => (
+              SCREEN18_MOCK_EXCEPTION_ROWS.map((row, i) => (
                 <Stack key={row.label} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                   <span
                     data-mock="true"
@@ -394,6 +395,7 @@ export default function IntegrationSettingsPage() {
                     {row.checked ? '✓' : ''}
                   </span>
                   <Text data-mock="true" style={{ color: row.checked ? '#111827' : '#374151', fontSize: '13px' }}>{row.label}</Text>
+                  {i === 0 && <MockNote />}
                 </Stack>
               ))}
           </Stack>
