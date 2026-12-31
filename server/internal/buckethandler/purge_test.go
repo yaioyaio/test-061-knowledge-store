@@ -543,3 +543,34 @@ func (f *purgeFixture) findArchived(t *testing.T, name string) string {
 	})
 	return found
 }
+
+// TestPurgeRemovesBucketStoreRow는 지시 431 (가) 시험이다 — 완전 삭제 뒤 그
+// 버킷의 bucket_store 행이 0건이어야 한다 (행이 남으면 스토어 화면·상태 줄에
+// 없는 버킷의 스토어가 세어진다 — 조사 402 D4 (가)).
+func TestPurgeRemovesBucketStoreRow(t *testing.T) {
+	f := newPurgeFixture(t, "archived")
+
+	// 이 버킷의 스토어 행을 넣는다 (정리 t.Cleanup 이 이미 bucket_store 를 지운다).
+	storePath := filepath.Join(f.storeDir, f.bucketID+".rl")
+	if _, err := f.pool.Exec(context.Background(),
+		`INSERT INTO bucket_store (bucket_id, store_path, state) VALUES ($1, $2, 'stopped')`,
+		f.bucketID, storePath); err != nil {
+		t.Fatalf("스토어 행 준비 실패: %v", err)
+	}
+
+	tok := f.firstToken(t)
+	rec := f.purgeCall(t, fmt.Sprintf(
+		`{"confirmToken":%q,"bucketName":%q}`, tok, f.name))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("상태 = %d, 기대 204 (본문: %s)", rec.Code, rec.Body.String())
+	}
+
+	var count int
+	if err := f.pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM bucket_store WHERE bucket_id = $1", f.bucketID).Scan(&count); err != nil {
+		t.Fatalf("스토어 행 개수 조회 실패: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("완전 삭제 뒤 bucket_store 행 = %d건, 기대 0건", count)
+	}
+}

@@ -26,9 +26,12 @@ type Handler struct {
 
 // GraphStore는 리포트 파생용 노드 조회 인터페이스다. 구현체: graphstore.StoreManager.
 // 지시 38 D-30: 놀라운 연결 계산에 간선이 필요해 ListEdges를 함께 받는다.
+// 지시 431 (나): 노드 수 한 칸(nodeTotal)은 개요가 쓰는 GetStats 집계로 바꾼다 —
+// 리포트는 버킷당 limit 200 조회라 노드 수만 개요의 전체 합계와 달랐다 (조사 406 D4 (나)).
 type GraphStore interface {
 	Query(ctx context.Context, bucketID, viewName string, params map[string]any) ([]graphstore.NodeResult, error)
 	ListEdges(ctx context.Context, bucketID string) ([]graphstore.EdgeResult, error)
+	GetStats(ctx context.Context, bucketID string) (*graphstore.Stats, error)
 }
 
 // New는 리포트 핸들러를 생성한다. graphStores는 선택 (nil이면 통계만).
@@ -78,6 +81,9 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 
 	// 그래프 파생 — 활성 버킷의 노드 조회
 	if h.graphStores != nil {
+		// 지시 431 (나): 노드 수(nodeTotal)는 개요(workspacehandler GetStats)와 같은
+		// 집계 — 버킷마다 GetStats 의 NodeCount 합이다. 버킷당 limit 200 조회 값은
+		// 파생 계산(핵심 개념·커뮤니티)에만 쓴다 (조사 406 D4 (나)).
 		rows, err := h.pool.Query(r.Context(),
 			"SELECT id FROM bucket WHERE state = 'active' ORDER BY sort_order")
 		if err == nil {
@@ -89,6 +95,12 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			rows.Close()
+
+			for _, bucketID := range bucketIDs {
+				if st, err := h.graphStores.GetStats(r.Context(), bucketID); err == nil {
+					nodeTotal += int(st.NodeCount)
+				}
+			}
 
 			type conceptCandidate struct {
 				label      string
@@ -111,7 +123,8 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					continue // 빈 스토어는 건너뜀
 				}
-				nodeTotal += len(results)
+				// 지시 431 (나): nodeTotal 은 위 GetStats 합으로 구한다 — 여기서는
+				// 파생 계산(유형 분포·놀라운 연결) 입력만 모은다.
 				for _, n := range results {
 					typeCounts[n.Type]++
 					if n.Label != "" {

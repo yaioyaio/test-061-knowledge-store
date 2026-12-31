@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 0.98
+- 문서 버전: 0.99
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -506,7 +506,7 @@ POST /api/v1/buckets
 | POST | `/nodes/{gid}/links` | 수동 링크 생성 | Q5 |
 | GET | `/graph/explore` | 그래프 탐색 (노드·엣지 서브그래프) — `meta`에 `truncated`(불리언)가 있다: 조회한 스토어 가운데 하나라도 받은 노드 수가 스토어 조회 창(기본 5000)에 닿았으면 `true` — 그 버킷의 뒤쪽 노드가 빠졌을 수 있다 | R-VIS-1 |
 | GET | `/graph/neighbors` | 인접 노드 (깊이 1 — 크로스 버킷은 1단계만) — `limit`(기본 50·최대 200, 순서 정렬이 없어 커서 없음)(§2.3) | R-VIS-1 |
-| GET | `/graph/report` | 그래프 리포트 데이터 — meta에 `edgeTotal`(계산에 쓴 간선 수·정수)·`communityCount`(계산된 커뮤니티 수·정수)·`orphanCount`(간선이 하나도 닿지 않는 노드 수·정수)가 있다. 셋 다 리포트가 읽은 범위 안에서 센 값이다 (리포트는 버킷당 노드를 최대 200개까지만 읽는다 — 간선은 상한 없이 모은다) | R-VIS-5 |
+| GET | `/graph/report` | 그래프 리포트 데이터 — meta에 `edgeTotal`(계산에 쓴 간선 수·정수)·`communityCount`(계산된 커뮤니티 수·정수)·`orphanCount`(간선이 하나도 닿지 않는 노드 수·정수)가 있다. 셋 다 리포트가 읽은 범위 안에서 센 값이다 (리포트는 버킷당 노드를 최대 200개까지만 읽는다 — 간선은 상한 없이 모은다). 단 `nodeTotal` 은 리포트의 노드 수는 워크스페이스 전체 합계다 (개요와 같은 집계 — 지시 431) | R-VIS-5 |
 | GET | `/graph/communities` | 커뮤니티(서브시스템) 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) | R-VIS-2 |
 | GET | `/wiki/pages` | 위키 페이지 목록 — `limit`(기본 50·최대 200)·`cursor`(§2.3) — 항목에 `communityId` 가 있다: 페이지가 만들어진 근거 — 커뮤니티 페이지는 "c" + 번호(예: c3), 개념 페이지는 대표 노드의 gid, 값이 없으면 null | R-VIS-3 |
 | GET | `/wiki/pages/{slug}` | 위키 페이지 본문 — `communityId` 를 싣는다(목록과 같은 뜻 — 페이지가 만들어진 근거, 값이 없으면 null) | R-VIS-3 |
@@ -1846,3 +1846,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 0.96 | 2026-12-30 | 지시 280 — GET /tags 의 항목에 manualCount·autoCount 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 0.97 | 2026-12-30 | 지시 283·284 — GET /graph/explore 의 meta 에 truncated, GET /search 의 meta 에 transitionMigrationId 를 더했다. 지시 285 — 검색 절의 meta.transitioning 표기를 응답과 맞췄다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 0.98 | 2026-12-30 | 지시 292 — 위키 페이지 응답(목록·상세)에 communityId 를 더했다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
+| 0.99 | 2026-12-31 | 지시 431 — 그래프 리포트의 노드 수는 워크스페이스 전체 합계다 (개요와 같은 집계). 응답 모양·엔드포인트 수 87 유지 |
