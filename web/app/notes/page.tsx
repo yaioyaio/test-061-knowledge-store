@@ -126,6 +126,14 @@ export default function NotesPage() {
     try {
       await notes.save(selected.id, body);
       setDirty(false);
+      try {
+        // 저장 뒤 목록을 다시 불러 크기·수정 시각을 갱신한다 — 실패해도 저장은 성공이므로 안내를 그대로 보인다.
+        const trimmed = query.trim();
+        const res = await notes.list(trimmed.length > 0 ? trimmed : undefined, selectedBucket);
+        setItems(res.items);
+      } catch {
+        // 재조회만 실패하면 조용히 넘긴다 — 저장 성공 안내는 유지한다.
+      }
       setNotice('저장했습니다.');
     } catch (err) {
       setError(userMessage(err, '저장에 실패했습니다.'));
