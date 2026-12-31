@@ -39,6 +39,7 @@ import {
   SCREEN20_MOCK_DETAIL_LABEL,
   SCREEN20_MOCK_EMPTY_ROWS,
 } from '@/src/lib/mock/screen-20';
+import { MockNote } from '@/src/components/mock-note';
 
 export default function RepoIngestPage() {
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -240,7 +241,7 @@ export default function RepoIngestPage() {
                  62% / relate 완료)을 목 자료로 그린다. «연결된 저장소가 없습니다.» 빈 상태 글은
                  쓰지 않는다. 실제 행이 있으면 목업 예시 행을 섞지 않는다 (규칙 6). */
               <Stack gap={2} data-testid="repo-mock-list" data-mock="true">
-                {SCREEN20_MOCK_EMPTY_ROWS.map((row) => (
+                {SCREEN20_MOCK_EMPTY_ROWS.map((row, i) => (
                   <Card key={row.name} width={988} height={104} padding={6} data-testid="repo-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 24px', boxSizing: 'border-box' }}>
                     {/* 지시 348 화면 20 항목 3: 실제 행과 같은 가로 2칸 — 오른쪽에 «상세»·«해제»
                         무동작 목 단추 2개 (목업은 두 행 모두 단추 2개가 있다). */}
@@ -249,6 +250,7 @@ export default function RepoIngestPage() {
                         <Stack direction="horizontal" gap={2}>
                           <span style={{ minWidth: '170px' }}><Text style={{ color: '#111827', fontSize: '14px', fontWeight: 600 }}>{row.name}</Text></span>
                           <Text style={{ background: row.pillBg, color: row.pillColor, fontSize: '11px', height: '22px', borderRadius: '11px', padding: '0 12px', lineHeight: '22px', whiteSpace: 'nowrap', minWidth: '72px', textAlign: 'center', flexShrink: 0, boxSizing: 'border-box' }}>{row.pillLabel}</Text>
+                          {i === 0 && <MockNote />}
                         </Stack>
                         <Text style={{ color: '#6b7280', fontSize: '12px' }}>{row.desc}</Text>
                         <ProgressBar pct={row.pct} color={row.bar} />
