@@ -18,7 +18,7 @@
  * 보안: ④의 주소·키 값은 React 상태에만 두고 콘솔·브라우저 저장소에 남기지 않는다.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Heading, Stack, Text, TextInput } from '@astryxdesign/core';
 import { RadioIndicator } from '@astryxdesign/core/Indicator';
@@ -177,6 +177,33 @@ export default function OnboardingWizardPage() {
       .then((info) => setWsName(asText(info.name)))
       .catch(() => {
         // 조회 실패는 빈 칸으로 둔다 — 저장 시 서버가 검증한다.
+      });
+  }, [checking, stepIndex]);
+
+  // 지시 403 ④: 진입 시 기존 LLM 설정을 읽어와 안 건드린 칸만 채운다.
+  // 사용자가 onChange 한 칸(touched)은 그대로 두고, 안 건드린 칸만 서버 값으로
+  // 채운다. 조회 실패는 조용히 빈 칸 유지 (지시 403 — 기존 설정 불러오기).
+  // 초기값과 같으면('' 등) 건드리지 않는다.
+  const llmTouchedRef = useRef({ provider: false, endpoint: false, model: false });
+  useEffect(() => {
+    if (checking || MY_STEPS[stepIndex] !== 'llm') return;
+    settings
+      .get()
+      .then((s) => {
+        if (!s) return; // 빈 응답은 채울 값이 없다.
+        const llm = s.llmBackend;
+        if (!llmTouchedRef.current.provider && llm?.provider) {
+          setProvider(llm.provider);
+        }
+        if (!llmTouchedRef.current.endpoint && llm?.endpoint) {
+          setEndpoint(llm.endpoint);
+        }
+        if (!llmTouchedRef.current.model && llm?.model) {
+          setModel(llm.model);
+        }
+      })
+      .catch(() => {
+        // 조회 실패는 조용히 빈 칸 유지 — 사용자가 입력하면 된다.
       });
   }, [checking, stepIndex]);
 
@@ -509,7 +536,11 @@ export default function OnboardingWizardPage() {
               label="LLM 공급자"
               isLabelHidden
               value={provider}
-              onChange={(v) => setProvider(v)}
+              onChange={(v) => {
+                // 지시 403 ④: 사용자가 고른 칸은 서버 값으로 덮어쓰지 않는다.
+                llmTouchedRef.current.provider = true;
+                setProvider(v);
+              }}
               orientation="vertical"
               controlStyle={{ gap: '12px' }}
             >
@@ -612,7 +643,7 @@ export default function OnboardingWizardPage() {
           {currentStep === 'llm' && provider !== 'none' && (
             <Stack direction="horizontal" style={{ alignItems: 'center', gap: '8px', flex: '0 0 auto' }}>
               <Text style={{ fontSize: '12px', color: '#6b7280', flex: '0 0 32px' }}>모델</Text>
-              <span style={{ width: '280px', flex: '0 0 280px' }}><TextInput controlClassName="ks-input-model-onboarding" label="모델" isLabelHidden value={model} onChange={setModel} placeholder="빈 값이면 백엔드 기본 모델" controlStyle={{ height: '34px', background: '#f9fafb', borderRadius: '6px' }} /></span>
+              <span style={{ width: '280px', flex: '0 0 280px' }}><TextInput controlClassName="ks-input-model-onboarding" label="모델" isLabelHidden value={model} onChange={(v) => { llmTouchedRef.current.model = true; setModel(v); }} placeholder="빈 값이면 백엔드 기본 모델" controlStyle={{ height: '34px', background: '#f9fafb', borderRadius: '6px' }} /></span>
             </Stack>
           )}
           {currentStep === 'llm' && llmTestResult && (
@@ -622,6 +653,16 @@ export default function OnboardingWizardPage() {
             direction="horizontal"
             style={{ gap: '12px', alignItems: 'center', marginLeft: 'auto' }}
           >
+            {/* 지시 403 ④: 2단계 이후 «이전» 단추 — 다음 왼쪽, 같은 높이(34)·
+                흰 배경·테두리(ghostButtonStyle). 마지막 단계가 아니면 건너뛰기
+                와 나란히, 마지막 단계여도 왼쪽 자리는 그대로 둔다. */}
+            {stepIndex > 0 && (
+              <Button
+                label="이전"
+                clickAction={() => { setError(null); setStepIndex((i) => Math.max(i - 1, 0)); }}
+                style={ghostButtonStyle}
+              />
+            )}
             {currentStep === 'llm' && (
               <Button label="연결 테스트" clickAction={testLlm} style={ghostButtonStyle} />
             )}
@@ -682,7 +723,7 @@ export default function OnboardingWizardPage() {
               <TextInput
                 label="엔드포인트"
                 value={endpoint}
-                onChange={setEndpoint}
+                onChange={(v) => { llmTouchedRef.current.endpoint = true; setEndpoint(v); }}
                 placeholder="예: 로컬 Ollama 주소"
               />
             </Stack>
