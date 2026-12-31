@@ -14,7 +14,7 @@ import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Stack, Text } from '@astryxdesign/core';
 import { notifications, review, workspace } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
-import { shellTitle, shellStatus } from '@/src/lib/mock/shell';
+import { shellTitle } from '@/src/lib/mock/shell';
 import { SCREEN25_MOCK_TRANSITION_PILL, SCREEN25_MOCK_TRANSITION_STATUS } from '@/src/lib/mock/screen-25';
 import { getShellStatusText, getShellTransitioning, subscribeShellTransitioning } from '@/src/lib/shell-state';
 
@@ -217,8 +217,8 @@ export function GlobalShell({ children }: { children: React.ReactNode }) {
       >
         {/* 지시 365 화면 25 항목 3: 전환 중이면 목업 SCREEN-25 (:48) 대로 글자·색을
             바꾼다 (주황·갈색 #b45309). 보통 때는 경로별 상태 줄 그대로. */}
-        <Text data-testid="status-text" data-mock={transitioning || shellStatus(pathname) ? 'true' : undefined} style={{ color: transitioning ? '#b45309' : '#6b7280', fontSize: '11px' }}>
-          {transitioning ? (statusTextOverride ?? SCREEN25_MOCK_TRANSITION_STATUS) : (shellStatus(pathname) ?? `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`)}
+        <Text data-testid="status-text" data-mock={transitioning ? 'true' : undefined} style={{ color: transitioning ? '#b45309' : '#6b7280', fontSize: '11px' }}>
+          {transitioning ? (statusTextOverride ?? SCREEN25_MOCK_TRANSITION_STATUS) : `${storeCount !== null ? `스토어 ${storeCount}개 · 로컬 퍼스트` : '로컬 퍼스트'}${lastFinishedAt ? ` · 마지막 인제스트 ${formatDateTime(lastFinishedAt)}` : ''}`}
         </Text>
         <Stack direction="horizontal" gap={2}>
           {/* 지시 382 공통 틀: «연결됨» 점 중심을 목업대로 x=1240으로 — 상태 줄
