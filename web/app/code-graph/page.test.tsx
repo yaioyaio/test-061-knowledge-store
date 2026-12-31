@@ -818,3 +818,48 @@ describe('지시 426 — 화면 28 머리 카드 글 보정', () => {
     expect(screen.queryByText('Symbol · 코드 / 프로젝트 버킷')).toBeNull();
   });
 });
+
+// 지시 434 — 머리 카드 이름을 실제 심볼 이름으로 (노드 상세 화면이 쓰는
+// graph.getNode, 제목 필드는 label).
+describe('지시 434 — 머리 카드 실제 심볼 이름 (화면 28)', () => {
+  const nodeResponse = {
+    gid: 'sym-1',
+    label: 'IngestPipeline.run()',
+    type: 'Function',
+    bucketId: 'bkt-1',
+    confidenceTag: 'EXTRACTED',
+    confidence: 0.9,
+    source: 'src/store/pipeline.ts',
+    excerpt: '',
+    createdAt: null,
+  };
+
+  it('노드 조회가 성공하면 머리 카드 이름은 실제 라벨, 옆 글은 실제 종류다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+      { match: (u) => u.includes('/nodes/sym-1'), response: json(200, nodeResponse) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('IngestPipeline.run()')).toBeInTheDocument());
+    expect(screen.getByText('Function')).toBeInTheDocument();
+    // 내부 ID 는 더 이상 이름 자리에 없다.
+    expect(screen.queryByText('sym-1')).toBeNull();
+  });
+
+  it('노드 조회가 실패하면 이름은 내부 ID 를 유지한다 — 새 오류 줄은 없다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+      { match: (u) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+      { match: (u) => u.includes('/nodes/sym-1'), response: json(500, { detail: '조회 실패' }) },
+    ]);
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('handleRequest')).toBeInTheDocument());
+    // 이름 자리 — 내부 ID 그대로.
+    expect(screen.getByText('sym-1')).toBeInTheDocument();
+    // 옆 글 — «Symbol» 그대로.
+    expect(screen.getByText('Symbol')).toBeInTheDocument();
+    // 새 오류 줄 없음 — 본문(호출자)은 그대로 보인다.
+    expect(screen.queryByText('조회 실패')).toBeNull();
+  });
+});
