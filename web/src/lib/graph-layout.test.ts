@@ -68,12 +68,13 @@ describe('지시 235 — 포스 뭉침 잡아내기', () => {
     for (let i = 0; i < vals.length; i++) for (let j = i + 1; j < vals.length; j++) minDist = Math.min(minDist, Math.hypot(vals[i].x - vals[j].x, vals[i].y - vals[j].y));
     expect(minDist).toBeGreaterThanOrEqual(20);
   });
-  it('노드 200개 엣지 200개에서 던지지 않고 NaN이 없고 여백 안이고 2초 이내', () => {
+  it('노드 200개 엣지 200개에서 던지지 않고 NaN이 없고 여백 안이고 5초 이내', () => {
     const ids = Array.from({ length: 200 }, (_, i) => `n${i}`);
     const edges = ids.map((_, i) => ({ source: `n${i}`, target: `n${(i * 7 + 1) % 200}` }));
     const start = Date.now();
     const out = layoutGraph(ids, edges, 800, 620, 'force');
-    expect(Date.now() - start).toBeLessThanOrEqual(2000);
+    // 지시 462 (잠정 결정): 부하 때 2초를 조금 넘겨 흔들려 제한만 5초로 올렸다 — 알고리즘은 그대로다.
+    expect(Date.now() - start).toBeLessThanOrEqual(5000);
     for (const p of Object.values(out)) {
       expect(Number.isFinite(p.x)).toBe(true);
       expect(Number.isFinite(p.y)).toBe(true);

@@ -46,19 +46,21 @@ def test_parse_valid_response() -> None:
 
 
 def test_confidence_tag_thresholds() -> None:
-    """신뢰도 태그 경계: >=0.7 EXTRACTED, >=0.3 INFERRED, 미만 AMBIGUOUS."""
+    """신뢰도 태그 경계: >=0.7 EXTRACTED, >0.3 INFERRED, 0.3 이하 AMBIGUOUS (지시 462)."""
     response = """
 [
   {"label": "A", "confidence": 0.85},
   {"label": "B", "confidence": 0.7},
   {"label": "C", "confidence": 0.5},
+  {"label": "F", "confidence": 0.31},
+  {"label": "G", "confidence": 0.3},
   {"label": "D", "confidence": 0.29},
   {"label": "E", "confidence": 0.0}
 ]
 """
     result = _client()._parse_response(response, "s.md")
     tags = [n.confidence_tag for n in result.nodes]
-    assert tags == ["EXTRACTED", "EXTRACTED", "INFERRED", "AMBIGUOUS", "AMBIGUOUS"]
+    assert tags == ["EXTRACTED", "EXTRACTED", "INFERRED", "INFERRED", "AMBIGUOUS", "AMBIGUOUS", "AMBIGUOUS"]
 
 
 def test_confidence_clamped() -> None:

@@ -32,7 +32,7 @@ DOC_TEXT = "프로젝트당 Relate 스토어는 1개로 고정한다. 임계는 
 NOTE_TEXT = "노트는 재색인해도 같은 문장·유형·라벨이면 같은 gid가 나온다."
 
 # 가짜 LLM 응답 — LlmClient 가 실제로 받는 원문 형식 (JSON 배열 문자열).
-# 신뢰도 태그 규칙 (llm.py 파싱): 0.7 이상 EXTRACTED, 0.3 이상 미만 INFERRED, 미만 AMBIGUOUS.
+# 신뢰도 태그 규칙 (llm.py 파싱): 0.7 이상 EXTRACTED, 0.3 초과 INFERRED, 0.3 이하 AMBIGUOUS.
 DOC_LLM_RESPONSE = json.dumps(
     [
         {"label": "스토어 분할 규칙", "type": "개념", "confidence": 0.9, "excerpt": "프로젝트당 Relate 스토어는 1개로 고정한다."},
