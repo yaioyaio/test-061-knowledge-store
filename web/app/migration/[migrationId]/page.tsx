@@ -20,11 +20,10 @@ import {
 import { userMessage } from '@/src/lib/user-message';
 import { formatDateTime } from '@/src/lib/datetime';
 import { setShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
+import { MockNote } from '@/src/components/mock-note';
 import {
   SCREEN19_MOCK_AFTER_STRUCTURE,
   SCREEN19_MOCK_PROGRESS_LABEL,
-  SCREEN19_MOCK_STEPS,
-  SCREEN19_MOCK_PROGRESS_LINES,
   SCREEN19_MOCK_TRANSITION_STATUS,
 } from '@/src/lib/mock/screen-19';
 
@@ -88,8 +87,18 @@ export default function MigrationStatusPage() {
   const [restorePreview, setRestorePreview] = useState<RestorePreview | null>(null);
   const [restoreConfirmToken, setRestoreConfirmToken] = useState<string | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  // 지시 403 (다): 조회 실패가 3번 연속이면 재조회를 멈추고 «다시 시도» 단추를
+  // 보여 준다 — 성공 한 번이면 카운터를 리셋한다.
+  const [failCount, setFailCount] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  // 지시 403 (다) — 실패 횟수의 권위 있는 사본 (업데이터 안 부수 효과 금지 —
+  // 상태는 화면 표시용, 예약 판단은 이 카운터로 한다).
+  const failCountRef = useRef(0);
+  // 지시 403 (다) — «다시 시도» 단추가 이펙트 밖에서 폴링을 재시작할 수
+  // 있게 하는 통로 (이펙트가 만든 poll 을 ref 로 노출).
+  const pollRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -103,6 +112,9 @@ export default function MigrationStatusPage() {
         setStatus(res);
         setError(null);
         setLoading(false);
+        setRetrying(false);
+        failCountRef.current = 0;
+        setFailCount(0);
         // 성공·실패면 폴링 정지.
         if (res.status === 'completed' || res.status === 'failed') {
           return;
@@ -112,15 +124,30 @@ export default function MigrationStatusPage() {
       } catch (err) {
         if (!mountedRef.current) return;
         setLoading(false);
+        setRetrying(false);
         if (err instanceof ApiError && err.problem.status === 401) {
           router.replace('/login');
-        } else {
-          setError(userMessage(err, '마이그레이션 상태를 불러오지 못했습니다.'));
+          return;
         }
-        // 조회 실패는 재시도 (일시 오류 가능).
-        timerRef.current = setTimeout(() => void poll(), 2000);
+        // 지시 403 (가): 조회 실패 시 예시 진행 화면을 그리지 않는다 —
+        // «통합 모드 설정으로» 단추가 있는 오류 화면으로 간다 (예시 본문
+        // 그리기 분기는 실제 자료(status)가 있을 때만 사용된다).
+        const notFound = err instanceof ApiError && err.problem.status === 404;
+        setError(
+          notFound
+            ? '마이그레이션을 찾을 수 없습니다.'
+            : userMessage(err, '마이그레이션 상태를 불러오지 못했습니다.'),
+        );
+        // 지시 403 (다): 실패 횟수를 세어 3번 연속이면 재시도를 멈춘다.
+        failCountRef.current += 1;
+        setFailCount(failCountRef.current);
+        if (failCountRef.current < 3) {
+          // 조회 실패는 재시도 (일시 오류 가능) — 3번 미만일 때만 예약.
+          timerRef.current = setTimeout(() => void poll(), 2000);
+        }
       }
     }
+    pollRef.current = poll;
 
     if (migrationId) {
       void poll();
@@ -132,19 +159,34 @@ export default function MigrationStatusPage() {
     };
   }, [migrationId, router]);
 
+  /** 지시 403 (다) — «다시 시도»: 실패 카운터를 리셋하고 폴링을 다시 시작한다. */
+  function retry() {
+    if (!mountedRef.current) return;
+    failCountRef.current = 0;
+    setFailCount(0);
+    setRetrying(true);
+    setError(null);
+    setLoading(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    void pollRef.current?.();
+  }
+
   /* 지시 378 화면 19: 예시(목업 본문)일 동안만 공통 틀 «전환 중» 표시 —
      shell-state.ts 기존 통로 (화면 25와 같은 방법). 실제 자료가 오거나
      화면을 떠나면(언마운트) 끈다. 예시 본문이 계속 보이는 동안은 켜진 채로 둔다.
      조기 반환(마이그레이션 없음·로딩) 뒤에 두면 훅 개수가 렌더마다 바뀌어
-     깨지므로 최상부에 둔다 — 예시 여부는 status 로부터 같은 식으로 계산한다. */
+     깨지므로 최상부에 둔다 — 예시 여부는 status 로부터 같은 식으로 계산한다.
+     지시 403 (가): 조회 실패(오류)는 예시 진행 화면을 그리지 않는 오류 화면이
+     되므로 «전환 중»을 켜지 않는다 — 오류 화면에는 전환이 진행 중이라는
+     뜻이 없다. 예시 본문은 실제 자료 없이 남아 있는 경우에만 켠다. */
   useEffect(() => {
-    const example = !(status && statusBadge(status.status));
+    const example = !(status && statusBadge(status.status)) && !error;
     if (!example) return;
     // 지시 388 화면 19: 상태 줄 왼쪽 글도 목업 19 문구로 (목업 SCREEN-19 :105)
     // — shell-state 통로의 선택 값. 화면을 떠나면(clear) 같이 되돌아간다.
     setShellTransitioning(SCREEN19_MOCK_TRANSITION_STATUS);
     return () => { clearShellTransitioning(); };
-  }, [status]);
+  }, [status, error]);
 
   /** 지시 35 R1 — 되돌리기 1단계: 미리보기 요청 (확인 토큰 없는 호출 → 422 미리보기). */
   async function handleRestorePreview() {
@@ -215,26 +257,63 @@ export default function MigrationStatusPage() {
     );
   }
 
+  /* 지시 403 (가): 상태 조회 실패 시 예시 진행 화면을 그리지 않는다 —
+     «마이그레이션을 찾을 수 없습니다»(404) 또는 서버 오류 문구와
+     «통합 모드 설정으로» 단추(/integration)만 있는 오류 화면이다.
+     되돌리기 단추는 이 화면에 없다 (지시 403 (가) — 실제 대상이 없는데
+     되돌리릴 수 있다고 보이면 안 된다). */
+  if (error && !status) {
+    return (
+      <Stack gap={4} style={{ padding: '8px 16px 16px' }}>
+        <ScreenHeader
+          title="마이그레이션 실행 + 상태"
+          subtitle="논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증"
+        />
+        <Text color="accent" role="alert" style={{ fontSize: '13px' }}>
+          {error}
+        </Text>
+        {failCount >= 3 && (
+          <Text color="secondary" size="xsm">
+            상태 조회에 실패했습니다. 잠시 후 다시 시도하거나 «다시 시도»를 눌러 재조회합니다.
+          </Text>
+        )}
+        <Stack direction="horizontal" gap={2}>
+          {failCount >= 3 && (
+            <Button
+              label="다시 시도"
+              isDisabled={retrying}
+              style={{ width: '116px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }}
+              clickAction={() => retry()}
+            />
+          )}
+          <Button
+            label="통합 모드 설정으로"
+            style={{ width: '160px', height: '34px', background: '#2563eb', border: 'none', borderRadius: '6px', color: '#ffffff', fontSize: '13px' }}
+            clickAction={() => router.push('/integration')}
+          />
+        </Stack>
+      </Stack>
+    );
+  }
+
   const badge = status ? statusBadge(status.status) : null;
   const isRunning = status?.status === 'running' || status?.status === 'pending';
   const isFailed = status?.status === 'failed';
   const isCompleted = status?.status === 'completed';
 
-  /* 지시 336 항목 1: 조회 실패(error)·빈 상태에서도 목업 예시 화면 전체를 그린다 —
-     실제 자료(단계·값)가 없으면 목업 글자·모양 그대로가 빈 화면보다 낫다(지시 규칙).
-     지시 378 화면 19: 예시일 때(실제 자료 없음) 오류 문구«불러오지 못했습니다»는
-     제목 줄 오른쪽이 아니라 목업 영역 아래(취소·되돌리기 단추 줄 아래)로 옮긴다 —
-     목업에 없는 요소를 제목 줄에 두지 않는다. 실제 자료(status)가 있으면 아래
-     실제 렌더를 쓴다 — 두 화면을 섞지 않는다. */
-  const isExample = !(status && badge);
-  const steps: Array<{ label: string; desc: string; state: 'done' | 'running' | 'todo' }> = status && badge
+  /* 지시 403 (가): 조회 실패는 위 오류 화면(«통합 모드 설정으로» 단추)으로
+     반환된다 — 본문은 실제 자료(status)가 있을 때만 그려진다. 지시 336의
+     「조회 실패해도 목업 예시 화면 전체」는 지시 403이 대신한다. 지시 378의
+     「예시일 때 오류 문구를 단추 줄 아래」도 오류 화면의 문구·단추 배치가
+     대신한다. */
+  const steps: Array<{ label: string; desc: string; state: 'done' | 'running' | 'todo' }> = status
     ? status.steps.map((s) => ({
         label: STEP_LABELS[s.name] ?? s.name,
         desc: s.state === 'done' ? '완료' : s.state === 'running' ? '진행 중' : '대기',
         state: (s.state === 'done' || s.state === 'running' ? s.state : 'todo') as 'done' | 'running' | 'todo',
       }))
-    : SCREEN19_MOCK_STEPS.map((s) => ({ label: s.name, desc: s.desc, state: s.state }));
-  const progressLines: string[] = status && badge
+    : [];
+  const progressLines: string[] = status
     ? [
         ...(status.targetBucket ? [`대상 스토어: ${status.targetBucket}`] : []),
         ...(status.sourceBuckets.length > 0
@@ -242,7 +321,7 @@ export default function MigrationStatusPage() {
           : []),
         ...(isCompleted ? ['아카이브: 원본 버킷은 읽기 전용 보존 (R-INT-3)'] : []),
       ]
-    : SCREEN19_MOCK_PROGRESS_LINES;
+    : [];
 
   return (
     /* 지시 348 화면 19 항목 6: 카드 사이 24px, 본문 여백은 공통 틀과 같은 8px 시작. */
@@ -361,7 +440,12 @@ export default function MigrationStatusPage() {
           <div data-mock="true" style={{ width: '940px', height: '10px', borderRadius: '5px', background: '#e5e7eb' }}>
             <div style={{ width: '862px', height: '10px', borderRadius: '5px', background: '#2563eb' }} />
           </div>
-          <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 700, position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)' }}>{SCREEN19_MOCK_PROGRESS_LABEL}</Text>
+          {/* 지시 403 (라): «92%» 등 고정 숫자는 실제 값 우선·없으면 예시 표시 —
+              병합 내부 진행률은 주는 API 가 없어 예시 표시를 붙인다. */}
+          <span style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <Text data-mock="true" style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 700 }}>{SCREEN19_MOCK_PROGRESS_LABEL}</Text>
+            <MockNote />
+          </span>
         </Stack>
         {/* 지시 154: 서버가 주는데 화면이 안 쓰던 세 칸 — 값이 없으면 줄을 그리지 않는다.
             지시 336 항목 1: 실제 줄이 하나도 없으면(오류·빈 상태) 목업 예시 3줄을 그린다. */}
@@ -460,11 +544,13 @@ export default function MigrationStatusPage() {
       </Stack>
 
       {/* 지시 336 항목 7: 하단 단추 행 — 목업대로 본문 아래 오른쪽 정렬, 흰 배경 테두리 단추.
-          지시 348 화면 19 항목 5: 폭 988, 취소 100×34 · 되돌리기 116×34. */}
+          지시 348 화면 19 항목 5: 폭 988, 취소 100×34 · 되돌리기 116×34.
+          지시 403 (나): «취소» → «설정으로 돌아가기» — 동작(/settings 이동)은
+          그대로이고 이름이 실제 동작과 일치한다. */}
       <Stack direction="horizontal" hAlign="end" style={{ width: '988px', gap: '12px' }}>
         <Button
-          label="취소"
-          style={{ width: '100px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }}
+          label="설정으로 돌아가기"
+          style={{ width: '140px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }}
           clickAction={() => router.push('/settings')}
         />
         {/* 지시 35 R1: 되돌리기 — 2단계 복원 흐름 (미리보기 → 확인 → 실행 → 새 화면).
@@ -477,11 +563,9 @@ export default function MigrationStatusPage() {
         />
       </Stack>
 
-      {/* 지시 378 화면 19: 예시 본문(목업)일 때의 오류 문구 — 목업 영역 아래
-          (취소·되돌리기 단추 줄 아래)로. 제목 줄 오른쪽에는 두지 않는다. */}
-      {isExample && error && (
-        <Text color="accent" role="alert" style={{ fontSize: '12px', width: '988px', textAlign: 'right' }}>{error}</Text>
-      )}
+      {/* 지시 378 화면 19 → 지시 403 (가): 조회 실패 시 예시 본문 대신 오류
+          화면(«통합 모드 설정으로» 단추)으로 반환하므로 이 자리의 오류 문구
+          분기는 더 그리지 않는다 — 실제 자료와 오류가 섞이지 않게 했다. */}
 
       {/* 지시 35 R1: 되돌리기 확인 패널 — 미리보기 안내 + 확인/취소.
           지시 348 화면 19 항목 6: 폭 988 (본문 카드와 같은 폭). */}

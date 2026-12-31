@@ -257,7 +257,8 @@ describe('지시 303 — 목업 복제', () => {
     // 지시 340 항목 4: 머리 상자의 점수 줄(data-mock)과 신뢰도 알약(태그를 못
     // 읽으면 목업 예시 «AMBIGUOUS», data-mock)이 추가돼 15 → 17이 됐다.
     // 지시 349 화면 22 항목 3: 눈금 설명 두 줄을 감싼 묶음 div(data-mock)가
-    // 하나 더 돼 17 → 18이 됐다.
+    // 하나 더 돼 17 → 18이 됐다. 지시 403 의 «예시» 표시는 data-mock-note 라
+    // 셀렉터가 달라 개수에 포함되지 않는다.
     stubFetch(CONTEXT);
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
@@ -294,15 +295,18 @@ describe('지시 229 — 판정 단추 조건', () => {
     // 바뀌었다 (목업 첫 줄 «엣지: …» 자리 — 검수 큐 항목 컨텍스트가 없어 노드 기준).
     expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
   });
-  it('EXTRACTED면 두 단추가 없고 안내가 보인다', async () => {
+  it('EXTRACTED면 검수 단추가 없고 «검수 대기 항목이 아닙니다» 안내가 보인다 (지시 403 (다))', async () => {
     stubByUrl({
       [`/nodes/${ENCODED_GID}`]: { status: 200, body: nodeBody('EXTRACTED') },
       [`/nodes/${ENCODED_GID}/context`]: { status: 200, body: CONTEXT },
     });
     render(<NodeContextPage />);
-    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '거부' })).toBeNull();
+    await waitFor(() => expect(screen.getByText('검수 대기 항목이 아닙니다')).toBeInTheDocument());
+    // 지시 403 (다): 예전 «검수 대상이 아닙니다 (EXTRACTED)» 문구는 없다.
+    expect(screen.queryByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeNull();
+    // 검수 판정 API 를 쓰는 단추는 없다 (지시 229 규칙 유지).
+    // 지시 403 (다): 단추 자리에는 비활성 목업 단추 2개가 있다 — 눌러도
+    // 요청이 없다 (아래 지시 403 절에서 검증).
     // 지시 340 항목 4: «노드» 단독 라벨은 «노드: {gid}» 한 줄로 바뀌었다.
     expect(screen.getByText(`노드: ${GID}`)).toBeInTheDocument();
   });
@@ -416,27 +420,35 @@ describe('지시 349 — 화면 22 보정', () => {
     expect(document.querySelector('.astryx-stack[style*="max-width: 1004px"]')).toBeNull();
   });
 
-  it('EXTRACTED여도 목업 «승인» «거부» 자리가 목 조작부로 보인다 — 눌러도 요청이 없다 (항목 2)', async () => {
+  it('EXTRACTED여도 목업 «승인» «거부» 자리이고 비활성 단추다 — 눌러도 요청이 없다 (지시 403 (다))', async () => {
     stubByUrl349({ tag: 'EXTRACTED' });
     render(<NodeContextPage />);
-    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
-    // 목업 그대로 — 묶음(data-mock, aria-hidden) 안의 단추 2개. 지시 352 항목 1:
-    // 불투명 (비활성 모양 없음) — 눌러도 아무 일 하지 않는 무동작 단추.
-    const group = document.querySelector('[data-mock="true"][aria-hidden="true"]');
-    expect(group).not.toBeNull();
-    expect(group).not.toHaveStyle({ opacity: '0.5' });
-    const buttons = Array.from(group!.querySelectorAll('button'));
+    await waitFor(() => expect(screen.getByText('검수 대기 항목이 아닙니다')).toBeInTheDocument());
+    // 지시 403 (다): 지시 349·352의 목 조작부(aria-hidden 무동작 단추) 대신
+    // 비활성 실제 단추 2개를 둔다 (목업 모양 유지 — 지시문 «검수 대기 항목이
+    // 아닙니다» + 비활성). 눌러도 아무 일 하지 않는다.
+    // 검수 큐가 아닌 항목의 단추 자리 — 머리 카드(배경 #fef2f2) 안의 단추.
+    let header: HTMLElement | null = null;
+    let el: HTMLElement | null = screen.getByText('검수 대기 항목이 아닙니다');
+    while (el && !header) {
+      if ((el.getAttribute('style') ?? '').includes('background: rgb(254, 242, 242)')) header = el;
+      el = el.parentElement;
+    }
+    expect(header).not.toBeNull();
+    const buttons = Array.from(header!.querySelectorAll('button'));
     expect(buttons).toHaveLength(2);
-    expect(buttons[0].textContent).toBe('승인');
-    expect(buttons[1].textContent).toBe('거부');
-    expect((buttons[0] as HTMLButtonElement).disabled).toBe(false);
-    expect((buttons[1] as HTMLButtonElement).disabled).toBe(false);
+    expect((buttons[0] as HTMLButtonElement).textContent).toBe('승인');
+    expect((buttons[1] as HTMLButtonElement).textContent).toBe('거부');
+    expect(buttons[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(buttons[1]).toHaveAttribute('aria-disabled', 'true');
     // 누르면 아무 일도 하지 않는다 (요청·화면 이동 없음).
     const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     fireEvent.click(buttons[0]);
     fireEvent.click(buttons[1]);
     expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
     expect(pushMock).not.toHaveBeenCalled();
+    // 지시 349의 목 조작부 묶음(data-mock, aria-hidden)은 이제 없다.
+    expect(document.querySelector('[data-mock="true"][aria-hidden="true"]')).toBeNull();
   });
 
   it('INFERRED이면 기존 판정 단추(검수 큐 API)가 그대로다 (항목 2)', async () => {
@@ -481,21 +493,27 @@ describe('지시 352 — 화면 22 보정', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('«승인» «거부» 묶음은 불투명 — 반투명(opacity 0.5)이 없다 (항목 1)', async () => {
+  it('«승인» «거부» 묶음은 비활성 단추다 — 반투명(opacity 0.5)이 없다 (지시 403 (다))', async () => {
     stubByUrl349({ tag: 'EXTRACTED' });
     render(<NodeContextPage />);
-    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('검수 대기 항목이 아닙니다')).toBeInTheDocument());
+    // 지시 403 (다): 지시 352의 목 조작부 묶음(data-mock, aria-hidden) 대신
+    // 비활성 실제 단추 2개다 — 반투명 모양은 없다.
     const group = document.querySelector('[data-mock="true"][aria-hidden="true"]');
-    expect(group).not.toBeNull();
-    expect(group).not.toHaveStyle({ opacity: '0.5' });
-    const style = group!.getAttribute('style') ?? '';
-    expect(style).not.toContain('opacity');
+    expect(group).toBeNull();
+    const approve = screen.getByRole('button', { name: '승인' });
+    const reject = screen.getByRole('button', { name: '거부' });
+    // 지시 403 (다): 검수 큐가 아닌 항목의 단추는 비활성이다 — 지시 349·352의
+    // 무동작 목 조작부 대신 실제 단추에 비활성(aria-disabled)을 준다.
+    expect(approve).toHaveAttribute('aria-disabled', 'true');
+    expect(reject).toHaveAttribute('aria-disabled', 'true');
+    expect(approve.parentElement).not.toHaveStyle({ opacity: '0.5' });
   });
 
   it('머리 상자 패딩 «12px 8px 12px 24px» — 단추 오른쪽 끝 x=1232 (항목 1)', async () => {
     stubByUrl349({ tag: 'EXTRACTED' });
     render(<NodeContextPage />);
-    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('검수 대기 항목이 아닙니다')).toBeInTheDocument());
     // 붉은 머리 상자(배경 #fef2f2)의 패딩.
     let box: HTMLElement | null = screen.getByText(/노드: /).parentElement;
     let found = '';
@@ -517,7 +535,7 @@ describe('지시 356 — 화면 22 보정', () => {
   it('둘째·셋째 체크 줄에 위 여백 3px — 줄 간격 28 (항목 1)', async () => {
     stubByUrl349({ tag: 'EXTRACTED' });
     render(<NodeContextPage />);
-    await waitFor(() => expect(screen.getByText('검수 대상이 아닙니다 (EXTRACTED)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('검수 대기 항목이 아닙니다')).toBeInTheDocument());
     // 체크 줄 — 글자(Text span)의 형제 요소인 묶음 span.
     const row2 = screen.getByText('관계 방향이 맞는가? (A→B vs B→A)').parentElement as HTMLElement;
     const row3 = screen.getByText('관계 타입이 적절한가? (REFERENCES 외)').parentElement as HTMLElement;
@@ -542,9 +560,10 @@ describe('지시 356 — 화면 22 보정', () => {
     expect(deny).toHaveStyle({ marginTop: '-6px' });
     // 승인 줄은 그대로.
     expect(screen.getByText('승인 → EXTRACTED로 승격, 기본 그래프 포함 (F6)')).not.toHaveStyle({ marginTop: '-6px' });
-    // 첫 주석 — 위 여백 8px.
+    // 첫 주석 — 위 여백 8px. 지시 403: 주석 첫 줄 뒤 «예시» 표시를 붙여
+    // 묶음(span)이 생겼으므로 묶음에 위 여백이 있다.
     const note = screen.getByText('일괄 승인 시 체크리스트 생략 — 신중 사용 권장');
-    expect(note).toHaveStyle({ marginTop: '8px' });
+    expect(note.parentElement).toHaveStyle({ marginTop: '8px' });
   });
 });
 
@@ -582,7 +601,10 @@ describe('지시 370 — 화면 22 보정', () => {
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
     const heading = screen.getByText(SCREEN22_MOCK_RELATED_NODES.heading);
-    expect(heading).toHaveStyle({ marginTop: '14px', 'font-weight': 700 });
+    // 지시 403: 머리글 뒤에 «예시» 표시를 붙여 묶음(span)이 생겼다 —
+    // 묶음에 위 여백 14px 이 있다.
+    expect(heading.parentElement).toHaveStyle({ marginTop: '14px' });
+    expect(heading).toHaveStyle({ 'font-weight': 700 });
   });
 });
 
@@ -597,7 +619,9 @@ describe('지시 375 — 화면 22 보정', () => {
     render(<NodeContextPage />);
     await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
     const line = screen.getByText('추정 관계가 발견된 문장 — 두 개념(파사드, 스토어 분할 규칙)이');
-    const group = line.parentElement as HTMLElement;
+    // 지시 403: 줄 뒤에 «예시» 표시를 붙여 묶음(span)이 생겼다 — 묶음의
+    // 형제가 묶음 div(data-mock)다.
+    const group = line.parentElement?.parentElement as HTMLElement;
     expect(group).toHaveStyle({ marginTop: '10px' });
   });
 
@@ -609,5 +633,142 @@ describe('지시 375 — 화면 22 보정', () => {
     const heading = screen.getByText(/노드:/);
     const group = heading.parentElement as HTMLElement;
     expect(group).toHaveStyle({ gap: '6px' });
+  });
+});
+
+// 지시 403 — 화면 22 보정: 고정 예시에 «예시» 표시 (가), 판정 성공·실패 갱신
+// (나), 검수 큐가 아닌 항목 문구·비활성 단추 (다).
+describe('지시 403 — 화면 22 보정', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('점수 줄·추정 관계·«관련 원문 노드»·«원문 클릭» 안내·루브릭·주석 첫 줄에 «예시» 표시가 붙는다 (가)', async () => {
+    stubFetch(CONTEXT);
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const notes = document.querySelectorAll('[data-mock-note="true"]');
+    // 점수 줄 뒤 1 + 추정 관계 마지막 줄 뒤 1 + «관련 원문 노드» 뒤 1 +
+    // «원문 클릭…» 안내 뒤 1 + 루브릭 제목 뒤 1 + 주석 첫 줄 뒤 1 = 6개
+    // (원문 사용 불가 분기는 컨텍스트가 있어 해당 없음).
+    expect(notes).toHaveLength(6);
+    // 모든 «예시» 알약이 같은 규격이다.
+    for (const note of Array.from(notes)) {
+      expect(note).toHaveTextContent('예시');
+      expect(note).toHaveAttribute('title', '실제 값이 아닌 예시입니다');
+      expect(note).toHaveAttribute('aria-label', '실제 값이 아닌 예시입니다');
+    }
+  });
+
+  it('원문 사용 불가 분기의 인용 상자 안내 옆에도 «예시» 표시가 붙는다 (가)', async () => {
+    stubFetch({ ...CONTEXT, contextAvailable: false, reason: '원본에서 발췌 위치를 찾지 못함', before: '', after: '' });
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByText('원문 맥락 (출처 문서)')).toBeInTheDocument());
+    const notice = screen.getByText('원본에서 발췌 위치를 찾지 못함');
+    // 안내 글과 «예시» 표시가 같은 가로 묶음 안에 있다.
+    const row = notice.parentElement as HTMLElement;
+    const notes = row.querySelectorAll('[data-mock-note="true"]');
+    expect(notes).toHaveLength(1);
+    expect(row).toHaveStyle({ 'flex-direction': 'row' });
+  });
+
+  it('승인 성공 시 판정 결과가 단추 줄 아래에 뜨고 단추가 비활성이 된다 (나)', async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/approve')) {
+        return new Response(JSON.stringify({ gid: GID, confidenceTag: 'EXTRACTED', confidence: 0.75 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'INFERRED', confidence: 0.75, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fn;
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByText('승인했습니다. EXTRACTED로 승격되어 기본 그래프에 포함됩니다 (F6).')).toBeInTheDocument());
+    // 판정 결과는 머리 카드 아래 전체 폭 줄에 있다 — 머리 카드 안이 아니다.
+    const msg = screen.getByText('승인했습니다. EXTRACTED로 승격되어 기본 그래프에 포함됩니다 (F6).');
+    const approve = screen.getByRole('button', { name: '승인' });
+    // 머리 카드(배경 #fef2f2)는 판정 결과 문구의 조상이 아니다.
+    let header: HTMLElement | null = null;
+    let el: HTMLElement | null = msg;
+    while (el && !header) {
+      if ((el.getAttribute('style') ?? '').includes('background: rgb(254, 242, 242)')) header = el;
+      el = el.parentElement;
+    }
+    expect(header).toBeNull();
+    expect(msg).toHaveStyle({ 'font-size': '12px', width: '988px' });
+    // 단추 비활성 — 지시 349·352의 목 조작부와 달리 실제 단추에 비활성
+    // (Astryx Button 은 네이티브 disabled 대신 aria-disabled 를 쓴다).
+    expect(approve).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '거부' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('거부 성공 시 «거부했습니다…» 결과가 뜨고 단추가 비활성이 된다 (나)', async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/reject')) return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'INFERRED', confidence: 0.75, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fn;
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '거부' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '거부' }));
+    await waitFor(() => expect(screen.getByText('거부했습니다. 큐에서 제외되며 원본 데이터는 보존됩니다 (F6).')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '승인' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '거부' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('판정 실패 시 오류 문구가 단추 줄 아래에 뜨고 단추는 활성 그대로다 (나)', async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/approve')) return new Response(JSON.stringify({ detail: '서버 오류' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'INFERRED', confidence: 0.75, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fn;
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('판정에 실패했습니다.');
+    // 단추는 다시 누를 수 있다 (실패 — 비활성 아님). 오류 문구(단추 줄 아래)와
+    // 단추 상태 갱신은 별 렌더일 수 있어 실제 조건을 기다린다 (지시 391 주석과
+    // 같은 이유 — 한 번만 읽으면 갈릴 수 있다).
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).not.toHaveAttribute('aria-disabled', 'true'));
+  });
+
+  it('판정이 409면 «이미 판정된 항목입니다» + 단추 비활성 (나)', async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/approve')) return new Response(JSON.stringify({ type: 'about:blank', title: 'conflict', status: 409, detail: '이미 판정' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'INFERRED', confidence: 0.75, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fn;
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('이미 판정된 항목입니다.');
+    expect(screen.getByRole('button', { name: '승인' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '거부' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('판정 404 문구 «검수 큐에 없는 노드입니다.»는 유지되고 단추는 활성 그대로다', async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/approve')) return new Response(JSON.stringify({ type: 'about:blank', title: 'node-not-found', status: 404, detail: '검수 큐에 없습니다' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'INFERRED', confidence: 0.75, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fn;
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByText('검수 큐에 없는 노드입니다.')).toBeInTheDocument());
+    // 404는 재시도 가능 — 단추 비활성 아님. 문구와 단추 갱신은 별 렌더일 수
+    // 있어 실제 조건을 기다린다.
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).not.toHaveAttribute('aria-disabled', 'true'));
   });
 });
