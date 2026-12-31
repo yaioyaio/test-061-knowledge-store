@@ -183,7 +183,7 @@ export default function ReportPage() {
                   빈 상태면 목업 예시 4개를 목 자료로 그린다 («추천 질문은 아직…» 문구는 쓰지 않는다). */}
               <Card width={372} padding={6} style={{ minHeight: '194px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '17px 24px 24px' }}>
                 <Stack gap={0}>
-                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '20px' }}>추천 질문</Text>
+                  <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}><Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '20px' }}>추천 질문</Text>{data.questions.length === 0 && <MockNote />}</Stack>
                   <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>이 그래프가 답할 수 있는 질의</Text>
                   <Stack style={{ gap: '10px', marginTop: '12px' }}>
                     {(data.questions.length === 0 ? SCREEN10_MOCK_QUESTIONS.map((q, i) => (
