@@ -526,7 +526,7 @@ export default function MigrationStatusPage() {
           아닌 «본문 아래 추가 구조»라 평시 항상 그림 (버튼 행 위 — 목업 순서).
           지시 348 화면 19 항목 4: 카드 484×120, 여백 20px 24px. */}
       <Stack style={{ gap: '12px', marginTop: '8px' }}>
-        <Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.title}</Text>
+        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}><Text data-mock="true" style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN19_MOCK_AFTER_STRUCTURE.title}</Text><MockNote /></Stack>
         <Stack direction="horizontal" gap={5}>
           {/* 지시 369 화면 19 항목 2: 카드 패딩 «16px 24px»·간격 4px (이름 591,
               설명 614 예상), 알약 위 8px (알약 645 예상). 두 카드 같은 값. */}

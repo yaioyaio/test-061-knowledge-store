@@ -278,6 +278,13 @@ describe('지시 336 — 화면 13 보정 (지시 409에서 반전)', () => {
     expect(planned.getAttribute('data-mock')).toBe('true');
   });
 
+  it('«merged.rl (예정)» 행 안에 예시 알약 1개가 있다 (지시 452)', async () => {
+    stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
+    render(<StoreManagePage />);
+    await waitFor(() => expect(screen.getByText('재구축')).toBeInTheDocument());
+    expect(screen.getByTestId('store-planned-row').querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
   it('표 머리가 목업대로 «마지막 체크포인트»고 칸 폭이 행과 같다 (항목 2·3)', async () => {
     stubFetch({ '/stores?': { status: 200, body: { items: [storeItem], count: 1 } } });
     render(<StoreManagePage />);

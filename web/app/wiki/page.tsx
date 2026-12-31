@@ -24,7 +24,6 @@ import { MockNote } from '@/src/components/mock-note';
 import {
   SCREEN09_MOCK_TREE_GROUPS,
   SCREEN09_MOCK_GENERATED_NOTE,
-  SCREEN09_MOCK_BREADCRUMB,
   SCREEN09_MOCK_CONFIDENCE,
   SCREEN09_MOCK_RELATED,
   SCREEN09_MOCK_DECISIONS,
@@ -215,6 +214,7 @@ export default function WikiPage() {
                 (규칙 6, 지시 294 화면 27과 같은 꼴). 첫 그룹 첫 행이 목업의 선택 행. */}
             {items.length === 0 && (
               <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
+                <span><MockNote /></span>
                 {SCREEN09_MOCK_TREE_GROUPS.map((group) => (
                   <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: '2px', ...(group.divider ? { borderTop: '1px solid #e5e7eb', paddingTop: 'var(--spacing-2)' } : {}) }}>
                     <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{group.heading}</span>
@@ -248,8 +248,6 @@ export default function WikiPage() {
         <Card padding={5} style={{ flex: '1 1 auto', minWidth: 0, background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '24px 28px', height: '672px', overflowY: 'auto' }}>
           {bodyLoading ? (<Text color="secondary">본문 불러오는 중…</Text>) : !selected ? (<Text style={{ color: '#9ca3af', fontSize: '13px' }}>왼쪽에서 페이지를 고르세요.</Text>) : (
             <Stack gap={2}>
-              {/* 지시 296 (다): 목업 브레드크럼 — 실제 그룹 값이 없어 목업 그대로. */}
-              <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN09_MOCK_BREADCRUMB}</span>
               <Text style={{ color: '#111827', fontSize: '20px', fontWeight: 700 }}>{selected.title}</Text>
               {/* 지시 340 항목 5: 식별자 알약(slug Badge) 제거 — 목업에 없다.
                   한 줄(알약 + 안내 글자), 줄바꿈 없음. */}
@@ -295,7 +293,7 @@ export default function WikiPage() {
                 data-mock="true"
                 style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', padding: 'var(--spacing-3)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-1)' }}
               >
-                <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN09_MOCK_SOURCE.title}</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>{SCREEN09_MOCK_SOURCE.title}</span><MockNote /></span>
                 {SCREEN09_MOCK_SOURCE.lines.map((line) => (
                   <span key={line} style={{ color: '#374151', fontSize: '11px', fontFamily: 'monospace' }}>{line}</span>
                 ))}

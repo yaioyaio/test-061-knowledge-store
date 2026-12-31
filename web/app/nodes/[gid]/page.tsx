@@ -25,9 +25,6 @@ import { nodePath, decodeGid, codeGraphPath } from '@/src/lib/gid';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import {
-  SCREEN17_MOCK_STORE_PATH,
-  SCREEN17_MOCK_PROP_LINES,
-  SCREEN17_MOCK_REVIEW_COUNT,
   SCREEN17_MOCK_EXCERPT_LINES,
 } from '@/src/lib/mock/screen-17';
 
@@ -317,24 +314,12 @@ export default function NodeDetailPage() {
                 ws-local/personal.rl»)의 스토어 부분을 목 자료로 붙인다. 버킷 이름은 실제 값. */}
             <Stack direction="horizontal" style={{ gap: '4px', alignItems: 'center' }}>
               <Text style={{ color: '#111827', fontSize: '12px' }}>{bucketLabel}</Text>
-              <span style={{ color: '#6b7280', fontSize: '12px' }}>·</span>
-              <span data-mock="true" style={{ color: '#111827', fontSize: '12px' }}>
-                {SCREEN17_MOCK_STORE_PATH}
-              </span>
             </Stack>
           </Stack>
           <Field label="출처" value={node.source} valueColor="#2563eb" />
           {node.excerpt ? (<Field label="본문 요약" value={node.excerpt} valueColor="#374151" />) : (<Stack style={{ gap: '4px' }}><Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>본문 요약</Text><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[0]}</span><span data-mock="true" style={{ color: '#374151', fontSize: '12px', lineHeight: '14px' }}>{SCREEN17_MOCK_EXCERPT_LINES[1]}</span></Stack>)}
           <Stack style={{ gap: '4px' }}>
             <Field label="속성" value={node.createdAt ? (/^\d{4}-\d{2}-\d{2}/.test(node.createdAt.slice(0, 10)) ? `created_at: ${node.createdAt.slice(0, 10)}` : node.createdAt) : undefined} mono valueColor="#374151" />
-          {/* 지시 304 (다): 속성 묶음 API가 없어 목업의 속성 줄 2개를 목 자료로 그린다. */}
-          <Stack data-mock="true" style={{ gap: '4px' }}>
-            {SCREEN17_MOCK_PROP_LINES.map((line) => (
-              <span key={line} style={{ color: '#374151', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', lineHeight: '14px' }}>
-                {line}
-              </span>
-            ))}
-          </Stack>
           </Stack>
 
           {/* 지시 304 (다): 원본 열기 — 원본 마크다운 연동 API가 없어 목업 모양 그대로.
@@ -428,12 +413,6 @@ export default function NodeDetailPage() {
               gap: '4px',
             }}
           >
-            <Stack direction="horizontal" style={{ gap: '4px', alignItems: 'center' }}>
-              <Text style={{ color: '#b45309', fontSize: '12px', fontWeight: 600 }}>검수 큐 대기</Text>
-              <span data-mock="true" style={{ color: '#b45309', fontSize: '12px', fontWeight: 600 }}>
-                {SCREEN17_MOCK_REVIEW_COUNT}
-              </span>
-            </Stack>
             <Text style={{ color: '#92400e', fontSize: '11px' }}>
               AMBIGUOUS 링크는 검수 승인 후 기본 그래프에 포함됩니다
             </Text>

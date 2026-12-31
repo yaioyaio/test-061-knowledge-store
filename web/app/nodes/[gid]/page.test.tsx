@@ -432,32 +432,28 @@ describe('지시 304 — 목업 복제', () => {
   beforeEach(() => { cleanup(); vi.clearAllMocks(); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  it('버킷 / 스토어 줄에 목업 스토어 경로 «· ws-local/personal.rl»이 붙는다', async () => {
+  it('스토어 경로는 그리지 않는다 (지시 450)', async () => {
     stubFetch();
     render(<NodeDetailPage />);
     await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
-    // 버킷 이름은 실제 값(버킷 목록 «개인 노트»), 스토어 경로만 목 자료.
     expect(screen.getByText('개인 노트')).toBeInTheDocument();
-    expect(screen.getByText('ws-local/personal.rl').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('ws-local/personal.rl')).not.toBeInTheDocument();
   });
 
-  it('속성 줄 아래 목업 속성 «source_type: markdown» «indexed: true»가 보인다', async () => {
+  it('목업 속성 «source_type: markdown» «indexed: true»는 그리지 않는다 (지시 450)', async () => {
     stubFetch();
     render(<NodeDetailPage />);
     await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
-    expect(screen.getByText('source_type: markdown')).toBeInTheDocument();
-    expect(screen.getByText('indexed: true')).toBeInTheDocument();
-    // 속성 묶음 통째가 목 요소다.
-    const propGroup = screen.getByText('source_type: markdown').parentElement;
-    expect(propGroup?.getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('source_type: markdown')).not.toBeInTheDocument();
+    expect(screen.queryByText('indexed: true')).not.toBeInTheDocument();
   });
 
-  it('«검수 큐 대기» 줄에 목업 «1건»이 붙는다', async () => {
+  it('«검수 큐 대기» 글은 그리지 않는다 (지시 450)', async () => {
     stubFetch();
     render(<NodeDetailPage />);
-    await waitFor(() => expect(screen.getByText('검수 큐 대기')).toBeInTheDocument());
-    expect(screen.getByText('1건').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('AMBIGUOUS 링크는 검수 승인 후 기본 그래프에 포함됩니다')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('AMBIGUOUS 링크는 검수 승인 후 기본 그래프에 포함됩니다')).toBeInTheDocument());
+    expect(screen.queryByText('검수 큐 대기')).not.toBeInTheDocument();
+    expect(screen.queryByText('1건')).not.toBeInTheDocument();
   });
 
   it('«원본 열기» 단추는 목업 모양 그대로이고 준비 중 비활성이다 (지시 425)', async () => {
@@ -477,11 +473,11 @@ describe('지시 304 — 목업 복제', () => {
     expect(button).toHaveAttribute('title', '준비 중인 기능입니다');
   });
 
-  it('전체 목 요소 개수 — 스토어 경로 1 + 속성 묶음 1 + 검수 건수 1 + 원본 열기 1 = 4개', async () => {
+  it('전체 목 요소 개수 — 원본 열기 1개 (지시 450)', async () => {
     stubFetch();
     render(<NodeDetailPage />);
     await waitFor(() => expect(screen.getByText('Decision: 스토어 분할 규칙')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
   });
 });
 

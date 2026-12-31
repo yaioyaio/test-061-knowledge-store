@@ -302,7 +302,7 @@ describe('지시 368 — 화면 25 보정', () => {
 });
 
 describe('지시 383 — 화면 25 보정', () => {
-  it('전환 중 첫 결과 카드의 유형 알약은 최소 64px이고 진행 알약은 최소 120px이다', async () => {
+  it('전환 중 첫 결과 카드의 유형 알약은 최소 64px이고 진행 알약은 그리지 않는다 (지시 455)', async () => {
     stub({ items: [{ gid: 'g1', label: '노드', type: 'Note', bucketId: 'b1', bucketName: '지식', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 0.9, source: 's', excerpt: '' }], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
     render(<SearchPage />);
     fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
@@ -311,6 +311,15 @@ describe('지시 383 — 화면 25 보정', () => {
     const notePill = screen.getAllByText('Note').find((el) => el.style.minWidth === '64px');
     expect(notePill).toBeTruthy();
     expect(notePill!.style.textAlign).toBe('center');
-    expect(screen.getByText(/진행 92%/).style.minWidth).toBe('120px');
+    expect(screen.queryByText(/진행 92%/)).not.toBeInTheDocument();
+  });
+
+  it('전환 중 예시 카드 제목 안에 예시 알약 1개가 있다 (지시 455)', async () => {
+    stub({ items: [], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: true, transitionMigrationId: 'mig-1' } });
+    render(<SearchPage />);
+    fireEvent.change(screen.getByLabelText('검색어'), { target: { value: '노드' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    await waitFor(() => expect(screen.getByText('REQUIREMENTS — §3.2 저장·프로세스 매핑')).toBeInTheDocument());
+    expect(screen.getByText('REQUIREMENTS — §3.2 저장·프로세스 매핑').parentElement?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
   });
 });
