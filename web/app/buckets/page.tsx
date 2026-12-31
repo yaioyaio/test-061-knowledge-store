@@ -327,7 +327,7 @@ export default function BucketManagePage() {
                   <>
                     <Text data-ellipsis aria-label={item.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</Text>
                     <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                      <select data-testid={`kind-select-${item.id}`} aria-label={`${item.name} 종류`} value={item.kind ?? 'knowledge'} onChange={(e) => handleKindChange(item.id, e.target.value)} style={{ height: '20px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '4px', fontSize: '11px', color: '#374151' }}>
+                      <select data-testid={`kind-select-${item.id}`} aria-label={`${item.name} 종류`} value={item.kind || 'knowledge'} onChange={(e) => handleKindChange(item.id, e.target.value)} style={{ height: '20px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '4px', fontSize: '11px', color: '#374151' }}>
                         <option value="code">코드</option>
                         <option value="knowledge">지식</option>
                         <option value="personal">개인</option>
@@ -399,9 +399,9 @@ export default function BucketManagePage() {
           {/* 지시 471: 버킷 종류 (R-BKT-5) — 유형 상자 뒤에 덧붙인다. 앞 요소의 위치는 그대로다. */}
           <Text style={{ color: '#6b7280', fontSize: '12px', width: '28px', flex: '0 0 28px', marginLeft: '28px', whiteSpace: 'nowrap' }}>종류</Text>
           <select data-testid="new-bucket-kind" aria-label="버킷 종류" value={newKind} onChange={(e) => setNewKind(e.target.value)} style={{ width: '120px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}>
-            <option value="code">코드 / 프로젝트</option>
-            <option value="knowledge">지식 / 문서</option>
-            <option value="personal">개인 노트</option>
+            <option value="code">코드</option>
+            <option value="knowledge">지식</option>
+            <option value="personal">개인</option>
           </select>
         </Stack>
         <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
