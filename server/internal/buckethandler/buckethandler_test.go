@@ -178,6 +178,78 @@ func TestCreateEmptyName(t *testing.T) {
 	}
 }
 
+// TestBucketKind는 버킷 종류(R-BKT-5, 지시 470)를 본다: 생략하면 knowledge,
+// 준 값은 그대로 저장되고, 수정으로 바꿀 수 있으며, 허용 값이 아니면 400 이다.
+func TestBucketKind(t *testing.T) {
+	h, pool := setup(t)
+	ctx := context.Background()
+
+	create := func(body string) bucketResponse {
+		t.Helper()
+		rec := do(t, h, "POST", "/buckets", "", "", body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("상태 = %d, 기대 201 (본문: %s)", rec.Code, rec.Body.String())
+		}
+		var resp bucketResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("본문 파싱 실패: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = pool.Exec(context.Background(), "DELETE FROM bucket WHERE id = $1", resp.ID)
+		})
+		return resp
+	}
+
+	// 생략하면 knowledge
+	def := create(`{"name":"종류시험 기본"}`)
+	if def.Kind != "knowledge" {
+		t.Errorf("생략 시 kind = %q, 기대 knowledge", def.Kind)
+	}
+
+	// 준 값은 그대로 — 응답과 DB
+	code := create(`{"name":"종류시험 코드","kind":"code"}`)
+	if code.Kind != "code" {
+		t.Errorf("kind = %q, 기대 code", code.Kind)
+	}
+	var dbKind string
+	if err := pool.QueryRow(ctx, "SELECT kind::text FROM bucket WHERE id = $1", code.ID).Scan(&dbKind); err != nil {
+		t.Fatalf("재조회 실패: %v", err)
+	}
+	if dbKind != "code" {
+		t.Errorf("DB kind = %q, 기대 code", dbKind)
+	}
+
+	// 허용 값이 아니면 생성 400
+	if rec := do(t, h, "POST", "/buckets", "", "", `{"name":"종류시험 잘못","kind":"etc"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("잘못된 kind 생성 상태 = %d, 기대 400", rec.Code)
+	}
+
+	// 수정으로 바꾼다 — 응답과 목록
+	rec := do(t, h, "PATCH", "/buckets/"+code.ID, "bucketId", code.ID, `{"kind":"personal"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("수정 상태 = %d, 기대 200 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var updated bucketResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if updated.Kind != "personal" {
+		t.Errorf("수정 뒤 kind = %q, 기대 personal", updated.Kind)
+	}
+
+	// 허용 값이 아니면 수정 400 이고 값은 그대로다
+	if rec := do(t, h, "PATCH", "/buckets/"+code.ID, "bucketId", code.ID, `{"name":"바뀌면 안 됨","kind":"etc"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("잘못된 kind 수정 상태 = %d, 기대 400", rec.Code)
+	}
+	var name string
+	if err := pool.QueryRow(ctx, "SELECT name, kind::text FROM bucket WHERE id = $1", code.ID).Scan(&name, &dbKind); err != nil {
+		t.Fatalf("재조회 실패: %v", err)
+	}
+	if name != "종류시험 코드" || dbKind != "personal" {
+		t.Errorf("400 뒤 (name, kind) = (%q, %q), 기대 (종류시험 코드, personal)", name, dbKind)
+	}
+}
+
 // TestArchiveOK는 버킷 아카이브가 상태 전이인지 확인한다.
 // 열거형: state='archived'.
 func TestArchiveOK(t *testing.T) {
