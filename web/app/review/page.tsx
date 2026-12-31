@@ -28,7 +28,7 @@ import { formatDateTime } from '@/src/lib/datetime';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 import { MockNote } from '@/src/components/mock-note';
-import { SCREEN06_MOCK_STORE_NAME, SCREEN06_MOCK_BULK_APPROVE } from '@/src/lib/mock/screen-06';
+import { SCREEN06_MOCK_BULK_APPROVE } from '@/src/lib/mock/screen-06';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
 interface EditDraft {
@@ -220,9 +220,8 @@ export default function ReviewQueuePage() {
                 </Stack>
                 <Stack data-testid="review-col-source" gap={1} style={colStyle(230)}>
                   <Text style={{ color: '#374151', fontSize: '12px' }}>{bucketMap[item.bucketId] ?? item.bucketId}</Text>
-                  {/* 지시 334 3: 목업 둘째 줄 «스토어 이름» (SCREEN-06 :74 «knowledge.rl»)
-                      — 검수 큐 응답에 스토어 이름 칸이 없어 목 자료로 그린다. */}
-                  <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN06_MOCK_STORE_NAME}</Text>
+                  {/* 지시 447: 스토어 이름은 응답에 없어 그리지 않는다 — 행 높이를 위해 빈 줄 자리만 남긴다. */}
+                  <Text aria-hidden="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{'\u00A0'}</Text>
                 </Stack>
                 <Stack data-testid="review-col-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
                   {/* 지시 437: 판정 중에는 이 행의 승인·거부 단추를 비활성으로 둔다. */}
