@@ -79,14 +79,18 @@ describe('지시 348 — 화면 15 보정', () => {
     expect(row as HTMLElement).toHaveStyle({ alignItems: 'flex-start' });
   });
 
-  it('«표시» 카드 안 줄 간격이 5px, 제목 아래 3px 이다 (항목 1 나)', async () => {
+  it('«표시» 카드 안 줄 간격이 5px, 제목 줄 아래 3px 이다 (항목 1 나 — 지시 413: 제목은 «예시» 표시와 한 줄, 아래 여백은 제목 줄 묶음에)', async () => {
     stubFetch();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('표시')).toBeInTheDocument());
     const title = screen.getByText('표시');
-    expect(title).toHaveStyle({ marginBottom: '3px' });
-    const stack = title.parentElement as HTMLElement;
+    // 지시 413: 제목 옆에 «예시» 표시가 붙어 제목은 가로 묶음의 첫 글자다 —
+    // «제목 아래 3px»는 그 가로 묶음(제목 줄)의 아래 여백이다.
+    const titleRow = title.parentElement as HTMLElement;
+    expect(titleRow).toHaveStyle({ marginBottom: '3px' });
+    const stack = titleRow.parentElement as HTMLElement;
     expect(stack).toHaveStyle({ gap: '5px' });
+    expect(titleRow.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 
   it('LLM 입력 줄 — «모델» 라벨 왼쪽 여백 16px, 입력은 고정폭 12px (항목 2)', async () => {
@@ -132,6 +136,7 @@ describe('지시 357 — 화면 15 보정', () => {
 
 // 지시 369 — 화면 15 보정: LLM 카드 패딩 «14px 24px 20px»·각주 위 8px,
 // MCP 카드 주소 줄 묶음 높이 36px (각주가 딸려 올라가지 않게).
+// 지시 413: MCP 카드는 제거됨 — 주소 줄 묶음 항목은 «카드 없음» 확인으로 대체.
 describe('지시 369 — 화면 15 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -144,22 +149,20 @@ describe('지시 369 — 화면 15 보정', () => {
     expect(card).not.toBeNull();
   });
 
-  it('LLM 카드 각주에 위 여백 8px (항목 1)', async () => {
+  it('LLM 카드 각주에 위 여백 8px (항목 1 — 지시 413: MCP 카드 제거로 전제는 LLM 카드 각주 자신)', async () => {
     stubFetch();
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText('에이전트 연동 (MCP)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('API 키 방식(Anthropic/OpenAI/Gemini)은 선택 시 데이터가 외부로 전송됩니다 — 로컬 퍼스트 원칙(P6) 확인 필요')).toBeInTheDocument());
     const note = screen.getByText('API 키 방식(Anthropic/OpenAI/Gemini)은 선택 시 데이터가 외부로 전송됩니다 — 로컬 퍼스트 원칙(P6) 확인 필요');
     expect(note).toHaveStyle({ marginTop: '8px' });
   });
 
-  it('MCP 카드 주소 줄 묶음 높이 36px — 각주가 딸려 올라가지 않는다 (항목 2)', async () => {
+  it('«에이전트 연동 (MCP)» 카드가 없다 (지시 413 — 지시 369 항목 2 카드 대체: MCP 엔드포인트는 주는 API 가 없는 가짜 값)', async () => {
     stubFetch();
     render(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText('에이전트 연동 (MCP)')).toBeInTheDocument());
-    const note = screen.getByText(/에이전트 지침/);
-    // 각주의 형제(주소 줄 묶음)가 높이 36px.
-    const row = note.parentElement?.querySelector('div');
-    expect(row).toHaveStyle({ height: '36px' });
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.queryByText('에이전트 연동 (MCP)')).toBeNull();
+    expect(screen.queryByText(/에이전트 지침/)).toBeNull();
   });
 });
 

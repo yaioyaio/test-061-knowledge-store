@@ -10,6 +10,8 @@
  * 지시 331: 배치 보정 — gid 없으면 목업 화면 전체를 목 자료로 그린다(서버 요청
  * 없음), 머리 카드는 목업 배치(왼쪽 이름·메타, 가운데 알약·건수, 오른쪽 단추),
  * 탭은 알약 단추 여섯, 본문은 호출자·영향 범위 두 카드 나란히, 경로 뷰 폭 통일.
+ * 지시 413: 머리 카드의 목업 메타·신뢰도 알약·계약 수는 제거됨(가짜 고정 글) —
+ * 가운데는 실제 «호출자 N · 피호출 M»만, 탭 라벨은 TAB_LABELS 만.
  */
 
 import { Suspense, useEffect, useState } from 'react';
@@ -28,19 +30,19 @@ import {
 } from '@/src/lib/api';
 import { formatNodeLabel } from '@/src/lib/node-label';
 import { userMessage } from '@/src/lib/user-message';
+import { MockNote } from '@/src/components/mock-note';
 import {
-  SCREEN28_MOCK_SOURCE_META,
-  SCREEN28_MOCK_CONFIDENCE,
-  SCREEN28_MOCK_CONTRACT_COUNT,
-  SCREEN28_MOCK_CALL_CHAIN,
   SCREEN28_MOCK_RESOLVE_NOTE,
   SCREEN28_MOCK_STATS,
-  SCREEN28_MOCK_CONTRACT,
-  SCREEN28_MOCK_PREVIEWS,
   SCREEN28_MOCK_PATH_TITLE,
   SCREEN28_MOCK_PATH_GRAPH,
   SCREEN28_MOCK_PATH_SUMMARY,
   SCREEN28_MOCK_TABS,
+  // 지시 413: 머리 목 요소(SCREEN28_MOCK_SOURCE_META·SCREEN28_MOCK_CONFIDENCE·
+  // SCREEN28_MOCK_CONTRACT_COUNT)·«호출 체인» 주석(SCREEN28_MOCK_CALL_CHAIN)·
+  // 통계 둘째 «영향받는 테스트»·크로스레포 계약 상자(SCREEN28_MOCK_CONTRACT)·
+  // «변경 Previews» 블록(SCREEN28_MOCK_PREVIEWS)은 제거 — 실제 값처럼 읽히는데
+  // 사실이 아닌 가짜 고정 글이다. 목 상수 파일 상수는 삭제하지 않는다.
 } from '@/src/lib/mock/screen-28';
 // 지시 410: gid 없는 갈래의 목 자료(머리 카드 «SCREEN28_MOCK_HEADER», 호출자 예시
 // 행 «SCREEN28_MOCK_CALLER_ROWS»)를 더 이상 그리지 않는다 — 목 상수 파일은
@@ -163,10 +165,10 @@ function CodeGraphContent() {
                 Symbol · 코드 / 프로젝트 버킷
               </Text>
             </Stack>
-            {/* 지시 298 (다): 목업 소스 메타줄 — 파일 위치·인덱스·갱신 시각은 API에 없다. */}
-            <span data-mock="true" style={{ color: '#6b7280', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
-              {SCREEN28_MOCK_SOURCE_META}
-            </span>
+            {/* 지시 413: 목업 소스 메타줄(«src/store/rule.ts:44 · Gortex 실시간
+                인덱스 · 갱신 …») 제거 — 파일 위치·인덱스·갱신 시각은 API 에 없고
+                실제 값처럼 읽히는데 사실이 아닌 고정 글이다. 지시 298 (다)의
+                목업 메타줄 결정은 지시 413 로 대체된다. */}
           </Stack>
           {/* 지시 349 화면 28 항목 6: 가운데 묶음 왼쪽 여백 16px — 목업 «EXTRACTED»
               알약 x=560 위치. 지시 356 항목 2: 26px (머리 카드와 같은 값으로).
@@ -174,30 +176,12 @@ function CodeGraphContent() {
               머리 카드 패딩을 16→14 로 맞춰도 내림은 양 갈래 같은 14 유지
               (알약·건수 묶음의 카드 기준 위치는 지시 370 값 그대로). */}
           <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', flexShrink: 0, marginLeft: '26px', position: 'relative', top: '14px' }}>
-            {/* 지시 298 (다): 목업 신뢰도 알약 — 심볼 응답에 없다. */}
-            <span
-              data-mock="true"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: '86px',
-                height: '20px',
-                borderRadius: '10px',
-                background: SCREEN28_MOCK_CONFIDENCE.fill,
-                color: SCREEN28_MOCK_CONFIDENCE.color,
-                fontSize: '10px',
-              }}
-            >
-              {SCREEN28_MOCK_CONFIDENCE.label}
-            </span>
+            {/* 지시 413: 목업 신뢰도 알약(«EXTRACTED»)과 «· 크로스레포 계약 1» 제거 —
+                심볼 응답에 없고 계약 수를 주는 API 도 없다 (값처럼 읽히는데 사실이
+                아닌 고정 글 — 규칙 (B)). «호출자 N · 피호출 M»는 실제 값이라 유지. */}
             <Text style={{ color: '#6b7280', fontSize: '11px', flexShrink: 0 }}>
               호출자 {calls?.callers.length ?? 0} · 피호출 {calls?.callees.length ?? 0}
             </Text>
-            {/* 지시 298 (다): 목업 «· 크로스레포 계약 1» — 계약 수 API 없음. */}
-            <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px', flexShrink: 0 }}>
-              {SCREEN28_MOCK_CONTRACT_COUNT}
-            </span>
           </Stack>
           <Stack direction="horizontal" gap={2} style={{ marginLeft: 'auto', flexShrink: 0 }}>
             {/* 지시 410: gid 있으면 노드 상세로 돌아가는 «노드 상세로» 링크 —
@@ -228,8 +212,8 @@ function CodeGraphContent() {
       )}
 
       {/* 탭 (지시 331 3 — 목업 :22-34 알약 단추 모양). 고르기·비활성 판정·aria 는
-          기존 그대로, 모양과 글자 꼴(괄호 안 수)만 목업대로. 실제 값이 있는 탭은
-          실제 수, 없는 탭(경로·테스트·계약)은 목업 수 (data-mock).
+          기존 그대로, 모양과 글자 꼴만 목업대로. 지시 413: 라벨은 TAB_LABELS[key]만 —
+          없는 탭의 목업 건수는 그리지 않는다 (아래 코드 주석).
           지시 356 화면 28 항목 3: 부품의 «고른 탭 밑줄»이 알약 아래 검은 띠로
           삐져나와 보여 — 부품 속성으로 끌 수 없어 같은 모양의 직접 tablist 버튼으로
           그린다 (height 24, 폭은 목업 SCREEN28_MOCK_TABS 값). 탭 고르기·비활성
@@ -244,10 +228,11 @@ function CodeGraphContent() {
         {(Object.keys(TAB_LABELS) as TabKey[]).map((key) => {
           const disabled = key === 'path' || key === 'tests' || key === 'contracts';
           const count = countFor(key, calls, impact);
-          const mockCount = count === null;
-          const label = count === null
-            ? SCREEN28_MOCK_TABS.find((t) => t.key === key)?.label ?? TAB_LABELS[key]
-            : `${TAB_LABELS[key]} (${count})`;
+          // 지시 413: 탭 라벨은 TAB_LABELS[key]만 쓴다 — 없는 탭(경로·테스트·계약)의
+          // 목업 건수 («테스트 (5)»·«계약 (1)»)는 실제 값처럼 읽히는데 사실이 아닌
+          // 가짜 고정 글이라 뺀다. 있는 탭은 실제 수 그대로. 지시 331 3의 목업
+          // 건수 결정은 지시 413 로 대체된다.
+          const label = count === null ? TAB_LABELS[key] : `${TAB_LABELS[key]} (${count})`;
           const width = SCREEN28_MOCK_TABS.find((t) => t.key === key)?.width;
           return (
             <button
@@ -256,7 +241,6 @@ function CodeGraphContent() {
               role="tab"
               aria-selected={tab === key}
               aria-disabled={disabled || undefined}
-              data-mock={mockCount ? 'true' : undefined}
               disabled={disabled}
               onClick={() => { if (!disabled) setTab(key); }}
               style={
@@ -302,74 +286,39 @@ function CodeGraphContent() {
                 ))}
               </Stack>
             )}
-            {/* 지시 298 (다): 목업 목록 아래 주석 2줄 — 해소 방식 메타가 서버에 없어 항상 목업 그대로.
-                지시 349 화면 28 항목 5: 주석 첫 줄 위 여백 12px (목업 간격 72px).
-                지시 410: 호출자 0건이면 예시 행만 그리지 않고 주석은 그대로 둔다
-                (주석은 설명 성격 고정 글 — 지시 409 방침). 실패면 그리지 않는다. */}
+            {/* 지시 413: «호출 체인: …» 주석 제거 — 예시 심볼 이름으로 이어 붙인
+                가짜 호출 체인다. «각 엣지의 해소 방식…» 줄은 해소 방식을 설명하는
+                설명 글이라 유지한다 (data-mock 도 뺀다 — 지시 413 (D)). */}
             {!error && (
               <>
-                <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', marginTop: '12px' }}>{SCREEN28_MOCK_CALL_CHAIN}</span>
-                <span data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
+                <span style={{ color: '#9ca3af', fontSize: '11px', marginTop: '12px' }}>{SCREEN28_MOCK_RESOLVE_NOTE}</span>
               </>
             )}
           </div>
-          {/* 오른쪽: 영향 범위 카드 (목업 :56-72) — 수치는 영향 범위 응답이 있으면
-              실제, 없으면 목업 값 (data-mock). 지시 349 항목 5: 카드 안 간격 12px.
-              지시 370 화면 28 항목 3: 목 자료 분기와 같은 여백 «16px 40px 12px 24px».
-              지시 399: 카드 안 위 여백 «16px…» — 지시 370 값이 이미 같은 값이라
-              그대로 (비교 문서 «안쪽 위 여백»은 호출자 카드만 가리킴). */}
+            {/* 지시 413: 통계 카드 첫째 «깨지는 호출자»만 남긴다 — 둘째 «영향받는
+                테스트»는 0인 응답 필드가 없어 목업 값(«5»)을 그리는 가짜라 제거.
+                첫째 값은 영향 범위 응답이 있으면 실제 수, 없으면 «—» (지시 331 4의
+                목업 값 결정은 지시 413 로 대체). 지시 349 항목 5: 카드 안 간격 12px
+                유지. 지시 370 화면 28 항목 3: 여백 «16px 40px 12px 24px» 유지. */}
           <div style={{ ...PANEL_STYLE, padding: '16px 40px 12px 24px', flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
             <div style={{ display: 'flex', gap: '16px' }}>
-              {SCREEN28_MOCK_STATS.map((s, i) => {
-                // 깨지는 호출자 = 영향 범위 응답의 impacted 수, 영향받는 테스트 = 0인
-                // 응답 필드가 없어 목업 값 유지 (지시 331 4).
-                const realValue = i === 0 && impact ? String(impact.count) : null;
-                return (
-                  <div
-                    key={s.label}
-                    data-mock={realValue === null ? 'true' : undefined}
-                    style={{
-                      flex: '1 1 0',
-                      background: s.fill,
-                      border: `1px solid ${s.border}`,
-                      borderRadius: '8px',
-                      padding: '12px 16px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '2px',
-                    }}
-                  >
-                    <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{realValue ?? s.value}</span>
-                    <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
-                    <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
-                  </div>
-                );
-              })}
-            </div>
-            {/* 지시 298 (다): 목업 크로스레포 계약 줄 — 계약 매칭 API가 없어 목업 그대로.
-                지시 349 화면 28 항목 5: 상자 높이 64px (목업) — 패딩 «14px 20px». */}
-            <div
-              data-mock="true"
-              style={{
-                background: '#f9fafb',
-                border: '1px solid #e5e7eb',
-                borderRadius: '8px',
-                padding: '14px 20px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '2px',
-              }}
-            >
-              <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
-              <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
-            </div>
-            {/* 지시 298 (다): 목업 «변경 Previews (디스크 미변경)» 블록. */}
-            <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
-              {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
-                <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
-              ))}
+              <div
+                style={{
+                  flex: '1 1 0',
+                  background: SCREEN28_MOCK_STATS[0].fill,
+                  border: `1px solid ${SCREEN28_MOCK_STATS[0].border}`,
+                  borderRadius: '8px',
+                  padding: '12px 16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                <span style={{ color: SCREEN28_MOCK_STATS[0].valueColor, fontSize: '22px', fontWeight: 700 }}>{impact ? String(impact.count) : '—'}</span>
+                <span style={{ color: '#92400e', fontSize: '11px' }}>{SCREEN28_MOCK_STATS[0].label}</span>
+                <span style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN28_MOCK_STATS[0].note}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -400,30 +349,25 @@ function CodeGraphContent() {
           {tab === 'impact' && (
             <>
               <span style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>영향 범위 (Blast Radius) — 시그니처 변경 시</span>
+              {/* 지시 413: 통계 카드 첫째 «깨지는 호출자»만 — 둘째 «영향받는 테스트»
+                  가짜 제거, 값은 응답이 있으면 실제·없으면 «—». */}
               <div style={{ display: 'flex', gap: '16px' }}>
-                {SCREEN28_MOCK_STATS.map((s, i) => {
-                  const realValue = i === 0 && impact ? String(impact.count) : null;
-                  return (
-                    <div
-                      key={s.label}
-                      data-mock={realValue === null ? 'true' : undefined}
-                      style={{
-                        flex: '1 1 0',
-                        background: s.fill,
-                        border: `1px solid ${s.border}`,
-                        borderRadius: '8px',
-                        padding: '12px 16px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '2px',
-                      }}
-                    >
-                      <span style={{ color: s.valueColor, fontSize: '22px', fontWeight: 700 }}>{realValue ?? s.value}</span>
-                      <span style={{ color: '#92400e', fontSize: '11px' }}>{s.label}</span>
-                      <span style={{ color: '#9ca3af', fontSize: '10px' }}>{s.note}</span>
-                    </div>
-                  );
-                })}
+                <div
+                  style={{
+                    flex: '1 1 0',
+                    background: SCREEN28_MOCK_STATS[0].fill,
+                    border: `1px solid ${SCREEN28_MOCK_STATS[0].border}`,
+                    borderRadius: '8px',
+                    padding: '12px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  <span style={{ color: SCREEN28_MOCK_STATS[0].valueColor, fontSize: '22px', fontWeight: 700 }}>{impact ? String(impact.count) : '—'}</span>
+                  <span style={{ color: '#92400e', fontSize: '11px' }}>{SCREEN28_MOCK_STATS[0].label}</span>
+                  <span style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN28_MOCK_STATS[0].note}</span>
+                </div>
               </div>
               {(impact?.impacted.length ?? 0) === 0 ? (
                 <Text color="secondary">영향받는 심볼이 없습니다.</Text>
@@ -441,27 +385,8 @@ function CodeGraphContent() {
                   ))}
                 </Stack>
               )}
-              <div
-                data-mock="true"
-                style={{
-                  background: '#f9fafb',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  padding: '8px 12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '2px',
-                }}
-              >
-                <span style={{ color: '#111827', fontSize: '12px', fontWeight: 600 }}>{SCREEN28_MOCK_CONTRACT.title}</span>
-                <span style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN28_MOCK_CONTRACT.meta}</span>
-              </div>
-              <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span style={{ color: '#6b7280', fontSize: '12px', fontWeight: 700 }}>{SCREEN28_MOCK_PREVIEWS.title}</span>
-                {SCREEN28_MOCK_PREVIEWS.lines.map((line) => (
-                  <span key={line} style={{ color: '#374151', fontSize: '11px' }}>{line}</span>
-                ))}
-              </div>
+              {/* 지시 413: 크로스레포 계약 상자·«변경 Previews» 블록 제거 — 계약
+                  매칭 API 가 없고 실제 값처럼 읽히는데 사실이 아닌 가짜 고정 글이다. */}
             </>
           )}
           {/* 경로·테스트·계약 탭은 선택 불가 — 선택해도 본문 안내만 표시. */}
@@ -500,7 +425,12 @@ function PathViewCard() {
   return (
     <Card data-testid="path-view-card" style={{ ...PANEL_STYLE, padding: '16px 24px 32px' }}>
       <Stack gap={2}>
-        <span data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN28_MOCK_PATH_TITLE}</span>
+        {/* 지시 413: 경로 뷰 카드는 순수 목 묶음(경로 API 가 없음) — 제목 옆에
+            «예시» 표시를 붙인다. 묶음마다 MockNote 는 하나 (이 화면은 경로 뷰 1개). */}
+        <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+          <span data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN28_MOCK_PATH_TITLE}</span>
+          <MockNote />
+        </Stack>
         {/* 지시 349 화면 28 항목 1: 그림은 실제 크기(716×92)로 — viewBox 와 같은
             폭이라 줄어 들지 않는다. 요약 묶음과의 간격 0. */}
         <div style={{ display: 'flex', gap: 0, alignItems: 'center' }}>

@@ -323,26 +323,24 @@ describe('지시 314 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
     expect(screen.getByText('API 키 방식(Anthropic/OpenAI/Gemini)은 선택 시 데이터가 외부로 전송됩니다 — 로컬 퍼스트 원칙(P6) 확인 필요').getAttribute('data-mock')).toBe('true');
   });
-  it('«저장소 / 데이터 위치» 카드가 목 자료로 보인다 (지시 314 (다))', async () => {
+  it('«저장소 / 데이터 위치» 카드가 없다 (지시 413 — 지시 314 (다) 카드 대체: 스토어 루트는 주는 API 가 없는 가짜 경로)', async () => {
     stubFull();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
-    expect(screen.getByText('저장소 / 데이터 위치').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('스토어 루트').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('~/knowledge-studio/ws-local').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('모든 Relate 스토어·백업·아카이브가 이 하위에 생성됩니다 (로컬 전용)').getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('저장소 / 데이터 위치')).toBeNull();
+    expect(screen.queryByText('스토어 루트')).toBeNull();
+    expect(screen.queryByText('~/knowledge-studio/ws-local')).toBeNull();
+    expect(screen.queryByText('모든 Relate 스토어·백업·아카이브가 이 하위에 생성됩니다 (로컬 전용)')).toBeNull();
   });
-  it('«에이전트 연동 (MCP)» 카드와 «복사» 단추(무동작)가 목 자료로 보인다 (지시 314 (다))', async () => {
+  it('«에이전트 연동 (MCP)» 카드와 «복사» 단추가 없다 (지시 413 — 지시 314 (다) 카드 대체: MCP 엔드포인트는 주는 API 가 없는 가짜 값)', async () => {
     stubFull();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
-    expect(screen.getByText('에이전트 연동 (MCP)').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('통합 검색 MCP 엔드포인트 (R-SEA-3)').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('http://127.0.0.1:7475/mcp').getAttribute('data-mock')).toBe('true');
-    expect(screen.getByText('에이전트 지침: 구조 질문→그래프, 의미 질문→하이브리드, 코드 실시간→Gortex').getAttribute('data-mock')).toBe('true');
-    const copy = screen.getByRole('button', { name: '복사' });
-    expect(copy.getAttribute('data-mock')).toBe('true');
-    expect(copy.getAttribute('type')).toBe('button');
+    expect(screen.queryByText('에이전트 연동 (MCP)')).toBeNull();
+    expect(screen.queryByText('통합 검색 MCP 엔드포인트 (R-SEA-3)')).toBeNull();
+    expect(screen.queryByText('http://127.0.0.1:7475/mcp')).toBeNull();
+    expect(screen.queryByText('에이전트 지침: 구조 질문→그래프, 의미 질문→하이브리드, 코드 실시간→Gortex')).toBeNull();
+    expect(screen.queryByRole('button', { name: '복사' })).toBeNull();
   });
   it('«표시» 카드의 선택 상자 2개가 무동작 목 자료다 (지시 314 (다))', async () => {
     stubFull();
@@ -368,10 +366,42 @@ describe('지시 314 — 목업 복제', () => {
     expect(screen.getByText('단일 사용자 세션 쿠키 (API §5) · 비밀번호 변경 시 타 세션 만료').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('계정은 온보딩 1단계에서 생성 (R-AUTH-5~7)').getAttribute('data-mock')).toBe('true');
   });
-  it('전체 목 요소 개수 — LLM 1 + 저장소 4 + MCP 5 + 표시 6 + 알림 2 + 계정 2 = 20개', async () => {
+  it('전체 목 요소 개수 — LLM 각주 1 + 표시 6 + 알림 2 + 계정 2 = 11개 (지시 413: 저장소 4 + MCP 5 제거 — 지시 314 카운트 대체)', async () => {
     stubFull();
     render(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(20);
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(11);
+  });
+});
+
+// 지시 413 — 사용성 보정 P3: 실제 값과 예시(data-mock) 분리.
+describe('지시 413 — 화면 15 실제·예시 분리', () => {
+  it('남은 예시 묶음 «표시» 카드에만 «예시» 표시 1개가 있다', async () => {
+    stubFetch({ '/settings': { status: 200, body: testSettings } });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    // «표시» 카드(테마·검색 정렬은 주는 API 가 없음) 제목 줄에 1개.
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+    const title = screen.getByText('표시');
+    expect(title.parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+  });
+
+  it('뺀 가짜 글 — 스토어 루트 경로·MCP 엔드포인트·«복사» 단추가 없다', async () => {
+    stubFetch({ '/settings': { status: 200, body: testSettings } });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    expect(screen.queryByText(/127\.0\.0\.1:7475\/mcp/)).toBeNull();
+    expect(screen.queryByText('저장소 / 데이터 위치')).toBeNull();
+    expect(screen.queryByText('에이전트 연동 (MCP)')).toBeNull();
+    expect(screen.queryByRole('button', { name: '복사' })).toBeNull();
+  });
+
+  it('실제 값 자리 — LLM 공급자·모델은 설정 응답 값 그대로 보인다', async () => {
+    stubFetch({ '/settings': { status: 200, body: testSettings } });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByText('LLM 백엔드')).toBeInTheDocument());
+    // «로컬 Ollama» 선택지는 실제 설정(provider: ollama) 자리다 — 목 표시가 아니다.
+    expect(screen.getByText('로컬 Ollama')).toBeInTheDocument();
+    expect(screen.queryByText('로컬 Ollama [data-mock]')).toBeNull();
   });
 });

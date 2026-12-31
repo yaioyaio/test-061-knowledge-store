@@ -177,12 +177,14 @@ describe('지시 322 — 목업 복제', () => {
   const statsRoute = () => ({ match: (u: string) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) });
   const bucketRoute = () => ({ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) });
 
-  it('«최종 인제스트» 카드 각주 «전체 성공 · 0건 경고»가 목 자료로 보인다', async () => {
+  it('«최종 인제스트» 카드 각주 «전체 성공 · 0건 경고»가 없다 (지시 413에서 반전)', async () => {
     stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
     render(<CodeBucketPage />);
     await waitFor(() => expect(screen.getByText('42')).toBeInTheDocument());
-    const caption = screen.getByText('전체 성공 · 0건 경고');
-    expect(caption.getAttribute('data-mock')).toBe('true');
+    // 지시 413: 성공·경고 건수를 단정하는 가짜 고정 글 — 실제 값이 있는 자리(인제스트
+    // 카드 제목 «최종 인제스트»)로 남기고 각주는 뺀다. 통계 카드 아래 «심볼 · 계약 ·
+    // 리포지토리…» 설명 글은 유지된다.
+    expect(screen.queryByText('전체 성공 · 0건 경고')).toBeNull();
   });
 
   it('저장소 인제스트가 없으면 «없음» 안내와 «저장소 연결로» 링크가 보인다 (지시 410에서 반전)', async () => {
@@ -225,22 +227,25 @@ describe('지시 322 — 목업 복제', () => {
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
-  it('전체 목 요소 개수 — 각주 1개만 (실제 행이 있을 때, 유지)', async () => {
+  it('전체 목 요소 개수 — 각주 1개만 (실제 행이 있을 때, 지시 413에서 반전)', async () => {
     stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
     render(<CodeBucketPage />);
     await waitFor(() => expect(screen.getByText('인제스트 품질 게이트 (R-ING-1)')).toBeInTheDocument());
-    // 지시 410: 실제 행이 있는 상태의 각주(지시 322 (다))는 유지 — 목 요소 1개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+    // 지시 413: «전체 성공 · 0건 경고» 각주도 제거 — 목 요소 0개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
 
 describe('지시 333 — 화면 02 보정', () => {
   const statsRoute = () => ({ match: (u: string) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) });
   const bucketRoute = () => ({ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) });
-  it('부제가 스토어 경로를 앞에 두고 (R-ING-1)을 뺀다', async () => {
+  it('부제에서 스토어 경로를 뺀다 (지시 413에서 반전)', async () => {
     stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
     render(<CodeBucketPage />);
-    await waitFor(() => expect(screen.getByText('스토어: ws-local/code.rl · 자동 인제스트 · 코드 데이터 외부 전송 없음')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('자동 인제스트 · 코드 데이터 외부 전송 없음')).toBeInTheDocument());
+    // 지시 413: «스토어: ws-local/code.rl» 는 실제 값이 있는 자리가 아니라 가짜 고정
+    // 글 — 대체 없이 뺀다. (R-ING-1)은 지시 333에서 이미 뺌.
+    expect(screen.queryByText(/스토어:/)).toBeNull();
   });
   it('빈 상태면 제목이 (0)이고 «없음» 안내가 보인다 (지시 410에서 반전)', async () => {
     const emptyIngest = { items: [], count: 0 };
@@ -306,5 +311,41 @@ describe('지시 368 — 화면 02 보정', () => {
     await waitFor(() => expect(screen.getByText('연결 소스 (0)')).toBeInTheDocument());
     expect(screen.getByText('연결 소스 (0)').style.paddingLeft).toBe('24px');
     expect(screen.queryByText('knowledge-store (이 저장소)')).not.toBeInTheDocument();
+  });
+});
+
+// 지시 413 — 사용성 보정 P3: 실제 값과 예시(data-mock) 분리.
+describe('지시 413 — 화면 02 실제·예시 분리', () => {
+  const statsRoute = () => ({ match: (u: string) => u.includes('/buckets/bkt-1/stats'), response: json(200, statsResponse) });
+  const bucketRoute = () => ({ match: (u: string) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) });
+
+  it('«저장소 연결로» 아래 안쪽 여백 20px — 연결 소스 카드 패딩 «18px 0 20px»', async () => {
+    // «저장소 연결로» 링크는 저장소 인제스트 0건일 때 보인다 — 빈 상태로 전제를 맞춘다.
+    stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, { items: [], count: 0 }) }, bucketRoute()]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('연결 소스 (0)')).toBeInTheDocument());
+    const link = screen.getByRole('link', { name: '저장소 연결로' });
+    // 카드는 부품이 패딩을 CSS 변수로 내보낸다 — 계산 스타일로 확인한다.
+    let card: HTMLElement | null = link;
+    while (card && !(card.getAttribute('style') ?? '').includes('--x-width: 988px')) card = card.parentElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveStyle({ paddingTop: '18px', paddingBottom: '20px' });
+  });
+
+  it('화면에 남는 예시(data-mock)가 하나도 없고 «예시» 표시도 없다', async () => {
+    stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('42')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(0);
+  });
+
+  it('뺀 가짜 글 — «스토어: …» 부제·«전체 성공 · 0건 경고» 각주가 없다', async () => {
+    stubFetch([statsRoute(), { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) }, bucketRoute()]);
+    render(<CodeBucketPage />);
+    await waitFor(() => expect(screen.getByText('자동 인제스트 · 코드 데이터 외부 전송 없음')).toBeInTheDocument());
+    expect(screen.queryByText(/스토어:/)).toBeNull();
+    expect(screen.queryByText('전체 성공 · 0건 경고')).toBeNull();
+    // 통계 카드 아래 «심볼 · 계약 · 리포지토리…» 설명 글은 그대로 있다 (지시 413 (D)).
   });
 });
