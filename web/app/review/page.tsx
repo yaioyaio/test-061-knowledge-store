@@ -177,7 +177,7 @@ export default function ReviewQueuePage() {
 
   return (
     <Stack gap={4} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="검수 큐" subtitle="신뢰도 게이트 (R-SEA-4) · AMBIGUOUS/INFERRED 노드는 승인 후 기본 그래프에 포함" right={stats && stats.overThreshold ? <Badge label={`임계 초과 (${stats.pending}/${stats.threshold})`} /> : undefined} />
+      <ScreenHeader title="검수 큐" subtitle="신뢰도 게이트 (R-SEA-4) · AMBIGUOUS 노드는 승인 후 기본 그래프에 포함" right={stats && stats.overThreshold ? <Badge label={`임계 초과 (${stats.pending}/${stats.threshold})`} /> : undefined} />
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {/* 지시 309: 목업 필터 칩 줄 (SCREEN-06 :51-57) — «전체» 칩은 기존 그대로,
           «AMBIGUOUS»·«INFERRED» 칩은 실제 카운트(promotedTag)로 붙인다 (지시 309 (나)).
@@ -215,7 +215,7 @@ export default function ReviewQueuePage() {
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
                 <Stack data-testid="review-col-confidence" gap={1} style={colStyle(120)}>
-                  <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start', minWidth: '86px', textAlign: 'center' }}>{item.promotedTag}</Text>
+                  <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start', minWidth: '86px', textAlign: 'center' }}>승인 시 {item.promotedTag}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
                 </Stack>
                 <Stack data-testid="review-col-source" gap={1} style={colStyle(230)}>
