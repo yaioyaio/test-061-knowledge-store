@@ -362,7 +362,7 @@ export default function BucketManagePage() {
                   <>
                     <Button label="이름" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
                     <Button label="설정" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/settings')} />
-                    <Button label={archivingId === item.id ? '아카이브 중…' : '아카이브'} isDisabled={archivingId === item.id} style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
+                    <Button label={archivingId === item.id ? '아카이브 중…' : '아카이브'} isDisabled={archivingId === item.id} style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', padding: '0 4px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
                   </>
                 )}
               </Stack>
