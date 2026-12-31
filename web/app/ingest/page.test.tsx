@@ -1172,3 +1172,26 @@ describe('지시 432 — 노드 0건 적재 422 안내 (화면 05)', () => {
     );
   });
 });
+
+// 지시 438 — 화면 05: 적재 성공 뒤 셸 갱신.
+describe('지시 438 — 화면 05 적재 성공 뒤 셸 갱신', () => {
+  it('적재 성공 뒤 knowledge:shell-refresh 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    stubFetch({
+      '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } },
+      '/buckets': { status: 200, body: bucketList },
+      '/preview': { status: 200, body: previewBody },
+      '/commit': { status: 200, body: { jobId: 'job-1', state: 'committed', nodeCount: 2 } },
+      '/stats': { status: 200, body: { items: [] } },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByText('적재')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('적재'));
+
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+});

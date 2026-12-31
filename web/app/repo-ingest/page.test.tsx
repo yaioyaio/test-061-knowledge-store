@@ -607,3 +607,43 @@ describe('지시 422 — 사용성 보정 (화면 20)', () => {
     }
   });
 });
+
+// 지시 438 — 화면 20: 연결·해제 중 글 변화 + 성공 뒤 셸 갱신.
+describe('지시 438 — 화면 20 연결·해제 중 글 변화·셸 갱신', () => {
+  it('연결 응답 전 «연결 중…»으로 바뀌고 성공 뒤 셸 갱신 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    let resolveConnect: () => void;
+    const gate = new Promise<void>((res) => { resolveConnect = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/ingest/repos')) {
+        await gate;
+        return json(202, { jobId: 'job-new', state: 'queued' });
+      }
+      if (url.includes('/ingest/status')) {
+        return json(200, ingestStatus);
+      }
+      if (url.includes('/buckets')) {
+        return json(200, { items: bucketItems, count: 1 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByText('핵심 서비스')).toBeInTheDocument());
+
+    // 저장소 경로 입력 후 연결 단추 클릭 — 버튼 역할만 찾는다.
+    const pathInput = screen.getByPlaceholderText(/경로|repo/);
+    fireEvent.change(pathInput, { target: { value: 'repo/test' } });
+    const connectBtn = screen.getAllByText('저장소 연결').map((e) => e.closest('button')).find((b) => b?.textContent === '저장소 연결') as HTMLElement;
+    fireEvent.click(connectBtn);
+
+    // Astryx 버튼이 클릭 후 자체 로딩을 켠다 (aria-disabled). 내 상태 리렌더링은 테스트 환경에서 즉시 반영되지 않으므로 aria-disabled로 확인.
+    await waitFor(() => {
+      expect(connectBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveConnect!();
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+});

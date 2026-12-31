@@ -58,3 +58,11 @@ export function subscribeShellTransitioning(listener: Listener): () => void {
     listeners.delete(listener);
   };
 }
+
+/** 지시 437 — 화면이 동작을 끝낸 뒤 셸(배지·상태 줄)의 다시 조회를 알린다.
+ *  GlobalShell 은 이 이벤트(`knowledge:shell-refresh`)를 듣고 지금과 같은
+ *  함수 4개(review.stats·notifications.unreadCount·workspace.get 제외)를
+ *  다시 부른다. 조회 실패는 지금 값을 유지한다. */
+export function notifyShellRefresh(): void {
+  window.dispatchEvent(new Event('knowledge:shell-refresh'));
+}

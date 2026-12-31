@@ -41,6 +41,7 @@ import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { splitUploadFiles } from '@/src/lib/upload-filter';
 import { loadBucketReviewCounts } from '@/src/lib/bucket-graph-counts';
 import { lastPathSegment } from '@/src/lib/path-leaf';
+import { notifyShellRefresh } from '@/src/lib/shell-state';
 import {
   SCREEN21_MOCK_COMMIT_NOTE,
   SCREEN21_MOCK_EXCLUDE_LABEL,
@@ -227,6 +228,8 @@ export default function IngestPage() {
         const jobsRes = await ingest.bucketStatus(selectedBucket);
         setJobs(jobsRes.items);
       }
+      // 지시 438: 성공 뒤 셸 갱신 — 사이드바 «마지막 인제스트»·«검수 큐» 수.
+      notifyShellRefresh();
     } catch (err) {
       if (err instanceof ApiError) {
         // 지시 178: 서버가 사유(detail)를 싣지 않은 store-busy · host-not-allowed 는

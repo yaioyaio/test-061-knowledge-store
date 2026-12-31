@@ -32,6 +32,7 @@ import { formatDateTime } from '@/src/lib/datetime';
 import { ScreenHeader, BucketSelector, NoticeBox, ProgressBar } from '@/src/components/bucket-screen';
 import { userMessage } from '@/src/lib/user-message';
 import { lastPathSegment } from '@/src/lib/path-leaf';
+import { notifyShellRefresh } from '@/src/lib/shell-state';
 import {
   SCREEN20_MOCK_BACKEND_LABEL,
   SCREEN20_MOCK_BACKEND_OPTIONS,
@@ -99,6 +100,8 @@ export default function RepoIngestPage() {
       setRepoPath('');
       const jobsRes = await ingest.bucketStatus(selectedBucket);
       setJobs(jobsRes.items);
+      // 지시 438: 성공 뒤 셸 갱신.
+      notifyShellRefresh();
     } catch (err) {
       if (err instanceof ApiError) {
         setConnectError(err.problem.detail ?? err.problem.title ?? '저장소 연결에 실패했습니다.');
@@ -121,6 +124,8 @@ export default function RepoIngestPage() {
       setDisconnectMessage(`대기·실행 중인 인제스트 ${res.cancelledJobs}건을 취소했습니다.`);
       const jobsRes = await ingest.bucketStatus(selectedBucket);
       setJobs(jobsRes.items);
+      // 지시 438: 성공 뒤 셸 갱신.
+      notifyShellRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 401) {
         router.replace('/login');
@@ -211,7 +216,7 @@ export default function RepoIngestPage() {
               {/* 지시 369 화면 20 항목 1: 단추 줄 위 여백 8px — 목업 입력·단추 사이
                   16px에 가깝게 (단추 248~277 예상). */}
               <Stack direction="horizontal" gap={2} style={{ alignItems: 'center', marginTop: '8px' }}>
-                <Button label="저장소 연결" isDisabled={submitting || repoPath.trim() === ''} style={{ width: '100px', height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleConnect()} />
+                <Button label={submitting ? '연결 중…' : '저장소 연결'} isDisabled={submitting || repoPath.trim() === ''} style={{ width: '100px', height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px' }} clickAction={() => handleConnect()} />
                 <Text style={{ color: '#9ca3af', fontSize: '11px' }}>연결 시 자동 인제스트 + 변경 감시 시작</Text>
               </Stack>
               {connectError && (
@@ -305,7 +310,7 @@ export default function RepoIngestPage() {
                           >
                             {SCREEN20_MOCK_DETAIL_LABEL}
                           </button>
-                          <Button label="해제" isDisabled={finished || disconnectingId === job.id || !job.sourceRef} style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDisconnect(job)} />
+                          <Button label={disconnectingId === job.id ? '해제 중…' : '해제'} isDisabled={finished || disconnectingId === job.id || !job.sourceRef} style={{ width: '72px', height: '28px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => handleDisconnect(job)} />
                         </Stack>
                       </Stack>
                     </Card>

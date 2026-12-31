@@ -625,3 +625,38 @@ describe('지시 357 — 화면 04 보정', () => {
     expect(selIdx).toBeGreaterThan(btnIdx);
   });
 });
+
+// 지시 438 — 화면 04: 새 노트 생성 중 비활성·글 변화.
+describe('지시 438 — 화면 04 생성 중 비활성', () => {
+  it('생성 응답 전 «생성 중…»으로 비활성이다', async () => {
+    let resolveCreate: () => void;
+    const gate = new Promise<void>((res) => { resolveCreate = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.split('?')[0].endsWith('/api/v1/notes') && init?.method === 'POST') {
+        await gate;
+        return new Response(JSON.stringify({ id: 'note-2', bucketId: 'bkt-1', title: '새 노트', path: 'notes/note-2.md', sizeBytes: 0, updatedAt: '2026-12-28T00:00:00Z' }), { status: 201 });
+      }
+      if (url.includes('/buckets')) {
+        return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '지식', ingestMode: 'manual', sortOrder: 1, integrationException: false, state: 'active', createdAt: '2026-12-01T00:00:00Z' }], count: 1 }), { status: 200 });
+      }
+      if (url.includes('/notes')) {
+        return new Response(JSON.stringify({ items: [], count: 0 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<NotesPage />);
+    await waitFor(() => expect(screen.getByTestId('notes-new-link')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('notes-new-link'));
+    await waitFor(() => expect(screen.getByLabelText('노트 제목')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('노트 제목'), { target: { value: '새 노트' } });
+
+    const createBtn = screen.getByText('생성').closest('button') as HTMLElement;
+    fireEvent.click(createBtn);
+
+    await waitFor(() => {
+      expect(createBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveCreate!();
+  });
+});

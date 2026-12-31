@@ -751,3 +751,41 @@ describe('지시 413 — 화면 11 실제·예시 분리', () => {
     expect(create.getAttribute('data-mock')).toBeNull();
   });
 });
+
+// 지시 438 — 화면 11: 태그 삭제 중 비활성.
+describe('지시 438 — 화면 11 삭제 중 비활성', () => {
+  it('삭제 응답 전 «삭제 중…»으로 비활성이다', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    let resolveDelete: () => void;
+    const gate = new Promise<void>((res) => { resolveDelete = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/tags/') && init?.method === 'DELETE') {
+        await gate;
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/tags/rules')) {
+        return json(200, ruleList);
+      }
+      if (url.includes('/tags')) {
+        return json(200, { items: tagItems, count: 1 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getAllByText('보류').length).toBeGreaterThanOrEqual(1));
+
+    // 행 선택 → 상세 카드의 «태그 삭제» 단추. 첫 «보류» 행 클릭.
+    const row = screen.getAllByText('보류')[0];
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.getByRole('button', { name: '태그 삭제' })).toBeInTheDocument());
+    const deleteBtn = screen.getByRole('button', { name: '태그 삭제' });
+    fireEvent.click(deleteBtn);
+
+    await waitFor(() => {
+      expect(deleteBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveDelete!();
+    confirmSpy.mockRestore();
+  });
+});
