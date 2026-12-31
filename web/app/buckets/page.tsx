@@ -30,6 +30,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import { notifyShellRefresh } from '@/src/lib/shell-state';
 import { storeStatusText } from '@/src/lib/store-status';
 import { loadBucketGraphCounts, formatCount, GraphCounts } from '@/src/lib/bucket-graph-counts';
 import { INGEST_LABEL } from '@/src/lib/ingest-pill';
@@ -60,6 +61,9 @@ export default function BucketManagePage() {
   const [reorderMode, setReorderMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  // 지시 438: 아카이브·복원 중 상태 — 누른 행의 단추를 비활성으로 둔다.
+  const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
 
   const router = useRouter();
 
@@ -96,6 +100,8 @@ export default function BucketManagePage() {
       await buckets.create(newName.trim(), ingestMode);
       setNewName('');
       await load();
+      // 지시 438: 성공 뒤 셸 갱신.
+      notifyShellRefresh();
     } catch (err) {
       setError(userMessage(err, '버킷 생성에 실패했습니다.'));
     } finally {
@@ -108,18 +114,26 @@ export default function BucketManagePage() {
     if (!ok) {
       return;
     }
+    setArchivingId(id);
     try {
       await buckets.archive(id);
       await load();
+      // 지시 438: 성공 뒤 셸 갱신 — 사이드바 «스토어» 수 등.
+      notifyShellRefresh();
     } catch (err) {
       setError(userMessage(err, '아카이브에 실패했습니다.'));
+    } finally {
+      setArchivingId(null);
     }
   }
 
   async function handleRestore(id: string) {
+    setRestoringId(id);
     try {
       await buckets.restore(id);
       await load();
+      // 지시 438: 성공 뒤 셸 갱신.
+      notifyShellRefresh();
     } catch (err) {
       // 지시 25: 501이면 "아직 지원하지 않는 기능입니다", 그 외는 기존 메시지
       if (err instanceof ApiError && err.problem.status === 501) {
@@ -127,6 +141,8 @@ export default function BucketManagePage() {
       } else {
         setError(userMessage(err, '복원에 실패했습니다.'));
       }
+    } finally {
+      setRestoringId(null);
     }
   }
 
@@ -182,6 +198,8 @@ export default function BucketManagePage() {
       setConfirm(null);
       setTypedName('');
       await load();
+      // 지시 438: 성공 뒤 셸 갱신.
+      notifyShellRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 422) {
         // 만료·이름 불일치·토큰 재사용 — 확인을 닫고 이유를 알린다.
@@ -328,7 +346,7 @@ export default function BucketManagePage() {
                   <>
                     <Button label="이름" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => { setEditingId(item.id); setEditName(item.name); }} />
                     <Button label="설정" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/settings')} />
-                    <Button label="아카이브" style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
+                    <Button label={archivingId === item.id ? '아카이브 중…' : '아카이브'} isDisabled={archivingId === item.id} style={{ flex: '0 0 64px', minWidth: '64px', width: '64px', height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#b91c1c', fontSize: '12px' }} clickAction={() => handleArchive(item.id)} />
                   </>
                 )}
               </Stack>
@@ -381,7 +399,7 @@ export default function BucketManagePage() {
               </Stack>
               <Text color="secondary" size="xsm">{item.bucketId} · {formatDateTime(item.archivedAt)}</Text>
               <Stack direction="horizontal" gap={2}>
-                <Button label="복원" clickAction={() => handleRestore(item.bucketId)} />
+                <Button label={restoringId === item.bucketId ? '복원 중…' : '복원'} isDisabled={restoringId === item.bucketId} clickAction={() => handleRestore(item.bucketId)} />
                 <Button label="완전 삭제" isDisabled={purging} clickAction={() => startPurge(item.bucketId)} />
               </Stack>
             </Stack>

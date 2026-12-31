@@ -61,6 +61,8 @@ export default function TagsPage() {
   const [editName, setEditName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 지시 438: 태그 삭제 중 상태 — 누른 행의 단추를 비활성으로 둔다.
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   // 지시 335: 행 선택(상세 카드), «+ 태그 생성» 펼침, «규칙 편집» 펼침, 일괄 부여·해제 펼침.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -112,11 +114,14 @@ export default function TagsPage() {
   async function handleDelete(id: string) {
     const ok = window.confirm('이 태그를 삭제할까요? 노드에 붙은 이 태그와 자동 부여 규칙이 함께 사라집니다.');
     if (!ok) return;
+    setDeletingId(id);
     try {
       await tags.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       setError(userMessage(err, '태그 삭제에 실패했습니다.'));
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -431,7 +436,7 @@ export default function TagsPage() {
                 </Stack>
                 {/* 지시 335 항목 5·8: «태그 삭제»는 상세 카드 아래(150×30), «일괄 부여 · 해제»는 누르면 펼쳐진다(156×30). */}
                 <Stack direction="horizontal" gap={2}>
-                  <Button label="태그 삭제" isDisabled={saving} style={{ width: '150px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => handleDelete(selected.id)} />
+                  <Button label={deletingId === selected.id ? '삭제 중…' : '태그 삭제'} isDisabled={saving || deletingId === selected.id} style={{ width: '150px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => handleDelete(selected.id)} />
                   <Button label="일괄 부여 · 해제" style={{ width: '156px', height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => setBulkOpen((v) => !v)} />
                 </Stack>
                 {bulkOpen && (

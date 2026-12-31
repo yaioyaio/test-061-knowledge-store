@@ -564,3 +564,72 @@ describe('지시 425 — 사용성 보정 (화면 16)', () => {
     }
   });
 });
+
+// 지시 438 — 화면 16: 읽음 처리 중 비활성 + 성공 뒤 셸 갱신.
+describe('지시 438 — 화면 16 읽음 중 비활성·셸 갱신', () => {
+  it('행 «읽음» 응답 전 비활성이고 성공 뒤 셸 갱신 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    let resolveRead: () => void;
+    const gate = new Promise<void>((res) => { resolveRead = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/read') && !url.includes('/unread')) {
+        await gate;
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/notifications/unread-count')) {
+        return new Response(JSON.stringify({ count: 1 }), { status: 200 });
+      }
+      if (url.includes('/notifications?')) {
+        return new Response(JSON.stringify({ items: [notif('n1', 'info', false)], count: 1 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+
+    const readBtn = screen.getByText('읽음').closest('button') as HTMLElement;
+    fireEvent.click(readBtn);
+
+    await waitFor(() => {
+      expect(readBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveRead!();
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+
+  it('«모두 읽음» 응답 전 비활성이고 성공 뒤 셸 갱신 이벤트가 나간다', async () => {
+    const refreshListener = vi.fn();
+    window.addEventListener('knowledge:shell-refresh', refreshListener);
+    let resolveAll: () => void;
+    const gate = new Promise<void>((res) => { resolveAll = res; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/notifications/read-all')) {
+        await gate;
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/notifications/unread-count')) {
+        return new Response(JSON.stringify({ count: 1 }), { status: 200 });
+      }
+      if (url.includes('/notifications?')) {
+        return new Response(JSON.stringify({ items: [notif('n1', 'info', false)], count: 1 }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+
+    const allBtn = screen.getByText('모두 읽음').closest('button') as HTMLElement;
+    fireEvent.click(allBtn);
+
+    await waitFor(() => {
+      expect(allBtn).toHaveAttribute('aria-disabled', 'true');
+    });
+    resolveAll!();
+    await waitFor(() => expect(refreshListener).toHaveBeenCalledTimes(1));
+    window.removeEventListener('knowledge:shell-refresh', refreshListener);
+  });
+});
