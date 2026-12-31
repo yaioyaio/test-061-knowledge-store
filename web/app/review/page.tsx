@@ -180,14 +180,14 @@ export default function ReviewQueuePage() {
       <ScreenHeader title="검수 큐" subtitle="신뢰도 게이트 (R-SEA-4) · AMBIGUOUS 노드는 승인 후 기본 그래프에 포함" right={stats && stats.overThreshold ? <Badge label={`임계 초과 (${stats.pending}/${stats.threshold})`} /> : undefined} />
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {/* 지시 309: 목업 필터 칩 줄 (SCREEN-06 :51-57) — «전체» 칩은 기존 그대로,
-          «AMBIGUOUS»·«INFERRED» 칩은 실제 카운트(promotedTag)로 붙인다 (지시 309 (나)).
+          «AMBIGUOUS»·«INFERRED» 칩은 실제 카운트(지금 표기 confidenceTag)로 붙인다 (지시 309 (나) · 지시 467).
           승인률은 주는 API 가 없어 그리지 않는다 (지시 444).
           지시 334 5: 칩 폭은 목업대로 고정(80·120·110)·가운데 글자·간격 10px. */}
       <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
         <Stack direction="horizontal" style={{ gap: '10px', alignItems: 'center' }}>
           <Text style={{ background: '#111827', color: '#ffffff', fontSize: '12px', minWidth: '80px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '28px', textAlign: 'center' }}>전체 {items.length}</Text>
-          <Text data-testid="chip-ambiguous" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b91c1c', fontSize: '12px', minWidth: '120px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px', textAlign: 'center' }}>AMBIGUOUS {items.filter((item) => item.promotedTag === 'AMBIGUOUS').length}</Text>
-          <Text data-testid="chip-inferred" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b45309', fontSize: '12px', minWidth: '110px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px', textAlign: 'center' }}>INFERRED {items.filter((item) => item.promotedTag === 'INFERRED').length}</Text>
+          <Text data-testid="chip-ambiguous" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b91c1c', fontSize: '12px', minWidth: '120px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px', textAlign: 'center' }}>AMBIGUOUS {items.filter((item) => item.confidenceTag === 'AMBIGUOUS').length}</Text>
+          <Text data-testid="chip-inferred" style={{ background: '#ffffff', border: '1px solid #d1d5db', color: '#b45309', fontSize: '12px', minWidth: '110px', height: '28px', borderRadius: '14px', padding: '0 16px', lineHeight: '26px', textAlign: 'center' }}>INFERRED {items.filter((item) => item.confidenceTag === 'INFERRED').length}</Text>
         </Stack>
         <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
           <Text style={{ color: '#9ca3af', fontSize: '11px' }}>검수 대기 {items.length}건</Text>
@@ -210,12 +210,12 @@ export default function ReviewQueuePage() {
               <Stack direction="horizontal" gap={0} style={{ alignItems: 'flex-start' }}>
                 <Stack data-testid="review-col-target" gap={1} style={{ ...colStyle(364), paddingRight: '16px' }}>
                   <Link aria-label={item.targetGid} onClick={() => router.push(nodePath(item.targetGid, 'context'))}>
-                    <Text data-ellipsis aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.targetGid}</Text>
+                    <Text data-ellipsis aria-label={item.targetGid} style={{ color: '#111827', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label ?? item.targetGid}</Text>
                   </Link>
                   <Text style={{ color: '#6b7280', fontSize: '11px' }}>종류: {item.targetKind} · 제출 {formatDateTime(item.createdAt)}</Text>
                 </Stack>
                 <Stack data-testid="review-col-confidence" gap={1} style={colStyle(120)}>
-                  <Text style={{ ...confidencePillStyle(item.promotedTag), alignSelf: 'flex-start', minWidth: '86px', textAlign: 'center' }}>승인 시 {item.promotedTag}</Text>
+                  <Text style={{ ...confidencePillStyle(item.confidenceTag ?? item.promotedTag), alignSelf: 'flex-start', minWidth: '86px', textAlign: 'center' }}>{item.confidenceTag ?? `승인 시 ${item.promotedTag}`}</Text>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{item.confidenceAtSubmit != null ? `score ${item.confidenceAtSubmit.toFixed(2)}` : 'score —'}</Text>
                 </Stack>
                 <Stack data-testid="review-col-source" gap={1} style={colStyle(230)}>

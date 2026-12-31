@@ -1395,6 +1395,9 @@ export interface ReviewItem {
   // 서버는 제출 시점 신뢰도 스냅샷이 없으면 null을 보낸다 (스키마상 NULL 가능).
   confidenceAtSubmit: number | null;
   promotedTag: string;
+  // 지시 466: 노드 이름·지금 신뢰도 표기 — 그래프에서 못 읽으면 null. promotedTag(승인하면 붙을 표기)와 다르다.
+  label: string | null;
+  confidenceTag: string | null;
   createdAt: string;
 }
 
