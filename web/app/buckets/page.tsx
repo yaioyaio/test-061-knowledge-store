@@ -101,6 +101,7 @@ export default function BucketManagePage() {
     try {
       await buckets.create(newName.trim(), ingestMode, newKind);
       setNewName('');
+      setNewKind('knowledge'); // 지시 475: 만든 뒤 종류 상자를 기본으로 되돌린다
       await load();
       // 지시 438: 성공 뒤 셸 갱신.
       notifyShellRefresh();

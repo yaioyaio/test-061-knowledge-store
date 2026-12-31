@@ -710,6 +710,24 @@ describe('지시 403 — 화면 22 보정', () => {
     expect(screen.getByRole('button', { name: '거부' })).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('지시 475: 승인 성공 뒤 신뢰도 알약이 EXTRACTED 로 바뀐다', async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/approve')) {
+        return new Response(JSON.stringify({ gid: GID, confidenceTag: 'EXTRACTED', confidence: 0.75 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/context')) return new Response(JSON.stringify(CONTEXT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ gid: GID, label: '노드', type: 'Concept', bucketId: 'bkt-1', confidenceTag: 'INFERRED', confidence: 0.75, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    global.fetch = fn;
+    render(<NodeContextPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '승인' })).toBeInTheDocument());
+    expect(screen.getByTestId('confidence-pill')).toHaveTextContent('INFERRED');
+    fireEvent.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByTestId('confidence-pill')).toHaveTextContent('EXTRACTED'));
+    expect(screen.getByText('승인했습니다. EXTRACTED로 승격되어 기본 그래프에 포함됩니다 (F6).')).toBeInTheDocument();
+  });
+
   it('거부 성공 시 «거부했습니다…» 결과가 뜨고 단추가 비활성이 된다 (나)', async () => {
     const fn = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
