@@ -103,7 +103,7 @@ export default function BucketManagePage() {
   }
 
   async function handleArchive(id: string) {
-    const ok = window.confirm('버킷을 아카이브로 이동하시겠습니까?');
+    const ok = window.confirm('이 버킷을 아카이브로 옮길까요? 아카이브에서 복원할 수 있습니다.');
     if (!ok) {
       return;
     }

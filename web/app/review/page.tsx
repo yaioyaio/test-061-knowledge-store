@@ -86,6 +86,8 @@ export default function ReviewQueuePage() {
   }
 
   async function handleReject(gid: string) {
+    const ok = window.confirm('이 항목을 거부할까요? 거부하면 그래프에 포함되지 않습니다.');
+    if (!ok) return;
     try {
       await review.reject(gid);
       setItems((prev) => prev.filter((item) => item.targetGid !== gid));

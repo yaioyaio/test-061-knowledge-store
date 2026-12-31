@@ -260,3 +260,13 @@ describe('지시 383 — 화면 01 보정', () => {
     expect(logout.style.maxWidth).toBe('988px');
   });
 });
+
+describe('지시 405 — 화면 01 보정', () => {
+  it('세션 식별 값을 보이지 않고 «로그인 만료:»만 보인다', async () => {
+    stubFetch(200, { items: [], count: 0 });
+    render(<OverviewPage />);
+    await waitFor(() => expect(screen.getByText('워크스페이스')).toBeInTheDocument());
+    expect(screen.queryByText(/세션:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/로그인 만료:/)).toBeInTheDocument();
+  });
+});

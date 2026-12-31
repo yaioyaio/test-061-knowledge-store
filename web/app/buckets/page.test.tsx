@@ -548,7 +548,7 @@ describe('지시 404 — 화면 12 보정', () => {
     await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
     fireEvent.click(screen.getAllByText('아카이브').map((el) => el.closest('button')).find((b) => b?.textContent === '아카이브')!);
     await new Promise((r) => setTimeout(r, 100));
-    expect(confirmSpy).toHaveBeenCalledWith('버킷을 아카이브로 이동하시겠습니까?');
+    expect(confirmSpy).toHaveBeenCalledWith('이 버킷을 아카이브로 옮길까요? 아카이브에서 복원할 수 있습니다.');
     expect(calls.filter((c) => c.url.includes('/buckets/') && c.init?.method === 'DELETE')).toHaveLength(0);
   });
   it('아카이브 확인을 하면 아카이브 호출이 있다', async () => {

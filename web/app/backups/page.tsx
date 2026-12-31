@@ -137,7 +137,7 @@ export default function BackupsPage() {
   }
 
   async function handleDelete(id: string) {
-    const ok = window.confirm('백업을 삭제하시겠습니까?');
+    const ok = window.confirm('이 백업을 삭제할까요? 삭제하면 되돌릴 수 없습니다.');
     if (!ok) {
       return;
     }

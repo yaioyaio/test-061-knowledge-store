@@ -459,3 +459,47 @@ describe('지시 392 — 화면 06 보정', () => {
     expect(pill!.style.textAlign).toBe('center');
   });
 });
+
+describe('지시 405 — 화면 06 보정', () => {
+  it('거부 확인을 취소하면 거부 요청이 없다', async () => {
+    const fn = stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+    });
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('거부')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('거부'));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(confirmSpy).toHaveBeenCalledWith('이 항목을 거부할까요? 거부하면 그래프에 포함되지 않습니다.');
+    expect(fn.mock.calls.filter((c) => String(c[0]).includes('/reject'))).toHaveLength(0);
+    confirmSpy.mockRestore();
+  });
+  it('거부 확인을 하면 거부 요청이 있다', async () => {
+    const fn = stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': { status: 200, body: {} },
+    });
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('거부')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('거부'));
+    await waitFor(() => expect(fn.mock.calls.filter((c) => String(c[0]).includes('/reject')).length).toBeGreaterThanOrEqual(1));
+    confirmSpy.mockRestore();
+  });
+  it('승인은 확인 창 없이 바로 요청한다', async () => {
+    const fn = stubFetch({
+      '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } },
+      '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } },
+      '/review/items/': { status: 200, body: { gid: itemA.targetGid, confidenceTag: 'EXTRACTED', confidence: 0.9 } },
+    });
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<ReviewQueuePage />);
+    await waitFor(() => expect(screen.getByText('승인')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('승인'));
+    await waitFor(() => expect(fn.mock.calls.filter((c) => String(c[0]).includes('/approve')).length).toBeGreaterThanOrEqual(1));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+});

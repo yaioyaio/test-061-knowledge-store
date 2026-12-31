@@ -106,6 +106,8 @@ export default function TagsPage() {
   }
 
   async function handleDelete(id: string) {
+    const ok = window.confirm('이 태그를 삭제할까요? 노드에 붙은 이 태그와 자동 부여 규칙이 함께 사라집니다.');
+    if (!ok) return;
     try {
       await tags.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
