@@ -1249,6 +1249,16 @@ func (h *Handler) CommitJob(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 지시 432 (D3): 만들어질 노드가 0건인 묶음은 거부한다 — 아무것도 쓰지 않는다.
+	// 기존 422 계열 코드를 그대로 쓴다 (CodeUnprocessable). 이 검사가 없으면 0건 적재가
+	// 성공으로 끝나 스토어 파일 없이 빈 버킷·깨진 스토어 행이 남는다 (조사 402 D3).
+	if len(preview.Nodes) == 0 {
+		p := problem.New(problem.CodeUnprocessable, http.StatusUnprocessableEntity)
+		p.Detail = "적재할 노드가 없습니다. 파일 내용이나 추출 설정을 확인하세요."
+		problem.Write(w, p)
+		return
+	}
+
 	// 지시 41 D-33: 선택 적재 검증 — 미리보기에 실제로 있는 gid만 제외할 수 있다.
 	// 최대 5000개, 전부 제외하면 422.
 	if len(excluded) > 0 {
