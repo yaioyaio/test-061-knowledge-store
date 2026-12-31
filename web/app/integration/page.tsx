@@ -25,7 +25,7 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { ScreenHeader } from '@/src/components/bucket-screen';
-import { SCREEN18_MOCK_EXCEPTION_ROWS, SCREEN18_MOCK_SEARCH_NOTE } from '@/src/lib/mock/screen-18';
+import { SCREEN18_MOCK_EXCEPTION_ROWS } from '@/src/lib/mock/screen-18';
 
 /** 확인 대화 상태 — 물리적 통합 2단계용. */
 interface ConfirmState {
@@ -287,10 +287,6 @@ export default function IntegrationSettingsPage() {
             {mode === 'logical' && (
               <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
                 <Text style={{ color: '#047857', fontSize: '12px' }}>현재 사용 중</Text>
-                {/* 지시 325 (다): 목업 «현재 사용 중 · 검색 42ms (스토어 3개 병렬)»
-                    (:62)의 검색 각주 — 검색 시간·병렬 스토어 수를 주는 API 가 없어
-                    목업 글자 그대로 목 자료로 붙인다. */}
-                <Text data-mock="true" style={{ color: '#047857', fontSize: '12px' }}>{SCREEN18_MOCK_SEARCH_NOTE}</Text>
               </Stack>
             )}
           </Stack>
