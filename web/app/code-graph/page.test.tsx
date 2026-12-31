@@ -209,19 +209,22 @@ describe('지시 298 — 목업 복제', () => {
     { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
   ];
 
-  it('헤더에 목업 메타줄·신뢰도 알약·«· 크로스레포 계약 1»이 보인다', async () => {
+  it('헤더의 목업 메타줄·신뢰도 알약·«· 크로스레포 계약 1»이 없다 (지시 413 — 지시 298 목업 복제 대체)', async () => {
     stubFetch(bothResponses());
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
-    expect(screen.getByText('src/store/rule.ts:44 · Gortex 실시간 인덱스 · 갱신 2026-12-25 14:02:11')).toBeInTheDocument();
-    // 헤더 알약 + 호출자 행 배지(sym-a의 confidenceTag) — EXTRACTED는 두 곳.
-    expect(screen.getAllByText('EXTRACTED').length).toBe(2);
-    expect(screen.getByText('· 크로스레포 계약 1')).toBeInTheDocument();
-    // 개수 확인 (지시 331 배치 보정 후) — 헤더 목 요소 3개(메타줄 + 알약 + 계약 수)
-    // + 탭 목업 수 3개(경로·테스트·계약) + 목록 아래 주석 2개 + 영향 범위 카드 목 요소
-    // 3개(통계 1 + 계약 줄 1 + Previews 1) + 경로 뷰 3개(제목 + 그래프 + 요약) = 14개.
-    // «영향 분석»은 (나)라 제외.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(14);
+    // 지시 413: 파일 위치·인덱스·갱신 시각(메타줄)·«EXTRACTED» 알약·«· 크로스레포
+    // 계약 1»은 주는 API 가 없는 가짜 고정 글이라 제거됨. «호출자 N · 피호출 M»만 유지.
+    expect(screen.queryByText('src/store/rule.ts:44 · Gortex 실시간 인덱스 · 갱신 2026-12-25 14:02:11')).toBeNull();
+    expect(screen.getByText('호출자 2 · 피호출 1')).toBeInTheDocument();
+    // 헤더의 «EXTRACTED»는 호출자 행 배지(sym-a의 confidenceTag) 하나뿐 — 헤더 알약 제거.
+    expect(screen.getAllByText('EXTRACTED').length).toBe(1);
+    expect(screen.queryByText('· 크로스레포 계약 1')).toBeNull();
+    // 개수 확인 (지시 413) — 남은 목 요소는 경로 뷰 3개(제목 + 그래프 + 요약)뿐:
+    // 헤더 0 + 탭 목 건수 0(라벨은 TAB_LABELS 만) + 주석 0(CALL_CHAIN 제거,
+    // RESOLVE_NOTE는 설명 글) + 영향 범위 카드 0(통계 둘째·계약·Previews 제거)
+    // + 경로 뷰 3 = 3개. «영향 분석»은 (나)라 제외.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(3);
   });
 
   it('(나) «영향 분석» 단추는 눌러도 호출이 없고 영향 범위 탭으로 간다', async () => {
@@ -237,11 +240,13 @@ describe('지시 298 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('깊이 1')).toBeInTheDocument());
   });
 
-  it('호출자 목록 아래 «호출 체인…» «각 엣지의 해소 방식…»이 보인다', async () => {
+  it('호출자 목록 아래 «호출 체인…»은 없고 «각 엣지의 해소 방식…»만 있다 (지시 413 — CALL_CHAIN 주석 제거)', async () => {
     stubFetch(bothResponses());
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('handleRequest')).toBeInTheDocument());
-    expect(screen.getByText('호출 체인: IngestPipeline.ingest() → StoreManager.validate() → RelateStoreRule')).toBeInTheDocument();
+    // 지시 413: «호출 체인: …»는 예시 심볼 이름으로 이어 붙인 가짜 체인이라 제거.
+    expect(screen.queryByText('호출 체인: IngestPipeline.ingest() → StoreManager.validate() → RelateStoreRule')).toBeNull();
+    // «각 엣지의 해소 방식…»은 해소 방식을 설명하는 설명 글(지시 413 (D))이라 유지.
     expect(screen.getByText('각 엣지의 해소 방식(tree-sitter / LSP / 계약 매칭)은 소스 보기에서 확인')).toBeInTheDocument();
     // 실제 목록이 있는 상태 — 예시 행은 없다 (규칙 6).
     expect(screen.queryByText('StoreManager.validate()')).not.toBeInTheDocument();
@@ -260,25 +265,27 @@ describe('지시 298 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('호출자가 없습니다.')).toBeInTheDocument());
     expect(screen.queryByText('StoreManager.validate()')).toBeNull();
     expect(screen.queryByText('MigrationRunner.run()')).toBeNull();
-    // 개수 확인 — 헤더 3 + 탭 목업 수 3 + 주석 2 + 영향 범위 카드 3 + 경로 뷰 3 = 14개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(14);
+    // 개수 확인 (지시 413) — 남은 목 요소는 경로 뷰 3개뿐 = 3개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(3);
   });
 
-  it('영향 범위 탭에 통계 카드 2개·계약 줄·«변경 Previews»가 보인다', async () => {
+  it('영향 범위 탭에 통계 카드 1개(실제 값)만 있고 «영향받는 테스트»·계약 줄·«변경 Previews»가 없다 (지시 413)', async () => {
     stubFetch(bothResponses());
     const user = userEvent.setup();
     render(<CodeGraphPage />);
     await waitFor(() => expect(screen.getByText('handleRequest')).toBeInTheDocument());
     await user.click(screen.getByRole('tab', { name: /영향 범위 \(2\)/ }));
     await waitFor(() => expect(screen.getByText('깨지는 호출자')).toBeInTheDocument());
+    // 통계 첫째는 실제 값 — 응답 count 2.
+    expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('매개변수 타입 변경 기준')).toBeInTheDocument();
-    expect(screen.getByText('영향받는 테스트')).toBeInTheDocument();
-    expect(screen.getByText('크로스레포 계약: HTTP GET /api/stores/{id}')).toBeInTheDocument();
-    expect(screen.getByText('변경 Previews (디스크 미변경)')).toBeInTheDocument();
-    expect(screen.getByText('· admin-console의 계약 소비자 1곳 — 배포 순서 조율 필요')).toBeInTheDocument();
-    // 개수 확인 — 헤더 3 + 탭 목업 수 3 + 왼쪽 카드(통계 1 + 계약 1 + Previews 1)
-    // + 경로 뷰 3 = 12개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(12);
+    // 지시 413: 둘째 «영향받는 테스트»·크로스레포 계약 상자·«변경 Previews» 제거.
+    expect(screen.queryByText('영향받는 테스트')).toBeNull();
+    expect(screen.queryByText('크로스레포 계약: HTTP GET /api/stores/{id}')).toBeNull();
+    expect(screen.queryByText('변경 Previews (디스크 미변경)')).toBeNull();
+    expect(screen.queryByText('· admin-console의 계약 소비자 1곳 — 배포 순서 조율 필요')).toBeNull();
+    // 개수 확인 (지시 413) — 남은 목 요소는 경로 뷰 3개뿐 = 3개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(3);
   });
 
   it('하단 «경로 뷰» 카드는 항상 보이고 원 4개·선 3개 목업 그래프를 가진다', async () => {
@@ -400,7 +407,7 @@ describe('지시 349 — 화면 28 보정', () => {
     expect(document.querySelector('.astryx-stack[style*="gap: 18px"]')).not.toBeNull();
   });
 
-  it('호출자 0건이면 목 행 없이 «호출자가 없습니다.»만 있고 주석 여백은 그대로 (지시 410에서 반전)', async () => {
+  it('호출자 0건이면 목 행 없이 «호출자가 없습니다.»만 있고 계약 상자가 없다 (지시 410·413에서 반전)', async () => {
     stubFetch([
       { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, { gid: 'sym-1', callers: [], callees: [], count: 0, meta: { note: 'stub' } }) },
       { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
@@ -409,10 +416,9 @@ describe('지시 349 — 화면 28 보정', () => {
     // 지시 410: 예시 행을 그리지 않고 «호출자가 없습니다.» 가 보인다.
     await waitFor(() => expect(screen.getByText('호출자가 없습니다.')).toBeInTheDocument());
     expect(screen.queryByText('StoreManager.validate()')).toBeNull();
-    // 계약 상자 — 패딩 «14px 20px» (영향 범위 카드의 목업 구조는 지시 410 범위 밖).
-    let box: HTMLElement | null = screen.getByText('크로스레포 계약: HTTP GET /api/stores/{id}').parentElement;
-    while (box && !(box.getAttribute('style') ?? '').includes('padding: 14px 20px')) box = box.parentElement;
-    expect(box).not.toBeNull();
+    // 지시 413: 크로스레포 계약 상자(«14px 20px»)는 제거됨 — 계약 매칭 API 가 없는
+    // 가짜 고정 글이다. 지시 349 항목 5의 계약 상자 여백 확인은 지시 413 로 대체된다.
+    expect(screen.queryByText(/크로스레포 계약: HTTP GET/)).toBeNull();
   });
 });
 
@@ -717,5 +723,53 @@ describe('지시 410 — 화면 28 보정', () => {
     await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
     const link = screen.getByRole('link', { name: '노드 상세로' });
     expect(link).toHaveAttribute('href', `/nodes/${encodeURIComponent('sym-1')}`);
+  });
+});
+
+// 지시 413 — 사용성 보정 P3: 실제 값과 예시(data-mock) 분리.
+describe('지시 413 — 화면 28 실제·예시 분리', () => {
+  const both = () => [
+    { match: (u: string) => u.includes('/code/symbols/sym-1/calls'), response: json(200, callsResponse) },
+    { match: (u: string) => u.includes('/code/symbols/sym-1/impact'), response: json(200, impactResponse) },
+  ];
+
+  it('남은 예시 묶음 — 경로 뷰 카드 제목 옆 «예시» 표시 1개뿐 (화면 전체)', async () => {
+    stubFetch(both());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByTestId('path-view-card')).toBeInTheDocument());
+    // 경로 뷰가 유일한 남는 예시 묶음 — 묶음마다 1개, 합계 1개.
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+    expect(screen.getByTestId('path-view-card').querySelector('[data-mock-note="true"]')).not.toBeNull();
+  });
+
+  it('뺀 가짜 글 — 메타줄·«EXTRACTED» 머리 알약·«· 크로스레포 계약 1»·«호출 체인…»·«영향받는 테스트»·«변경 Previews»가 없다', async () => {
+    stubFetch(both());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    expect(screen.queryByText('src/store/rule.ts:44 · Gortex 실시간 인덱스 · 갱신 2026-12-25 14:02:11')).toBeNull();
+    expect(screen.queryByText('· 크로스레포 계약 1')).toBeNull();
+    expect(screen.queryByText('호출 체인: IngestPipeline.ingest() → StoreManager.validate() → RelateStoreRule')).toBeNull();
+    expect(screen.queryByText('영향받는 테스트')).toBeNull();
+    expect(screen.queryByText('변경 Previews (디스크 미변경)')).toBeNull();
+    expect(screen.queryByText('크로스레포 계약: HTTP GET /api/stores/{id}')).toBeNull();
+    // 탭 라벨 — 없는 탭의 목업 건수 («테스트 (5)»·«계약 (1)»)가 없다.
+    expect(screen.queryByText('테스트 (5)')).toBeNull();
+    expect(screen.queryByText('계약 (1)')).toBeNull();
+  });
+
+  it('실제 값 자리 — «호출자 2 · 피호출 M»는 응답 건수, 통계 첫째는 영향 범위 count, RESOLVE_NOTE 설명 글은 있다', async () => {
+    stubFetch(both());
+    render(<CodeGraphPage />);
+    await waitFor(() => expect(screen.getByText('sym-1')).toBeInTheDocument());
+    // 머리 건수 — 호출자 2건·피호출 1건 (callsResponse 실제 값).
+    expect(screen.getByText('호출자 2 · 피호출 1')).toBeInTheDocument();
+    // 탭 라벨은 실제 수 — «호출자 (2)».
+    expect(screen.getByRole('tab', { name: /호출자 \(2\)/ })).toBeInTheDocument();
+    // 통계 첫째 «깨지는 호출자» — 영향 범위 응답이 있으면 실제 count(2).
+    expect(screen.getByText('깨지는 호출자')).toBeInTheDocument();
+    // RESOLVE_NOTE(«각 엣지의 해소 방식…» — 해소 방식 설명 글)는 유지되고
+    // data-mock 도 없다 (설명 글 — 지시 413 (D)).
+    const note = screen.getByText('각 엣지의 해소 방식(tree-sitter / LSP / 계약 매칭)은 소스 보기에서 확인');
+    expect(note.getAttribute('data-mock')).toBeNull();
   });
 });

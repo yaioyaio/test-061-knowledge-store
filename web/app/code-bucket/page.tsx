@@ -28,9 +28,8 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 // 지시 410: 화면 02 목 자료(«연결 소스 (3)» 예시 제목·예시 행 2개)를 더 이상
-// 그리지 않는다 — 각주 «전체 성공 · 0건 경고»는 실제 행이 있는 상태에서만 유지
-// (지시 322 (다)). 목 상수 파일은 삭제하지 않고 임포트만 조정.
-import { SCREEN02_MOCK_INGEST_CAPTION } from '@/src/lib/mock/screen-02';
+// 그리지 않는다. 지시 413: 각주 «전체 성공 · 0건 경고»도 제거 — 경고 건수를 주는
+// API 가 없어 계산 가능한 실제 값이 없다. 목 상수 파일은 삭제하지 않는다.
 import { StatCard, SourceRow, NoticeBox, QuickLink, BucketSelector, ScreenHeader } from '@/src/components/bucket-screen';
 
 /** 최종 인제스트 표시 — 커밋된 인제스트 잡의 끝난 시각 중 최신. */
@@ -110,7 +109,9 @@ export default function CodeBucketPage() {
 
   return (
     <Stack style={{ padding: '8px 16px 16px', gap: '24px' }}>
-      <ScreenHeader title="코드 / 프로젝트 버킷" subtitle="스토어: ws-local/code.rl · 자동 인제스트 · 코드 데이터 외부 전송 없음" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
+      {/* 지시 413: 부제에서 «스토어: ws-local/code.rl · »만 제거 — 스토어 이름을 주는
+          필드가 BucketStats 에 없어(지시 413 확인) 대체 없이 뺀다. 설명 글은 유지. */}
+      <ScreenHeader title="코드 / 프로젝트 버킷" subtitle="자동 인제스트 · 코드 데이터 외부 전송 없음" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
         <Text color="accent" role="alert">
@@ -132,20 +133,20 @@ export default function CodeBucketPage() {
               <Stack direction="horizontal" gap={3} style={{ gap: '20px' }}>
                 <StatCard label="노드" value={stats.graph?.available ? String(stats.graph.nodeCount ?? 0) : '—'} caption="심볼 · 계약 · 리포지토리" captionColor="#047857" />
                 <StatCard label="엣지" value={stats.graph?.available ? String(stats.graph.relCount ?? 0) : '—'} caption="호출 · 참조 · 계약 매칭" captionColor="#047857" />
-                {/* 지시 410: «최종 인제스트» 카드 각주 «전체 성공 · 0건 경고» — 경고
-                    건수를 주는 API 가 없어 실제 값이 없다. 지시 410 «각주 자리는 실제
-                    값이 없으면 비운다»는 저장소 인제스트 잡 0건 맥락 — 각주는 실제 행이
-                    있는 상태에서만 유지하고(지시 322 (다)의 목업 글자), 0건이면 비운다. */}
+                {/* 지시 413: «최종 인제스트» 카드 각주 «전체 성공 · 0건 경고» 제거 —
+                    경고 건수를 주는 API 가 없어 계산 가능한 실제 값이 없는 가짜 고정
+                    글이다. 통계 카드 아래 작은 글 «심볼 · 계약 · 리포지토리»는 설명
+                    글이라 유지한다. */}
                 <Card width={316} height={120} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px' }}>
                   <Stack gap={1}>
                     <Text style={{ color: '#6b7280', fontSize: '12px' }}>최종 인제스트</Text>
                     <Text style={{ color: '#111827', fontSize: '26px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatIngestTime(jobs)}</Text>
-                    {repoJobs.length > 0 && <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN02_MOCK_INGEST_CAPTION}</Text>}
                   </Stack>
                 </Card>
               </Stack>
 
-              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 0 0' }}>
+              {/* 지시 413: «저장소 연결로»·«인제스트로» 아래 안쪽 여백 20px (패딩 하단). */}
+              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 0 20px' }}>
                 <Stack style={{ gap: '6px' }}>
                   {/* 지시 410: 저장소 인제스트 잡 0건에 «연결 소스 (3)» 예시 제목을
                       그리지 않는다 — 제목은 실제 건수 «연결 소스 (0)». */}

@@ -611,7 +611,7 @@ describe('지시 145 D·F', () => {
     await waitFor(() => expect(screen.getByLabelText('버킷 선택')).toBeInTheDocument());
     expect(screen.queryByText('버킷', { selector: 'span' })).not.toBeInTheDocument();
   });
-  it('F-1·F-3·F-8: 구역 제목·업로드 영역·미리보기 자리 문구가 있다 (지시 335 항목 1 — 미리보기 빈자리는 목업 예시로 그림)', async () => {
+  it('F-1·F-3·F-8: 구역 제목·업로드 영역·미리보기 자리 문구가 있다 (지시 335 항목 1 — 미리보기 빈자리는 목업 예시로 그림, 지시 413: 예시 표시 포함)', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('문서 업로드 + 시맨틱 추출 미리보기')).toBeInTheDocument());
@@ -622,6 +622,8 @@ describe('지시 145 D·F', () => {
     expect(screen.getByText('노드 (9)')).toBeInTheDocument();
     expect(screen.getByText('엣지 (14)')).toBeInTheDocument();
     expect(screen.getByText('적재 대상: 노드 8 · 엣지 12 · 검수 큐 2')).toBeInTheDocument();
+    // 지시 413: 남는 예시 묶음(미리보기 목업 카드) 제목 옆에 «예시» 표시가 붙는다.
+    expect(screen.getByTestId('preview-mock').querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
   it('F-4: 업로드 파일 카드에 상태 알약과 선택됨이 있다', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
@@ -796,9 +798,10 @@ describe('지시 308 — 목업 복제', () => {
     expect(btn.getAttribute('data-mock')).toBe('true');
     // 눌러도 아무 일도 하지 않는다 — 새 API 호출을 만들지 않는다.
     fireEvent.click(btn);
-    // 지시 335 항목 7: «이 버킷에 잡이 없습니다.» 대신 목업 예시 행 3장이 목 자료로 보인다.
-    expect(screen.getByTestId('file-mock-list')).toBeInTheDocument();
-    expect(screen.getByText('아키텍처-결정서.pdf')).toBeInTheDocument();
+    // 지시 413: 파일 목록 자리는 실제 잡에서 오므로 예시가 남지 않는다 — 0건이면
+    // 목업 예시 행 대신 «업로드한 파일이 없습니다.» 안내가 보인다 (지시 335 항목 7 대체).
+    expect(screen.getByTestId('file-empty-list')).toBeInTheDocument();
+    expect(screen.getByText('업로드한 파일이 없습니다.')).toBeInTheDocument();
   });
 
   it('«제외» 단추가 미리보기 단추 줄에 보이고 목 자료다', async () => {
@@ -886,17 +889,21 @@ describe('지시 316 — 목업 복제', () => {
     expect(screen.getByText('[14:02:13] knowledge: 2 edges AMBIGUOUS → review queue').getAttribute('data-mock')).toBe('true');
     expect(screen.getByText('[14:02:16] store: WAL checkpoint ok · snapshot parquet').getAttribute('data-mock')).toBe('true');
     expect(screen.getAllByText(/^\[14:02:\d\d\]/)).toHaveLength(5);
+    // 지시 413: 로그 카드(남는 예시 묶음) 제목 옆에 «예시» 표시가 붙는다 — 묶음마다 하나.
+    expect(screen.getByText('인제스트 로그 (콘솔)').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 
-  it('잡이 없어도 로그 콘솔은 보인다 — 목 요소는 시맨틱 단추 1(지시 308) + 로그 제목 1 + 줄 5 + 빈 상태 미리보기 목업 + 파일 목업 행 = 계산', async () => {
+  it('잡이 없어도 로그 콘솔은 보인다 — 목 요소는 시맨틱 단추 1(지시 308) + 로그 제목 1 + 줄 5 + 빈 상태 미리보기 목업 = 계산 (지시 413: 파일 예시 행 제거)', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('진행 중이거나 끝난 인제스트가 없습니다.')).toBeInTheDocument());
     expect(screen.getByText('인제스트 로그 (콘솔)')).toBeInTheDocument();
-    // 지시 335 항목 1·7: 빈 상태 미리보기 목업(컨테이너 1 + 노드 체크 스팬 3 + 엣지 체크 스팬 2
-    // + 단추 3 + 각주 1 = 10) + 파일 목업 행(목록 컨테이너 1 + 행 3 + «선택됨» 1 = 5).
-    // 합계 시맨틱 1 + 로그 제목 1 + 줄 5 + 10 + 5 = 22개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(22);
+    // 지시 335 항목 1: 빈 상태 미리보기 목업(컨테이너 1 + 노드 체크 스팬 3 + 엣지 체크 스팬 2
+    // + 단추 3 + 각주 1 = 10). 지시 413: 파일 예시 행(목록 컨테이너 1 + 행 3 + «선택됨» 1 = 5)은
+    // 제거되고 «업로드한 파일이 없습니다.» 안내(data-mock 없음)로 대체된다.
+    // 합계 시맨틱 1 + 로그 제목 1 + 줄 5 + 10 = 17개.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(17);
+    expect(screen.getByTestId('file-empty-list')).toBeInTheDocument();
   });
 });
 
@@ -930,22 +937,18 @@ describe('지시 335 — 화면 21 보정', () => {
     expect(screen.getByText('적재 시 gid 부여(F1) 후 지식 버킷 스토어에 기록 — 원본 PDF는 보존').getAttribute('data-mock')).toBe('true');
   });
 
-  it('«업로드 파일» 0건이면 목업 예시 행 3개가 목 자료로 그려진다 — «이 버킷에 잡이 없습니다» 글 없음 (항목 7)', async () => {
+  it('«업로드 파일» 0건이면 목업 예시 행 없이 «없음» 안내가 보인다 — 예시 파일 이름 없음 (지시 413: 지시 335 항목 7 대체)', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
     render(<IngestPage />);
-    await waitFor(() => expect(screen.getByTestId('file-mock-list')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('file-empty-list')).toBeInTheDocument());
+    expect(screen.getByText('업로드한 파일이 없습니다.')).toBeInTheDocument();
+    // 지시 413: 파일 목록 자리는 실제 인제스트 잡에서 오므로 예시가 남지 않는다 —
+    // 목업 예시 행의 파일 이름·상태 글자가 어디에도 없다 (규칙 (B)).
+    expect(screen.queryByText('아키텍처-결정서.pdf')).toBeNull();
+    expect(screen.queryByText('릴리즈-가이드.docx')).toBeNull();
+    expect(screen.queryByText('조직도.png')).toBeNull();
     expect(screen.queryByText('이 버킷에 잡이 없습니다.')).not.toBeInTheDocument();
-    const rows = screen.getAllByTestId('file-mock-row');
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('아키텍처-결정서.pdf');
-    expect(rows[0]).toHaveTextContent('추출 완료');
-    expect(rows[0]).toHaveTextContent('노드 9 · 엣지 14 · 시맨틱 패스 1회');
-    expect(rows[0]).toHaveTextContent('선택됨');
-    expect(rows[1]).toHaveTextContent('릴리즈-가이드.docx');
-    expect(rows[1]).toHaveTextContent('추출 중 62%');
-    expect(rows[2]).toHaveTextContent('조직도.png');
-    expect(rows[2]).toHaveTextContent('대기');
-    expect(rows[2]).toHaveTextContent('이미지 — 비전 모델 필요 시 추출');
+    expect(document.querySelectorAll('[data-testid="file-mock-row"]')).toHaveLength(0);
   });
 
   it('미리보기 단추 줄 순서 — «제외» → «전체 적재» → «선택 항목 적재», 폭 150·150·156 (항목 2)', async () => {
@@ -1067,5 +1070,45 @@ describe('지시 361 — 화면 05 보정', () => {
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByText('문서 업로드 + 시맨틱 추출 미리보기')).toBeInTheDocument());
     expect(screen.getByText('파일을 드래그&드롭 또는 클릭하여 업로드')).toBeInTheDocument();
+  });
+});
+
+// 지시 413 — 사용성 보정 P3: 실제 값과 예시(data-mock) 분리.
+describe('지시 413 — 화면 05 실제·예시 분리', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('남은 예시 묶음마다 «예시» 표시 1개 — 로그 카드·미리보기 목업 카드 (잡 0건 상태)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('preview-mock')).toBeInTheDocument());
+    // 묶음 2개(로그 카드·미리보기 목업 카드) × 1개 = 2개.
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(2);
+    expect(screen.getByText('인제스트 로그 (콘솔)').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+    expect(screen.getByTestId('preview-mock').querySelector('[data-mock-note="true"]')).not.toBeNull();
+  });
+
+  it('뺀 가짜 글(파일 예시 행 파일 이름·«이 버킷에 잡이 없습니다.»)이 없고 실제 값 자리에 «업로드한 파일이 없습니다.»가 있다', async () => {
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('file-empty-list')).toBeInTheDocument());
+    // 규칙 (B): 파일 목록 자리는 실제 잡에서 오므로 예시가 남지 않는다.
+    expect(screen.queryByText('아키텍처-결정서.pdf')).toBeNull();
+    expect(screen.queryByText('릴리즈-가이드.docx')).toBeNull();
+    expect(screen.queryByText('조직도.png')).toBeNull();
+    // 실제 값 자리 — 0건 안내가 보인다.
+    expect(screen.getByTestId('file-empty-list')).toBeInTheDocument();
+    expect(screen.getByText('업로드한 파일이 없습니다.')).toBeInTheDocument();
+  });
+
+  it('실제 잡이 있으면 파일 목록은 실제 잡 이름으로만 차고 예시 표시는 남는 묶음 그대로', async () => {
+    const realJob = { id: 'job-9', bucketId: 'bkt-1', state: 'committed', kind: 'document', createdAt: '2026-12-28T00:00:00Z', sourceRef: '실제-문서.pdf' };
+    stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [realJob], count: 1 } }, '/llm-backend': { status: 200, body: { enabled: false } } });
+    render(<IngestPage />);
+    // 실제 잡 이름이 보인다 (버킷 카드 행·파일 행 두 곳) — 예시 파일 이름은 없다.
+    await waitFor(() => expect(screen.getAllByText(/실제-문서\.pdf/).length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText('아키텍처-결정서.pdf')).toBeNull();
+    expect(screen.queryByText('조직도.png')).toBeNull();
+    // 남는 예시 묶음의 «예시» 표시는 그대로 2개.
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(2);
   });
 });

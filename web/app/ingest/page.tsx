@@ -35,6 +35,7 @@ import {
   ApiError,
 } from '@/src/lib/api';
 import { ScreenHeader, ProgressBar, BucketSelector } from '@/src/components/bucket-screen';
+import { MockNote } from '@/src/components/mock-note';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { splitUploadFiles } from '@/src/lib/upload-filter';
@@ -44,7 +45,8 @@ import {
   SCREEN21_MOCK_COMMIT_NOTE,
   SCREEN21_MOCK_EXCLUDE_LABEL,
   SCREEN21_MOCK_SEMANTIC_RUN_LABEL,
-  SCREEN21_MOCK_FILE_ROWS,
+  // 지시 413: 파일 예시 행(SCREEN21_MOCK_FILE_ROWS)은 제거 — 파일 목록은 실제 잡에서
+  // 오므로 예시가 남을 자리가 없다. 목 상수 파일 상수는 삭제하지 않는다.
   SCREEN21_MOCK_PREVIEW_EDGES,
   SCREEN21_MOCK_PREVIEW_MORE,
   SCREEN21_MOCK_PREVIEW_NODES,
@@ -356,7 +358,13 @@ export default function IngestPage() {
           문서 업로드 섹션 위 — 목업 순서). */}
       <Card width={988} padding={6} style={{ background: '#111827', border: 'none', borderRadius: '10px', padding: '24px', minHeight: '280px' }}>
         <Stack gap={0}>
-          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600, lineHeight: '22px', marginBottom: '8px' }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
+          {/* 지시 413: 로그 카드는 구조 목 묶음(로그를 주는 API 가 없음) — 제목 옆에
+              «예시» 표시를 붙인다. 묶음마다 MockNote 는 하나. 제목 글자 간격(22px)은
+              목업 모양(지시 333)이라 그대로 둔다. */}
+          <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', marginBottom: '8px' }}>
+            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600, lineHeight: '22px' }}>{SCREEN05_MOCK_LOG_TITLE}</Text>
+            <MockNote />
+          </Stack>
           {SCREEN05_MOCK_LOG_LINES.map((line) => (
             <Text key={line.text} data-mock="true" style={{ color: line.color, fontSize: '12px', fontFamily: 'monospace', lineHeight: '22px' }}>{line.text}</Text>
           ))}
@@ -410,29 +418,14 @@ export default function IngestPage() {
               )}
               <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, marginTop: '16px', marginBottom: '4px' }}>업로드 파일 ({jobs.length})</Text>
               {jobs.length === 0 ? (
-                /* 지시 335 항목 7: 파일 목록 0건 — 목업 예시 행 3장(아키텍처-결정서.pdf
-                    «추출 완료»·릴리즈-가이드.docx «추출 중 62%»·조직도.png «대기»)을 목 자료로
-                    그린다. «이 버킷에 잡이 없습니다.» 빈 상태 글은 쓰지 않는다. */
-                <Stack style={{ gap: '10px' }} data-testid="file-mock-list" data-mock="true">
-                  {SCREEN21_MOCK_FILE_ROWS.map((row) => (
-                    <Card key={row.name} width={440} height={76} padding={6} data-testid="file-mock-row" data-mock="true" style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', padding: '14px 20px', boxSizing: 'border-box' }}>
-                      <Stack gap={1}>
-                        <Stack direction="horizontal" gap={2} hAlign="between">
-                          <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>{row.name}</Text>
-                          {row.selected && (<Text data-mock="true" style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', width: '60px', height: '24px', borderRadius: '6px', textAlign: 'center', lineHeight: '24px', flexShrink: 0 }}>선택됨</Text>)}
-                        </Stack>
-                        <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
-                          <Text style={{ background: row.stateBg, color: row.stateColor, fontSize: '10px', width: row.stateWidth, height: '20px', borderRadius: '10px', textAlign: 'center', lineHeight: '20px', whiteSpace: 'nowrap', flexShrink: 0 }}>{row.state}</Text>
-                          {row.desc && (<Text style={{ color: row.name === '조직도.png' ? '#9ca3af' : '#6b7280', fontSize: '11px' }}>{row.desc}</Text>)}
-                        </Stack>
-                        {row.progress !== undefined && (
-                          <Stack style={{ width: '300px', height: '6px', borderRadius: '3px', background: '#e5e7eb' }}>
-                            <Stack style={{ width: `${Math.round(row.progress * 100)}%`, height: '6px', borderRadius: '3px', background: '#2563eb' }} />
-                          </Stack>
-                        )}
-                      </Stack>
-                    </Card>
-                  ))}
+                /* 지시 413: 파일 목록 자리 — 파일 목록은 실제 인제스트 잡에서 오므로
+                    예시가 남을 자리가 없다. 0건이면 목업 예시 행 3장(아키텍처-결정서.pdf
+                    «추출 완료»·릴리즈-가이드.docx «추출 중 62%»·조직도.png «대기»)을
+                    그리지 않고 «없음» 안내만 보여 준다 (실제 값처럼 읽히는데 사실이
+                    아닌 고정 글 — 규칙 (B)). 지시 335 항목 7의 목업 예시 행 결정은
+                    지시 413 로 대체된다. */
+                <Stack style={{ gap: '10px' }} data-testid="file-empty-list">
+                  <Text style={{ color: '#6b7280', fontSize: '13px' }}>업로드한 파일이 없습니다.</Text>
                 </Stack>
               ) : (
                 <Stack style={{ gap: '10px' }}>
@@ -542,9 +535,13 @@ export default function IngestPage() {
               ) : (
                 /* 지시 335 항목 1: 미리보기가 없으면 목업 카드 내용을 목 자료로 그린다 —
                     제목·각주·가로선·노드 예시 행 3개·엣지 예시 행 2개·«… 외 10건»·
-                    «적재 대상» 줄·단추 3개(무동작)·하단 각주 (SCREEN-21 :172-580). */
+                    «적재 대상» 줄·단추 3개(무동작)·하단 각주 (SCREEN-21 :172-580).
+                    지시 413: 남는 예시 묶음 — 제목 옆에 «예시» 표시를 붙인다. */
                 <Stack gap={2} data-testid="preview-mock" data-mock="true">
-                  <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN21_MOCK_PREVIEW_TITLE}</Text>
+                  <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                    <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }}>{SCREEN21_MOCK_PREVIEW_TITLE}</Text>
+                    <MockNote />
+                  </Stack>
                   <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN21_MOCK_PREVIEW_NOTE}</Text>
                   <Stack style={{ height: '1px', background: '#e5e7eb' }} />
                   <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>노드 (9)</Text>

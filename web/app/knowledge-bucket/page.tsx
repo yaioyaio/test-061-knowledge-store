@@ -110,7 +110,9 @@ export default function KnowledgeBucketPage() {
 
   return (
     <Stack style={{ padding: '8px 16px 16px', gap: '24px' }}>
-      <ScreenHeader title="지식 / 문서 버킷" subtitle="스토어: ws-local/knowledge.rl · 반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
+      {/* 지시 413: 부제에서 «스토어: ws-local/knowledge.rl · »만 제거 — 스토어 이름을
+          주는 필드가 BucketStats 에 없어(지시 413 확인) 대체 없이 뺀다. 설명 글은 유지. */}
+      <ScreenHeader title="지식 / 문서 버킷" subtitle="반자동 인제스트 · 시맨틱 추출 (로컬 Ollama)" right={<BucketSelector items={bucketList} selected={selectedBucket} onChange={setSelectedBucket} />} />
 
       {error && (
         <Text color="accent" role="alert">
@@ -143,7 +145,8 @@ export default function KnowledgeBucketPage() {
                 </Card>
               </Stack>
 
-              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 0 0' }}>
+              {/* 지시 413: «저장소 연결로» 아래 안쪽 여백 20px (패딩 하단). */}
+              <Card width={988} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '18px 0 20px' }}>
                 <Stack style={{ gap: '6px' }}>
                   {/* 지시 410: 문서 업로드 잡 0건에 «최근 문서 (3)» 예시 제목을
                       그리지 않는다 — 제목은 실제 건수 «최근 문서 (0)». */}
