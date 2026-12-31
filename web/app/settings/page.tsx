@@ -459,6 +459,7 @@ export default function SettingsPage() {
             {llmProviderError}
           </Text>
         )}
+        <Text color="secondary" size="xsm">연결 테스트는 저장된 설정으로 확인합니다. 주소나 모델을 바꿨으면 먼저 아래 «저장»을 누르세요.</Text>
         {llmTestResult && (
           <Text color="secondary" size="xsm">
             {llmTestResult.reachable
