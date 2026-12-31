@@ -20,6 +20,7 @@ import {
 } from '@/src/lib/api';
 import { formatDateTime } from '@/src/lib/datetime';
 import { userMessage } from '@/src/lib/user-message';
+import { MockNote } from '@/src/components/mock-note';
 import {
   SCREEN09_MOCK_TREE_GROUPS,
   SCREEN09_MOCK_GENERATED_NOTE,
@@ -200,7 +201,11 @@ export default function WikiPage() {
                     그린다 (data-mock) — 누르는 동작 없음. 목록 스크롤 영역 안이라
                     바닥 글자(페이지 N · 커뮤니티 N개)와 겹치지 않는다. */}
                 <div data-mock="true" style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderTop: '1px solid #e5e7eb', paddingTop: 'var(--spacing-2)', marginTop: '8px' }}>
-                  <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>보조</span>
+                  {/* 지시 424: «보조» 묶음은 목 상수로만 그려지는 예시 — «예시» 표시를 붙인다. */}
+                  <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                    <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>보조</span>
+                    <MockNote />
+                  </Stack>
                   <span data-mock="true" style={{ color: '#374151', fontSize: '11px', paddingLeft: '12px', paddingRight: '4px', paddingTop: '3px', paddingBottom: '3px' }}>고아 노드 페이지</span>
                   <span data-mock="true" style={{ color: '#374151', fontSize: '11px', paddingLeft: '12px', paddingRight: '4px', paddingTop: '3px', paddingBottom: '3px' }}>검수 대기 페이지</span>
                 </div>
@@ -268,11 +273,19 @@ export default function WikiPage() {
               {/* 지시 296 (다): 목업 «관련 개념»·«이 페이지를 만든 결정» — 서버 본문
                   빌더에 없는 블록, 실제 값도 없어 목업 그대로 (본문 아래 추가 구조).
                   지시 349 화면 09 항목 3: 제목 위 여백 4px, 링크 줄간격 16px. */}
-              <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: '4px' }} data-mock="true">{SCREEN09_MOCK_RELATED.title}</Text>
+              {/* 지시 424: «관련 개념»·«이 페이지를 만든 결정»·«그래프 근거» 묶음은
+                  목 상수로만 그려지는 예시 — 제목 줄에 «예시» 표시를 붙인다. */}
+              <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', marginTop: '4px' }}>
+                <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }} data-mock="true">{SCREEN09_MOCK_RELATED.title}</Text>
+                <MockNote />
+              </Stack>
               {SCREEN09_MOCK_RELATED.links.map((link) => (
                 <span key={link} data-mock="true" style={{ color: '#2563eb', fontSize: '13px', lineHeight: '16px' }}>{link}</span>
               ))}
-              <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700, marginTop: '4px' }} data-mock="true">{SCREEN09_MOCK_DECISIONS.title}</Text>
+              <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', marginTop: '4px' }}>
+                <Text style={{ color: '#111827', fontSize: '15px', fontWeight: 700 }} data-mock="true">{SCREEN09_MOCK_DECISIONS.title}</Text>
+                <MockNote />
+              </Stack>
               {SCREEN09_MOCK_DECISIONS.links.map((link) => (
                 <span key={link} data-mock="true" style={{ color: '#2563eb', fontSize: '13px', lineHeight: '16px' }}>{link}</span>
               ))}
@@ -288,20 +301,26 @@ export default function WikiPage() {
                 ))}
                 <span style={{ color: '#9ca3af', fontSize: '10px' }}>{SCREEN09_MOCK_SOURCE.note}</span>
               </div>
-              {/* 지시 296 (다): 목업 단추 2개 — 값·동작 없어 눌러도 아무 일도 하지
-                  않는 목 자료 단추 (지시 296 지목). 같은 가로 줄, 목업 순서. */}
+              {/* 지시 424 (나): 목업 단추 2개 — 원본 노트·그래프 소스 gid 를 주는 API 가
+                  없어 자리·크기·색 유지 + 비활성 + title «준비 중인 기능입니다». */}
               <Stack direction="horizontal" gap={2}>
                 <button
                   type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="준비 중인 기능입니다"
                   data-mock="true"
-                  style={{ width: '130px', height: '30px', borderRadius: '6px', background: '#2563eb', border: 'none', color: '#ffffff', fontSize: '12px', cursor: 'pointer' }}
+                  style={{ width: '130px', height: '30px', borderRadius: '6px', background: '#2563eb', border: 'none', color: '#ffffff', fontSize: '12px', cursor: 'default' }}
                 >
                   {SCREEN09_MOCK_OPEN_NOTE}
                 </button>
                 <button
                   type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="준비 중인 기능입니다"
                   data-mock="true"
-                  style={{ width: '130px', height: '30px', borderRadius: '6px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '12px', cursor: 'pointer' }}
+                  style={{ width: '130px', height: '30px', borderRadius: '6px', background: '#ffffff', border: '1px solid #d1d5db', color: '#374151', fontSize: '12px', cursor: 'default' }}
                 >
                   {SCREEN09_MOCK_VIEW_GRAPH}
                 </button>

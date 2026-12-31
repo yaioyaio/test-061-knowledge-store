@@ -4,7 +4,7 @@
  * 흐름과 확인 대화를 검증한다. fetch 는 전부 가짜.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import IngestPage from './page';
@@ -789,13 +789,16 @@ describe('지시 276 — 검수 대기 줄', () => {
 });
 
 describe('지시 308 — 목업 복제', () => {
-  it('«시맨틱 추출 실행 (선택 파일)» 단추가 파일 목록 아래 보인다 (무동작)', async () => {
+  it('«시맨틱 추출 실행 (선택 파일)» 단추가 파일 목록 아래 보인다 (준비 중 비활성)', async () => {
     stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
     render(<IngestPage />);
     await waitFor(() => expect(screen.getByTestId('upload-dropzone')).toBeInTheDocument());
     const btn = screen.getByRole('button', { name: '시맨틱 추출 실행 (선택 파일)' });
     expect(btn).toBeInTheDocument();
     expect(btn.getAttribute('data-mock')).toBe('true');
+    // 지시 421: 비활성 단추 — aria-disabled, title «준비 중인 기능입니다».
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    expect(btn).toHaveAttribute('title', '준비 중인 기능입니다');
     // 눌러도 아무 일도 하지 않는다 — 새 API 호출을 만들지 않는다.
     fireEvent.click(btn);
     // 지시 413: 파일 목록 자리는 실제 잡에서 오므로 예시가 남지 않는다 — 0건이면
@@ -810,6 +813,7 @@ describe('지시 308 — 목업 복제', () => {
     await waitFor(() => expect(screen.getByText('미리보기')).toBeInTheDocument());
     fireEvent.click(screen.getByText('미리보기'));
     await waitFor(() => expect(screen.getByText(/추출 결과 미리보기/)).toBeInTheDocument());
+    // 실제 미리보기의 «제외» 단추 — 지시 308 (다)로 무동작 목 자료 (지시 421 범위 밖).
     const btn = screen.getByRole('button', { name: '제외' });
     expect(btn.getAttribute('data-mock')).toBe('true');
     // 눌러도 아무 일도 하지 않는다 — 확인 대화도 안 열린다.
@@ -863,7 +867,7 @@ describe('지시 308 — 목업 복제', () => {
 });
 
 describe('지시 316 — 목업 복제', () => {
-  it('버킷 카드 행에 «재색인» 단추가 무동작 목 자료로 보인다', async () => {
+  it('버킷 카드 행에 «재색인» 단추가 준비 중 비활성 목 자료로 보인다 (지시 421)', async () => {
     const { calls } = stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [previewReadyJob], count: 1 } } });
     render(<IngestPage />);
     // 버킷명은 선택 상자에도 있어 카드 행이 렌더된 뒤를 «미리보기»로 기다린다.
@@ -871,6 +875,9 @@ describe('지시 316 — 목업 복제', () => {
     const btn = screen.getByRole('button', { name: '재색인' });
     expect(btn.getAttribute('data-mock')).toBe('true');
     expect(btn.getAttribute('type')).toBe('button');
+    // 지시 421: 비활성 단추 — aria-disabled, title «준비 중인 기능입니다».
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    expect(btn).toHaveAttribute('title', '준비 중인 기능입니다');
     // 눌러도 아무 일도 하지 않는다 — 확인 대화도 API 호출도 없다.
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const before = calls.length;
@@ -929,11 +936,15 @@ describe('지시 335 — 화면 21 보정', () => {
     expect(screen.getByText('스토어 분할 규칙 —DECIDES→ 버킷=스토어=프로세스')).toBeInTheDocument();
     expect(screen.getByText('0.75')).toBeInTheDocument();
     expect(screen.getByText('… 외 10건 (스크롤)')).toBeInTheDocument();
-    // 적재 대상 줄·단추 3개(무동작)·각주.
+    // 적재 대상 줄·단추 3개(지시 421: 비활성 예시 단추)·각주.
     expect(screen.getByText('적재 대상: 노드 8 · 엣지 12 · 검수 큐 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '제외' }).getAttribute('data-mock')).toBe('true');
-    expect(screen.getByRole('button', { name: '전체 적재' }).getAttribute('data-mock')).toBe('true');
-    expect(screen.getByRole('button', { name: '선택 항목 적재' }).getAttribute('data-mock')).toBe('true');
+    // 지시 421: 예시 카드 안 단추 3개는 비활성 + title «예시 화면의 단추입니다».
+    expect(screen.getByRole('button', { name: '제외' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '제외' })).toHaveAttribute('title', '예시 화면의 단추입니다');
+    expect(screen.getByRole('button', { name: '전체 적재' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '전체 적재' })).toHaveAttribute('title', '예시 화면의 단추입니다');
+    expect(screen.getByRole('button', { name: '선택 항목 적재' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '선택 항목 적재' })).toHaveAttribute('title', '예시 화면의 단추입니다');
     expect(screen.getByText('적재 시 gid 부여(F1) 후 지식 버킷 스토어에 기록 — 원본 PDF는 보존').getAttribute('data-mock')).toBe('true');
   });
 
@@ -1110,5 +1121,26 @@ describe('지시 413 — 화면 05 실제·예시 분리', () => {
     expect(screen.queryByText('조직도.png')).toBeNull();
     // 남는 예시 묶음의 «예시» 표시는 그대로 2개.
     expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(2);
+  });
+});
+
+// 지시 421 — 사용성 보정 P4: 반응 없는 단추 처리 (화면 05).
+describe('지시 421 — 사용성 보정 (화면 05)', () => {
+  it('예시 카드 안 단추 3개는 비활성이고 눌러도 확인 대화·요청이 나가지 않는다', async () => {
+    const { calls } = stubFetch({ '/buckets': { status: 200, body: bucketList }, '/ingest/status': { status: 200, body: { items: [], count: 0 } } });
+    render(<IngestPage />);
+    await waitFor(() => expect(screen.getByTestId('preview-mock')).toBeInTheDocument());
+    const mock = screen.getByTestId('preview-mock');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const before = calls.length;
+    for (const name of ['제외', '전체 적재', '선택 항목 적재']) {
+      const btn = within(mock).getByRole('button', { name });
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
+      expect(btn).toHaveAttribute('title', '예시 화면의 단추입니다');
+      fireEvent.click(btn);
+    }
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(calls.length).toBe(before);
+    confirmSpy.mockRestore();
   });
 });

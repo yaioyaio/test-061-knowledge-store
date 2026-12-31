@@ -26,6 +26,7 @@ import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { formatDateTime } from '@/src/lib/datetime';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
+import { MockNote } from '@/src/components/mock-note';
 import { SCREEN06_MOCK_APPROVAL_RATE, SCREEN06_MOCK_STORE_NAME, SCREEN06_MOCK_BULK_APPROVE } from '@/src/lib/mock/screen-06';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
@@ -241,8 +242,13 @@ export default function ReviewQueuePage() {
                 {/* 지시 382 화면 06: «외 N건»의 N 은 표시 행 밖 남은 건수다. 실제
                     화면은 검수 큐의 모든 항목을 행으로 그리므로 남은 건수는 0 —
                     지시문대로 0이어도 줄을 숨기지 않고 실제 값(0)으로, 목업 글
-                    형식 «… 외 N건 (스크롤)»을 유지한다. */}
-                <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>… 외 0건 (스크롤)</Text>
+                    형식 «… 외 N건 (스크롤)»을 유지한다.
+                    지시 424: «검수 큐는 신뢰도 순 정렬…» 줄부터가 목 상수 묶음이라
+                    머리글 줄에 «예시» 표시를 붙인다. */}
+                <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+                  <Text style={{ color: '#111827', fontSize: '13px', fontWeight: 600 }}>… 외 0건 (스크롤)</Text>
+                  <MockNote />
+                </Stack>
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>검수 큐는 신뢰도 순 정렬 · 일괄 승인 지원</Text>
               </Stack>
               <Stack data-testid="review-bulk-confidence" gap={1} style={colStyle(120)}>
@@ -254,7 +260,9 @@ export default function ReviewQueuePage() {
                 <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>전 버킷</Text>
               </Stack>
               <Stack data-testid="review-bulk-actions" direction="horizontal" gap={2} style={{ flex: '0 0 auto', overflow: 'visible', minWidth: 0 }}>
-                <button type="button" data-mock="true" style={{ width: '112px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', cursor: 'default' }}>{SCREEN06_MOCK_BULK_APPROVE}</button>
+                {/* 지시 425 (다): 목 카드 묶음 안 단추 — 비활성 + title «예시 화면의
+                    단추입니다». 자리·크기·색 유지. */}
+                <button type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ width: '112px', height: '26px', background: '#2563eb', color: '#ffffff', fontSize: '12px', borderRadius: '6px', border: 'none', cursor: 'default' }}>{SCREEN06_MOCK_BULK_APPROVE}</button>
               </Stack>
             </Stack>
           </Card>

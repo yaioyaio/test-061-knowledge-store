@@ -754,3 +754,39 @@ describe('지시 397 — 화면 24 보정', () => {
     expect(line).toHaveStyle({ display: 'block', maxWidth: '148px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: '32px', fontSize: '11px' });
   });
 });
+
+// 지시 424 — 사용성 보정 P4: 화면 24 반응 없는 단추·목 묶음 «예시» 표시.
+describe('지시 424 — 사용성 보정 (화면 24)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  function stubNodes424() {
+    return stubFetch({
+      '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } },
+      '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { storesQueried: 1, nodeCount: 0 }, nextCursor: null, hasMore: false } },
+    });
+  }
+
+  it('«가져오기» 탭 단추는 비활성(title «준비 중인 기능입니다»)이고 «실행 ⌘↵»는 예시 단추(title «예시 화면의 단추입니다»)이다', async () => {
+    stubNodes424();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '노드' })).toBeInTheDocument());
+    const bring = screen.getByRole('button', { name: '가져오기' });
+    expect(bring).toHaveAttribute('aria-disabled', 'true');
+    expect(bring).toHaveAttribute('title', '준비 중인 기능입니다');
+    const run = screen.getByRole('button', { name: '실행 ⌘↵' });
+    expect(run).toHaveAttribute('aria-disabled', 'true');
+    expect(run).toHaveAttribute('title', '예시 화면의 단추입니다');
+    // 눌러도 요청이 나가지 않는다.
+    const before = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    fireEvent.click(bring);
+    fireEvent.click(run);
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
+  });
+
+  it('Cypher 콘솔 제목 줄에 «예시» 표시가 붙는다', async () => {
+    stubNodes424();
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)')).toBeInTheDocument());
+    const title = screen.getByText('Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)');
+    expect(title.parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+  });
+});

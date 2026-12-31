@@ -21,6 +21,7 @@ import {
 } from '@/src/lib/api';
 import Link from 'next/link';
 import { formatDateTime } from '@/src/lib/datetime';
+import { MockNote } from '@/src/components/mock-note';
 import { userMessage } from '@/src/lib/user-message';
 import {
   SCREEN16_MOCK_CHANNELS,
@@ -212,12 +213,20 @@ export default function NotificationsPage() {
             지시 374 화면 16 항목 1: 토글 줄 높이 24px (줄 간격 28→32px — 목업). */}
         <Card width={300} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '20px 24px 7px' }}>
           <Stack gap={2}>
-            <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN16_MOCK_CHANNELS_TITLE}</Text>
+            {/* 지시 424: «알림 채널» 카드 전체가 목 상수 묶음 — 제목 줄에 «예시» 표시. */}
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Text data-mock="true" style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>{SCREEN16_MOCK_CHANNELS_TITLE}</Text>
+              <MockNote />
+            </span>
             {SCREEN16_MOCK_CHANNELS.map((channel) => (
               <Stack key={channel.label} direction="horizontal" gap={2} style={{ alignItems: 'center', justifyContent: 'space-between', height: '24px' }}>
                 <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px' }}>{channel.label}</Text>
+                {/* 지시 425 (다): 예시 묶음 안 토글 단추 — 비활성 + title «예시 화면의 단추입니다». */}
                 <button
                   type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="예시 화면의 단추입니다"
                   data-mock="true"
                   aria-label={channel.label}
                   style={{ width: '36px', height: '20px', borderRadius: '10px', background: channel.on ? '#2563eb' : '#d1d5db', border: 'none', padding: '2px', display: 'flex', justifyContent: channel.on ? 'flex-end' : 'flex-start', alignItems: 'center', cursor: 'default' }}

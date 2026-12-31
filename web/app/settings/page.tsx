@@ -370,7 +370,7 @@ export default function SettingsPage() {
 
   return (
     <Stack gap={5} style={{ padding: 'var(--spacing-4)' }}>
-      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 저장소 · 에이전트(MCP) · 데이터 위치 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}><Button label="마이그레이션" style={{ width: '96px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ width: '110px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
+      <ScreenHeader title="설정" subtitle="LLM 백엔드 · 표시 · 알림 · 세션 (Q3 확정: 웹 설정 화면 필수)" right={<Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}><Button label="마이그레이션" style={{ width: '96px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/migration')} /><Button label="통합 모드 설정" style={{ width: '110px', padding: 0, height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px' }} clickAction={() => router.push('/integration')} /></Stack>} />
       {/* 지시 339 항목 1: LLM 카드 한 줄 구성 — 목업 SCREEN-15 :57-71.
           라디오 줄(지름 16) + 고른 공급자 옆 상태 알약(60×18) + 엔드포인트/모델
           입력 한 줄(280/200) + «연결 테스트» 단추(100×30). 카드 패딩 20px 24px.
@@ -494,7 +494,8 @@ export default function SettingsPage() {
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'flex-start' }}>
       <Stack direction="horizontal" gap={5} style={{ alignItems: 'stretch' }}>
       {/* 지시 314 (다): 목업 «표시» 카드 (SCREEN-15 :89-97) — 테마·검색 정렬은 주는 API 가
-           없어 목업 글자·모양 그대로. «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는 무동작.
+           없어 목업 글자·모양 그대로. 지시 421: «시스템 따름 ▾»·«신뢰도 순 ▾» 선택 상자는
+           자리·크기·색 유지 + 비활성(aria-disabled) + title «준비 중인 기능입니다».
            지시 339 항목 2: 둘째 줄 라벨 폭 82px → 첫 줄 «테마»는 54px. */}
       <Card data-testid="settings-card" width={316} padding={6} style={{ background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 24px' }}>
       {/* 지시 348 화면 15 항목 1(나): 카드 안 줄 간격 5px, 제목 아래 3px — 목업 높이 110. */}
@@ -509,8 +510,11 @@ export default function SettingsPage() {
           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '54px' }}>{SCREEN15_MOCK_DISPLAY_CARD.themeLabel}</Text>
           <button
             type="button"
+            disabled
+            aria-disabled="true"
+            title="준비 중인 기능입니다"
             data-mock="true"
-            style={{ width: '104px', height: '24px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', cursor: 'pointer', flex: '0 0 104px' }}
+            style={{ width: '104px', height: '24px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', cursor: 'default', flex: '0 0 104px' }}
           >
             {SCREEN15_MOCK_DISPLAY_CARD.themeValue}
           </button>
@@ -519,8 +523,11 @@ export default function SettingsPage() {
           <Text data-mock="true" style={{ color: '#6b7280', fontSize: '11px', width: '82px' }}>{SCREEN15_MOCK_DISPLAY_CARD.sortLabel}</Text>
           <button
             type="button"
+            disabled
+            aria-disabled="true"
+            title="준비 중인 기능입니다"
             data-mock="true"
-            style={{ width: '104px', height: '24px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', cursor: 'pointer', flex: '0 0 104px' }}
+            style={{ width: '104px', height: '24px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '10px', cursor: 'default', flex: '0 0 104px' }}
           >
             {SCREEN15_MOCK_DISPLAY_CARD.sortValue}
           </button>

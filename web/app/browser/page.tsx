@@ -19,6 +19,7 @@ import { userMessage } from '@/src/lib/user-message';
 import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { bucketsArg, sortBucketEntries } from '@/src/lib/browser-buckets';
 import { MOCK_SCREEN_24_PANEL_LINES, MOCK_SCREEN_24_NODE_ROWS, MOCK_SCREEN_24_MORE_ROW, MOCK_SCREEN_24_CONSOLE_QUERY, MOCK_SCREEN_24_CONSOLE_ROWS, MOCK_SCREEN_24_CONSOLE_STATUS, MOCK_SCREEN_24_CONSOLE_NOTES } from '@/src/lib/mock/screen-24';
+import { MockNote } from '@/src/components/mock-note';
 
 export default function DataBrowserPage() {
   const [gid, setGid] = useState('');
@@ -143,7 +144,9 @@ export default function DataBrowserPage() {
             <span style={{ display: 'inline-flex' }}>
               <Button label="노드" aria-pressed={tab === 'node'} isDisabled={false} style={{ width: '62px', height: '24px', padding: 0, borderRadius: '6px 0 0 6px', background: tab === 'node' ? '#111827' : '#f9fafb', border: tab === 'node' ? 'none' : '1px solid #d1d5db', color: tab === 'node' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('node')} />
               <Button label="엣지" aria-pressed={tab === 'edge'} isDisabled={false} style={{ width: '62px', height: '24px', padding: 0, marginLeft: '-1px', borderRadius: 0, background: tab === 'edge' ? '#111827' : '#f9fafb', border: tab === 'edge' ? 'none' : '1px solid #d1d5db', color: tab === 'edge' ? '#ffffff' : '#374151', fontSize: '11px' }} clickAction={() => setTab('edge')} />
-              <button type="button" data-mock="true" style={{ width: '88px', height: '24px', padding: 0, marginLeft: '-1px', borderRadius: '0 6px 6px 0', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px' }}>가져오기</button>
+              {/* 지시 424 (나): «가져오기» 탭 — 가져오기 API 가 없어 자리·크기·색
+                  유지 + 비활성 + title «준비 중인 기능입니다». */}
+              <button type="button" disabled aria-disabled="true" title="준비 중인 기능입니다" data-mock="true" style={{ width: '88px', height: '24px', padding: 0, marginLeft: '-1px', borderRadius: '0 6px 6px 0', background: '#f9fafb', border: '1px solid #d1d5db', color: '#374151', fontSize: '11px', cursor: 'default' }}>가져오기</button>
             </span>
             <span style={{ flex: 1 }} />
             {/* 지시 378 화면 24: «CSV 내보내기» 단추 — 목업 x=1140~1244 (폭 104).
@@ -228,14 +231,20 @@ export default function DataBrowserPage() {
       {/* 지시 341 항목 9: 콘솔 카드 — 테두리 없음, 패딩 18, 높이 352(목업 y=392~744). */}
       <Card data-testid="browser-console" padding={6} style={{ background: '#111827', border: 'none', borderRadius: '10px', padding: '18px', minHeight: '352px' }}>
         <Stack gap={3}>
-          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)</Text>
+          {/* 지시 424: 콘솔 카드는 목 상수(쿼리·결과 표)로만 그려지는 예시 묶음 —
+              제목 뒤에 «예시» 표시를 붙인다. */}
+          <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+            <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 600 }}>Cypher 콘솔 — Relate 직접 쿼리 (읽기 전용 --read-only=live)</Text>
+            <MockNote />
+          </Stack>
           {/* 지시 341 항목 8: «실행 ⌘↵» 단추를 쿼리 글자 줄 오른쪽 위에 둔다
-              (목업 x=1140~1236, 96×28) — 가로로 꽉 차지 않게 96폭으로 줄인다. */}
+              (목업 x=1140~1236, 96×28) — 가로로 꽉 차지 않게 96폭으로 줄인다.
+              지시 424 (다): 예시 묶음 안 단추 — 비활성 + title «예시 화면의 단추입니다». */}
           <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'flex-start' }}>
             <Stack gap={1}>
               {MOCK_SCREEN_24_CONSOLE_QUERY.map((q) => (<Text key={q} data-mock="true" style={{ color: '#6ee7b7', fontSize: '12px', fontFamily: 'monospace' }}>{q}</Text>))}
             </Stack>
-            <button type="button" data-mock="true" style={{ width: '96px', height: '28px', flex: '0 0 96px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', border: 'none', /* 지시 352 화면 24 항목 2: 위 여백 -3px — 목업 y=436 (쿼리 첫 줄보다 조금 위). */ marginTop: '-3px' }}>실행 ⌘↵</button>
+            <button type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ width: '96px', height: '28px', flex: '0 0 96px', borderRadius: '6px', background: '#2563eb', color: '#ffffff', fontSize: '12px', border: 'none', cursor: 'default', /* 지시 352 화면 24 항목 2: 위 여백 -3px — 목업 y=436 (쿼리 첫 줄보다 조금 위). */ marginTop: '-3px' }}>실행 ⌘↵</button>
           </Stack>
           {/* 지시 349 화면 24 항목 2: 콘솔 결과 표 칸 위치 — 고정 레이아웃과
               칸 폭 (목업 「결정」 x=508 · 「개념」 760 · 「신뢰도」 1010). */}

@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import RepoIngestPage from './page';
 
@@ -553,5 +553,57 @@ describe('지시 374 — 화면 20 보정', () => {
     while (card && !(card.getAttribute('style') ?? '').includes('min-height: 150px')) card = card.parentElement;
     expect(card).not.toBeNull();
     expect(card).toHaveStyle({ padding: '24px 24px 14px', 'min-height': '150px' });
+  });
+});
+
+// 지시 422 — 사용성 보정 P4: 화면 20 반응 없는 단추 처리.
+describe('지시 422 — 사용성 보정 (화면 20)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('«백엔드 선택» 라디오 2개는 비활성(title «준비 중인 기능입니다»)이고 눌러도 요청이 없다', async () => {
+    const { calls } = stubFetch([
+      { match: (u) => u.includes('/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장소 연결' })).toBeInTheDocument());
+    const before = calls.length;
+    for (const name of ['Gortex 실시간', 'Graphify 스냅샷']) {
+      const btn = screen.getByRole('button', { name });
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
+      expect(btn).toHaveAttribute('title', '준비 중인 기능입니다');
+      fireEvent.click(btn);
+    }
+    expect(calls.length).toBe(before);
+  });
+
+  it('실제 행 «상세» 단추는 비활성(title «준비 중인 기능입니다»)이다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/ingest/status'), response: json(200, { items: [{ id: 'job-r', bucketId: 'bkt-1', kind: 'repository', state: 'running', sourceRef: 'repo/running', createdAt: '2026-12-28T10:00:00Z' }], count: 1 }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '상세' })).toBeInTheDocument());
+    const detail = screen.getByRole('button', { name: '상세' });
+    expect(detail).toHaveAttribute('aria-disabled', 'true');
+    expect(detail).toHaveAttribute('title', '준비 중인 기능입니다');
+    // «해제»는 실제 동작 유지 — 확인 대화가 열린다.
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: '해제' }));
+    expect(window.confirm).toHaveBeenCalled();
+  });
+
+  it('저장소 0건 예시 행 안 «상세»·«해제»는 비활성(title «예시 화면의 단추입니다»)이다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByTestId('repo-mock-list')).toBeInTheDocument());
+    const list = screen.getByTestId('repo-mock-list');
+    for (const btn of within(list).getAllByRole('button')) {
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
+      expect(btn).toHaveAttribute('title', '예시 화면의 단추입니다');
+    }
   });
 });
