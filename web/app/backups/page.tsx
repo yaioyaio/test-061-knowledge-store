@@ -137,6 +137,10 @@ export default function BackupsPage() {
   }
 
   async function handleDelete(id: string) {
+    const ok = window.confirm('이 백업을 삭제할까요? 삭제하면 되돌릴 수 없습니다.');
+    if (!ok) {
+      return;
+    }
     try {
       await backups.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));

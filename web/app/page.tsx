@@ -227,7 +227,7 @@ export default function OverviewPage() {
       <Stack gap={2} style={{ maxWidth: '988px' }}>
         <Heading level={2}>워크스페이스</Heading>
         <Text color="secondary">
-          세션: {session.sessionId} · 만료: {formatDateTime(session.expiresAt)}
+          로그인 만료: {formatDateTime(session.expiresAt)}
         </Text>
         {wsInfo && (
           <Stack gap={2}>

@@ -320,10 +320,10 @@ describe('화면 12 배치 (지시 138)', () => {
     expect(screen.getByText('버킷 삭제 정책 (Q1 확정 — 아카이브 보존)')).toBeInTheDocument();
     expect(screen.getByText('새 버킷 추가')).toBeInTheDocument();
   });
-  it('행의 삭제 버튼이 아카이브 동작으로 보인다', async () => {
+  it('행의 아카이브 버튼이 아카이브 동작으로 보인다', async () => {
     stubFetch(baseRoutes());
     render(<BucketManagePage />);
-    await waitFor(() => expect(screen.getAllByText('삭제').length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(screen.getAllByText('아카이브').length).toBeGreaterThanOrEqual(1));
   });
 });
 describe('지시 139 A-2', () => {
@@ -470,7 +470,7 @@ describe('지시 337 — 화면 12 보정', () => {
     stubFetch(baseRoutes());
     render(<BucketManagePage />);
     await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
-    let el: HTMLElement | null = screen.getByText('삭제');
+    let el: HTMLElement | null = screen.getAllByText('아카이브').map((e) => e.closest('button')).find((b) => b?.textContent === '아카이브') as HTMLElement | null;
     let found = '';
     while (el && !found) { found = el.getAttribute('style') ?? ''; el = el.parentElement; }
     expect(found).toContain('flex: 0 0 64px');
@@ -537,5 +537,34 @@ describe('지시 382 — 화면 12 보정', () => {
     const row = createBtn.parentElement;
     expect(row).toHaveTextContent('새 버킷 = 새 스토어 = 새 프로세스');
     expect(createBtn).toHaveStyle({ width: '120px', height: '32px' });
+  });
+});
+
+describe('지시 404 — 화면 12 보정', () => {
+  it('아카이브 확인을 취소하면 아카이브 호출이 없다', async () => {
+    const { calls } = stubFetch(baseRoutes());
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('아카이브').map((el) => el.closest('button')).find((b) => b?.textContent === '아카이브')!);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(confirmSpy).toHaveBeenCalledWith('이 버킷을 아카이브로 옮길까요? 아카이브에서 복원할 수 있습니다.');
+    expect(calls.filter((c) => c.url.includes('/buckets/') && c.init?.method === 'DELETE')).toHaveLength(0);
+  });
+  it('아카이브 확인을 하면 아카이브 호출이 있다', async () => {
+    const { calls } = stubFetch(baseRoutes([
+      { match: (u: string, init?: RequestInit) => u.includes('/buckets/') && init?.method === 'DELETE', body: null, status: 204 },
+    ]));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('아카이브').map((el) => el.closest('button')).find((b) => b?.textContent === '아카이브')!);
+    await waitFor(() => expect(calls.filter((c) => c.url.includes('/buckets/') && c.init?.method === 'DELETE').length).toBeGreaterThanOrEqual(1));
+  });
+  it('실제 행 단추는 «아카이브»로 보인다', async () => {
+    stubFetch(baseRoutes());
+    render(<BucketManagePage />);
+    await waitFor(() => expect(screen.getByText('현재 리서치')).toBeInTheDocument());
+    expect(screen.getAllByText('아카이브').length).toBeGreaterThanOrEqual(1);
   });
 });
