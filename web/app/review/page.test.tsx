@@ -270,7 +270,7 @@ describe('지시 153 H', () => {
   it('H-1 부제와 H-3 표 머리와 H-5 정책 하나가 있다', async () => {
     stubFetch({ '/review/queue?': { status: 200, body: { items: [itemA], count: 1 } }, '/review/queue/stats': { status: 200, body: { pending: 1, threshold: 5, overThreshold: false } } });
     render(<ReviewQueuePage />);
-    await waitFor(() => expect(screen.getByText('신뢰도 게이트 (R-SEA-4) · AMBIGUOUS/INFERRED 노드는 승인 후 기본 그래프에 포함')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('신뢰도 게이트 (R-SEA-4) · AMBIGUOUS 노드는 승인 후 기본 그래프에 포함')).toBeInTheDocument());
     expect(screen.getByText('노드 / 관계')).toBeInTheDocument();
     expect(screen.getByText('신뢰도')).toBeInTheDocument();
     expect(screen.getAllByText('검수 정책')).toHaveLength(1);
@@ -293,7 +293,7 @@ describe('지시 156 J', () => {
     expect(screen.getByTestId('review-col-confidence')).toBeInTheDocument();
     expect(screen.getByTestId('review-col-source')).toBeInTheDocument();
     expect(screen.getByTestId('review-col-actions')).toBeInTheDocument();
-    expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
+    expect(screen.getByText('승인 시 EXTRACTED')).toBeInTheDocument();
   });
 });
 
