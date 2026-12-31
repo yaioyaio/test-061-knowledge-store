@@ -35,6 +35,7 @@ import {
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { asText } from '@/src/lib/text';
 import { SCREEN26_MOCK_ACCOUNT_NOTE, SCREEN26_MOCK_DOC_LINK, SCREEN26_MOCK_STATUS } from '@/src/lib/mock/screen-26';
+import { MockNote } from '@/src/components/mock-note';
 
 /** 마법사 단계 — 목업의 5단계를 그대로 따른다 (1단계는 /setup). */
 const STEPS = [
@@ -732,10 +733,15 @@ export default function OnboardingWizardPage() {
       </Stack>
       </div>
       <div data-mock="true" style={{ background: '#ffffff', borderTop: '1px solid #d1d5db', minHeight: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-2)', padding: '0 20px', position: 'sticky', bottom: 0 }}>
-        <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN26_MOCK_STATUS}</span>
+        {/* 지시 424: 상태 줄은 목 상수로만 그려지는 예시 묶음 — «예시» 표시를 붙인다. */}
+        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <span data-mock="true" style={{ color: '#6b7280', fontSize: '11px' }}>{SCREEN26_MOCK_STATUS}</span>
+          <MockNote />
+        </span>
         {/* 지시 374 화면 26: «근거 문서 ↗»가 오른쪽 끝(1260)에 붙어 목업(1141)보다
-            약 67px 오른쪽이었다 — 공통 틀 상태 줄과 같은 자리(x≈1140)로 옮긴다. */}
-        <button type="button" data-mock="true" style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'pointer', padding: 0, flexShrink: 0, marginRight: '67px' }}>{SCREEN26_MOCK_DOC_LINK}</button>
+            약 67px 오른쪽이었다 — 공통 틀 상태 줄과 같은 자리(x≈1140)로 옮긴다.
+            지시 425 (다): 예시 묶음 안 단추 — 비활성 + title «예시 화면의 단추입니다». */}
+        <button type="button" disabled aria-disabled="true" title="예시 화면의 단추입니다" data-mock="true" style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '11px', cursor: 'default', padding: 0, flexShrink: 0, marginRight: '67px' }}>{SCREEN26_MOCK_DOC_LINK}</button>
       </div>
     </div>
   );

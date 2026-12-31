@@ -302,7 +302,7 @@ describe('지시 307 — 목업 복제', () => {
     expect(screen.getByText('이메일')).toBeInTheDocument();
   });
 
-  it('토글 3개가 목업 모양 그대로(type="button", 무동작)로 있다', async () => {
+  it('토글 3개가 목업 모양 그대로(type="button")이고 예시 비활성이다 (지시 425)', async () => {
     stubFetch({
       '/notifications/unread-count': { status: 200, body: { count: 1 } },
       '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
@@ -318,9 +318,12 @@ describe('지시 307 — 목업 복제', () => {
     // 토글 모양 — 인앱·데스크톱은 켜짐(#2563eb), 이메일은 꺼짐(#d1d5db).
     expect(toggles[0].getAttribute('style')).toContain('rgb(37, 99, 235)');
     expect(toggles[2].getAttribute('style')).toContain('rgb(209, 213, 219)');
-    // 비활성 모양(흐리게)으로 바꾸지 않았다.
-    expect(toggles[0].hasAttribute('disabled')).toBe(false);
-    expect(toggles[2].hasAttribute('disabled')).toBe(false);
+    // 지시 425 (다): 예시 묶음 안 단추 — 비활성 + title «예시 화면의 단추입니다».
+    for (const t of toggles) {
+      expect(t.hasAttribute('disabled')).toBe(true);
+      expect(t).toHaveAttribute('aria-disabled', 'true');
+      expect(t).toHaveAttribute('title', '예시 화면의 단추입니다');
+    }
   });
 
   it('카드 각주 3줄이 보인다', async () => {
@@ -540,5 +543,24 @@ describe('지시 379 — 화면 16 보정', () => {
     const title = screen.getByText('알림 채널');
     const card = title.closest('div')?.parentElement as HTMLElement;
     expect(card.style.paddingBottom).toBe('7px');
+  });
+});
+
+// 지시 425 — 사용성 보정 P4: 화면 16 반응 없는 단추 처리.
+describe('지시 425 — 사용성 보정 (화면 16)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('«알림 채널» 카드 제목 줄에 «예시» 표시가 붙고 토글 3개가 예시 비활성이다', async () => {
+    stubFetch({
+      '/notifications/unread-count': { status: 200, body: { count: 1 } },
+      '/notifications?': { status: 200, body: { items: [notif('n1', 'info', false)], count: 1 } },
+    });
+    render(<NotificationsPage />);
+    await waitFor(() => expect(screen.getByText('알림 n1')).toBeInTheDocument());
+    expect(screen.getByText('알림 채널').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
+    const toggles = screen.getAllByRole('button', { name: /인앱 알림 센터|데스크톱 알림|이메일/ });
+    for (const t of toggles) {
+      expect(t).toHaveAttribute('disabled');
+      expect(t).toHaveAttribute('title', '예시 화면의 단추입니다');
+    }
   });
 });
