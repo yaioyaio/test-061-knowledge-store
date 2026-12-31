@@ -18,7 +18,7 @@ import { nodePath } from '@/src/lib/gid';
 import { confidencePillStyle } from '@/src/lib/confidence-pill';
 import { buildGraphHtml } from '@/src/lib/graph-export';
 import { twoHopEdgeIds } from '@/src/lib/graph-path';
-import { MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_COMMUNITIES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
+import { MOCK_SCREEN_08_NODE_TYPES, MOCK_SCREEN_08_EDGE_TAG_LABEL } from '@/src/lib/mock/screen-08';
 
 const CONFIDENCE_OPTIONS = [
   { value: 'all', label: '전체 (AMBIGUOUS 포함)' },
@@ -160,12 +160,22 @@ export default function GraphExplorerPage() {
               {CONFIDENCE_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
             </select>
           </Stack>
-          {/* 지시 370 화면 08 항목 1: 커뮤니티 묶음 간격 2→1. */}
+          {/* 지시 370 화면 08 항목 1: 커뮤니티 묶음 간격 2→1.
+              지시 429: 자료가 오기 전(불러오는 중·실패·0건)에는 목 커뮤니티를 그리지
+              않는다 — 불러오는 중 «불러오는 중…», 실패·0건 «커뮤니티가 없습니다.».
+              자료가 오면 실제 커뮤니티를 그린다 (지시 428 이전과 동일). */}
           <Stack gap={1}>
             <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700 }}>커뮤니티 (서브시스템)</Text>
-            {communities.length === 0 ? (
-              <Stack gap={0}>{MOCK_SCREEN_08_COMMUNITIES.map((c) => (<Stack key={c.label} direction="horizontal" gap={1} data-mock="true" style={{ height: '22px', alignItems: 'center' }}><span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: 'var(--radius-full)', backgroundColor: c.color }} /><Text style={{ color: '#374151', fontSize: '11px' }}>{c.label}</Text></Stack>))}</Stack>
-            ) : (
+            {loading && (
+              <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '22px' }}>불러오는 중…</Text>
+            )}
+            {!loading && error && (
+              <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '22px' }}>커뮤니티가 없습니다.</Text>
+            )}
+            {!loading && !error && communities.length === 0 && (
+              <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '22px' }}>커뮤니티가 없습니다.</Text>
+            )}
+            {!loading && !error && communities.length > 0 && (
               <Stack gap={0}>
                 {communities.map((c) => (
                   <Stack key={c.id} direction="horizontal" gap={1} style={{ height: '22px', alignItems: 'center' }}>
@@ -191,11 +201,15 @@ export default function GraphExplorerPage() {
             <button type="button" role="checkbox" aria-checked={hideOrphans} aria-label="고아 노드 숨김" onClick={() => setHideOrphans(!hideOrphans)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: hideOrphans ? '#2563eb' : '#ffffff', border: hideOrphans ? '1px solid #2563eb' : '1px solid #d1d5db' }} />고아 노드 숨김</button>
             <button type="button" role="checkbox" aria-checked={showLabels} aria-label="레이블 표시" onClick={() => setShowLabels(!showLabels)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', padding: 0, height: '24px', fontSize: '11px', color: '#374151', textAlign: 'left', cursor: 'pointer' }}><span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '3px', background: showLabels ? '#2563eb' : '#ffffff', border: showLabels ? '1px solid #2563eb' : '1px solid #d1d5db' }} />레이블 표시</button>
           </Stack>
-          {/* 지시 349 화면 08 항목 3: 맨 아래 두 줄 간격 16px (목업 618/634). */}
-          <Stack gap={0}>
-            <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
-            <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
-          </Stack>
+          {/* 지시 349 화면 08 항목 3: 맨 아래 두 줄 간격 16px (목업 618/634).
+              지시 429: 불러오는 중에는 건수 줄을 그리지 않는다 — 실패·0건에는
+              «노드 0 · 엣지 0» 이 그대로 실제 값이다 (nodes·edges 가 빈 배열). */}
+          {!loading && (
+            <Stack gap={0}>
+              <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>노드 {nodes.length} · 엣지 {edges.length}</Text>
+              <Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '16px' }}>표시 중 {visibleNodes.length} (줌 {zoom}%)</Text>
+            </Stack>
+          )}
           {/* 지시 341 항목 9: 카드 맨 아래 «노드 N개 · 간선 N개 · 스토어 N개 조회» 메타
               줄은 위 두 줄과 같은 수가 두 번이라 지웠다 — 잘림 경고만 남긴다. */}
           {!loading && meta?.truncated && (

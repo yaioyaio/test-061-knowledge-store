@@ -199,14 +199,16 @@ describe('지시 187 AF — 그래프 틀', () => {
       '/graph/communities': { status: 200, body: { items: [], count: 0 } },
     });
   }
-  it('필터·신뢰도·커뮤니티 소제목이 있다, 커뮤니티 0개면 —, 노드 0개면 빈 상태', async () => {
+  it('필터·신뢰도·커뮤니티 소제목이 있다, 커뮤니티 0개면 «커뮤니티가 없습니다.», 노드 0개면 빈 상태', async () => {
     stubEmpty();
     render(<GraphExplorerPage />);
     await waitFor(() => expect(screen.getByText('노드가 없습니다. 인제스트 후 그래프가 채워집니다.')).toBeInTheDocument());
     expect(screen.getByText('필터')).toBeTruthy();
     expect(screen.getByText('신뢰도')).toBeTruthy();
     expect(screen.getByText('커뮤니티 (서브시스템)')).toBeTruthy();
-    expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1); // 커뮤니티 0개면 목 자료 5개가 보인다
+    // 지시 429: 커뮤니티 0개면 목 자료를 그리지 않는다 — 안내 한 줄.
+    expect(screen.getByText('커뮤니티가 없습니다.')).toBeInTheDocument();
+    expect(screen.queryByText('아키텍처 규칙')).toBeNull();
   });
   it('이동 단추 둘이 각 경로로 간다', async () => {
     stubEmpty();
@@ -502,9 +504,12 @@ describe('지시 300 — 목업 복제', () => {
     expect(screen.getByText('Decision · Concept · Symbol')).toBeInTheDocument();
     expect(screen.getByText('엣지 신뢰도 태그 표시')).toBeInTheDocument();
     expect(screen.getByText('정렬')).toBeInTheDocument();
-    expect(screen.getAllByText('아키텍처 규칙')).toHaveLength(1);
+    // 지시 429: 커뮤니티 0개면 목 자료를 그리지 않는다 — 안내 한 줄.
+    expect(screen.getByText('커뮤니티가 없습니다.')).toBeInTheDocument();
+    expect(screen.queryByText('아키텍처 규칙')).toBeNull();
     // 지시 428: 버킷 예시 단추 3개(data-mock)가 빠진 개수 — 신뢰도 목 단추를 지시 302에서 지웠다.
-    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(9);
+    // 지시 429: 목 커뮤니티 5개(data-mock)가 더 빠진 개수.
+    expect(document.querySelectorAll('[data-mock="true"]').length).toBe(4);
   });
 });
 
@@ -914,5 +919,34 @@ describe('지시 428 — 필터 버킷 목록 실제 값 (화면 08)', () => {
     await waitFor(() => expect(screen.getByText('버킷 목록을 불러오지 못했습니다.')).toBeInTheDocument());
     expect(screen.getByText('노드 1 · 엣지 0')).toBeInTheDocument();
     expect(screen.queryByTestId('graph-bucket-row')).toBeNull();
+  });
+});
+
+// 지시 429 — 그래프 불러오는 중 목 자료 제거.
+describe('지시 429 — 불러오는 중 목 자료 제거 (화면 08)', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('불러오는 중에는 목 커뮤니티 이름(«아키텍처 규칙» 등)과 건수 줄이 없다', async () => {
+    // 응답을 계속 걸려 두고 처음 렌더만 본다 — loading=true 상태.
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    render(<GraphExplorerPage />);
+    // 본문 «불러오는 중…»(본문 안내)과 필터 커뮤니티 «불러오는 중…» 두 곳이다.
+    await waitFor(() => expect(screen.getAllByText('불러오는 중…').length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByText('아키텍처 규칙')).toBeNull();
+    expect(screen.queryByText('검색 파사드')).toBeNull();
+    expect(screen.queryByText(/노드 \d+ · 엣지 \d+/)).toBeNull();
+    expect(screen.queryByText(/표시 중 \d+/)).toBeNull();
+  });
+
+  it('조회가 실패하면 «커뮤니티가 없습니다.» 한 줄과 «노드 0 · 엣지 0» 건수 줄이 있다', async () => {
+    stubFetch({
+      '/graph/explore': { status: 500, body: { type: 'about:blank', title: 'ServerError', status: 500 } },
+      '/graph/communities': { status: 500, body: { type: 'about:blank', title: 'ServerError', status: 500 } },
+      '/buckets': { status: 200, body: { items: [], count: 0 } },
+    });
+    render(<GraphExplorerPage />);
+    await waitFor(() => expect(screen.getByText('커뮤니티가 없습니다.')).toBeInTheDocument());
+    expect(screen.getByText('노드 0 · 엣지 0')).toBeInTheDocument();
+    expect(screen.queryByText('아키텍처 규칙')).toBeNull();
   });
 });
