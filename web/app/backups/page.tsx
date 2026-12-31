@@ -39,10 +39,13 @@ function kindLabel(kind: string): string {
 }
 
 /** 지시 339 항목 4: 행 이름 — 목업 꼴 «수동 백업 — 2026-12-25». 생성 날짜는
- *  응답 문자열 앞 10자(ISO 날짜)라 별도 서식 함수가 필요 없다. 경로는 title 로 둔다. */
+ *  현지 날짜로 적는다(지시 478 — 옆의 생성 시각과 같은 날이 되게). 경로는 title 로 둔다. */
 function backupName(item: BackupItem): string {
   const kind = kindLabel(item.kind) === '수동' ? '수동 백업' : '자동 백업';
-  return `${kind} — ${item.createdAt.slice(0, 10)}`;
+  const d = new Date(item.createdAt);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = Number.isNaN(d.getTime()) ? item.createdAt.slice(0, 10) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${kind} — ${day}`;
 }
 
 function formatSize(sizeBytes: number | null): string {
