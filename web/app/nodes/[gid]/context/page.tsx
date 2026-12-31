@@ -99,6 +99,7 @@ export default function NodeContextPage() {
     try {
       if (action === 'approve') {
         await review.approve(gid);
+        setConfidenceTag('EXTRACTED'); // 지시 475: 승인하면 EXTRACTED 로 승격 — 알약도 따라 바꾼다
         setJudgeMessage('승인했습니다. EXTRACTED로 승격되어 기본 그래프에 포함됩니다 (F6).');
       } else {
         await review.reject(gid);
