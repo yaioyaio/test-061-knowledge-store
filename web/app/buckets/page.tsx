@@ -58,6 +58,8 @@ export default function BucketManagePage() {
   const [typedName, setTypedName] = useState('');
   const [purging, setPurging] = useState(false);
   const [ingestMode, setIngestMode] = useState('manual');
+  // 지시 471: 새 버킷의 종류 (R-BKT-5) — 기본 지식.
+  const [newKind, setNewKind] = useState('knowledge');
   const [reorderMode, setReorderMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -97,7 +99,7 @@ export default function BucketManagePage() {
     setCreating(true);
     setError(null);
     try {
-      await buckets.create(newName.trim(), ingestMode);
+      await buckets.create(newName.trim(), ingestMode, newKind);
       setNewName('');
       await load();
       // 지시 438: 성공 뒤 셸 갱신.
@@ -222,6 +224,12 @@ export default function BucketManagePage() {
     try { await buckets.update(id, { name: editName.trim() }); setEditingId(null); await load(); }
     catch (err) { setError(userMessage(err, '이름 변경에 실패했습니다.')); }
   }
+
+  // 지시 471: 있는 버킷의 종류를 바꾼다 (PATCH /buckets/{id} — R-BKT-5).
+  async function handleKindChange(id: string, kind: string) {
+    try { await buckets.update(id, { kind }); await load(); notifyShellRefresh(); }
+    catch (err) { setError(userMessage(err, '버킷 종류 변경에 실패했습니다.')); }
+  }
   async function handleMove(id: string, dir: number) {
     const idx = items.findIndex((b) => b.id === id); const other = items[idx + dir];
     if (!other) return;
@@ -318,7 +326,14 @@ export default function BucketManagePage() {
                 ) : (
                   <>
                     <Text data-ellipsis aria-label={item.name} style={{ color: '#111827', fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</Text>
-                    <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
+                    <Stack direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                      <select data-testid={`kind-select-${item.id}`} aria-label={`${item.name} 종류`} value={item.kind ?? 'knowledge'} onChange={(e) => handleKindChange(item.id, e.target.value)} style={{ height: '20px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '4px', fontSize: '11px', color: '#374151' }}>
+                        <option value="code">코드</option>
+                        <option value="knowledge">지식</option>
+                        <option value="personal">개인</option>
+                      </select>
+                      <Text style={{ color: '#9ca3af', fontSize: '11px' }}>{INGEST_LABEL[item.ingestMode] ?? item.ingestMode}</Text>
+                    </Stack>
                   </>
                 )}
               </Stack>
@@ -380,6 +395,13 @@ export default function BucketManagePage() {
             <option value="manual">수동</option>
             <option value="semi_auto">반자동</option>
             <option value="auto">자동 인제스트</option>
+          </select>
+          {/* 지시 471: 버킷 종류 (R-BKT-5) — 유형 상자 뒤에 덧붙인다. 앞 요소의 위치는 그대로다. */}
+          <Text style={{ color: '#6b7280', fontSize: '12px', width: '28px', flex: '0 0 28px', marginLeft: '28px', whiteSpace: 'nowrap' }}>종류</Text>
+          <select data-testid="new-bucket-kind" aria-label="버킷 종류" value={newKind} onChange={(e) => setNewKind(e.target.value)} style={{ width: '120px', height: '30px', background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '13px' }}>
+            <option value="code">코드 / 프로젝트</option>
+            <option value="knowledge">지식 / 문서</option>
+            <option value="personal">개인 노트</option>
           </select>
         </Stack>
         <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
