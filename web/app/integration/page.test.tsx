@@ -373,12 +373,11 @@ describe('지시 325 — 목업 복제', () => {
     return { fetchMock: fn };
   }
 
-  it('«현재 사용 중» 줄에 목업 검색 각주가 목 자료로 붙는다', async () => {
+  it('검색 각주는 그리지 않는다 (지시 450)', async () => {
     stubFetch();
     render(<IntegrationSettingsPage />);
     await waitFor(() => expect(screen.getByText('현재 사용 중')).toBeInTheDocument());
-    const note = screen.getByText('· 검색 42ms (스토어 3개 병렬)');
-    expect(note.getAttribute('data-mock')).toBe('true');
+    expect(screen.queryByText('· 검색 42ms (스토어 3개 병렬)')).not.toBeInTheDocument();
   });
 
   it('버킷이 없으면 목업 예시 체크 행 3개가 목 자료로 보인다 (빈 상태)', async () => {
@@ -396,14 +395,30 @@ describe('지시 325 — 목업 복제', () => {
     expect(checkedBox).toBeDefined();
   });
 
-  it('전체 목 요소 개수 — 검색 각주 1 + 예시 행 (행당 상자·글자 2개) ×3 = 7개 (빈 상태)', async () => {
+  it('전체 목 요소 개수 — 예시 행 (행당 상자·글자 2개) ×3 = 6개 (빈 상태, 지시 450)', async () => {
     stubEmptyBuckets();
     render(<IntegrationSettingsPage />);
     await waitFor(() =>
       expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument(),
     );
-    // 각주 1 + 행 3개 × (체크 상자 1 + 글자 1) = 7.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(7);
+    // 행 3개 × (체크 상자 1 + 글자 1) = 6. 검색 각주는 지시 450에서 빠졌다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
+  });
+
+  it('버킷 0건일 때 화면 전체에 예시 알약이 1개 있다 (지시 452)', async () => {
+    stubEmptyBuckets();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByText('버킷 예외 — 항상 별도 스토어 유지')).toBeInTheDocument(),
+    );
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
+  it('실제 버킷이 있을 때 예시 알약은 0개다 (지시 452)', async () => {
+    stubFetch();
+    render(<IntegrationSettingsPage />);
+    await waitFor(() => expect(screen.getByText('코드')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(0);
   });
 
   it('실제 버킷 행이 있으면 목업 예시 행을 섞지 않는다', async () => {
@@ -413,8 +428,8 @@ describe('지시 325 — 목업 복제', () => {
     expect(screen.queryByText('개인 노트 — 프라이버시 격리 (권장)')).not.toBeInTheDocument();
     expect(screen.queryByText('코드 / 프로젝트 — 실시간 갱신 특성상 별도 유지 권장')).not.toBeInTheDocument();
     expect(screen.queryByText('지식 / 문서 — 병합 대상 가능')).not.toBeInTheDocument();
-    // 검색 각주만 목 자료 — 예시 체크 행은 없다.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
+    // 예시 체크 행도, 검색 각주도 없다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 
   it('물리적 통합이 현재 모드면 논리 카드에 «현재 사용 중» 줄(각주 포함)이 없다', async () => {

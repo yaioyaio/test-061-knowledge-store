@@ -677,7 +677,8 @@ describe('지시 369 — 화면 19 보정', () => {
     expect(posEl).not.toBeNull();
     expect(posEl).toHaveStyle({ right: '0px', top: '50%', transform: 'translateY(-50%)' });
     // 예시 표시 — «92%» 옆에 «예시» 알약이 붙는다 (지시 403 (라)).
-    expect(posEl).toContainElement(screen.getByText('예시'));
+    // 지시 453으로 화면에 알약이 하나 더 늘었다 — 이 묶음 안의 알약만 단정한다.
+    expect(posEl!.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 
   it('«병합 완료 후 구조» 카드 — 패딩 «16px 24px»·간격 4px, 알약 위 8px (항목 2)', async () => {
@@ -695,6 +696,13 @@ describe('지시 369 — 화면 19 보정', () => {
     expect(pill).toHaveStyle({ marginTop: '8px' });
     const pill2 = screen.getByText(SCREEN19_MOCK_AFTER_STRUCTURE.archiveCard.pill);
     expect(pill2).toHaveStyle({ marginTop: '8px' });
+  });
+
+  it('«병합 완료 후 구조» 제목 안에 예시 알약 1개가 있다 (지시 453)', async () => {
+    stubRunning369();
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 완료 후 구조')).toBeInTheDocument());
+    expect(screen.getByText('병합 완료 후 구조').parentElement?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
   });
 });
 

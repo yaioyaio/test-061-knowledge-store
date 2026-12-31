@@ -32,7 +32,7 @@ import { loadBucketGraphCounts, formatCount, GraphCounts } from '@/src/lib/bucke
 import { formatDateTime } from '@/src/lib/datetime';
 import { ingestPillStyle } from '@/src/lib/ingest-pill';
 import { ScreenHeader } from '@/src/components/bucket-screen';
-import { MOCK_SCREEN_01_BACKEND, MOCK_SCREEN_01_STORE, SCREEN01_MOCK_BUCKET_CARDS } from '@/src/lib/mock/screen-01';
+import { MOCK_SCREEN_01_BACKEND, SCREEN01_MOCK_BUCKET_CARDS } from '@/src/lib/mock/screen-01';
 import { MockNote } from '@/src/components/mock-note';
 
 /** 인제스트 모드 표기 (버킷 카드 알약). */
@@ -184,7 +184,8 @@ export default function OverviewPage() {
               <Text style={{ color: '#111827', fontSize: '16px', fontWeight: 700, lineHeight: '22px', marginBottom: '6px' }}>{b.name}</Text>
               <Text style={{ ...ingestPillStyle(b.ingestMode), lineHeight: '22px', marginBottom: '10px' }}>{INGEST_LABEL[b.ingestMode] ?? b.ingestMode}</Text>
               <Text data-testid="overview-bucket-counts" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{countsByBucket[b.id] ? `노드 ${formatCount(countsByBucket[b.id].nodeCount)} · 엣지 ${formatCount(countsByBucket[b.id].relCount)}` : '노드 — · 엣지 —'}</Text>
-              <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{MOCK_SCREEN_01_STORE}</Text>
+              {/* 지시 446: «스토어: ws-local/bucket.rl» 목 값은 지운다 — 자리(22px)만 남긴다. */}
+              <Text>{''}</Text>
               <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', lineHeight: '22px' }}>{MOCK_SCREEN_01_BACKEND}</Text>
               <Link href="/dashboard" style={{ marginTop: 'auto', paddingBottom: '0' }}>
                 <Text style={{ color: '#2563eb', fontSize: '12px' }}>버킷 대시보드 →</Text>

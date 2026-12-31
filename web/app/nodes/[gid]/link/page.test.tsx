@@ -292,6 +292,13 @@ describe('지시 326 — 목업 복제', () => {
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(6);
   });
 
+  it('후보 0건일 때 예시 행 제목 안에 예시 알약 1개가 있다 (지시 455)', async () => {
+    stubFetch();
+    render(<LinkCreatePage />);
+    await waitFor(() => expect(screen.getByText('Concept: 버킷 = 스토어 = 프로세스')).toBeInTheDocument());
+    expect(screen.getByText('Concept: 버킷 = 스토어 = 프로세스').parentElement?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
   it('실제 후보 행이 있으면 목업 결과 예시 행을 섞지 않는다', async () => {
     stubFetch();
     render(<LinkCreatePage />);

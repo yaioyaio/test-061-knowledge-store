@@ -198,17 +198,19 @@ describe('지시 315 — 목업 복제', () => {
     expect(screen.queryByText('코드 / 프로젝트')).toBeNull();
     expect(screen.queryByText('지식 / 문서')).toBeNull();
     expect(screen.queryByText('개인 노트')).toBeNull();
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(2); // 스토어·백엔드 목 줄 2개만
+    // 지시 446: 목 스토어 줄을 지웠다 — 백엔드 목 줄 1개만 남는다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(1);
   });
 });
 
 describe('지시 333 — 화면 01 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-  it('카운트가 없어도 노드 — · 엣지 — 줄과 목 스토어·백엔드 줄이 보인다', async () => {
+  it('카운트가 없어도 노드 — · 엣지 — 줄과 백엔드 목 줄이 보인다 (지시 446: 목 스토어 줄 없음)', async () => {
     stubFetch(200, { items: [{ id: 'b1', name: '테스트 버킷', ingestMode: 'manual' }], count: 1 });
     render(<OverviewPage />);
     await waitFor(() => expect(screen.getByTestId('overview-bucket-counts')).toHaveTextContent('노드 — · 엣지 —'));
-    expect(screen.getByText('스토어: ws-local/bucket.rl')).toBeInTheDocument();
+    // 지시 446: 항상 보이는 가짜 경로 «스토어: ws-local/bucket.rl» 은 지웠다.
+    expect(screen.queryByText('스토어: ws-local/bucket.rl')).not.toBeInTheDocument();
     expect(screen.getByText('백엔드: —')).toBeInTheDocument();
   });
   it('격자 행 간격이 24px이다', async () => {

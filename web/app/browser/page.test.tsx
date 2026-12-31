@@ -348,7 +348,7 @@ describe('지시 297 — 목업 복제', () => {
 
 describe('지시 301 — 화면 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-  it('버킷 단추는 패널 안에 있고 «아카이브» «링크 스토어» 목 구역은 구역 앞에 가로줄이 있다', async () => {
+  it('버킷 단추는 패널 안에 있고 «아카이브» «링크 스토어» 구역은 그리지 않는다 (지시 454)', async () => {
     // 지시 341 항목 3: 목록 상자(browser-bucket-list)는 없애고 단추들이 패널에
     // 바로 놓인다 — 실제 버킷이 있으면 목업 나무 대신 실제 목록이 나무 모양이다.
     stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [nodeDetail], edges: [], meta: { totalNodes: 1, storesQueried: 1, note: '' }, hasMore: false, nextCursor: null } } });
@@ -362,10 +362,11 @@ describe('지시 301 — 화면 보정', () => {
     // 첫 줄 «▾ 내 워크스페이스», 버킷 줄 «▸ 가» — 목업 나무 모양.
     expect(first.textContent).toBe('▾ 내 워크스페이스');
     expect(screen.getByText('▸ 가')).toBeInTheDocument();
-    // «아카이브» «링크 스토어» 구역은 목 자료로 남아 있고 가로줄(borderTop)이 있다.
-    const archive = screen.getByText('아카이브');
-    expect(archive.getAttribute('style')).toContain('border-top: 1px solid rgb(229, 231, 235)');
-    expect(screen.getByText('링크 스토어')).toBeInTheDocument();
+    // 지시 454: «아카이브»·«링크 스토어» 구역 4줄은 가짜 값이라 그리지 않는다.
+    expect(screen.queryByText('아카이브')).not.toBeInTheDocument();
+    expect(screen.queryByText('링크 스토어')).not.toBeInTheDocument();
+    expect(screen.queryByText('code.rl (아카이브)')).not.toBeInTheDocument();
+    expect(screen.queryByText('links.rl (gid 참조 214)')).not.toBeInTheDocument();
     // 패널 높이 672px 고정.
     expect(panel.getAttribute('style')).toContain('height: 672px');
   });
@@ -705,53 +706,49 @@ describe('지시 388 — 화면 24 보정', () => {
 describe('지시 395 — 화면 24 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it('«아카이브» «링크 스토어» 구역 파일 줄은 제목에서 16px 들여쓰기다', async () => {
+  it('«아카이브» «링크 스토어» 구역은 그리지 않는다 (지시 454)', async () => {
     stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
-    await waitFor(() => expect(screen.getByText('아카이브')).toBeInTheDocument());
-    // 목업 x=276 (제목 x=260 에서 16px) — 기존 32px(≈293)에서 고침.
-    expect(screen.getByText('code.rl (아카이브)')).toHaveStyle({ marginLeft: '16px' });
-    expect(screen.getByText('links.rl (gid 참조 214)')).toHaveStyle({ marginLeft: '16px' });
-    // 구역 제목 자체는 0px (목업 x=260).
-    expect(screen.getByText('아카이브')).toHaveStyle({ marginLeft: '0px' });
+    await waitFor(() => expect(screen.getByText('▸ 가')).toBeInTheDocument());
+    expect(screen.queryByText('아카이브')).not.toBeInTheDocument();
+    expect(screen.queryByText('링크 스토어')).not.toBeInTheDocument();
+    expect(screen.queryByText('code.rl (아카이브)')).not.toBeInTheDocument();
+    expect(screen.queryByText('links.rl (gid 참조 214)')).not.toBeInTheDocument();
   });
 
-  it('버킷 줄마다 바로 아래 스토어 파일 줄 «<버킷 id>.rl»이 목 자료로 있다', async () => {
+  it('버킷 줄 아래 스토어 파일 줄 «<버킷 id>.rl»은 그리지 않는다 (지시 454)', async () => {
     stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }, { id: 'b2', name: '나' }], count: 2 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByText('▸ 가')).toBeInTheDocument());
-    // 파일 이름·노드 수 자료가 없어 목 자료 — «<버킷 id>.rl» (지시 395 항목 2).
-    expect(screen.getByText('b1.rl')).toHaveAttribute('data-mock', 'true');
-    expect(screen.getByText('b2.rl')).toHaveAttribute('data-mock', 'true');
-    // x 위치는 목업대로 버킷 줄(16px)에서 +16 = 32px, 글자 11px.
-    expect(screen.getByText('b1.rl')).toHaveStyle({ marginLeft: '32px', fontSize: '11px' });
-    // 버킷 줄(button) 바로 뒤 형제가 스토어 파일 줄이다 (Fragment 형제).
-    const bucketBtn = screen.getByText('▸ 가');
-    expect(bucketBtn.nextElementSibling?.textContent).toBe('b1.rl');
+    expect(screen.queryByText('b1.rl')).not.toBeInTheDocument();
+    expect(screen.queryByText('b2.rl')).not.toBeInTheDocument();
   });
 
-  it('고른 버킷의 스토어 파일 줄은 #6b7280, 나머지 버킷 것은 #9ca3af이다 (목업 :50·:52)', async () => {
+  it('고른 버킷의 스토어 파일 줄은 그리지 않는다 (지시 454)', async () => {
     stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }, { id: 'b2', name: '나' }], count: 2 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
     await waitFor(() => expect(screen.getByText('▸ 가')).toBeInTheDocument());
-    // 기본(전체) — 고른 버킷 없음: 두 줄 모두 #9ca3af (목업 ▸ 줄 색).
-    expect(screen.getByText('b1.rl')).toHaveStyle({ color: 'rgb(156, 163, 175)' });
     fireEvent.click(screen.getByText('▸ 나'));
-    await waitFor(() => expect(screen.getByText('b2.rl')).toHaveStyle({ color: 'rgb(107, 114, 128)' }));
-    expect(screen.getByText('b1.rl')).toHaveStyle({ color: 'rgb(156, 163, 175)' });
+    await waitFor(() => expect(screen.getByText('▾ 나')).toBeInTheDocument());
+    expect(screen.queryByText('b1.rl')).not.toBeInTheDocument();
+    expect(screen.queryByText('b2.rl')).not.toBeInTheDocument();
   });
 });
 
 describe('지시 397 — 화면 24 보정', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-  it('스토어 파일 줄은 한 줄 말줄임·최대 폭 148px·title로 전체 이름이 있다', async () => {
+  it('스토어 파일 줄은 그리지 않는다 (지시 454)', async () => {
     stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'bkt-06HBSG1234567890ABCDEF', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
     render(<DataBrowserPage />);
-    await waitFor(() => expect(screen.getByText('bkt-06HBSG1234567890ABCDEF.rl')).toBeInTheDocument());
-    const line = screen.getByText('bkt-06HBSG1234567890ABCDEF.rl');
-    expect(line).toHaveAttribute('data-mock', 'true');
-    expect(line.getAttribute('title')).toBe('bkt-06HBSG1234567890ABCDEF.rl');
-    expect(line).toHaveStyle({ display: 'block', maxWidth: '148px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: '32px', fontSize: '11px' });
+    await waitFor(() => expect(screen.getByText('▸ 가')).toBeInTheDocument());
+    expect(screen.queryByText('bkt-06HBSG1234567890ABCDEF.rl')).not.toBeInTheDocument();
+  });
+
+  it('노드 0건일 때 «노드가 없습니다.» 안에 예시 알약 1개가 있다 (지시 454)', async () => {
+    stubFetch({ '/buckets': { status: 200, body: { items: [{ id: 'b1', name: '가' }], count: 1 } }, '/graph/explore': { status: 200, body: { nodes: [], edges: [], meta: { totalNodes: 0, storesQueried: 0, note: '' }, hasMore: false, nextCursor: null } } });
+    render(<DataBrowserPage />);
+    await waitFor(() => expect(screen.getByText('노드가 없습니다.')).toBeInTheDocument());
+    expect(screen.getByText('노드가 없습니다.').parentElement?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
   });
 });
 

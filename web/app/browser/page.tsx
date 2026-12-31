@@ -112,22 +112,7 @@ export default function DataBrowserPage() {
               {sortBucketEntries(bucketNames).map((e) => (
                 <Fragment key={e.id}>
                   <button type="button" aria-pressed={bucketFilter === e.id} data-testid="browser-bucket-item" data-bucket-id={e.id} onClick={() => selectBucket(e.id)} title={e.name} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: '6px', padding: '4px 8px', paddingLeft: '16px', fontSize: '12px', color: bucketFilter === e.id ? '#1d4ed8' : '#374151', fontWeight: bucketFilter === e.id ? 600 : 400, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 0 auto', minHeight: '24px', lineHeight: '16px' }}>{bucketFilter === e.id ? '▾ ' : '▸ '}{e.name}</button>
-                  {/* 지시 395 화면 24 항목 2: 버킷 줄 바로 아래 스토어 파일 줄
-                      (목업 x=292 = 버킷 줄 x=276 에서 16px, 버킷 줄에서 약 24px
-                      아래, 11px — SVG :50·:52·:54, 고른 버킷은 #6b7280·나머지
-                      #9ca3af). 스토어 파일 이름·노드 수를 주는 자료가 이 화면이
-                      이미 부르는 응답에도 없고(BucketItem/StoreItem 에 없음) 새
-                      요청을 만들지 않으므로 목 자료로 «<버킷 id>.rl» — 버킷 줄
-                      폭(24px) + 패널 간격(4px) + 글 줄이라 목업 24px와 수 px
-                      안(추정 — jsdom 은 실측 불가). */}
-                  <span data-mock="true" title={`${e.id}.rl`} style={{ flex: '0 0 auto', display: 'block', maxWidth: '148px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px', color: bucketFilter === e.id ? '#6b7280' : '#9ca3af', fontSize: '11px', marginLeft: '32px' }}>{e.id}.rl</span>
                 </Fragment>
-              ))}
-              {/* «아카이브» «링크 스토어» 구역은 목 자료로 남기되 구역 앞에 가로줄.
-                  지시 395 화면 24 항목 1: 구역 파일 줄은 목업대로 제목에서 16px
-                  (x=276, SVG :57/:60) — 기존 32px(≈293)에서 16px 로. */}
-              {MOCK_SCREEN_24_PANEL_LINES.filter((l) => l.label === '아카이브' || l.label === '링크 스토어' || l.label.startsWith('code.rl (아카이브)') || l.label.startsWith('links.rl')).map((l) => (
-                <Text key={l.label} data-mock="true" style={{ flex: '0 0 auto', color: l.color, fontSize: l.size, fontWeight: 'weight' in l ? l.weight : 400, marginLeft: l.label.includes('.rl') ? '16px' : '0px', ...(l.label === '아카이브' || l.label === '링크 스토어' ? { borderTop: '1px solid #e5e7eb', paddingTop: '12px', marginTop: '12px' } : {}) }}>{l.label}</Text>
               ))}
             </>
           )}
@@ -158,7 +143,7 @@ export default function DataBrowserPage() {
           </Stack>
           {tableLoading && <Text style={{ color: '#6b7280', fontSize: '11px' }}>불러오는 중…</Text>}
           {tableError && <Text role="alert" color="accent">{tableError}</Text>}
-          {explore && tab === 'node' && (explore.nodes.length === 0 ? (<Stack gap={2}><Text style={{ color: '#6b7280', fontSize: '11px' }}>노드가 없습니다.</Text><table aria-label="목업 노드 행" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{MOCK_SCREEN_24_NODE_ROWS.map((r) => (<tr key={r.gid} style={{ height: '36px', background: '#ffffff', borderBottom: '1px solid #e5e7eb' }}><td style={{ border: 'none', fontFamily: 'monospace', fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.gid}</td><td style={{ border: 'none', fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.label}</td><td style={{ border: 'none', fontSize: '11px', color: '#6b7280', padding: '8px' }}>{r.type}</td><td style={{ border: 'none', fontSize: '11px', color: '#6b7280', padding: '4px 8px' }}>{r.bucket}</td><td style={{ border: 'none' }}><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: r.tagBg, color: r.tagColor }}>{r.tag}</span></td><td style={{ border: 'none', fontSize: '10px', color: '#9ca3af', padding: '4px 8px' }}>{r.source}</td></tr>))}</tbody></table><Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{MOCK_SCREEN_24_MORE_ROW}</Text></Stack>) : (
+          {explore && tab === 'node' && (explore.nodes.length === 0 ? (<Stack gap={2}><Text style={{ color: '#6b7280', fontSize: '11px' }}>노드가 없습니다.</Text><span><MockNote /></span><table aria-label="목업 노드 행" data-mock="true" style={{ borderCollapse: 'collapse', width: '100%' }}><tbody>{MOCK_SCREEN_24_NODE_ROWS.map((r) => (<tr key={r.gid} style={{ height: '36px', background: '#ffffff', borderBottom: '1px solid #e5e7eb' }}><td style={{ border: 'none', fontFamily: 'monospace', fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.gid}</td><td style={{ border: 'none', fontSize: '11px', color: '#111827', padding: '4px 8px' }}>{r.label}</td><td style={{ border: 'none', fontSize: '11px', color: '#6b7280', padding: '8px' }}>{r.type}</td><td style={{ border: 'none', fontSize: '11px', color: '#6b7280', padding: '4px 8px' }}>{r.bucket}</td><td style={{ border: 'none' }}><span style={{ display: 'inline-block', height: '18px', borderRadius: '9px', padding: '0 8px', fontSize: '9px', background: r.tagBg, color: r.tagColor }}>{r.tag}</span></td><td style={{ border: 'none', fontSize: '10px', color: '#9ca3af', padding: '4px 8px' }}>{r.source}</td></tr>))}</tbody></table><Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{MOCK_SCREEN_24_MORE_ROW}</Text></Stack>) : (
             <div data-testid="browser-table-scroll" style={{ maxHeight: '216px', overflow: 'auto' }}><table aria-label="노드 목록" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
               {/* 지시 341 항목 5: 여섯 칸이 780px 안에 다 보이도록 폭을 정한다
                   (목업 칸 시작 좌표의 차 — gid 222 · 라벨 156 · 유형 78 · 버킷 94 ·

@@ -606,6 +606,26 @@ describe('지시 422 — 사용성 보정 (화면 20)', () => {
       expect(btn).toHaveAttribute('title', '예시 화면의 단추입니다');
     }
   });
+
+  it('저장소 0건 예시 행 안에 예시 알약 1개가 있다 (지시 453)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/ingest/status'), response: json(200, { items: [], count: 0 }) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByTestId('repo-mock-list')).toBeInTheDocument());
+    expect(screen.getByTestId('repo-mock-list').querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
+  it('실제 저장소 행이 있을 때 화면 전체에 예시 알약은 0개다 (지시 453)', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/buckets/bkt-1/ingest/status'), response: json(200, ingestStatus) },
+      { match: (u) => u.includes('/buckets'), response: json(200, { items: bucketItems, count: 1 }) },
+    ]);
+    render(<RepoIngestPage />);
+    await waitFor(() => expect(screen.getByText('연결된 저장소 (1)')).toBeInTheDocument());
+    expect(document.querySelectorAll('[data-mock-note="true"]')).toHaveLength(0);
+  });
 });
 
 // 지시 438 — 화면 20: 연결·해제 중 글 변화 + 성공 뒤 셸 갱신.

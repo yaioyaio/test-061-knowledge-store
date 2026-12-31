@@ -199,7 +199,8 @@ describe('지시 296 — 목업 복제', () => {
     render(<WikiPage />);
     await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
     fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
-    await waitFor(() => expect(screen.getByText('아키텍처 규칙 › 스토어 분할 규칙')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('이 페이지의 그래프 근거 (출처)')).toBeInTheDocument());
+    expect(screen.queryByText('아키텍처 규칙 › 스토어 분할 규칙')).not.toBeInTheDocument();
     expect(screen.getByText('EXTRACTED')).toBeInTheDocument();
     expect(screen.getByText('관련 개념')).toBeInTheDocument();
     expect(screen.getByText('· 전역 gid 체계')).toBeInTheDocument();
@@ -207,11 +208,32 @@ describe('지시 296 — 목업 복제', () => {
     expect(screen.getByText('· 멀티유저 보류 결정 — §6 리스크 참조')).toBeInTheDocument();
     expect(screen.getByText('이 페이지의 그래프 근거 (출처)')).toBeInTheDocument();
     expect(screen.getByText('원본: 아키텍처 결정록.md · REQUIREMENTS.md §3.2')).toBeInTheDocument();
-    // 개수 확인 — 본문 쪽 목 요소 13개: 브레드크럼 1 + 알약 1 + 관련 개념 4 +
+    // 개수 확인 — 본문 쪽 목 요소 12개: 알약 1 + 관련 개념 4 +
     // 만든 결정 3 + 출처 박스 1 + 단추 2 + 왼쪽 «생성» 안내 1(평시 표시).
     // 목록 있음 — 왼쪽 예시 트리는 없다. 지시 378 화면 09: 목록 끝 «보조» 묶음
-    // (묶음 줄 + 고아 노드 페이지 + 검수 대기 페이지) 3개가 추가되어 16개.
-    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(16);
+    // (묶음 줄 + 고아 노드 페이지 + 검수 대기 페이지) 3개가 추가되어 15개.
+    // 지시 451: 브레드크럼 1개가 빠졌다.
+    expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(15);
+  });
+
+  it('페이지 0건일 때 예시 트리 묶음 안에 예시 알약 1개가 있다 (지시 451)', async () => {
+    stubFetch({ '/wiki/pages/page-1': { status: 200, body: { slug: 'page-1', title: '스토어 분할 규칙', bodyMarkdown: '페이지 본문', updatedAt: '2026-12-28T00:00:00Z' } }, '/wiki/pages': { status: 200, body: { items: [], count: 0 } } });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getByText('아키텍처 규칙 (5)')).toBeInTheDocument());
+    const treeGroup = screen.getByText('아키텍처 규칙 (5)').closest('[data-mock="true"]');
+    expect(treeGroup?.querySelectorAll('[data-mock-note="true"]')).toHaveLength(1);
+  });
+
+  it('페이지를 골랐을 때 출처 제목 안에 예시 알약이 있다 (지시 451)', async () => {
+    stubFetch({
+      '/wiki/pages/page-1': { status: 200, body: { id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', bodyMarkdown: '# 스토어 분할 규칙\n본문', updatedAt: '2026-12-28T00:00:00Z' } },
+      '/wiki/pages': { status: 200, body: { items: [{ id: '1', slug: 'page-1', title: '스토어 분할 규칙', bucketId: 'bkt-1', updatedAt: '2026-12-28T00:00:00Z' }], count: 1 } },
+    });
+    render(<WikiPage />);
+    await waitFor(() => expect(screen.getAllByText('스토어 분할 규칙')).toHaveLength(2));
+    fireEvent.click(screen.getAllByText('스토어 분할 규칙')[0]);
+    await waitFor(() => expect(screen.getByText('이 페이지의 그래프 근거 (출처)')).toBeInTheDocument());
+    expect(screen.getByText('이 페이지의 그래프 근거 (출처)').parentElement?.querySelector('[data-mock-note="true"]')).not.toBeNull();
   });
 
   it('«원본 노트 열기»·«그래프에서 보기»는 준비 중 비활성(type="button", title «준비 중인 기능입니다»)이고 눌러도 아무 일도 하지 않는다 (지시 424)', async () => {

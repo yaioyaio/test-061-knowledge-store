@@ -17,15 +17,13 @@ import { buildReportMarkdown } from '@/src/lib/report-md';
 import { formatCount } from '@/src/lib/bucket-graph-counts';
 import {
   SCREEN10_MOCK_EXPORT_NOTE,
-  SCREEN10_MOCK_KEY_BARS,
   SCREEN10_MOCK_KEY_CONCEPTS,
-  SCREEN10_MOCK_KEY_COUNTS,
   SCREEN10_MOCK_LOW_CONF_NOTE,
-  SCREEN10_MOCK_ORPHAN_NOTE,
   SCREEN10_MOCK_QUESTIONS,
   SCREEN10_MOCK_SUBSYSTEMS,
   SCREEN10_MOCK_SURPRISES,
 } from '@/src/lib/mock/screen-10';
+import { MockNote } from '@/src/components/mock-note';
 
 export default function ReportPage() {
   const [data, setData] = useState<ReportResponse | null>(null);
@@ -63,14 +61,15 @@ export default function ReportPage() {
     );
   }
 
-  const stat = (label: string, value: number | null | undefined, opts?: { note?: string; noteMock?: boolean; warn?: boolean }) => (
+  const stat = (label: string, value: number | null | undefined, opts?: { note?: string; warn?: boolean }) => (
     <Card width={238} padding={5} style={{ height: '84px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '10px 20px' }}>
       <Stack gap={0}>
         <Text style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, lineHeight: '16px' }}>{label}</Text>
         <Text style={{ color: opts?.warn && typeof value === 'number' && value > 0 ? '#b45309' : '#111827', fontSize: '24px', fontWeight: 700, lineHeight: '28px' }}>{typeof value === 'number' ? formatCount(value) : '—'}</Text>
         {/* 지시 313: 목업 통계 카드 각주 — «자동 클러스터링 결과»는 기존 실제 각주,
-            노드·엣지·고아 노드 각주는 분해 값이 없어 목 자료다 (data-mock). */}
-        {opts?.note && (<Text data-mock={opts.noteMock ? 'true' : undefined} style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '14px' }}>{opts.note}</Text>)}
+            지시 446: 노드·엣지·고아 노드 각주도 실제 글 («연결이 없는 노드»)이라
+            목 자료가 아니다. */}
+        {opts?.note && (<Text style={{ color: '#9ca3af', fontSize: '10px', lineHeight: '14px' }}>{opts.note}</Text>)}
       </Stack>
     </Card>
   );
@@ -87,19 +86,21 @@ export default function ReportPage() {
             {stat('노드', data.meta.nodeTotal, { note: '워크스페이스 전체 합계' })}
             {stat('엣지', data.meta.edgeTotal, { note: '리포트에 모은 연결 수' })}
             {stat('커뮤니티 (서브시스템)', data.meta.communityCount, { note: '자동 클러스터링 결과' })}
-            {stat('고아 노드', data.meta.orphanCount, { note: SCREEN10_MOCK_ORPHAN_NOTE, noteMock: true, warn: true })}
+            {stat('고아 노드', data.meta.orphanCount, { note: '연결이 없는 노드', warn: true })}
           </Stack>
           {/* 지시 335 4: 목업에 없는 «활성 버킷 N · 위키 페이지 N» 줄은 내렸다 (아래를 34px 민다). */}
           <Stack style={{ gap: '16px' }}>
             <Stack direction="horizontal" style={{ gap: '16px' }}>
               {/* 지시 335 1: «핵심 개념 — 연결 수 상위» — 제목 줄에 «연결 수» 머리(x+308),
-                  행은 이름(284) + 막대 200×8 + 수(오른쪽). 연결 수는 응답에 없어 목업 값
-                  (38/31/27/19)을 목 자료로 붙인다. 빈 상태면 예시 행 4개를 목 자료로. */}
+                  행은 이름(284) + 막대 200×8 + 수(오른쪽). 지시 446: 연결 수는 응답에 없어
+                  실제 행의 막대·수 자리는 비운다(폭은 유지). 빈 상태면 예시 행 4개를
+                  목 자료로 — 묶음 머리에 «예시» 표시. */}
               <Card width={600} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '11px 24px 24px' }}>
                 <Stack gap={0}>
                   <Stack direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
                     <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, flex: '0 0 284px' }}>핵심 개념 — 연결 수 상위</Text>
                     <Text style={{ color: '#9ca3af', fontSize: '10px' }}>연결 수</Text>
+                    {data.keyConcepts.length === 0 && <MockNote />}
                   </Stack>
                   {(data.keyConcepts.length === 0 ? SCREEN10_MOCK_KEY_CONCEPTS.map((c, i) => (
                     <Stack key={`mock-kc-${i}`} direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
@@ -109,26 +110,26 @@ export default function ReportPage() {
                       </Stack>
                       <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', marginLeft: 'auto' }}>{c.count}</Text>
                     </Stack>
-                  )) : data.keyConcepts.slice(0, 4).map((c, i) => (
-                    <Stack key={i} direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
+                  )) : data.keyConcepts.slice(0, 4).map((c) => (
+                    <Stack key={c} direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
                       <Text data-ellipsis style={{ color: '#111827', fontSize: '13px', flex: '0 0 284px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c}</Text>
-                      <Stack data-mock="true" style={{ width: '200px', height: '8px', borderRadius: '4px', background: '#e5e7eb', flex: '0 0 200px', position: 'relative' }}>
-                        <Stack style={{ width: `${SCREEN10_MOCK_KEY_BARS[i % SCREEN10_MOCK_KEY_BARS.length]}px`, height: '8px', borderRadius: '4px', background: '#2563eb' }} />
-                      </Stack>
-                      <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', marginLeft: 'auto' }}>{SCREEN10_MOCK_KEY_COUNTS[i % SCREEN10_MOCK_KEY_COUNTS.length]}</Text>
+                      {/* 지시 446: 연결 수·막대는 주는 값이 없어 글자만 비운다(자리 200px 유지). */}
+                      <Stack style={{ width: '200px', height: '8px', flex: '0 0 200px' }} />
                     </Stack>
                   )))}
                 </Stack>
               </Card>
               {/* 지시 335 2: «서브시스템 (커뮤니티)» — «노드»·«내부 엣지» 칸 머리, 행마다
-                  색 점(12) + 이름 + 노드 수 + 내부 엣지 수. 수는 응답에 없어 목업 값을 목 자료로.
-                  빈 상태면 예시 행 4개를 목 자료로. 지시 335 3: 폭 372. */}
+                  색 점(12) + 이름 + 노드 수 + 내부 엣지 수. 지시 446: 수는 응답에 없어
+                  실제 행의 수 칸 글자만 비운다(폭 유지). 빈 상태면 예시 행 4개를 목
+                  자료로 — 묶음 머리에 «예시» 표시. 지시 335 3: 폭 372. */}
               <Card width={372} padding={6} style={{ minHeight: '196px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '11px 24px 24px' }}>
                 <Stack gap={0}>
                   <Stack direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
                     <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>서브시스템 (커뮤니티)</Text>
                     <Text style={{ color: '#9ca3af', fontSize: '10px', flex: '0 0 90px' }}>노드</Text>
                     <Text style={{ color: '#9ca3af', fontSize: '10px', flex: '0 0 76px' }}>내부 엣지</Text>
+                    {data.subsystems.length === 0 && <MockNote />}
                   </Stack>
                   {(data.subsystems.length === 0 ? SCREEN10_MOCK_SUBSYSTEMS.map((s, i) => (
                     <Stack key={`mock-sys-${i}`} direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
@@ -137,12 +138,13 @@ export default function ReportPage() {
                       <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', flex: '0 0 90px', paddingLeft: '8px' }}>{s.nodes}</Text>
                       <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', flex: '0 0 76px', paddingLeft: '8px' }}>{s.edges}</Text>
                     </Stack>
-                  )) : data.subsystems.map((sys, i) => (
-                    <Stack key={i} direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
-                      <Stack style={{ width: '12px', height: '12px', borderRadius: '50%', background: ['#2563eb', '#10b981', '#8b5cf6', '#f59e0b'][i % 4], flex: '0 0 12px', marginRight: '12px' }} />
+                  )) : data.subsystems.map((sys) => (
+                    <Stack key={sys} direction="horizontal" style={{ alignItems: 'center', minHeight: '32px' }}>
+                      <Stack style={{ width: '12px', height: '12px', borderRadius: '50%', background: ['#2563eb', '#10b981', '#8b5cf6', '#f59e0b'][data.subsystems.indexOf(sys) % 4], flex: '0 0 12px', marginRight: '12px' }} />
                       <Text data-ellipsis style={{ color: '#374151', fontSize: '12px', flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sys}</Text>
-                      <Text data-mock="true" style={{ color: '#374151', fontSize: '12px', flex: '0 0 90px', paddingLeft: '8px' }}>{SCREEN10_MOCK_SUBSYSTEMS[i % SCREEN10_MOCK_SUBSYSTEMS.length].nodes}</Text>
-                      <Text data-mock="true" style={{ color: '#6b7280', fontSize: '12px', flex: '0 0 76px', paddingLeft: '8px' }}>{SCREEN10_MOCK_SUBSYSTEMS[i % SCREEN10_MOCK_SUBSYSTEMS.length].edges}</Text>
+                      {/* 지시 446: 노드·내부 엣지 수는 주는 값이 없어 글자만 비운다(폭 유지). */}
+                      <Text>{''}</Text>
+                      <Text>{''}</Text>
                     </Stack>
                   )))}
                 </Stack>
@@ -150,11 +152,15 @@ export default function ReportPage() {
             </Stack>
             <Stack direction="horizontal" style={{ gap: '16px' }}>
               {/* 지시 335 6: «놀라운 연결» — 항목마다 두 줄(관계 12px + 설명 11px)과 오른쪽
-                  점수 알약 76×20. 실제 항목은 관계 글자만 준다(설명·점수 없음). 빈 상태면
-                  목업 예시 3건을 목 자료로 그린다 («데이터 없음»은 쓰지 않는다). */}
+                  점수 알약 76×20. 지시 446: 실제 항목은 관계 글자만 주므로 설명·점수는
+                  그리지 않는다. 빈 상태면 목업 예시 3건을 목 자료로 («데이터 없음»은
+                  쓰지 않는다) — 묶음 머리에 «예시» 표시. */}
               <Card width={600} padding={6} style={{ minHeight: '194px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 24px 8px' }}>
                 <Stack gap={0}>
-                  <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700, lineHeight: '30px' }}>놀라운 연결 — 예상 밖의 크로스 링크</Text>
+                  <Stack direction="horizontal" gap={1} style={{ alignItems: 'center', minHeight: '30px' }}>
+                    <Text style={{ color: '#111827', fontSize: '14px', fontWeight: 700 }}>놀라운 연결 — 예상 밖의 크로스 링크</Text>
+                    {data.surprisingLinks.length === 0 && <MockNote />}
+                  </Stack>
                   {data.surprisingLinks.length === 0 ? SCREEN10_MOCK_SURPRISES.map((s, i) => (
                     <Stack key={`mock-sl-${i}`} direction="horizontal" style={{ alignItems: 'center', minHeight: '48px' }}>
                       <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
@@ -163,13 +169,12 @@ export default function ReportPage() {
                       </Stack>
                       <Text data-mock="true" style={{ width: '76px', height: '20px', background: '#fffbeb', color: '#b45309', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', flex: '0 0 76px' }}>{s.score}</Text>
                     </Stack>
-                  )) : data.surprisingLinks.slice(0, 3).map((l, i) => (
-                    <Stack key={i} direction="horizontal" style={{ alignItems: 'center', minHeight: '48px' }}>
+                  )) : data.surprisingLinks.slice(0, 3).map((l) => (
+                    <Stack key={l} direction="horizontal" style={{ alignItems: 'center', minHeight: '48px' }}>
                       <Stack gap={0} style={{ flex: '1 1 auto', minWidth: 0 }}>
+                        {/* 지시 446: 설명·점수는 주는 값이 없어 관계 글자만 그린다. */}
                         <Text style={{ color: '#111827', fontSize: '12px', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</Text>
-                        <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px', lineHeight: '18px' }}>{SCREEN10_MOCK_SURPRISES[i % SCREEN10_MOCK_SURPRISES.length].desc}</Text>
                       </Stack>
-                      <Text data-mock="true" style={{ width: '76px', height: '20px', background: '#fffbeb', color: '#b45309', fontSize: '10px', borderRadius: '10px', lineHeight: '20px', textAlign: 'center', flex: '0 0 76px' }}>{SCREEN10_MOCK_SURPRISES[i % SCREEN10_MOCK_SURPRISES.length].score}</Text>
                     </Stack>
                   ))}
                 </Stack>

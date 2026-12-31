@@ -25,7 +25,8 @@ import {
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { ScreenHeader } from '@/src/components/bucket-screen';
-import { SCREEN18_MOCK_EXCEPTION_ROWS, SCREEN18_MOCK_SEARCH_NOTE } from '@/src/lib/mock/screen-18';
+import { SCREEN18_MOCK_EXCEPTION_ROWS } from '@/src/lib/mock/screen-18';
+import { MockNote } from '@/src/components/mock-note';
 
 /** 확인 대화 상태 — 물리적 통합 2단계용. */
 interface ConfirmState {
@@ -287,10 +288,6 @@ export default function IntegrationSettingsPage() {
             {mode === 'logical' && (
               <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
                 <Text style={{ color: '#047857', fontSize: '12px' }}>현재 사용 중</Text>
-                {/* 지시 325 (다): 목업 «현재 사용 중 · 검색 42ms (스토어 3개 병렬)»
-                    (:62)의 검색 각주 — 검색 시간·병렬 스토어 수를 주는 API 가 없어
-                    목업 글자 그대로 목 자료로 붙인다. */}
-                <Text data-mock="true" style={{ color: '#047857', fontSize: '12px' }}>{SCREEN18_MOCK_SEARCH_NOTE}</Text>
               </Stack>
             )}
           </Stack>
@@ -385,7 +382,7 @@ export default function IntegrationSettingsPage() {
                 자리에는 섞지 않는다). 체크 상자는 목업 모양(16x16 · rx3)이고
                 눌러도 아무 일도 하지 않는다. */}
             {bucketItems.length === 0 &&
-              SCREEN18_MOCK_EXCEPTION_ROWS.map((row) => (
+              SCREEN18_MOCK_EXCEPTION_ROWS.map((row, i) => (
                 <Stack key={row.label} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
                   <span
                     data-mock="true"
@@ -398,6 +395,7 @@ export default function IntegrationSettingsPage() {
                     {row.checked ? '✓' : ''}
                   </span>
                   <Text data-mock="true" style={{ color: row.checked ? '#111827' : '#374151', fontSize: '13px' }}>{row.label}</Text>
+                  {i === 0 && <MockNote />}
                 </Stack>
               ))}
           </Stack>

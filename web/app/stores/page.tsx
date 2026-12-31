@@ -18,6 +18,7 @@ import { formatDateTime } from '@/src/lib/datetime';
 import { stores, StoreItem, StoreRebuildResult, ApiError } from '@/src/lib/api';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { SCREEN13_MOCK_CONSTRAINT, SCREEN13_MOCK_MEMORY_HEADER, SCREEN13_MOCK_MEMORY_EMPTY, SCREEN13_MOCK_PLANNED_ROW } from '@/src/lib/mock/screen-13';
+import { MockNote } from '@/src/components/mock-note';
 
 const STATE_LABEL: Record<string, string> = {
   running: '실행 중',
@@ -189,6 +190,7 @@ export default function StoreManagePage() {
                     <span data-mock="true" aria-label={SCREEN13_MOCK_PLANNED_ROW.name} title={SCREEN13_MOCK_PLANNED_ROW.name} style={{ color: '#6b7280', fontSize: '14px', fontWeight: 600, marginRight: '12px', display: 'block', maxWidth: '240px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{SCREEN13_MOCK_PLANNED_ROW.name}</span>
                     <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>{SCREEN13_MOCK_PLANNED_ROW.sub}</Text>
                   </Stack>
+                  <MockNote />
                 </Stack>
               </Stack>
               <Stack gap={1} style={colStyle(160)}>

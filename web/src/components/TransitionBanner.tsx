@@ -8,7 +8,6 @@
 
 import { Stack, Text } from '@astryxdesign/core';
 import Link from 'next/link';
-import { SCREEN25_MOCK_PROGRESS_PILL } from '@/src/lib/mock/screen-25';
 
 /**
  * 전환 중 배너 — transitioning이 true면 목업 문구대로 배너를 보여준다.
@@ -26,11 +25,6 @@ export function TransitionBanner({ migrationId }: { migrationId?: string | null 
         <Text style={{ color: '#b45309', fontSize: '12px' }}>물리적 병합 완료 전까지 논리/물리 모드 결과를 병합하지 않습니다. 전환 완료 배너가 뜰 때까지 결과를 그대로 신뢰하지 마십시오.</Text>
       </Stack>
       {migrationId && typeof migrationId === 'string' && (<Link href={`/migration/${encodeURIComponent(migrationId)}`} data-testid="transition-progress-link" style={{ marginLeft: 'auto', flex: '0 0 auto', height: '26px', lineHeight: '24px', padding: '0 14px', borderRadius: '13px', background: '#ffffff', border: '1px solid #f59e0b', color: '#b45309', fontSize: '11px', textDecoration: 'none' }}>진행 상황 보기 →</Link>)}
-      {/* 지시 327 (다): 목업 진행 알약 «진행 92% ·약 1분»(:15-16) — 전환 진행률·
-          예상 시간을 주는 값이 없어 목업 글자 그대로 목 자료로 그린다. 목업 알약은
-          단추 아닌 상태 표시라 무동작 글자다. 실제 «진행 상황 보기 →» 링크(지시
-          286)는 별도 실제 요소라 그대로 둔다 — 링크 없으면 알약이 오른쪽 정렬. */}
-      <Text data-mock="true" style={{ marginLeft: migrationId ? '8px' : 'auto', flex: '0 0 auto', height: '26px', lineHeight: '24px', padding: '0 14px', borderRadius: '13px', background: '#ffffff', border: '1px solid #f59e0b', color: '#b45309', fontSize: '11px', textAlign: 'center', minWidth: '120px' }}>{SCREEN25_MOCK_PROGRESS_PILL}</Text>
     </Stack>
   );
 }
