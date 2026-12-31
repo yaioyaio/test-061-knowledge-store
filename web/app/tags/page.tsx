@@ -244,7 +244,8 @@ export default function TagsPage() {
 
   async function handleBulk(action: 'assign' | 'unassign') {
     const targetGids = parseGids(bulkGids);
-    if (!bulkTagId || targetGids.length === 0) {
+    const tagId = bulkTagId.trim() || selected?.id || '';
+    if (!tagId || targetGids.length === 0) {
       setBulkError('태그와 대상 gid를 모두 입력해야 합니다.');
       return;
     }
@@ -253,7 +254,7 @@ export default function TagsPage() {
     let confirmText = `노드 ${targetGids.length}개에 태그를 ${verb}할까요?`;
     try {
       const dry = await tags.bulk(
-        { action, tagId: bulkTagId, targetGids },
+        { action, tagId, targetGids },
         true,
       );
       if (dry.targetCount != null) {
@@ -268,7 +269,7 @@ export default function TagsPage() {
     setBulkError(null);
     setBulkResult(null);
     try {
-      const res = await tags.bulk({ action, tagId: bulkTagId, targetGids });
+      const res = await tags.bulk({ action, tagId, targetGids });
       setBulkResult(`${verb} 완료 — 반영 ${res.affected ?? 0}건`);
       // 사용 수 표시를 갱신한다.
       const list = await tags.list();
@@ -443,7 +444,7 @@ export default function TagsPage() {
                   <Stack data-testid="bulk-panel" gap={2} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', padding: '12px' }}>
                     {bulkError && (<Text color="accent" role="alert">{bulkError}</Text>)}
                     {bulkResult && (<Text color="secondary" size="xsm">{bulkResult}</Text>)}
-                    <TextInput label="일괄 태그 ID" value={bulkTagId} onChange={setBulkTagId} placeholder="부여·해제할 태그의 ID" />
+                    <TextInput label="일괄 태그 ID" value={bulkTagId} onChange={setBulkTagId} placeholder="비우면 왼쪽에서 고른 태그에 적용" />
                     <TextInput label="대상 gid" value={bulkGids} onChange={setBulkGids} placeholder="여러 개는 쉼표 또는 줄바꿈으로" />
                     <Stack direction="horizontal" gap={2}>
                       <Button label={bulkBusy ? '처리 중…' : '일괄 부여'} isDisabled={bulkBusy} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('assign')} />
