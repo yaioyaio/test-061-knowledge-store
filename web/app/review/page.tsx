@@ -28,7 +28,7 @@ import { formatDateTime } from '@/src/lib/datetime';
 import { knownUserMessage, userMessage } from '@/src/lib/user-message';
 import { nodePath } from '@/src/lib/gid';
 import { MockNote } from '@/src/components/mock-note';
-import { SCREEN06_MOCK_APPROVAL_RATE, SCREEN06_MOCK_STORE_NAME, SCREEN06_MOCK_BULK_APPROVE } from '@/src/lib/mock/screen-06';
+import { SCREEN06_MOCK_STORE_NAME, SCREEN06_MOCK_BULK_APPROVE } from '@/src/lib/mock/screen-06';
 
 /** 편집 대상 항목 — 한 번에 하나만 연다. */
 interface EditDraft {
@@ -181,7 +181,7 @@ export default function ReviewQueuePage() {
       {error && (<Text color="accent" role="alert">{error}</Text>)}
       {/* 지시 309: 목업 필터 칩 줄 (SCREEN-06 :51-57) — «전체» 칩은 기존 그대로,
           «AMBIGUOUS»·«INFERRED» 칩은 실제 카운트(promotedTag)로 붙인다 (지시 309 (나)).
-          오른쪽 «승인률 91%»는 주는 API 가 없어 목업 글자 그대로 목 자료다 (지시 309 (다)).
+          승인률은 주는 API 가 없어 그리지 않는다 (지시 444).
           지시 334 5: 칩 폭은 목업대로 고정(80·120·110)·가운데 글자·간격 10px. */}
       <Stack direction="horizontal" hAlign="between" style={{ alignItems: 'center' }}>
         <Stack direction="horizontal" style={{ gap: '10px', alignItems: 'center' }}>
@@ -191,7 +191,6 @@ export default function ReviewQueuePage() {
         </Stack>
         <Stack direction="horizontal" gap={1} style={{ alignItems: 'baseline' }}>
           <Text style={{ color: '#9ca3af', fontSize: '11px' }}>검수 대기 {items.length}건</Text>
-          <Text data-mock="true" style={{ color: '#9ca3af', fontSize: '11px' }}>· {SCREEN06_MOCK_APPROVAL_RATE}</Text>
         </Stack>
       </Stack>
       {items.length === 0 ? (
