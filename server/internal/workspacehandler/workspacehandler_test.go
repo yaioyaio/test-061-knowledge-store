@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yaioyaio/knowledge-studio/server/internal/conftoken"
 	"github.com/yaioyaio/knowledge-studio/server/internal/logging"
 	"github.com/yaioyaio/knowledge-studio/server/internal/ulid"
 )
@@ -415,5 +416,67 @@ func TestUpdateIntegrationModePhysicalBadToken(t *testing.T) {
 	}
 	if got := problemType(t, rec); !strings.HasSuffix(got, "/physical-integration-forbidden") {
 		t.Errorf("problem type = %s, physical-integration-forbidden 기대", got)
+	}
+}
+
+// 지시 480: PUT /workspace/integration-mode 의 targetBuckets 는 원본 목록이고
+// 대상은 넘기지 않는다(실행기가 새 병합 버킷을 만든다).
+type recordingMigrator struct {
+	tokens     *conftoken.Store
+	gotSources []string
+	gotTarget  string
+	called     bool
+}
+
+func (m *recordingMigrator) StartPhysicalMigration(_ context.Context, sourceBuckets []string, targetBucket string) (string, error) {
+	m.called = true
+	m.gotSources = sourceBuckets
+	m.gotTarget = targetBucket
+	return "mig-TEST", nil
+}
+
+func (m *recordingMigrator) PhysicalTokens() *conftoken.Store {
+	return m.tokens
+}
+
+func TestPhysicalDelegatesWithoutTarget(t *testing.T) {
+	h := setup(t)
+	fake := &recordingMigrator{tokens: conftoken.New()}
+	h.SetMigrator(fake)
+
+	body := `{"mode":"physical","targetBuckets":["bkt-AAAA","bkt-BBBB"]}`
+	req := httptest.NewRequest(http.MethodPut, "/workspace/integration-mode", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.UpdateIntegrationMode(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("1차 상태 = %d, 기대 422 (본문: %s)", rec.Code, rec.Body.String())
+	}
+	var p struct {
+		ConfirmToken string `json:"confirmToken"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+		t.Fatalf("본문 파싱 실패: %v", err)
+	}
+	if p.ConfirmToken == "" {
+		t.Fatal("확장 필드 confirmToken 없음")
+	}
+
+	body2 := `{"mode":"physical","confirmToken":"` + p.ConfirmToken + `","targetBuckets":["bkt-AAAA","bkt-BBBB"]}`
+	req2 := httptest.NewRequest(http.MethodPut, "/workspace/integration-mode", strings.NewReader(body2))
+	req2.Header.Set("Content-Type", "application/json")
+	rec2 := httptest.NewRecorder()
+	h.UpdateIntegrationMode(rec2, req2)
+	if rec2.Code != http.StatusAccepted {
+		t.Fatalf("2차 상태 = %d, 기대 202 (본문: %s)", rec2.Code, rec2.Body.String())
+	}
+	if !fake.called {
+		t.Error("가짜 실행기가 호출되지 않음")
+	}
+	if fake.gotTarget != "" {
+		t.Errorf("넘긴 대상 = %q, 기대 빈 글자", fake.gotTarget)
+	}
+	if len(fake.gotSources) != 2 || fake.gotSources[0] != "bkt-AAAA" || fake.gotSources[1] != "bkt-BBBB" {
+		t.Errorf("넘긴 원본 목록 = %v, 기대 [bkt-AAAA bkt-BBBB]", fake.gotSources)
 	}
 }
