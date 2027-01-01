@@ -43,6 +43,15 @@ const STEP_LABELS: Record<string, string> = {
   finalize: '확정',
 };
 
+/** 지시 483: 되돌리기(physical_to_logical) 방향의 단계 이름 — 서버 단계 이름은 전환과 같지만
+ *  하는 일이 다르다(snapshot 은 스냅샷 확인, copy-graph 는 스냅샷으로 스토어 복원). */
+const RESTORE_STEP_LABELS: Record<string, string> = {
+  validate: '검증',
+  snapshot: '스냅샷 확인',
+  'copy-graph': '스토어 복원',
+  finalize: '확정',
+};
+
 /** 지시 336 항목 2: 단계 표시 한 칸의 원 상태 색 — 온보딩 단계 표시와 같은 규격
  *  (완료 초록, 진행 파랑, 대기 회색 테두리). 지시 348 화면 19 항목 1: 대기 테두리는
  *  목업대로 #9ca3af. */
@@ -308,7 +317,7 @@ export default function MigrationStatusPage() {
      대신한다. */
   const steps: Array<{ label: string; desc: string; state: 'done' | 'running' | 'todo' }> = status
     ? status.steps.map((s) => ({
-        label: STEP_LABELS[s.name] ?? s.name,
+        label: (status.direction === 'physical_to_logical' ? RESTORE_STEP_LABELS[s.name] : undefined) ?? STEP_LABELS[s.name] ?? s.name,
         desc: s.state === 'done' ? '완료' : s.state === 'running' ? '진행 중' : '대기',
         state: (s.state === 'done' || s.state === 'running' ? s.state : 'todo') as 'done' | 'running' | 'todo',
       }))
@@ -332,7 +341,7 @@ export default function MigrationStatusPage() {
           취소·되돌리기 단추 줄 아래로 옮긴다 (아래). 실제 자료일 때만 배지. */}
       <ScreenHeader
         title="마이그레이션 실행 + 상태"
-        subtitle="논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증"
+        subtitle={status?.direction === 'physical_to_logical' ? '물리적 → 논리적 통합 복원 (R-MIG-1) · 스냅샷 확인 → 복원 → 확정' : '논리적 → 물리적 통합 전환 (R-MIG-1) · 스냅샷 생성 → 병합 → 검증'}
         right={status && badge ? <Badge label={badge.label} variant={badge.variant} /> : undefined}
       />
 
@@ -557,7 +566,7 @@ export default function MigrationStatusPage() {
             완료된 물리 통합에서만 활성 (서버가 state 확인 — 미완료면 409). */}
         <Button
           label={restoring ? '복원 준비 중…' : '되돌리기'}
-          isDisabled={restoring || isRunning}
+          isDisabled={restoring || isRunning || status?.direction === 'physical_to_logical'}
           style={{ width: '116px', height: '34px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '13px' }}
           clickAction={() => void handleRestorePreview()}
         />

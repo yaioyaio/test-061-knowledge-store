@@ -789,3 +789,24 @@ describe('지시 438 — 화면 11 삭제 중 비활성', () => {
     confirmSpy.mockRestore();
   });
 });
+
+describe('지시 484 — 일괄 대상 노드 검색', () => {
+  it('노드 검색으로 gid 를 대상 gid 칸에 추가한다', async () => {
+    stubFetch([
+      { match: (u) => u.includes('/search'), response: json(200, { items: [{ gid: 'ws-1:bkt-1:Concept-1', label: '인제스트 파이프라인', type: 'Concept', bucketId: 'bkt-1', bucketName: '문서', confidenceTag: 'EXTRACTED', confidence: 0.9, score: 1 }], nextCursor: null, hasMore: false, meta: { storesQueried: 1, tookMs: 1, excludedAmbiguous: 0, transitioning: false } }) },
+      { match: (u) => u.includes('/tags/rules'), response: json(200, ruleList) },
+      { match: () => true, response: json(200, { items: tagItems, count: 1 }) },
+    ]);
+    render(<TagsPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '일괄 부여 · 해제' })).toBeInTheDocument());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '일괄 부여 · 해제' }));
+    await waitFor(() => expect(screen.getByLabelText('대상 노드 검색')).toBeInTheDocument());
+    await user.type(screen.getByLabelText('대상 노드 검색'), '파이프');
+    await user.click(screen.getByRole('button', { name: '노드 검색' }));
+    await waitFor(() => expect(screen.getByText('인제스트 파이프라인 · 문서 · Concept')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: '추가' }));
+    await waitFor(() => expect(screen.getByLabelText('대상 gid')).toHaveValue('ws-1:bkt-1:Concept-1'));
+    expect(screen.getByRole('button', { name: '추가됨' })).toBeInTheDocument();
+  });
+});
