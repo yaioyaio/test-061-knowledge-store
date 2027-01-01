@@ -17,7 +17,7 @@ import {
 import { Card } from '@astryxdesign/core/Card';
 import { ScreenHeader } from '@/src/components/bucket-screen';
 import { MockNote } from '@/src/components/mock-note';
-import { tags, TagItem, TagRule, ApiError } from '@/src/lib/api';
+import { tags, search, TagItem, TagRule, ApiError, SearchItem } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
 import { tagOriginKind, tagOriginLabel } from '@/src/lib/tag-origin';
 import {
@@ -233,6 +233,11 @@ export default function TagsPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState<string | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
+  // 지시 484: 대상 노드 검색 — 통합 검색(GET /search)으로 찾아 gid 를 「대상 gid」 칸에 넣는다.
+  const [nodeQuery, setNodeQuery] = useState('');
+  const [nodeResults, setNodeResults] = useState<SearchItem[] | null>(null);
+  const [nodeSearching, setNodeSearching] = useState(false);
+  const [nodeSearchError, setNodeSearchError] = useState<string | null>(null);
 
   /** 붙여넣은 gid 목록을 정규화한다 — 빈 줄·공백 제거. */
   function parseGids(raw: string): string[] {
@@ -240,6 +245,30 @@ export default function TagsPage() {
       .split(/[\s,]+/)
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
+  }
+
+  /** 지시 484: 노드 검색 — 결과는 8건까지만 보인다. 0건이면 빈 배열(「없음」 안내). */
+  async function handleNodeSearch() {
+    const q = nodeQuery.trim();
+    if (!q || nodeSearching) return;
+    setNodeSearching(true);
+    setNodeSearchError(null);
+    try {
+      const res = await search.query(q, 8);
+      setNodeResults(res.items ?? []);
+    } catch (err) {
+      setNodeResults(null);
+      setNodeSearchError(userMessage(err, '노드 검색에 실패했습니다.'));
+    } finally {
+      setNodeSearching(false);
+    }
+  }
+
+  /** 지시 484: 고른 노드의 gid 를 「대상 gid」 칸 끝에 더한다 — 이미 있으면 그대로 둔다. */
+  function addTargetGid(gid: string) {
+    const current = parseGids(bulkGids);
+    if (current.includes(gid)) return;
+    setBulkGids([...current, gid].join('\n'));
   }
 
   async function handleBulk(action: 'assign' | 'unassign') {
@@ -446,6 +475,26 @@ export default function TagsPage() {
                     {bulkResult && (<Text color="secondary" size="xsm">{bulkResult}</Text>)}
                     <TextInput label="일괄 태그 ID" value={bulkTagId} onChange={setBulkTagId} placeholder="비우면 왼쪽에서 고른 태그에 적용" />
                     <TextInput label="대상 gid" value={bulkGids} onChange={setBulkGids} placeholder="여러 개는 쉼표 또는 줄바꿈으로" />
+                    {/* 지시 484: 노드 검색으로 대상 gid 넣기 — 손으로 붙여 넣는 길은 위 칸 그대로. */}
+                    <Stack direction="horizontal" gap={2} style={{ alignItems: 'flex-end' }}>
+                      <TextInput label="대상 노드 검색" value={nodeQuery} onChange={setNodeQuery} placeholder="노드 이름으로 찾아 아래에서 추가" />
+                      <Button label={nodeSearching ? '검색 중…' : '노드 검색'} isDisabled={nodeSearching || nodeQuery.trim().length === 0} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px', whiteSpace: 'nowrap' }} clickAction={() => void handleNodeSearch()} />
+                    </Stack>
+                    {nodeSearchError && (<Text color="accent" role="alert">{nodeSearchError}</Text>)}
+                    {nodeResults !== null && nodeResults.length === 0 && (<Text color="secondary" size="xsm">검색 결과가 없습니다. 다른 이름으로 찾거나 gid 를 직접 넣으세요.</Text>)}
+                    {nodeResults !== null && nodeResults.length > 0 && (
+                      <Stack data-testid="bulk-node-results" gap={1}>
+                        {nodeResults.map((n) => {
+                          const added = parseGids(bulkGids).includes(n.gid);
+                          return (
+                            <Stack key={n.gid} direction="horizontal" gap={2} style={{ alignItems: 'center' }}>
+                              <Text size="xsm" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.label} · {n.bucketName} · {n.type}</Text>
+                              <Button label={added ? '추가됨' : '추가'} isDisabled={added} style={{ height: '26px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 10px', whiteSpace: 'nowrap' }} clickAction={() => addTargetGid(n.gid)} />
+                            </Stack>
+                          );
+                        })}
+                      </Stack>
+                    )}
                     <Stack direction="horizontal" gap={2}>
                       <Button label={bulkBusy ? '처리 중…' : '일괄 부여'} isDisabled={bulkBusy} style={{ height: '30px', background: '#2563eb', borderRadius: '6px', color: '#ffffff', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('assign')} />
                       <Button label={bulkBusy ? '처리 중…' : '일괄 해제'} isDisabled={bulkBusy} style={{ height: '30px', background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '6px', color: '#374151', fontSize: '12px', padding: '0 16px' }} clickAction={() => handleBulk('unassign')} />
