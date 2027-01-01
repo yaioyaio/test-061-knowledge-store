@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코드 그래프 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  h1.mono { font-size: 1.6rem; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+  .where { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-top: 6px; }
+  .where .live { display: inline-flex; align-items: center; gap: 7px; }
+  .find-symbol { width: 250px; }
+  .views { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .way { white-space: nowrap; font-size: 0.87rem; }
+  .way::before { content: ""; display: inline-block; width: 20px; margin-right: 7px; vertical-align: middle; border-top: 2.5px solid var(--sure); }
+  .way.contract::before { border-top: 2.5px dashed var(--guess); }
+  .blast { display: grid; grid-template-columns: minmax(0, 1fr) 372px; }
+  .blast .pic { border-right: 1px solid var(--line); background: var(--paper); }
+  .blast svg { display: block; width: 100%; height: auto; }
+  .ringline { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+  .ringname { font-size: 11px; fill: var(--muted); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; }
+  .hop { stroke: var(--sure); stroke-width: 2; fill: none; }
+  .hop.contract { stroke: var(--guess); stroke-dasharray: 7 4; }
+  .hop.on { stroke-width: 5; }
+  .sym { cursor: pointer; }
+  .sym circle { fill: var(--sure); stroke: var(--sure); stroke-width: 2; }
+  .sym.guess circle { fill: var(--guess-wash); stroke: var(--guess); }
+  .sym.on circle { stroke: var(--ink); stroke-width: 3.5; }
+  .sym.core circle { fill: var(--teal); stroke: var(--teal-wash); stroke-width: 9; }
+  .sym text, .core text { font-family: var(--mono); font-size: 11px; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+  .sym.core { cursor: default; }
+  .sym.core text { font-size: 13px; font-weight: 700; }
+  .sym.on text { font-weight: 700; }
+  .reach { max-height: 562px; overflow-y: auto; }
+  .reach h3 { padding: 10px 16px 6px; background: var(--surface); position: sticky; top: 0; border-bottom: 1px solid var(--line); }
+  .reach button { display: grid; gap: 2px; width: 100%; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+  .reach button:hover { background: var(--paper); }
+  .reach button[aria-pressed="true"] { background: var(--teal-wash); }
+  .reach button:focus-visible { outline-offset: -2px; }
+  .reach .mono { font-weight: 650; overflow-wrap: anywhere; }
+  .ends { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 18px; }
+  .ends .field { flex: 1 1 260px; }
+  .route { list-style: none; margin: 0; padding: 0; }
+  .route .stop { display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; }
+  .route .stop b { overflow-wrap: anywhere; }
+  .route .leg { margin: 4px 0 4px 10px; padding: 9px 0 9px 20px; border-left: 2.5px solid var(--sure); display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 0.9rem; }
+  .route .leg.contract { border-left: 2.5px dashed var(--guess); }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 1000px) {
+    .blast { grid-template-columns: 1fr; }
+    .blast .pic { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body data-verb="보기" data-page="code.html" data-vessel="0">
+<main>
+  <div class="page-head">
+    <div>
+      <h1 class="mono">RefundService.Issue</h1>
+      <div class="where">
+        <span class="mono">refund/service.go:44</span>
+        <span class="muted">결제 서비스 코드</span>
+        <span class="live"><span class="dot"></span>Gortex 가 2초 전에 갱신</span>
+      </div>
+    </div>
+    <div class="actions">
+      <input class="input find-symbol" list="symbols" aria-label="다른 심볼 보기" placeholder="다른 심볼 이름">
+      <datalist id="symbols"><option>RefundService.Validate</option><option>LedgerRepo.Append</option><option>SettlementBatch.Run</option><option>IdempotencyKey.Check</option><option>PaymentGateway.Capture</option></datalist>
+      <a class="btn" href="graph.html">그래프에서 보기</a>
+      <button class="btn primary" type="button" data-toast="편집기에서 refund/service.go 44번째 줄을 열었습니다">편집기에서 열기</button>
+    </div>
+  </div>
+
+  <div class="views">
+    <div class="seg" role="group" aria-label="보는 방식">
+      <button type="button" aria-pressed="false" data-show="v-callers" data-group="view">부르는 곳 7</button>
+      <button type="button" aria-pressed="false" data-show="v-callees" data-group="view">부르는 것 4</button>
+      <button type="button" aria-pressed="true" data-show="v-blast" data-group="view">바꾸면 영향받는 곳 14</button>
+      <button type="button" aria-pressed="false" data-show="v-path" data-group="view">두 심볼 사이 길</button>
+    </div>
+    <div class="legend">
+      <span class="way" title="구문 분석과 언어 서버가 코드에서 그대로 읽었습니다">코드에서 확정</span>
+      <span class="way contract" title="다른 저장소와 API 계약을 맞춰 보고 이었습니다">계약으로 추론</span>
+    </div>
+  </div>
+
+  <section class="panel flush" id="v-blast" data-pane="view" aria-label="바꾸면 영향받는 곳">
+    <div class="panel-head">
+      <h2>이 심볼을 바꾸면 세 걸음 안에서 14곳이 영향받습니다</h2>
+      <span class="muted small">확정 12, 추론 2</span>
+    </div>
+    <div class="blast">
+      <div class="pic"><svg id="pic" viewBox="-20 25 760 560" role="img" aria-label="RefundService.Issue 에서 바깥으로 퍼지는 영향 범위. 한 걸음에 7곳, 두 걸음에 5곳, 세 걸음에 2곳입니다."></svg></div>
+      <div class="reach" id="reach"></div>
+    </div>
+  </section>
+
+  <section class="panel flush" id="v-callers" data-pane="view" hidden>
+    <div class="panel-head"><h2>RefundService.Issue 를 부르는 곳 7곳</h2><span class="muted small">모두 이 저장소 안에 있습니다</span></div>
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>부르는 심볼</th><th>위치</th><th>언제 부르나</th><th>어떻게 알아냈나</th><th>신뢰도</th></tr></thead>
+      <tbody id="callers"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel flush" id="v-callees" data-pane="view" hidden>
+    <div class="panel-head"><h2>RefundService.Issue 가 부르는 것 4개</h2><span class="muted small">코드에 적힌 차례대로</span></div>
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>불리는 심볼</th><th>위치</th><th>하는 일</th><th>어떻게 알아냈나</th><th>신뢰도</th></tr></thead>
+      <tbody>
+        <tr><td class="mono"><b>IdempotencyKey.Check</b></td><td class="mono">idempotency/key.go:29</td><td>같은 키로 온 요청인지 봅니다</td><td><span class="way">코드에서 확정</span></td><td><span class="conf sure">확정</span></td></tr>
+        <tr><td class="mono"><b>RefundService.Validate</b></td><td class="mono">refund/service.go:71</td><td>남은 환불 가능 금액을 확인합니다</td><td><span class="way">코드에서 확정</span></td><td><span class="conf sure">확정</span></td></tr>
+        <tr><td class="mono"><b>PaymentGateway.Cancel</b></td><td class="mono">gateway/payment.go:141</td><td>결제를 취소해 돈을 돌려줍니다</td><td><span class="way">코드에서 확정</span></td><td><span class="conf sure">확정</span></td></tr>
+        <tr><td class="mono"><b>LedgerRepo.Append</b></td><td class="mono">ledger/repo.go:52</td><td>원장에 환불 한 줄을 남깁니다</td><td><span class="way">코드에서 확정</span></td><td><span class="conf sure">확정</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="v-path" data-pane="view" hidden>
+    <div class="ends">
+      <div class="field"><label for="from">시작 심볼</label><input id="from" class="mono" value="RefundScreen.onConfirm"></div>
+      <div class="field"><label for="to">끝 심볼</label><input id="to" class="mono" value="LedgerRepo.Append"></div>
+      <button class="btn primary" type="button" data-toast="가장 짧은 길을 다시 찾았습니다. 네 걸음입니다">길 찾기</button>
+    </div>
+    <h2>가장 짧은 길은 네 걸음입니다</h2>
+    <ol class="route">
+      <li><div class="stop"><b class="mono">RefundScreen.onConfirm</b><span class="muted small">옛 모바일 앱, RefundScreen.kt:73</span></div>
+        <div class="leg"><span>부름</span><span class="way">코드에서 확정</span><span class="conf sure">확정</span></div></li>
+      <li><div class="stop"><b class="mono">RefundApi.requestRefund</b><span class="muted small">옛 모바일 앱, RefundApi.kt:22</span></div>
+        <div class="leg contract"><span>계약 <b class="mono">POST /v1/refunds</b></span><span class="way contract">계약으로 추론</span><span class="conf guess">추론</span></div></li>
+      <li><div class="stop"><b class="mono">RefundHandler.Create</b><span class="muted small">결제 서비스 코드, refund/handler.go:31</span></div>
+        <div class="leg"><span>부름</span><span class="way">코드에서 확정</span><span class="conf sure">확정</span></div></li>
+      <li><div class="stop"><b class="mono">RefundService.Issue</b><span class="chip on">지금 보는 심볼</span><span class="muted small">결제 서비스 코드, refund/service.go:44</span></div>
+        <div class="leg"><span>부름</span><span class="way">코드에서 확정</span><span class="conf sure">확정</span></div></li>
+      <li><div class="stop"><b class="mono">LedgerRepo.Append</b><span class="muted small">결제 서비스 코드, ledger/repo.go:52</span></div></li>
+    </ol>
+  </section>
+
+  <section class="panel flush" style="margin-top:16px">
+    <div class="panel-head"><h2>다른 저장소와 맺은 계약</h2><span class="muted small">같은 계약 이름을 쓰는 심볼끼리 이었습니다</span></div>
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>계약 이름</th><th>이 저장소에서 받는 곳</th><th>상대 저장소에서 부르는 곳</th><th>어떻게 알아냈나</th><th>신뢰도</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="mono"><b>POST /v1/refunds</b></td>
+          <td><span class="mono">RefundHandler.Create</span><br><span class="muted small">refund/handler.go:31</span></td>
+          <td><span class="mono">RefundApi.requestRefund</span><br><span class="muted small">옛 모바일 앱, RefundApi.kt:22</span></td>
+          <td><span class="way contract">계약으로 추론</span></td><td><span class="conf guess">추론</span></td>
+        </tr>
+        <tr>
+          <td class="mono"><b>POST /v1/refunds/partial</b></td>
+          <td><span class="mono">RefundHandler.CreatePartial</span><br><span class="muted small">refund/handler.go:67</span></td>
+          <td colspan="3" class="muted">부르는 저장소를 찾지 못했습니다. <a href="repo.html">저장소를 더 연결</a>하면 다시 맞춰 봅니다.</td>
+        </tr>
+      </tbody>
+    </table></div>
+    <p class="muted small" style="padding:10px 20px;border-top:1px solid var(--line)">「옛 모바일 앱」은 보관된 버킷입니다. 보관하기 전 코드와 맞춘 결과라서 그 뒤에 바뀐 내용은 들어 있지 않습니다.</p>
+  </section>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  // 이름, 위치, 걸음, 어디를 거쳐(번호, -1 은 가운데), 가로, 세로, 글자를 위에 둘지, 계약 걸음인지, 길의 신뢰도, 언제 부르나
+  var S = [
+    ['RefundHandler.Create', 'refund/handler.go:31', 1, -1, 205, 261, 0, 0, '확정', '환불 요청을 받을 때'],
+    ['SettlementBatch.Run', 'settlement/batch.go:118', 1, -1, 515, 261, 0, 0, '확정', '정산하다 빠진 환불을 찾았을 때'],
+    ['PaymentGateway.Capture', 'gateway/payment.go:88', 1, -1, 503, 357, 0, 0, '확정', '승인 뒤 주문 저장에 실패했을 때'],
+    ['RefundService.IssuePartial', 'refund/service.go:96', 1, -1, 217, 357, 0, 0, '확정', '부분 환불 금액을 정한 뒤'],
+    ['RefundRetry.Run', 'refund/retry.go:27', 1, -1, 270, 396, 0, 0, '확정', '응답이 없던 환불을 다시 보낼 때'],
+    ['TestRefundService_Issue', 'refund/service_test.go:21', 1, -1, 360, 185, 1, 0, '확정', '한 번 지급하는 경우를 시험할 때'],
+    ['TestRefundService_IssueTwice', 'refund/service_test.go:58', 1, -1, 418, 408, 0, 0, '확정', '같은 키로 두 번 부르는 경우를 시험할 때'],
+    ['RefundApi.requestRefund', '옛 모바일 앱, RefundApi.kt:22', 2, 0, 111, 215, 0, 1, '추론'],
+    ['RefundHandler.CreatePartial', 'refund/handler.go:67', 2, 3, 120, 397, 0, 0, '확정'],
+    ['SettlementJob.Start', 'settlement/job.go:19', 2, 1, 609, 215, 0, 0, '확정'],
+    ['TestSettlementBatch_Run', 'settlement/batch_test.go:34', 2, 1, 525, 140, 1, 0, '확정'],
+    ['CheckoutHandler.Confirm', 'checkout/handler.go:44', 2, 2, 600, 397, 0, 0, '확정'],
+    ['RefundScreen.onConfirm', '옛 모바일 앱, RefundScreen.kt:73', 3, 7, 173, 70, 1, 0, '추론'],
+    ['main.registerJobs', 'cmd/payments/main.go:62', 3, 9, 667, 165, 1, 0, '확정']
+  ];
+  var CX = 360, CY = 300, STEP = ['', '한 걸음', '두 걸음', '세 걸음'];
+  var pic = document.getElementById('pic'), reach = document.getElementById('reach');
+  function way(s) { return s[7] ? '<span class="way contract">계약으로 추론</span>' : '<span class="way">코드에서 확정</span>'; }
+  function conf(s) { return '<span class="conf ' + (s[8] === '추론' ? 'guess' : 'sure') + '">' + s[8] + '</span>'; }
+
+  var h = [[355, 270], [275, 200], [165, 115]].map(function (r) { return '<ellipse class="ringline" cx="360" cy="300" rx="' + r[0] + '" ry="' + r[1] + '"/>'; }).join('');
+  h += '<text class="ringname" x="243" y="223">한 걸음</text><text class="ringname" x="166" y="163">두 걸음</text><text class="ringname" x="109" y="113">세 걸음</text>';
+  S.forEach(function (s, i) {
+    var p = s[3] < 0 ? [CX, CY] : [S[s[3]][4], S[s[3]][5]];
+    h += '<path class="hop' + (s[7] ? ' contract' : '') + '" data-i="' + i + '" d="M' + p[0] + ' ' + p[1] + 'L' + s[4] + ' ' + s[5] + '"/>';
+  });
+  h += '<g class="sym core"><circle cx="360" cy="300" r="20"/><text x="360" y="343">RefundService.Issue</text></g>';
+  S.forEach(function (s, i) {
+    h += '<g class="sym' + (s[8] === '추론' ? ' guess' : '') + '" data-i="' + i + '"><circle cx="' + s[4] + '" cy="' + s[5] + '" r="' + (10 - s[2]) + '"/><text x="' + s[4] + '" y="' + (s[5] + (s[6] ? -14 : 20)) + '">' + s[0] + '</text></g>';
+  });
+  pic.innerHTML = h;
+
+  reach.innerHTML = [1, 2, 3].map(function (n) {
+    var rows = S.map(function (s, i) { return [s, i]; }).filter(function (x) { return x[0][2] === n; });
+    return '<h3>' + STEP[n] + ' <span class="muted">' + rows.length + '곳</span></h3>' + rows.map(function (x) {
+      var s = x[0];
+      return '<button type="button" aria-pressed="false" data-i="' + x[1] + '"><span class="spread"><span class="mono">' + s[0] + '</span>' + conf(s) + '</span>' +
+        '<span class="spread"><span class="muted small">' + s[1] + '</span>' + way(s) + '</span></button>';
+    }).join('');
+  }).join('') + '<p class="muted small" style="padding:12px 16px">가운데까지 오는 길에 추론한 걸음이 하나라도 있으면 그 심볼의 신뢰도는 추론입니다.</p>';
+
+  document.getElementById('callers').innerHTML = S.filter(function (s) { return s[2] === 1; }).map(function (s) {
+    return '<tr><td class="mono"><b>' + s[0] + '</b></td><td class="mono">' + s[1] + '</td><td>' + s[9] + '</td><td>' + way(s) + '</td><td>' + conf(s) + '</td></tr>';
+  }).join('');
+
+  // 하나를 고르면 가운데에서 거기까지 가는 길을 굵게 한다.
+  function pick(i, fromPicture) {
+    var route = []; for (var k = i; k >= 0; k = S[k][3]) route.push(String(k));
+    document.querySelectorAll('#pic [data-i]').forEach(function (n) { n.classList.toggle('on', route.indexOf(n.dataset.i) >= 0); });
+    reach.querySelectorAll('button').forEach(function (b) {
+      var hit = b.dataset.i === String(i); b.setAttribute('aria-pressed', hit);
+      if (hit && fromPicture) reach.scrollTop += b.getBoundingClientRect().top - reach.getBoundingClientRect().top - 60;
+    });
+  }
+  reach.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) pick(+b.dataset.i); });
+  pic.addEventListener('click', function (e) { var g = e.target.closest('.sym[data-i]'); if (g) pick(+g.dataset.i, true); });
+  document.querySelector('.find-symbol').addEventListener('change', function () {
+    if (this.value) window.ksToast(this.value + ' 의 코드 그래프를 열었습니다');
+  });
+  pick(7);
+})();
+</script>
+</body>
+</html>

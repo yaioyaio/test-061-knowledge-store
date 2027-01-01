@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>태그 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .bulk { border-color: var(--teal); }
+  .scroll { overflow-x: auto; }
+  .box { padding: 16px 20px; }
+  .tags td { padding: 8px 10px; }
+  .tags tr.sel td { background: var(--teal-wash); color: var(--teal-ink); font-weight: 650; }
+  .tags button { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .count-line { font-size: 1.5rem; font-weight: 750; letter-spacing: -0.02em; margin: 14px 0 6px; }
+  .box .actions { margin-top: 12px; }
+</style>
+</head>
+<body data-verb="관리" data-page="tags.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>태그</h1>
+      <p>버킷은 어디에 담을지를, 태그는 무엇으로 묶어 볼지를 정합니다. 노드 하나에 태그를 여러 개 붙일 수 있습니다.</p>
+    </div>
+    <div class="actions">
+      <input class="input" id="new-tag" aria-label="새 태그 이름" placeholder="새 태그 이름" style="width:180px">
+      <button type="button" class="btn" id="add-tag">태그 만들기</button>
+    </div>
+  </div>
+
+  <div class="split left-side">
+    <div class="stack">
+      <section class="panel flush">
+        <div class="panel-head"><h2>태그 목록</h2></div>
+        <table class="tbl tags">
+          <thead><tr><th>이름</th><th class="r">손</th><th class="r">규칙</th><th class="r">노드</th></tr></thead>
+          <tbody id="tag-rows">
+            <tr class="sel"><td><button type="button">장애 대응</button></td><td class="r" id="t-hand">9</td><td class="r">15</td><td class="r" id="t-all">24</td></tr>
+            <tr><td><button type="button" data-toast="이 목업은 「장애 대응」만 자세히 보여 줍니다">환불</button></td><td class="r">23</td><td class="r">119</td><td class="r">142</td></tr>
+            <tr><td><button type="button" data-toast="이 목업은 「장애 대응」만 자세히 보여 줍니다">정산</button></td><td class="r">14</td><td class="r">72</td><td class="r">86</td></tr>
+            <tr><td><button type="button" data-toast="이 목업은 「장애 대응」만 자세히 보여 줍니다">멱등성</button></td><td class="r">31</td><td class="r">0</td><td class="r">31</td></tr>
+            <tr><td><button type="button" data-toast="이 목업은 「장애 대응」만 자세히 보여 줍니다">결정 기록</button></td><td class="r">2</td><td class="r">10</td><td class="r">12</td></tr>
+            <tr><td><button type="button" data-toast="이 목업은 「장애 대응」만 자세히 보여 줍니다">옛 앱 이전</button></td><td class="r">8</td><td class="r">0</td><td class="r">8</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <p class="note">태그는 버킷과 다른 축입니다. 버킷을 보관해도 태그와 붙인 기록은 남습니다.</p>
+      <section class="panel">
+        <h2>태그가 쓰이는 곳</h2>
+        <ul class="list">
+          <li><a href="search.html">찾기의 거르기</a><br><span class="muted small">태그가 붙은 결과만 봅니다.</span></li>
+          <li><a href="graph.html">그래프의 거르기</a><br><span class="muted small">태그가 붙은 노드만 그립니다.</span></li>
+          <li><a href="wiki.html">위키의 묶음</a><br><span class="muted small">태그별로 페이지를 모읍니다.</span></li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel flush bulk">
+        <div class="panel-head">
+          <h2>「장애 대응」 한꺼번에 붙이기·떼기</h2>
+          <div class="seg" role="group" aria-label="할 일" id="act">
+            <button type="button" aria-pressed="true" data-v="add">붙이기</button>
+            <button type="button" aria-pressed="false" data-v="remove">떼기</button>
+          </div>
+        </div>
+
+        <div class="box" id="bulk-pick">
+          <div class="seg" role="group" aria-label="대상 고르는 방법" style="margin-bottom:12px">
+            <button type="button" aria-pressed="true" data-show="by-find" data-group="how">찾아서 고르기</button>
+            <button type="button" aria-pressed="false" data-show="by-rule" data-group="how">조건으로 고르기</button>
+          </div>
+          <div class="field" id="by-find" data-pane="how">
+            <label for="q">찾는 말</label>
+            <input id="q" value="환불이 두 번 나가는 경우">
+            <span class="hint">찾기 결과에 나온 노드가 대상이 됩니다.</span>
+          </div>
+          <div class="grid cols-3" id="by-rule" data-pane="how" hidden>
+            <div class="field"><label for="c-bucket">버킷</label><select id="c-bucket"><option>결제 서비스 코드</option><option selected>설계 문서</option><option>내 노트</option></select></div>
+            <div class="field"><label for="c-kind">종류</label><select id="c-kind"><option selected>개념</option><option>문서</option><option>심볼</option></select></div>
+            <div class="field"><label for="c-word">이름에 들어간 말</label><input id="c-word" value="환불"></div>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="count">대상 세기</button></div>
+        </div>
+
+        <div class="box" id="bulk-preview" hidden>
+          <p class="count-line" id="count-line"></p>
+          <p class="muted small" id="count-sub"></p>
+          <ul class="list" id="sample"></ul>
+          <div class="actions">
+            <button type="button" class="btn primary" id="go"></button>
+            <button type="button" class="btn quiet" id="back">대상 다시 고르기</button>
+          </div>
+        </div>
+
+        <div class="box" id="bulk-confirm" hidden>
+          <div class="note warn" id="confirm-text"></div>
+          <div class="actions">
+            <button type="button" class="btn primary" id="yes"></button>
+            <button type="button" class="btn quiet" id="no">그만두기</button>
+          </div>
+        </div>
+
+        <div class="box" id="bulk-done" hidden>
+          <div class="note" id="done-text"></div>
+          <div class="actions">
+            <button type="button" class="btn" id="undo">되돌리기</button>
+            <button type="button" class="btn quiet" id="again">다른 대상 고르기</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel flush">
+        <div class="panel-head"><h2>자동으로 붙이는 규칙</h2><button type="button" class="btn small" id="recalc">지금 다시 계산</button></div>
+        <div class="scroll">
+          <table class="tbl">
+            <thead><tr><th>규칙</th><th class="r">걸린 노드</th><th>사용</th></tr></thead>
+            <tbody>
+              <tr><td>제목에 <input class="input" value="회고" aria-label="규칙에 쓰는 말" style="width:90px;height:30px">가 들어간 문서</td><td class="r">6</td><td><button type="button" class="btn small switch" role="switch" aria-checked="true" aria-label="회고 규칙 사용"><i></i></button></td></tr>
+              <tr><td>제목에 <input class="input" value="장애" aria-label="규칙에 쓰는 말" style="width:90px;height:30px">가 들어간 노트</td><td class="r">9</td><td><button type="button" class="btn small switch" role="switch" aria-checked="true" aria-label="장애 규칙 사용"><i></i></button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="box">
+          <p class="muted small" id="recalc-note">규칙을 바꾸면 규칙으로 붙은 태그를 다시 계산합니다. 손으로 붙인 태그는 그대로입니다. 마지막 계산 오늘 09:12.</p>
+          <div class="actions"><button type="button" class="btn quiet" data-toast="새 규칙 줄을 만들었습니다. 조건을 적고 다시 계산해 주세요">규칙 추가</button></div>
+        </div>
+      </section>
+
+      <section class="panel flush">
+        <div class="panel-head"><h2>「장애 대응」이 붙은 노드</h2><span class="muted small">24개 중 6개를 보여 줍니다</span></div>
+        <div class="scroll">
+          <table class="tbl">
+            <thead><tr><th>노드</th><th>종류</th><th>버킷</th><th>붙은 방법</th><th>신뢰도</th></tr></thead>
+            <tbody>
+              <tr><td>2027 결제 장애 회고.pdf</td><td><span class="kind">문서</span></td><td>설계 문서</td><td><span class="chip">규칙: 회고</span></td><td><span class="conf sure">확정</span></td></tr>
+              <tr><td>환불 중복 지급</td><td><span class="kind">개념</span></td><td>설계 문서</td><td><span class="chip on">손으로</span></td><td><span class="conf guess">추론</span></td></tr>
+              <tr><td class="mono">RefundService.Issue</td><td><span class="kind">심볼</span></td><td>결제 서비스 코드</td><td><span class="chip on">손으로</span></td><td><span class="conf sure">확정</span></td></tr>
+              <tr><td class="mono">IdempotencyKey.Check</td><td><span class="kind">심볼</span></td><td>결제 서비스 코드</td><td><span class="chip on">손으로</span></td><td><span class="conf sure">확정</span></td></tr>
+              <tr><td>장애 당일 대응 메모</td><td><span class="kind">노트</span></td><td>내 노트</td><td><span class="chip">규칙: 장애</span></td><td><span class="conf sure">확정</span></td></tr>
+              <tr><td>멱등성 키 결정 기록.md</td><td><span class="kind">문서</span></td><td>설계 문서</td><td><span class="chip on">손으로</span></td><td><span class="conf sure">확정</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var PANES = ['bulk-pick', 'bulk-preview', 'bulk-confirm', 'bulk-done'];
+  var PLAN = {
+    add: { n: 37, after: 61, hand: 46, verb: '붙이기', done: '붙였습니다', line: '37개 노드에 붙습니다',
+      sub: '심볼 21, 문서 5, 개념 7, 노트 4. 이미 붙어 있는 노드는 뺐습니다.',
+      sample: ['RefundService.Validate', 'LedgerRepo.Append', '환불 정책 개정안.docx', '부분 환불'] },
+    remove: { n: 5, after: 19, hand: 4, verb: '떼기', done: '뗐습니다', line: '5개 노드에서 뗍니다',
+      sub: '손으로 붙인 노드만 뗍니다. 규칙으로 붙은 태그는 규칙을 고쳐야 떨어집니다.',
+      sample: ['환불 중복 지급', 'RefundService.Issue', 'IdempotencyKey.Check', '멱등성 키 결정 기록.md'] }
+  };
+  var act = 'add';
+  function show(id) { PANES.forEach(function (p) { $(p).hidden = p !== id; }); }
+  function counts(all, hand) { $('t-all').textContent = all; $('t-hand').textContent = hand; }
+
+  $('act').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (!$('bulk-done').hidden) { window.ksToast('「다른 대상 고르기」를 누른 뒤 바꿔 주세요'); setTimeout(syncAct, 0); return; }
+    act = b.dataset.v;
+    show('bulk-pick');
+  });
+  function syncAct() {
+    $('act').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === act)); });
+  }
+  $('count').addEventListener('click', function () {
+    var p = PLAN[act];
+    $('count-line').textContent = p.line;
+    $('count-sub').textContent = p.sub;
+    $('sample').innerHTML = p.sample.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '<li class="muted small">외 ' + (p.n - p.sample.length) + '개</li>';
+    $('go').textContent = p.n + '개에 ' + p.verb;
+    if (act === 'remove') $('go').textContent = p.n + '개에서 떼기';
+    show('bulk-preview');
+  });
+  $('go').addEventListener('click', function () {
+    var p = PLAN[act];
+    $('confirm-text').textContent = '「장애 대응」 태그를 ' + p.n + '개 노드' + (act === 'add' ? '에 붙일까요?' : '에서 뗄까요?') + ' 끝난 뒤 되돌릴 수 있습니다.';
+    $('yes').textContent = act === 'add' ? '태그 붙이기' : '태그 떼기';
+    show('bulk-confirm');
+  });
+  $('yes').addEventListener('click', function () {
+    var p = PLAN[act];
+    counts(p.after, p.hand);
+    $('done-text').textContent = p.n + '개 노드' + (act === 'add' ? '에 ' : '에서 ') + p.done + '. 「장애 대응」은 이제 ' + p.after + '개입니다.';
+    $('undo').hidden = false;
+    show('bulk-done');
+  });
+  $('undo').addEventListener('click', function () {
+    counts(24, 9);
+    $('done-text').textContent = '되돌렸습니다. 「장애 대응」은 다시 24개입니다.';
+    $('undo').hidden = true;
+  });
+  $('back').addEventListener('click', function () { show('bulk-pick'); });
+  $('no').addEventListener('click', function () { show('bulk-preview'); });
+  $('again').addEventListener('click', function () { show('bulk-pick'); });
+
+  $('recalc').addEventListener('click', function () {
+    $('recalc-note').textContent = '방금 다시 계산했습니다. 손으로 붙인 태그는 그대로입니다.';
+    window.ksToast('규칙 태그를 다시 계산했습니다');
+  });
+
+  $('add-tag').addEventListener('click', function () {
+    var name = $('new-tag').value.trim();
+    if (!name) { window.ksToast('태그 이름을 적고 다시 눌러 주세요'); return; }
+    var row = $('tag-rows').insertRow();
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    row.insertCell().appendChild(b);
+    for (var i = 0; i < 3; i++) { var c = row.insertCell(); c.className = 'r'; c.textContent = '0'; }
+    $('new-tag').value = '';
+    window.ksToast('태그를 만들었습니다');
+  });
+})();
+</script>
+</body>
+</html>

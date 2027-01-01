@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시작하기 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  body { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; }
+  main { width: 100%; max-width: 960px; }
+  .card { padding: 0; overflow: hidden; }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 24px; background: var(--ink); color: #fff; font-weight: 750; }
+  .login { max-width: 380px; margin: 0 auto; padding: 48px 20px; display: grid; gap: 14px; }
+  .intro { padding: 20px 24px; border-bottom: 1px solid var(--line); background: var(--teal-wash); }
+  .wizard { display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+  .side { padding: 14px 20px; border-right: 1px solid var(--line); }
+  .side .steps li { grid-template-columns: 28px 1fr; }
+  .side .steps li.now span { font-weight: 750; color: var(--teal-ink); }
+  .step { padding: 22px 28px 20px; display: grid; gap: 14px; align-content: start; min-height: 420px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 6px; }
+  .pick { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 11px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-m); cursor: pointer; }
+  .pick:has(input:checked) { border-color: var(--teal); background: var(--teal-wash); }
+  .pick input { margin: 4px 0 0; accent-color: var(--teal); }
+  .tools td { vertical-align: top; }
+  @media (max-width: 760px) { .wizard { grid-template-columns: 1fr; } .side { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body data-shell="none">
+<main>
+  <div class="panel card">
+    <div class="card-top">
+      <span>지식 스튜디오</span>
+      <div class="seg" role="group" aria-label="화면 상태">
+        <button type="button" aria-pressed="false" data-show="s-login" data-group="state">로그인</button>
+        <button type="button" aria-pressed="true" data-show="s-first" data-group="state">처음 쓰는 경우</button>
+      </div>
+    </div>
+
+    <section id="s-login" data-pane="state" hidden>
+      <form class="login" id="login-form" novalidate>
+        <h1>로그인</h1>
+        <div class="field"><label for="lp">비밀번호</label><input id="lp" type="password" autocomplete="current-password"></div>
+        <p class="note danger" id="login-err" role="alert" hidden></p>
+        <button class="btn primary" id="login-btn" style="justify-content:center">로그인</button>
+        <p class="muted small">이 기기 안에서만 열려 있습니다. 자료는 밖으로 나가지 않습니다.</p>
+      </form>
+    </section>
+
+    <section id="s-first" data-pane="state">
+      <div class="intro">
+        <h1>코드와 문서, 노트를 그래프로 담아 두고 꺼내 씁니다</h1>
+        <p style="margin-top:6px">지식 스튜디오는 코드·문서·노트를 그래프로 만들어 담고, 사람과 에이전트가 꺼내 씁니다. 모든 자료는 이 기기에 남습니다.</p>
+      </div>
+      <div class="wizard">
+        <div class="side">
+          <ol class="steps" id="step-list">
+            <li class="now"><span>비밀번호와 이름</span></li>
+            <li><span>도구 확인</span></li>
+            <li><span>첫 버킷 만들기</span></li>
+            <li><span>첫 지식 넣기</span></li>
+            <li><span>첫 찾기</span></li>
+          </ol>
+        </div>
+
+        <div>
+          <form class="step" data-step="1" id="acc-form" novalidate>
+            <h2>비밀번호와 표시 이름을 정합니다</h2>
+            <div class="field"><label for="nm">표시 이름</label><input id="nm" value="결제 담당 개발자" autocomplete="nickname"></div>
+            <div class="grid cols-2">
+              <div class="field"><label for="n1">비밀번호</label><input id="n1" type="password" autocomplete="new-password"><span class="hint">8자 이상</span></div>
+              <div class="field"><label for="n2">비밀번호 다시</label><input id="n2" type="password" autocomplete="new-password"></div>
+            </div>
+            <p class="note danger" id="acc-err" role="alert" hidden></p>
+            <div class="foot"><span class="muted small">이 걸음은 건너뛸 수 없습니다.</span><button class="btn primary">비밀번호 정하고 다음</button></div>
+          </form>
+
+          <div class="step" data-step="2" hidden>
+            <h2>이 기기에 있는 도구를 확인했습니다</h2>
+            <table class="tbl tools">
+              <thead><tr><th>도구</th><th>하는 일</th><th>상태</th></tr></thead>
+              <tbody>
+                <tr><td><span class="chip tool">Relate</span></td><td>지식을 담습니다</td><td><span class="chip on">있음</span></td></tr>
+                <tr><td><span class="chip tool">Graphify</span></td><td>저장소와 문서를 그래프로 만듭니다</td><td id="gf"><span class="chip">없음</span></td></tr>
+                <tr><td><span class="chip tool">Gortex</span></td><td>코드를 저장할 때마다 갱신합니다</td><td><span class="chip on">있음</span></td></tr>
+                <tr><td><span class="chip tool">Ollama</span></td><td>개념을 뽑고 의미 색인을 만듭니다</td><td><span class="chip on">있음</span></td></tr>
+              </tbody>
+            </table>
+            <div class="note warn">
+              <b>Graphify가 없으면</b> 저장소 전체를 한 번에 그래프로 만들기와 위키 만들기가 안 됩니다. 노트와 코드 실시간 갱신은 됩니다.
+            </div>
+            <div class="actions">
+              <button type="button" class="btn" id="install-guide" aria-controls="install-steps" aria-expanded="false">설치 안내 보기</button>
+              <button type="button" class="btn" id="recheck">다시 확인</button>
+            </div>
+            <div class="note" id="install-steps" hidden>
+              <h3>Graphify 설치 안내</h3>
+              <p>Graphify 공식 문서에서 이 기기의 운영체제에 맞는 설치 방법을 따릅니다. 설치를 마치면 이 화면에서 「다시 확인」을 누릅니다.</p>
+            </div>
+            <div class="foot"><button type="button" class="btn quiet" data-go="1">이전</button><span class="actions"><button type="button" class="btn" data-go="3">건너뛰기</button><button type="button" class="btn primary" data-go="3">다음</button></span></div>
+          </div>
+
+          <form class="step" data-step="3" id="bk-form" hidden>
+            <h2>첫 버킷을 만듭니다</h2>
+            <p class="muted small">버킷은 지식을 나눠 담는 곳입니다. 나중에 더 만들 수 있습니다.</p>
+            <label class="pick"><input type="radio" name="kind" value="결제 서비스 코드" checked><span><b>코드</b><br><span class="muted small">저장소의 심볼과 호출 관계를 담습니다.</span></span></label>
+            <label class="pick"><input type="radio" name="kind" value="설계 문서"><span><b>지식</b><br><span class="muted small">설계서, 회고, 정책 문서의 개념을 담습니다.</span></span></label>
+            <label class="pick"><input type="radio" name="kind" value="내 노트"><span><b>개인</b><br><span class="muted small">직접 쓴 노트와 링크를 담습니다.</span></span></label>
+            <div class="field"><label for="bn">버킷 이름</label><input id="bn" value="결제 서비스 코드" required></div>
+            <div class="foot"><button type="button" class="btn quiet" data-go="2">이전</button><span class="actions"><button type="button" class="btn" data-go="4">건너뛰기</button><button class="btn primary">버킷 만들기</button></span></div>
+          </form>
+
+          <div class="step" data-step="4" hidden>
+            <h2>첫 지식을 넣습니다</h2>
+            <label class="pick"><input type="radio" name="way" value="repo" checked><span><b>저장소 연결</b><br><span class="muted small mono">~/work/payments-service</span></span></label>
+            <label class="pick"><input type="radio" name="way" value="docs"><span><b>문서 넣기</b><br><span class="muted small">「환불 정책 개정안.docx」 같은 파일이나 링크</span></span></label>
+            <label class="pick"><input type="radio" name="way" value="note"><span><b>노트 쓰기</b><br><span class="muted small">결정한 것과 회의 내용을 바로 적습니다.</span></span></label>
+            <section class="note">
+              <h3>넣기 전에 걸러내기 기준을 확인합니다</h3>
+              <dl class="kv">
+                <dt>제외할 폴더</dt><dd class="mono">node_modules/, dist/, bin/</dd>
+                <dt>제외할 파일 꼴</dt><dd class="mono">*.log, *.tmp, *.pem</dd>
+                <dt>비밀 값 꼴</dt><dd>비밀번호나 API 키를 지정하는 줄과 개인 키 본문을 뺍니다.</dd>
+              </dl>
+              <p>코드는 구조를 읽고, 문서는 중복을 뺀 뒤 고른 문서에서만 개념을 뽑습니다.</p>
+            </section>
+            <p class="note" id="in-done" role="status" hidden></p>
+            <div><button type="button" class="btn" id="put">고른 방법으로 넣기</button></div>
+            <div class="foot"><button type="button" class="btn quiet" data-go="3">이전</button><span class="actions"><button type="button" class="btn" data-go="5">건너뛰기</button><button type="button" class="btn primary" data-go="5">다음</button></span></div>
+          </div>
+
+          <div class="step" data-step="5" hidden>
+            <h2>처음으로 찾아봅니다</h2>
+            <form class="add" id="find-form" style="display:flex;gap:8px">
+              <input class="input" id="q" aria-label="찾을 말" value="환불이 두 번 나가는 경우">
+              <button class="btn">찾기</button>
+            </form>
+            <div id="found" role="status" hidden>
+              <ul class="list">
+                <li><span class="conf sure">확정</span> <span class="mono">RefundService.Issue</span><br><span class="muted small">환불을 내보내기 전에 <span class="mono">IdempotencyKey.Check</span> 를 부릅니다.</span></li>
+                <li><span class="conf guess">추론</span> 멱등성 키<br><span class="muted small">「멱등성 키 결정 기록.md」에서 환불 중복 지급과 이어집니다.</span></li>
+              </ul>
+            </div>
+            <div class="foot"><button type="button" class="btn quiet" data-go="4">이전</button><span class="actions"><a class="btn" href="home.html">건너뛰기</a><a class="btn primary" href="home.html">시작하기</a></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+  function state(id) {
+    all('[data-pane="state"]').forEach(function (p) { p.hidden = p.id !== id; });
+    all('[data-show]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.show === id ? 'true' : 'false'); });
+  }
+  all('[data-show]').forEach(function (b) { b.addEventListener('click', function () { state(b.dataset.show); }); });
+  if (location.hash === '#login') state('s-login');
+
+  function go(n) {
+    all('[data-step]').forEach(function (s) { s.hidden = s.dataset.step !== String(n); });
+    all('#step-list li').forEach(function (li, i) {
+      li.className = i + 1 < n ? 'done' : i + 1 === n ? 'now' : '';
+      if (i + 1 === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+  }
+  all('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      go(Number(b.dataset.go));
+      // 건너뛴 걸음은 끝난 것으로 표시하지 않는다.
+      if (b.textContent === '건너뛰기') $('step-list').children[Number(b.dataset.go) - 2].className = '';
+    });
+  });
+
+  var fails = 0, locked = false;
+  $('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (locked) return;
+    var err = $('login-err');
+    if (!$('lp').value) { err.textContent = '비밀번호를 입력해 주세요.'; err.hidden = false; return; }
+    fails += 1;
+    if (fails > 3) { location.href = 'home.html'; return; }
+    err.hidden = false;
+    $('lp').value = '';
+    if (fails < 3) {
+      err.textContent = '비밀번호가 맞지 않습니다. 대문자 잠금과 한/영 상태를 확인하고 다시 입력해 주세요.';
+    } else {
+      err.textContent = '세 번 틀려서 잠시 잠겼습니다. 1초 뒤에 다시 입력해 주세요. 더 틀리면 기다리는 시간이 길어집니다.';
+      locked = true; $('login-btn').disabled = true;
+      setTimeout(function () { locked = false; $('login-btn').disabled = false; }, 1000);
+    }
+  });
+
+  $('acc-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var a = $('n1').value, b = $('n2').value;
+    var msg = !$('nm').value.trim() ? '표시 이름을 적어 주세요.' : a.length < 8 ? '비밀번호는 8자 이상이어야 합니다.' : a !== b ? '비밀번호 두 칸이 서로 다릅니다. 다시 입력해 주세요.' : '';
+    $('acc-err').textContent = msg; $('acc-err').hidden = !msg;
+    if (!msg) { $('n1').value = $('n2').value = ''; go(2); }
+  });
+
+  $('install-guide').addEventListener('click', function () {
+    var steps = $('install-steps');
+    steps.hidden = !steps.hidden;
+    this.setAttribute('aria-expanded', String(!steps.hidden));
+    this.textContent = steps.hidden ? '설치 안내 보기' : '설치 안내 접기';
+  });
+  $('recheck').addEventListener('click', function () {
+    $('gf').innerHTML = '<span class="chip">없음</span><br><span class="muted small">방금 확인했지만 아직 찾지 못했습니다.</span>';
+  });
+
+  all('input[name="kind"]').forEach(function (r) { r.addEventListener('change', function () { $('bn').value = r.value; }); });
+  $('bk-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!$('bn').value.trim()) { $('bn').reportValidity(); return; }
+    go(4);
+  });
+
+  var DONE = {
+    repo: 'payments-service 저장소를 연결했습니다. 심볼을 읽는 중입니다.',
+    docs: '「환불 정책 개정안.docx」를 받았습니다. 개념을 뽑는 중입니다.',
+    note: '첫 노트를 저장했습니다.'
+  };
+  $('put').addEventListener('click', function () {
+    $('in-done').textContent = DONE[document.querySelector('input[name="way"]:checked').value];
+    $('in-done').hidden = false;
+  });
+  $('find-form').addEventListener('submit', function (e) { e.preventDefault(); $('found').hidden = !$('q').value.trim(); });
+})();
+</script>
+</body>
+</html>

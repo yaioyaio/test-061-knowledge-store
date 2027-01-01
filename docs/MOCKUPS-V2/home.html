@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+</head>
+<body data-verb="오늘" data-page="home.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>지식이 만들어져 담기고, 꺼내 쓰이는 길</h1>
+      <p>왼쪽 도구가 코드와 문서를 그래프로 만들고, 가운데 버킷이 담고, 오른쪽에서 사람과 에이전트가 꺼내 씁니다.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="search.html">지식 찾기</a>
+      <a class="btn primary" href="add.html">지식 넣기</a>
+    </div>
+  </div>
+
+  <section class="flow" aria-label="지식이 흐르는 길">
+    <div class="stage">
+      <h2>만드는 도구</h2>
+      <div class="row"><span class="dot"></span><span>Gortex <span class="muted small">코드를 저장할 때마다 갱신</span></span><span>2초 전</span></div>
+      <div class="row"><span class="dot"></span><span>Graphify <span class="muted small">저장소와 문서를 그래프로</span></span><span>오늘 09:12</span></div>
+      <div class="row"><span class="dot"></span><span>Ollama <span class="muted small">문서에서 개념 뽑기, 의미 색인</span></span><span>대기 3건</span></div>
+    </div>
+    <div class="join" aria-hidden="true"></div>
+    <div class="stage vessels">
+      <h2>담는 버킷 <span class="muted small">버킷 하나에 Relate 스토어 하나, 프로세스 하나</span></h2>
+      <div class="row"><span class="dot"></span><span>결제 서비스 코드</span><span>노드 12,480 · 412MB</span></div>
+      <div class="row"><span class="dot"></span><span>설계 문서</span><span>노드 3,112 · 96MB</span></div>
+      <div class="row"><span class="dot"></span><span>내 노트</span><span>노드 894 · 31MB</span></div>
+      <div class="row"><span class="dot idle"></span><span class="muted">옛 모바일 앱</span><span>보관됨</span></div>
+    </div>
+    <div class="join" aria-hidden="true"></div>
+    <div class="stage">
+      <h2>꺼내 쓰는 곳</h2>
+      <div class="row"><span class="dot"></span><span>찾기 <span class="muted small">관계와 의미를 함께</span></span><span>오늘 37회</span></div>
+      <div class="row"><span class="dot"></span><span>Claude Code <span class="muted small">MCP 연결</span></span><span>오늘 124회</span></div>
+      <div class="row"><span class="dot idle"></span><span>Cursor <span class="muted small">연결 안 됨</span></span><span><a href="agents.html">연결</a></span></div>
+    </div>
+  </section>
+
+  <div class="split">
+    <div class="stack">
+      <section class="panel flush">
+        <div class="panel-head"><h2>내가 할 일</h2><span class="muted small">필요한 조치만 모았습니다</span></div>
+        <table class="tbl">
+          <tbody>
+            <tr>
+              <td><span class="conf vague">모호 14</span></td>
+              <td><b>확인이 필요한 연결 14건</b><br><span class="muted small">확인 전에는 찾기와 에이전트 답에서 빠집니다.</span></td>
+              <td class="r"><a class="btn small" href="review.html">검수하기</a></td>
+            </tr>
+            <tr>
+              <td><span class="chip tool">Ollama</span></td>
+              <td><b>문서 3건이 개념 추출을 기다립니다</b><br><span class="muted small">「2027 결제 장애 회고.pdf」 외 2건, 예상 4분</span></td>
+              <td class="r"><a class="btn small" href="docs.html">미리 보기</a></td>
+            </tr>
+            <tr>
+              <td><span class="chip">백업</span></td>
+              <td><b>마지막 백업이 9일 전입니다</b><br><span class="muted small">원본 노트와 문서는 그대로 있고, 그래프는 다시 만들 수 있습니다.</span></td>
+              <td class="r"><a class="btn small" href="stores.html">지금 백업</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel flush">
+        <div class="panel-head"><h2>방금 들어온 지식</h2><a href="add.html">넣기 기록 전체</a></div>
+        <table class="tbl">
+          <thead><tr><th>무엇이</th><th>어디에</th><th>어떻게</th><th class="r">늘어난 것</th><th class="r">언제</th></tr></thead>
+          <tbody>
+            <tr><td><span class="mono">refund/service.go</span> 외 4개 파일</td><td>결제 서비스 코드</td><td><span class="chip tool">Gortex</span></td><td class="r">심볼 +9, 호출 +23</td><td class="r muted">2초 전</td></tr>
+            <tr><td>환불 정책 개정안.docx</td><td>설계 문서</td><td><span class="chip tool">Graphify</span> <span class="chip tool">Ollama</span></td><td class="r">개념 +18, 관계 +31</td><td class="r muted">11분 전</td></tr>
+            <tr><td>월요일 회의 메모</td><td>내 노트</td><td><span class="chip">노트 저장</span></td><td class="r">노트 +1, 링크 +4</td><td class="r muted">1시간 전</td></tr>
+            <tr><td>결제 서비스 저장소 전체</td><td>결제 서비스 코드</td><td><span class="chip tool">Graphify</span></td><td class="r">다시 만든 스냅숏</td><td class="r muted">오늘 09:12</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <h2>담긴 지식</h2>
+        <div class="grid cols-2" style="margin-bottom:14px">
+          <div class="stat"><b>16,486</b><span>노드</span></div>
+          <div class="stat"><b>48,920</b><span>관계</span></div>
+        </div>
+        <div class="meter multi" aria-label="신뢰도 비율" style="margin-bottom:10px">
+          <i style="width:78%;background:var(--sure)"></i><i style="width:19%;background:#d9a441"></i><i style="width:3%;background:var(--vague)"></i>
+        </div>
+        <div class="legend">
+          <span><span class="conf sure">확정</span> 78%</span>
+          <span><span class="conf guess">추론</span> 19%</span>
+          <span><span class="conf vague">모호</span> 3%</span>
+        </div>
+        <p class="muted small" style="margin-top:12px">확정은 코드와 원문에서 그대로 읽은 것, 추론은 도구가 짐작한 것, 모호는 사람이 확인해야 하는 것입니다.</p>
+      </section>
+
+      <section class="panel">
+        <h2>최근에 찾은 것</h2>
+        <ul class="list">
+          <li><a href="search.html">환불이 두 번 나가는 경우</a><br><span class="muted small">의미로 찾음, 결과 12건</span></li>
+          <li><a href="code.html">RefundService.Issue 를 부르는 곳</a><br><span class="muted small">관계로 찾음, 호출자 7곳</span></li>
+          <li><a href="wiki.html">정산 배치 서브시스템</a><br><span class="muted small">위키 페이지</span></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</main>
+<script src="ks.js"></script>
+</body>
+</html>

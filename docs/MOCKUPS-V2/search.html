@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>찾기 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .ask { display: flex; gap: 8px; margin: 14px 0 10px; }
+  .ask input { flex: 1; min-width: 0; height: 54px; padding: 0 18px; font: inherit; font-size: 1.25rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 2px solid var(--teal); border-radius: var(--r-l); }
+  .ask .btn { height: 54px; padding: 0 24px; border-radius: var(--r-l); }
+  .how { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .filters { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 10px 14px; align-items: center; padding: 14px 0; margin-bottom: 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .filters dt { color: var(--muted); font-size: 0.9rem; }
+  .filters dd { margin: 0; }
+  button.chip { border: 1px solid transparent; font: inherit; font-size: 0.83rem; cursor: pointer; }
+  button.chip:hover { border-color: var(--line-strong); }
+  button.chip[aria-pressed="true"] { background: var(--teal-wash); color: var(--teal-ink); border-color: var(--teal); font-weight: 650; }
+  button.chip[disabled] { opacity: 0.6; cursor: not-allowed; }
+  .switch { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); }
+  .vague-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; grid-column: 1 / -1; font-size: 0.93rem; }
+  .hits { list-style: none; margin: 0; padding: 0; }
+  .hit { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 20px; padding: 14px 20px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .hit:hover { background: var(--paper); }
+  .hit.on { background: var(--teal-wash); box-shadow: inset 4px 0 0 var(--teal); }
+  .hit .name { border: 0; background: none; padding: 0; font: inherit; font-size: 1.03rem; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .hit .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; font-size: 0.87rem; color: var(--muted); }
+  .hit .snip { color: var(--ink-2); font-size: 0.93rem; }
+  .hit .because { margin-top: 5px; font-size: 0.87rem; color: var(--teal-ink); font-weight: 600; }
+  mark { background: none; color: inherit; font-weight: 700; box-shadow: inset 0 -0.45em 0 rgb(from var(--teal) r g b / 0.2); }
+  .why { display: grid; grid-template-columns: 42px 1fr 20px; gap: 1px 8px; align-items: center; align-content: start; font-size: 0.8rem; color: var(--muted); }
+  .why i { display: block; height: 7px; border-radius: 0 3px 3px 0; background: var(--line-strong); min-width: 1px; }
+  .why i.top { background: var(--teal); }
+  .why span:nth-child(3n) { text-align: right; }
+  .why b { color: var(--teal-ink); }
+  .side { position: sticky; top: 72px; }
+  .side h2 { overflow-wrap: anywhere; }
+  .side h3 { margin: 16px 0 2px; }
+  .side .list li { padding: 7px 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+  .side .gid { overflow-wrap: anywhere; }
+  .more { padding: 12px 20px; text-align: center; }
+  @media (max-width: 1000px) {
+    .filters { grid-template-columns: auto 1fr; }
+    .side { position: static; }
+  }
+  @media (max-width: 620px) { .hit { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-verb="찾기" data-page="search.html">
+<main>
+  <div class="page-head">
+    <h1>지식 찾기</h1>
+    <div class="seg" role="group" aria-label="통합 방식 전환 상태">
+      <button type="button" aria-pressed="true" data-show="normal" data-group="integration">평소</button>
+      <button type="button" aria-pressed="false" data-show="changing" data-group="integration">통합 방식 바꾸는 중</button>
+    </div>
+  </div>
+  <div role="status">
+    <p class="muted small" id="normal" data-pane="integration">버킷마다 따로 담긴 지식을 한 번에 찾습니다.</p>
+    <p class="note warn" id="changing" data-pane="integration" hidden><b>결과가 일부 빠질 수 있습니다.</b> 통합 방식을 바꾸는 동안에는 기존 방식으로만 찾습니다. 전환이 끝나면 다시 찾아보세요.</p>
+  </div>
+  <form class="ask" id="ask" role="search">
+    <input id="q" type="search" value="환불이 두 번 나가는 경우" aria-label="찾을 말">
+    <button class="btn primary" type="submit">찾기</button>
+  </form>
+
+  <div class="how">
+    <div class="seg" role="group" aria-label="찾는 방식">
+      <button type="button" aria-pressed="true" data-mode="both">함께</button>
+      <button type="button" aria-pressed="false" data-mode="rel">관계</button>
+      <button type="button" aria-pressed="false" data-mode="sem">의미</button>
+    </div>
+    <span id="howline" role="status"></span>
+  </div>
+
+  <dl class="filters">
+    <dt>버킷</dt>
+    <dd class="chips" data-filter="bucket">
+      <button class="chip" type="button" aria-pressed="false">결제 서비스 코드</button>
+      <button class="chip" type="button" aria-pressed="false">설계 문서</button>
+      <button class="chip" type="button" aria-pressed="false">내 노트</button>
+      <button class="chip" type="button" disabled title="보관된 버킷은 묻지 않습니다">옛 모바일 앱, 보관됨</button>
+    </dd>
+    <dt>신뢰도</dt>
+    <dd class="chips" data-filter="conf">
+      <button class="chip" type="button" aria-pressed="false">확정</button>
+      <button class="chip" type="button" aria-pressed="false">추론</button>
+    </dd>
+    <dt>유형</dt>
+    <dd class="chips" data-filter="kind">
+      <button class="chip" type="button" aria-pressed="false">개념</button>
+      <button class="chip" type="button" aria-pressed="false">결정</button>
+      <button class="chip" type="button" aria-pressed="false">심볼</button>
+      <button class="chip" type="button" aria-pressed="false">파일</button>
+      <button class="chip" type="button" aria-pressed="false">문서</button>
+      <button class="chip" type="button" aria-pressed="false">노트</button>
+    </dd>
+    <dt>태그</dt>
+    <dd class="chips" data-filter="tag">
+      <button class="chip" type="button" aria-pressed="false">환불</button>
+      <button class="chip" type="button" aria-pressed="false">정산</button>
+      <button class="chip" type="button" aria-pressed="false">장애</button>
+    </dd>
+    <dd class="vague-line">
+      <span id="vagueline"></span>
+      <button class="switch" type="button" role="switch" aria-checked="false" id="vague"><i></i>모호한 것도 보기</button>
+    </dd>
+  </dl>
+
+  <div class="split">
+    <section class="panel flush" aria-label="찾은 결과">
+      <div class="panel-head"><h2 id="count"></h2><span class="muted small">막대가 길수록 순서를 더 끌어올렸습니다</span></div>
+      <ol class="hits" id="hits"></ol>
+      <div class="more" id="more"><button class="btn" type="button" id="morebtn"></button></div>
+      <div class="empty" id="none" style="margin:20px" hidden>
+        <h3>이 조건에 맞는 지식이 없습니다</h3>
+        <p style="margin-bottom:12px">거르기를 모두 풀면 다시 나타납니다.</p>
+        <button class="btn" type="button" id="clear">거르기 모두 풀기</button>
+      </div>
+    </section>
+    <aside class="panel side" id="side" aria-label="고른 지식" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var CODE = '결제 서비스 코드', DOC = '설계 문서', NOTE = '내 노트';
+  // p: 의미, 관계, 최근. 신뢰도와 버킷 점수는 아래에서 붙인다. out/inn: [관계, 이름, 버킷]
+  var R = [
+    { n: '환불 중복 지급', k: '개념', b: DOC, c: '확정', p: [39, 24, 7], t: ['환불', '장애'], src: '환불 정책 개정안.docx, 4쪽',
+      s: '같은 결제 건에 <mark>환불이 두 번 이상 지급되는</mark> 일. 재시도와 정산 배치가 겹칠 때 생깁니다.', y: '찾은 말과 뜻이 가장 가깝고, 다른 결과 여럿이 이 개념에 이어집니다.',
+      o: [['막는 방법', '멱등성 키', DOC], ['일어나는 곳', 'RefundService.Issue', CODE]], i: [['설명함', '환불 정책 개정안.docx', DOC], ['언급함', '월요일 회의 메모', NOTE]] },
+    { n: 'RefundService.Issue', k: '심볼', b: CODE, c: '확정', p: [30, 25, 10], t: ['환불'], src: 'refund/service.go:44',
+      s: '환불을 지급하고 원장에 남깁니다. <mark>같은 키로 다시 부르면</mark> 처음 결과를 돌려줍니다.', y: '「환불 중복 지급」에서 한 걸음이고, 2초 전에 바뀌었습니다.',
+      o: [['부름', 'IdempotencyKey.Check', CODE], ['부름', 'RefundService.Validate', CODE], ['부름', 'PaymentGateway.Cancel', CODE], ['부름', 'LedgerRepo.Append', CODE], ['따름', '멱등성 키 결정 기록.md', DOC]], i: [['부름', 'SettlementBatch.Run', CODE], ['부름', 'PaymentGateway.Capture', CODE], ['일어나는 곳', '환불 중복 지급', DOC]], x: 5 },
+    { n: '멱등성 키 결정 기록.md', k: '결정', b: DOC, c: '확정', p: [33, 21, 4], t: ['환불'], src: '멱등성 키 결정 기록.md, 「배경」',
+      s: '재시도 때 <mark>환불이 한 번 더 나가는 것</mark>을 막으려고 요청마다 키를 받기로 했습니다.', y: '뜻이 가깝고, 「멱등성 키」를 정한 기록입니다.',
+      o: [['정함', '멱등성 키', DOC], ['고려함', '환불 중복 지급', DOC]], i: [['따름', 'RefundService.Issue', CODE], ['따름', 'IdempotencyKey.Check', CODE]] },
+    { n: '멱등성 키', k: '개념', b: DOC, c: '확정', p: [26, 23, 4], t: ['환불'], src: '멱등성 키 결정 기록.md, 「결정」',
+      s: '같은 요청을 여러 번 보내도 <mark>한 번만 처리되게</mark> 하는 값입니다.', y: '「환불 중복 지급」을 막는 방법으로 바로 이어집니다.',
+      o: [['막음', '환불 중복 지급', DOC]], i: [['정함', '멱등성 키 결정 기록.md', DOC], ['구현함', 'IdempotencyKey.Check', CODE]] },
+    { n: '2027 결제 장애 회고.pdf', k: '문서', b: DOC, c: '확정', p: [38, 0, 9], t: ['장애', '환불'], src: '2027 결제 장애 회고.pdf, 2쪽',
+      s: '응답이 늦어 다시 보낸 요청이 모두 성공하면서 <mark>환불이 두 번 나갔습니다</mark>.', y: '원문이 거의 같은 말입니다. 개념 추출을 기다리는 중이라 관계 점수는 없습니다.',
+      o: [], i: [['링크함', '월요일 회의 메모', NOTE]] },
+    { n: 'IdempotencyKey.Check', k: '심볼', b: CODE, c: '확정', p: [0, 24, 6], t: ['환불'], src: 'idempotency/key.go:29',
+      s: '키가 이미 있으면 저장된 결과를, 없으면 새 자리를 돌려줍니다.', y: '찾은 말은 없지만 RefundService.Issue 가 가장 먼저 부릅니다.',
+      o: [['구현함', '멱등성 키', DOC], ['따름', '멱등성 키 결정 기록.md', DOC]], i: [['부름', 'RefundService.Issue', CODE]] },
+    { n: '월요일 회의 메모', k: '노트', b: NOTE, c: '확정', p: [31, 0, 9], t: ['환불', '장애'], src: '월요일 회의 메모, 셋째 줄',
+      s: '정산 배치가 도는 시간에 <mark>환불이 겹쳐 나가는지</mark> 다시 확인하기.', y: '뜻이 가깝고 1시간 전에 썼습니다. 버킷 순서는 마지막입니다.',
+      o: [['링크함', '2027 결제 장애 회고.pdf', DOC], ['언급함', '환불 중복 지급', DOC]], i: [] },
+    { n: '환불 정책 개정안.docx', k: '문서', b: DOC, c: '확정', p: [27, 0, 9], t: ['환불'], src: '환불 정책 개정안.docx, 4쪽',
+      s: '<mark>같은 건을 두 번 환불한 경우</mark> 영업일 3일 안에 바로잡고 고객에게 알립니다.', y: '뜻이 가깝고 11분 전에 들어왔습니다.',
+      o: [['설명함', '환불 중복 지급', DOC], ['설명함', '부분 환불', DOC]], i: [] },
+    { n: '부분 환불', k: '개념', b: DOC, c: '추론', p: [22, 16, 8], t: ['환불'], src: '환불 정책 개정안.docx, 6쪽',
+      s: '결제 금액의 일부만 돌려줍니다. <mark>여러 번 나눠 나갈 수 있어</mark> 합계를 확인합니다.', y: '「환불 중복 지급」과 헷갈리기 쉬운 개념으로 이어집니다.',
+      o: [['구분됨', '환불 중복 지급', DOC]], i: [['설명함', '환불 정책 개정안.docx', DOC], ['구현함', 'RefundService.Validate', CODE]] },
+    { n: 'SettlementBatch.Run', k: '심볼', b: CODE, c: '확정', p: [0, 20, 5], t: ['정산'], src: 'settlement/batch.go:118',
+      s: '하루치 결제와 환불을 모아 정산하고, 빠진 환불은 지급합니다.', y: 'RefundService.Issue 를 부르는 곳이라 환불이 겹칠 수 있습니다.',
+      o: [['부름', 'RefundService.Issue', CODE], ['부름', 'LedgerRepo.Append', CODE]], i: [['설명함', '정산 배치 설계서.md', DOC]] },
+    { n: 'LedgerRepo.Append', k: '심볼', b: CODE, c: '확정', p: [0, 18, 3], t: ['정산'], src: 'ledger/repo.go:52',
+      s: '원장 끝에 한 줄을 더합니다. 이미 쓴 줄은 고치지 않습니다.', y: 'RefundService.Issue 가 지급한 뒤 부릅니다.',
+      o: [['구현함', '원장', DOC]], i: [['부름', 'RefundService.Issue', CODE], ['부름', 'SettlementBatch.Run', CODE]] },
+    { n: 'refund/service_test.go', k: '파일', b: CODE, c: '확정', p: [19, 0, 10], t: ['환불'], src: 'refund/service_test.go:58',
+      s: '<mark>같은 키로 두 번 지급해도</mark> 원장에는 한 줄만 남는지 확인합니다.', y: '같은 상황을 시험하고, 방금 바뀌었습니다.',
+      o: [['시험함', 'RefundService.Issue', CODE]], i: [] },
+    { n: '장애 회고', k: '개념', b: DOC, c: '추론', p: [20, 0, 6], t: ['장애'], src: '환불 정책 개정안.docx, 머리말',
+      s: '이번 개정은 <mark>중복 지급 장애를 돌아본 결과</mark>를 반영했습니다.', y: '뜻이 조금 가깝습니다. 도구가 짐작한 개념이라 뒤로 밀렸습니다.',
+      o: [['다룸', '환불 중복 지급', DOC]], i: [['언급함', '월요일 회의 메모', NOTE]] },
+    { n: '정산 배치 설계서.md', k: '문서', b: DOC, c: '확정', p: [17, 0, 3], t: ['정산'], src: '정산 배치 설계서.md, 「다시 돌리기」',
+      s: '배치를 다시 돌려도 <mark>이미 나간 환불은 건너뜁니다</mark>.', y: '뜻이 조금 가깝고, 오래전에 쓴 문서입니다.',
+      o: [['설명함', 'SettlementBatch.Run', CODE], ['설명함', '정산 배치', DOC]], i: [] },
+    { n: '원장', k: '개념', b: DOC, c: '추론', p: [12, 0, 3], t: ['정산'], src: '정산 배치 설계서.md, 「기록」',
+      s: '돈이 오간 일을 차례로 적은 기록. <mark>겹친 지급을 찾는</mark> 기준이 됩니다.', y: '뜻이 조금만 가깝습니다.',
+      o: [], i: [['구현함', 'LedgerRepo.Append', CODE], ['설명함', '정산 배치 설계서.md', DOC]] },
+    { n: '중복 환불', k: '개념', b: NOTE, c: '모호', p: [37, 8, 5], t: ['환불'], src: '월요일 회의 메모, 셋째 줄',
+      s: '<mark>중복 환불</mark> 건은 따로 모아서 보기로 함.', y: '「환불 중복 지급」과 같은 것인지 사람이 확인해야 합니다.',
+      o: [['같은 것일 수 있음', '환불 중복 지급', DOC]], i: [] },
+    { n: '환불 재시도', k: '개념', b: DOC, c: '모호', p: [28, 6, 6], t: ['환불'], src: '환불 정책 개정안.docx, 5쪽',
+      s: '지급이 실패하면 <mark>다시 시도할 수 있습니다</mark>.', y: '무엇을 다시 시도하는지 원문만으로 알 수 없습니다.',
+      o: [['일으킬 수 있음', '환불 중복 지급', DOC]], i: [] },
+    { n: '키 보관 기간', k: '개념', b: DOC, c: '모호', p: [14, 9, 4], t: ['환불'], src: '멱등성 키 결정 기록.md, 「남은 일」',
+      s: '키를 얼마나 둘지는 <mark>나중에 정합니다</mark>.', y: '아직 정해지지 않은 내용입니다.',
+      o: [['일부', '멱등성 키', DOC]], i: [] }
+  ];
+  var LABELS = ['의미', '관계', '신뢰도', '최근', '버킷'];
+  var CONF = { '확정': ['sure', 15], '추론': ['guess', 8], '모호': ['vague', 2] };
+  var BUCKET = {}; BUCKET[CODE] = 10; BUCKET[DOC] = 8; BUCKET[NOTE] = 6;
+  var MODES = { both: ['관계와 의미를 함께 봤습니다.', '0.18초'], rel: ['이어진 관계만 따라갔습니다.', '0.04초'], sem: ['뜻이 가까운 것만 찾았습니다.', '0.13초'] };
+  var mode = 'both', all = false, chosen = 'RefundService.Issue';
+  function $(id) { return document.getElementById(id); }
+  function conf(c) { return '<span class="conf ' + CONF[c][0] + '">' + c + '</span>'; }
+  function picked(name) {
+    return Array.prototype.map.call(document.querySelectorAll('[data-filter="' + name + '"] [aria-pressed="true"]'), function (b) { return b.textContent; });
+  }
+  function parts(r) { return [mode === 'rel' ? 0 : r.p[0], mode === 'sem' ? 0 : r.p[1], CONF[r.c][1], r.p[2], BUCKET[r.b]]; }
+  function sum(r) { return parts(r).reduce(function (a, b) { return a + b; }, 0); }
+
+  function draw() {
+    var fb = picked('bucket'), fk = picked('kind'), fc = picked('conf'), ft = picked('tag');
+    var vague = $('vague').getAttribute('aria-checked') === 'true';
+    var pool = R.filter(function (r) {
+      return (mode !== 'rel' || r.p[1]) && (mode !== 'sem' || r.p[0]) &&
+        (!fb.length || fb.indexOf(r.b) >= 0) && (!fk.length || fk.indexOf(r.k) >= 0) &&
+        (!ft.length || r.t.some(function (t) { return ft.indexOf(t) >= 0; }));
+    });
+    var hidden = pool.filter(function (r) { return r.c === '모호'; }).length;
+    var list = pool.filter(function (r) { return r.c === '모호' ? vague : !fc.length || fc.indexOf(r.c) >= 0; })
+      .sort(function (a, b) { return sum(b) - sum(a); });
+    if (list.length && !list.some(function (r) { return r.n === chosen; })) chosen = list[0].n;
+    var shown = all ? list : list.slice(0, 7);
+
+    $('howline').innerHTML = '<b>' + MODES[mode][0] + '</b> <span class="muted">버킷 ' + (fb.length || 3) + '곳에 물었고 ' + MODES[mode][1] + ' 걸렸습니다.</span>';
+    $('vagueline').innerHTML = !hidden ? '<span class="muted">이 조건에는 모호한 것이 없습니다.</span>' :
+      vague ? '모호 ' + hidden + '건을 함께 보여 줍니다. 그대로 믿지 말고 <a href="review.html">검수에서 확인</a>' :
+      '모호 ' + hidden + '건은 빠졌습니다. <a href="review.html">검수에서 확인</a>';
+    $('count').textContent = '결과 ' + list.length + '건';
+    $('hits').innerHTML = shown.map(function (r) {
+      var p = parts(r), best = Math.max.apply(null, p);
+      return '<li class="hit' + (r.n === chosen ? ' on' : '') + '" data-n="' + r.n + '"><div>' +
+        '<button type="button" class="name" aria-pressed="' + (r.n === chosen) + '">' + r.n + '</button>' +
+        '<div class="meta"><span class="kind">' + r.k + '</span>' + conf(r.c) + '<span>' + r.b + '</span><span>' + r.src + '</span></div>' +
+        '<p class="snip">' + r.s + '</p><p class="because">' + r.y + '</p></div>' +
+        '<div class="why" role="group" aria-label="왜 이 순서인지">' + p.map(function (v, i) {
+          return '<span>' + (v === best ? '<b>' + LABELS[i] + '</b>' : LABELS[i]) + '</span><i class="' + (v === best ? 'top' : '') + '" style="width:' + v / 40 * 100 + '%"></i><span>' + v + '</span>';
+        }).join('') + '</div></li>';
+    }).join('');
+    $('more').hidden = shown.length === list.length;
+    $('morebtn').textContent = '나머지 ' + (list.length - shown.length) + '건 더 보기';
+    $('none').hidden = list.length > 0;
+    $('side').hidden = !list.length;
+    detail();
+  }
+  function links(rows, home) {
+    if (!rows.length) return '<p class="muted small">아직 없습니다.</p>';
+    return '<ul class="list">' + rows.map(function (l) {
+      return '<li><span class="muted">' + l[0] + '</span> <b>' + l[1] + '</b>' + (l[2] !== home ? '<br><span class="chip">다른 버킷: ' + l[2] + '</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function detail() {
+    var r = R.filter(function (x) { return x.n === chosen; })[0];
+    $('side').innerHTML = '<h2>' + r.n + '</h2>' +
+      '<div class="chips" style="margin-bottom:12px"><span class="kind">' + r.k + '</span>' + conf(r.c) + r.t.map(function (t) { return '<span class="chip">' + t + '</span>'; }).join('') + '</div>' +
+      '<dl class="kv"><dt>버킷</dt><dd>' + r.b + '</dd><dt>출처</dt><dd>' + r.src + '</dd></dl>' +
+      '<h3>여기서 나가는 것 ' + r.o.length + '</h3>' + links(r.o, r.b) +
+      '<h3>여기로 들어오는 것 ' + (r.i.length + (r.x || 0)) + '</h3>' + links(r.i, r.b) +
+      (r.x ? '<a class="small" href="code.html">부르는 곳 ' + r.x + '곳 더 보기</a>' : '') +
+      '<div class="actions" style="margin-top:16px"><button class="btn primary" type="button" data-toast="원본을 열었습니다: ' + r.src + '">원본 열기</button>' +
+      '<a class="btn" href="graph.html">그래프에서 보기</a>' +
+      (r.k === '심볼' ? '<a class="btn" href="code.html">코드 그래프에서 보기</a>' : '') + '</div>';
+  }
+
+  document.querySelectorAll('[data-mode]').forEach(function (b) {
+    b.addEventListener('click', function () { mode = b.dataset.mode; draw(); });
+  });
+  document.querySelectorAll('[data-filter] button').forEach(function (b) {
+    b.addEventListener('click', function () { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); draw(); });
+  });
+  // 켜고 끄는 일은 ks.js 가 맡으므로 그 뒤에 다시 그린다.
+  $('vague').addEventListener('click', function () { setTimeout(draw, 0); });
+  $('morebtn').addEventListener('click', function () { all = true; draw(); });
+  $('clear').addEventListener('click', function () {
+    document.querySelectorAll('[data-filter] [aria-pressed="true"]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+    draw();
+  });
+  $('hits').addEventListener('click', function (e) {
+    var li = e.target.closest('.hit'); if (!li) return;
+    var focus = e.target.closest('.name');
+    chosen = li.dataset.n; draw();
+    if (focus) document.querySelector('.hit.on .name').focus();
+  });
+  $('ask').addEventListener('submit', function (e) { e.preventDefault(); window.ksToast('「' + $('q').value + '」로 다시 찾았습니다'); });
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버킷과 통합 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .mode-panel { border-color: var(--teal); margin-bottom: 20px; }
+  .compare th, .compare td { vertical-align: top; }
+  .compare th.side { width: 39%; color: var(--ink); font-size: 1.07rem; padding-top: 14px; }
+  .compare th.side p { font-size: 0.87rem; font-weight: 400; color: var(--muted); white-space: normal; margin: 2px 0 8px; }
+  .compare .cur { background: var(--teal-wash); }
+  .compare tbody tr:hover td:not(.cur) { background: transparent; }
+  .foot { padding: 14px 20px; border-top: 1px solid var(--line); }
+  .mig { border-top: 1px solid var(--line); padding: 18px 20px; background: var(--paper); }
+  .mig h3 { margin-bottom: 8px; }
+  .mig .actions { margin-top: 14px; }
+  .pick { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+  button.switch { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); }
+  .scroll { overflow-x: auto; }
+  .tbl input.input { height: 30px; min-width: 160px; }
+  .tbl select.input { height: 30px; width: auto; }
+  .confirm-box { padding: 14px 20px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body data-verb="관리" data-page="buckets.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>버킷과 통합 방식</h1>
+      <p>버킷마다 스토어가 하나씩 있습니다. 찾을 때 따로 둔 채 함께 물을지, 하나로 합쳐 물을지 고릅니다.</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" data-show="add-form" data-group="add">버킷 추가</button>
+    </div>
+  </div>
+
+  <section class="panel flush mode-panel">
+    <div class="panel-head"><h2>통합 방식</h2><span class="chip on">지금은 논리적</span></div>
+    <div class="scroll">
+      <table class="tbl compare">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="side cur">논리적 <span class="chip">기본</span>
+              <p>버킷마다 따로 담고, 찾을 때 함께 묻습니다.</p>
+              <span class="chip on">사용 중</span></th>
+            <th class="side">물리적
+              <p>고른 버킷들을 하나로 합쳐 한 번에 묻습니다.</p>
+              <button type="button" class="btn primary small" data-show="mig-pick" data-group="mig">물리적으로 바꾸기</button></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="muted">찾는 속도</td><td class="cur">버킷 셋에 동시에 묻고 결과를 합칩니다. 평균 0.41초.</td><td>합친 스토어 하나에만 묻습니다. 가장 빠릅니다.</td></tr>
+          <tr><td class="muted">자료 겹침</td><td class="cur">겹치지 않습니다. 다른 버킷은 이어 주는 표시만 둡니다.</td><td>합친 스토어에 사본이 생겨 디스크와 메모리를 더 씁니다.</td></tr>
+          <tr><td class="muted">원본 보존</td><td class="cur">원본 버킷이 그대로입니다.</td><td>합치기 전 스냅숏을 찍고, 원본 버킷은 읽기 전용으로 남깁니다.</td></tr>
+          <tr><td class="muted">바꾸는 비용</td><td class="cur">설정만 바꾸면 됩니다.</td><td>옮겨 담는 동안 찾기가 멈춥니다. 되돌릴 때는 스냅숏에서 되살립니다.</td></tr>
+          <tr><td class="muted">어울리는 쓰임</td><td class="cur">버킷 경계가 분명하고 자주 다시 나눌 때.</td><td>특정 묶음을 하나의 큰 그래프로 분석할 때.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <h3 style="margin-bottom:6px">항상 따로 둘 버킷</h3>
+      <p class="muted small" style="margin-bottom:10px">켜 둔 버킷은 물리적으로 바꿔도 합치지 않습니다.</p>
+      <div class="actions" style="gap:24px">
+        <button type="button" class="switch" role="switch" aria-checked="false"><i></i>결제 서비스 코드</button>
+        <button type="button" class="switch" role="switch" aria-checked="false"><i></i>설계 문서</button>
+        <button type="button" class="switch" role="switch" aria-checked="true"><i></i>내 노트</button>
+      </div>
+    </div>
+
+    <div class="mig" id="mig-pick" data-pane="mig" hidden>
+      <h3>1. 합칠 버킷 고르기</h3>
+      <label class="pick"><input type="checkbox" checked> 결제 서비스 코드 <span class="muted small">노드 12,480 · 412MB</span></label>
+      <label class="pick"><input type="checkbox" checked> 설계 문서 <span class="muted small">노드 3,112 · 96MB</span></label>
+      <label class="pick"><input type="checkbox" disabled> 내 노트 <span class="muted small">항상 따로 두기로 했습니다</span></label>
+      <p class="muted small">합친 뒤 노드는 15,592개입니다.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" data-show="mig-plan" data-group="mig">다음: 하는 일 보기</button>
+        <button type="button" class="btn quiet" data-show="mig-closed" data-group="mig">그만두기</button>
+      </div>
+    </div>
+
+    <div class="mig" id="mig-plan" data-pane="mig" hidden>
+      <h3>2. 이렇게 진행합니다</h3>
+      <ul>
+        <li>먼저 두 버킷의 스냅숏을 찍습니다. 약 508MB를 씁니다.</li>
+        <li>원본 버킷은 지우지 않고 읽기 전용으로 보관합니다.</li>
+        <li>바꾸는 동안에는 찾기와 에이전트 답이 잠시 멈춥니다. 예상 3분입니다.</li>
+      </ul>
+      <div class="actions">
+        <button type="button" class="btn primary" data-show="mig-run" data-group="mig">스냅숏 찍고 합치기 시작</button>
+        <button type="button" class="btn" data-show="mig-pick" data-group="mig">버킷 다시 고르기</button>
+        <button type="button" class="btn quiet" data-show="mig-closed" data-group="mig">그만두기</button>
+      </div>
+    </div>
+
+    <div class="mig" id="mig-run" data-pane="mig" hidden>
+      <div class="note warn" style="margin-bottom:12px"><b>바꾸는 동안에는 찾기가 잠시 멈춥니다.</b> 끝날 때까지 두 방식의 결과를 섞지 않고 「전환 중」으로 표시합니다.</div>
+      <h3>3. 옮겨 담는 중</h3>
+      <ol class="steps">
+        <li class="done"><span>확인</span><span class="muted small">디스크 여유 84GB</span></li>
+        <li class="done"><span>스냅숏</span><span class="muted small">508MB 저장</span></li>
+        <li class="done"><span>대상 준비</span><span class="muted small">새 스토어와 프로세스</span></li>
+        <li class="now"><span>옮겨 담기<span class="meter" style="margin-top:6px"><i style="width:62%"></i></span></span><span class="muted small">노드 9,667 / 15,592</span></li>
+        <li><span>맞는지 검사</span><span class="muted small">대기</span></li>
+        <li><span>마무리</span><span class="muted small">대기</span></li>
+      </ol>
+      <div class="actions">
+        <span class="chip on">찾기 잠시 멈춤</span>
+        <button type="button" class="btn" data-show="mig-done" data-group="mig">끝난 상태 보기</button>
+      </div>
+    </div>
+
+    <div class="mig" id="mig-done" data-pane="mig" hidden>
+      <div class="note" style="margin-bottom:12px"><b>합치기를 마쳤습니다.</b> 노드 15,592개가 모두 맞고, 찾기를 다시 쓸 수 있습니다. 원본 버킷 둘은 읽기 전용으로 남아 있습니다.</div>
+      <div class="actions">
+        <button type="button" class="btn danger" data-show="mig-undo" data-group="mig">되돌리기</button>
+        <button type="button" class="btn quiet" data-show="mig-closed" data-group="mig">닫기</button>
+      </div>
+    </div>
+
+    <div class="mig" id="mig-undo" data-pane="mig" hidden>
+      <h3>스냅숏에서 되살릴까요</h3>
+      <p>합치기 직전 스냅숏에서 원본 버킷 둘을 되살리고 논리적 방식으로 돌아갑니다. 합친 뒤에 넣은 지식은 원본 노트와 문서에서 다시 만들어야 합니다.</p>
+      <div class="actions">
+        <button type="button" class="btn danger" data-show="mig-restored" data-group="mig">스냅숏에서 되살리기</button>
+        <button type="button" class="btn" data-show="mig-done" data-group="mig">합친 상태 두기</button>
+      </div>
+    </div>
+
+    <div class="mig" id="mig-restored" data-pane="mig" hidden>
+      <div class="note"><b>되살렸습니다.</b> 통합 방식은 다시 논리적입니다. 스냅숏은 <a href="stores.html">스토어와 백업</a>에 남아 있습니다.</div>
+      <div class="actions"><button type="button" class="btn quiet" data-show="mig-closed" data-group="mig">닫기</button></div>
+    </div>
+    <div id="mig-closed" data-pane="mig" hidden></div>
+  </section>
+
+  <section class="panel" id="add-form" data-pane="add" style="margin-bottom:12px" hidden>
+    <h2>버킷 추가</h2>
+    <div class="grid cols-2">
+      <div class="field"><label for="new-name">이름</label><input id="new-name" type="text" placeholder="예: 정산 서비스 코드"></div>
+      <div class="field"><label for="new-kind">종류</label><select id="new-kind"><option>코드</option><option selected>지식</option><option>개인</option></select></div>
+    </div>
+    <p class="muted small" style="margin:10px 0">새 버킷에는 새 스토어와 프로세스가 생깁니다.</p>
+    <div class="actions">
+      <button type="button" class="btn primary" data-toast="버킷을 만들고 프로세스를 켰습니다">버킷 만들기</button>
+      <button type="button" class="btn quiet" data-show="add-closed" data-group="add">그만두기</button>
+    </div>
+  </section>
+  <div id="add-closed" data-pane="add" hidden></div>
+
+  <section class="panel flush" style="margin-bottom:12px">
+    <div class="panel-head"><h2>쓰고 있는 버킷</h2><span class="muted small">이름, 종류, 순서를 바꿔도 스토어를 다시 만들지 않습니다.</span></div>
+    <div class="scroll">
+      <table class="tbl">
+        <thead><tr><th>순서</th><th>이름</th><th>종류</th><th class="r">노드 수</th><th>상태</th><th></th></tr></thead>
+        <tbody id="rows">
+          <tr>
+            <td><button type="button" class="btn small" data-move="-1" aria-label="위로">▲</button> <button type="button" class="btn small" data-move="1" aria-label="아래로">▼</button></td>
+            <td><input class="input" value="결제 서비스 코드" aria-label="버킷 이름"></td>
+            <td><select class="input" aria-label="종류"><option selected>코드</option><option>지식</option><option>개인</option></select></td>
+            <td class="r">12,480</td><td><span class="dot" style="display:inline-block"></span> 동작 중</td>
+            <td class="r"><button type="button" class="btn small" data-show="arch-ask" data-group="arch" data-name="결제 서비스 코드">보관</button></td>
+          </tr>
+          <tr>
+            <td><button type="button" class="btn small" data-move="-1" aria-label="위로">▲</button> <button type="button" class="btn small" data-move="1" aria-label="아래로">▼</button></td>
+            <td><input class="input" value="설계 문서" aria-label="버킷 이름"></td>
+            <td><select class="input" aria-label="종류"><option>코드</option><option selected>지식</option><option>개인</option></select></td>
+            <td class="r">3,112</td><td><span class="dot" style="display:inline-block"></span> 동작 중</td>
+            <td class="r"><button type="button" class="btn small" data-show="arch-ask" data-group="arch" data-name="설계 문서">보관</button></td>
+          </tr>
+          <tr>
+            <td><button type="button" class="btn small" data-move="-1" aria-label="위로">▲</button> <button type="button" class="btn small" data-move="1" aria-label="아래로">▼</button></td>
+            <td><input class="input" value="내 노트" aria-label="버킷 이름"></td>
+            <td><select class="input" aria-label="종류"><option>코드</option><option>지식</option><option selected>개인</option></select></td>
+            <td class="r">894</td><td><span class="dot" style="display:inline-block"></span> 동작 중</td>
+            <td class="r"><button type="button" class="btn small" data-show="arch-ask" data-group="arch" data-name="내 노트">보관</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="confirm-box" id="arch-ask" data-pane="arch" hidden>
+      <div class="note warn">「<span id="arch-name"></span>」 버킷을 보관하면 읽기만 되고, 새 지식은 들어오지 않습니다. 언제든 되살릴 수 있습니다.</div>
+      <div class="actions" style="margin-top:10px">
+        <button type="button" class="btn primary" data-show="arch-closed" data-group="arch" data-toast="버킷을 보관했습니다">보관하기</button>
+        <button type="button" class="btn quiet" data-show="arch-closed" data-group="arch">그만두기</button>
+      </div>
+    </div>
+    <div id="arch-closed" data-pane="arch" hidden></div>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>보관된 버킷</h2><span class="muted small">읽기만 됩니다.</span></div>
+    <div id="old-live" data-pane="old">
+      <div class="scroll">
+        <table class="tbl">
+          <tbody>
+            <tr>
+              <td><span class="dot idle" style="display:inline-block"></span> <b>옛 모바일 앱</b> <span class="kind">코드</span></td>
+              <td class="muted">노드 5,207 · 2026-10-02에 보관</td>
+              <td class="r">
+                <button type="button" class="btn small" data-toast="「옛 모바일 앱」 버킷을 되살렸습니다">되살리기</button>
+                <button type="button" class="btn small danger" data-show="old-ask" data-group="olddel">완전히 지우기</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="confirm-box" id="old-ask" data-pane="olddel" hidden>
+        <div class="note danger"><b>정말 완전히 지울까요?</b> 「옛 모바일 앱」의 스토어와 그래프가 사라지고 되살릴 수 없습니다. 원본 노트와 문서는 남습니다.</div>
+        <div class="actions" style="margin-top:10px">
+          <button type="button" class="btn danger" data-show="old-gone" data-group="old">스토어 완전히 지우기</button>
+          <button type="button" class="btn" data-show="old-keep" data-group="olddel">남겨 두기</button>
+        </div>
+      </div>
+      <div id="old-keep" data-pane="olddel" hidden></div>
+    </div>
+    <div class="confirm-box" id="old-gone" data-pane="old" hidden>
+      <div class="empty"><h3>보관된 버킷이 없습니다</h3>「옛 모바일 앱」의 스토어를 지웠습니다. 원본 노트와 문서는 그대로 있어 새 버킷에 다시 넣을 수 있습니다. <a href="add.html">지식 넣기</a></div>
+    </div>
+  </section>
+</main>
+<script src="ks.js"></script>
+<script>
+  document.getElementById('rows').addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    var row = t.closest('tr');
+    if (t.dataset.name) document.getElementById('arch-name').textContent = row.querySelector('input').value;
+    if (!t.dataset.move) return;
+    var other = t.dataset.move === '-1' ? row.previousElementSibling : row.nextElementSibling;
+    if (!other) return;
+    row.parentNode.insertBefore(row, t.dataset.move === '-1' ? other : other.nextSibling);
+    window.ksToast('순서를 바꿨습니다');
+  });
+</script>
+</body>
+</html>
