@@ -64,6 +64,10 @@ func (a *migrationGraphAdapter) ListNodes(ctx context.Context, bucketID string) 
 		"limit":      100000,
 	})
 	if err != nil {
+		// 지시 480: 스토어 파일이 아직 없는 버킷은 비어 있는 것으로 본다(명세 §4.7 ③).
+		if errors.Is(err, graphstore.ErrStoreNotFound) {
+			return []migrationhandler.GraphNodeInput{}, nil
+		}
 		return nil, err
 	}
 	out := make([]migrationhandler.GraphNodeInput, 0, len(results))
@@ -86,6 +90,9 @@ func (a *migrationGraphAdapter) ListNodes(ctx context.Context, bucketID string) 
 func (a *migrationGraphAdapter) ListEdges(ctx context.Context, bucketID string) ([]migrationhandler.GraphEdgeInput, error) {
 	edges, err := a.mgr.ListEdges(ctx, bucketID)
 	if err != nil {
+		if errors.Is(err, graphstore.ErrStoreNotFound) {
+			return []migrationhandler.GraphEdgeInput{}, nil
+		}
 		return nil, err
 	}
 	out := make([]migrationhandler.GraphEdgeInput, 0, len(edges))
@@ -104,6 +111,9 @@ func (a *migrationGraphAdapter) ListEdges(ctx context.Context, bucketID string) 
 func (a *migrationGraphAdapter) CountNodes(ctx context.Context, bucketID string) (int64, error) {
 	stats, err := a.mgr.GetStats(ctx, bucketID)
 	if err != nil {
+		if errors.Is(err, graphstore.ErrStoreNotFound) {
+			return 0, nil
+		}
 		return 0, err
 	}
 	return stats.NodeCount, nil
@@ -111,7 +121,14 @@ func (a *migrationGraphAdapter) CountNodes(ctx context.Context, bucketID string)
 
 // CountEdges는 스토어의 간선 수를 반환한다.
 func (a *migrationGraphAdapter) CountEdges(ctx context.Context, bucketID string) (int64, error) {
-	return a.mgr.CountEdges(ctx, bucketID)
+	n, err := a.mgr.CountEdges(ctx, bucketID)
+	if err != nil {
+		if errors.Is(err, graphstore.ErrStoreNotFound) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	return n, nil
 }
 
 // EnsureExternalRef는 대상 스토어에 외부 참조 간선을 만든다 (지시 38 F1 — 병합 보존).

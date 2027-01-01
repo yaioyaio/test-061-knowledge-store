@@ -8,6 +8,7 @@ package backupstore
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -652,5 +653,100 @@ func TestBackupRestoreLinkRecords(t *testing.T) {
 	}
 	if string(got) != initial {
 		t.Errorf("복원 후 링크 내용 = %q, 기대 초기 내용 %q (추가 링크가 사라져야 함)", got, initial)
+	}
+}
+
+// 지시 481 (라): 그래프 백업은 버킷당 한 파일 — stray.rl·다른 버킷 파일은 안 담는다.
+func TestExecuteScopedGraphOnePerBucket(t *testing.T) {
+	store, pool, _ := setup(t)
+	ctx := context.Background()
+	b1 := seedActiveBucket(t, pool)
+	b2 := seedActiveBucket(t, pool)
+
+	scope, _ := tempScope(t)
+	for _, bkt := range []string{b1, b2} {
+		if err := os.WriteFile(filepath.Join(scope.StoresDir, bkt+".rl"), []byte("스토어 "+bkt), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(scope.StoresDir, "stray.rl"), []byte("남의 파일"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b, err := store.Create(ctx, "manual", true)
+	if err != nil {
+		t.Fatalf("백업 생성 실패: %v", err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", b.ID) })
+	if _, err := store.ExecuteScoped(ctx, b.ID, true, scope); err != nil {
+		t.Fatalf("백업 실행 실패: %v", err)
+	}
+	m, err := loadManifest(filepath.Join(scope.BackupRoot, b.ID))
+	if err != nil {
+		t.Fatalf("매니페스트 로드 실패: %v", err)
+	}
+	var graphPaths []string
+	for _, f := range m.Files {
+		if strings.HasPrefix(f.Path, "graph"+string(filepath.Separator)) {
+			graphPaths = append(graphPaths, f.Path)
+		}
+	}
+	if len(graphPaths) != 2 {
+		t.Fatalf("graph/ 경로 = %v, 기대 2개", graphPaths)
+	}
+	want := map[string]bool{"graph/" + b1 + ".rl": true, "graph/" + b2 + ".rl": true}
+	for _, p := range graphPaths {
+		if !want[p] {
+			t.Errorf("graph 경로 %q가 기대와 다름", p)
+		}
+	}
+	for _, p := range graphPaths {
+		if p == "graph/stray.rl" {
+			t.Error("stray.rl이 백업에 담김")
+		}
+	}
+}
+
+// 지시 481 (마): 매니페스트에 같은 경로가 두 번이면 복원이 첫 항목만으로 성공한다.
+func TestRestoreToleratesDuplicateManifestPaths(t *testing.T) {
+	store, pool, _ := setup(t)
+	ctx := context.Background()
+	bucketID := seedActiveBucket(t, pool)
+	scope, _ := tempScope(t)
+	seedBackupSource(t, scope, bucketID)
+	b, err := store.Create(ctx, "manual", true)
+	if err != nil {
+		t.Fatalf("백업 생성 실패: %v", err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM backup WHERE id = $1", b.ID) })
+	if _, err := store.ExecuteScoped(ctx, b.ID, true, scope); err != nil {
+		t.Fatalf("백업 실행 실패: %v", err)
+	}
+	manifestPath := filepath.Join(scope.BackupRoot, b.ID, "manifest.json")
+	var raw map[string]any
+	data, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatalf("매니페스트 읽기 실패: %v", err)
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("매니페스트 파싱 실패: %v", err)
+	}
+	files, ok := raw["files"].([]any)
+	if !ok || len(files) == 0 {
+		t.Fatal("files 배열이 비어 있음")
+	}
+	raw["files"] = append(files, files[0])
+	out, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatalf("매니페스트 다시 쓰기 실패: %v", err)
+	}
+	if err := os.WriteFile(manifestPath, out, 0o644); err != nil {
+		t.Fatalf("매니페스트 다시 쓰기 실패: %v", err)
+	}
+	// 다시 쓴 매니페스트의 해시는 DB와 어긋나므로 해시 없는 이전 백업 경로로 보낸다.
+	if _, err := pool.Exec(ctx, "UPDATE backup SET content_hash = NULL WHERE id = $1", b.ID); err != nil {
+		t.Fatalf("content_hash 비우기 실패: %v", err)
+	}
+	if _, err := store.Restore(ctx, b.ID, scope); err != nil {
+		t.Fatalf("중복 경로 복원 실패: %v", err)
 	}
 }
