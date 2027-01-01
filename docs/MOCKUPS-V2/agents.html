@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에이전트 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .gap { margin-bottom: 24px; }
+  button.switch { border: 0; background: none; padding: 2px; font: inherit; color: inherit; }
+  .scroll-x { overflow-x: auto; }
+
+  /* 길 안내: 질문, 길, 답하는 곳 */
+  .routes { display: grid; grid-template-columns: minmax(0, 1.25fr) 36px minmax(0, 1fr) 36px minmax(0, 0.95fr); row-gap: 12px; padding: 20px; }
+  .routes .cap { color: var(--muted); font-size: 0.87rem; font-weight: 600; }
+  .ask, .way { border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--surface); padding: 12px 14px; }
+  .ask { font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; gap: 2px; }
+  .ask:hover { background: var(--sunken); }
+  .ask b { font-size: 1.07rem; letter-spacing: -0.01em; }
+  .way { display: grid; gap: 2px; align-content: center; }
+  .wire { align-self: center; height: 2px; background: var(--line-strong); }
+  .place { border: 2px solid var(--teal); border-radius: var(--r-l); background: var(--teal-wash); padding: 14px 16px; display: grid; gap: 8px; align-content: center; }
+  .place.live { border-color: var(--indigo); background: var(--indigo-wash); }
+  .place .chip.tool { justify-self: start; background: var(--surface); }
+  .ask.lit, .way.lit { border-color: var(--teal); background: var(--teal-wash); }
+  .wire.lit { background: var(--teal); height: 3px; }
+  .sent { padding: 0 20px 20px; }
+  .sent h3 { margin-bottom: 6px; }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+  .rules > div { padding: 16px 20px; display: grid; gap: 6px; align-content: start; justify-items: start; }
+  .rules > div + div { border-left: 1px solid var(--line); }
+  details.guide { border-top: 1px solid var(--line); padding: 12px 20px; }
+  details.guide summary { cursor: pointer; color: var(--indigo); font-weight: 600; }
+  details.guide .code { margin-top: 10px; }
+  .foot { padding: 12px 20px; border-top: 1px solid var(--line); }
+  .codebar { margin: 14px 0 8px; }
+  @media (max-width: 1000px) {
+    .routes, .rules { grid-template-columns: 1fr; }
+    .routes .wire, .routes .cap { display: none; }
+    .rules > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    .routes > * { grid-column: 1 !important; grid-row: auto !important; }
+  }
+</style>
+</head>
+<body data-verb="에이전트" data-page="agents.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>에이전트가 내 지식에 묻는 길</h1>
+      <p>Claude Code 같은 AI 에이전트가 버킷에 직접 묻습니다. 질문 종류마다 답을 잘 아는 곳이 달라서 길을 정해 둡니다.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="#log">물은 기록 보기</a>
+      <a class="btn primary" href="#connect">에이전트 연결하기</a>
+    </div>
+  </div>
+
+  <section class="panel flush gap" aria-labelledby="route-h">
+    <div class="panel-head">
+      <div>
+        <h2 id="route-h">길 안내 규칙</h2>
+        <span class="muted small">질문을 누르면 그 길로 무엇을 보내는지 보입니다.</span>
+      </div>
+      <button type="button" class="btn" data-toast="AGENTS.md 에 길 안내 규칙을 적었습니다">지침 파일로 내보내기</button>
+    </div>
+
+    <div class="routes">
+      <span class="cap" style="grid-column:1">이런 질문이면</span>
+      <span class="cap" style="grid-column:3">이 길로</span>
+      <span class="cap" style="grid-column:5">여기에 묻습니다</span>
+
+      <button type="button" class="ask lit" aria-pressed="true" data-route="a" data-show="sent-a" data-group="sent" style="grid-column:1;grid-row:2">
+        <b>구조를 묻는 질문</b>
+        <span>무엇이 무엇을 부르나</span>
+        <span class="muted small">「RefundService.Issue 를 부르는 곳」</span>
+      </button>
+      <span class="wire lit" data-route="a" style="grid-column:2;grid-row:2" aria-hidden="true"></span>
+      <div class="way lit" data-route="a" style="grid-column:3;grid-row:2">
+        <h3>그래프 질의</h3>
+        <span class="small">저장된 관계를 그대로 따라갑니다.</span>
+        <span class="muted small">오늘 58회</span>
+      </div>
+      <span class="wire lit" data-route="a" style="grid-column:4;grid-row:2" aria-hidden="true"></span>
+
+      <button type="button" class="ask" aria-pressed="false" data-route="b" data-show="sent-b" data-group="sent" style="grid-column:1;grid-row:3">
+        <b>뜻을 묻는 질문</b>
+        <span>비슷한 결정이 있었나</span>
+        <span class="muted small">「멱등성 키를 왜 쓰기로 했나」</span>
+      </button>
+      <span class="wire" data-route="b" style="grid-column:2;grid-row:3" aria-hidden="true"></span>
+      <div class="way" data-route="b" style="grid-column:3;grid-row:3">
+        <h3>관계와 의미를 함께</h3>
+        <span class="small">뜻이 가까운 것을 찾고 이어진 것까지 봅니다.</span>
+        <span class="muted small">오늘 37회</span>
+      </div>
+      <span class="wire" data-route="b" style="grid-column:4;grid-row:3" aria-hidden="true"></span>
+
+      <div class="place" style="grid-column:5;grid-row:2 / span 2">
+        <span class="chip tool">Relate</span>
+        <h3>버킷 스토어</h3>
+        <span class="small">넣어 둔 코드, 문서, 노트에서 답합니다. 버킷마다 주소가 하나씩 있습니다.</span>
+      </div>
+
+      <button type="button" class="ask" aria-pressed="false" data-route="c" data-show="sent-c" data-group="sent" style="grid-column:1;grid-row:4">
+        <b>지금 코드 상태를 묻는 질문</b>
+        <span>방금 고친 것이 어디에 영향을 주나</span>
+        <span class="muted small">「RefundService.Validate 를 바꾸면 영향받는 곳」</span>
+      </button>
+      <span class="wire" data-route="c" style="grid-column:2;grid-row:4" aria-hidden="true"></span>
+      <div class="way" data-route="c" style="grid-column:3;grid-row:4">
+        <h3>실시간 코드 질의</h3>
+        <span class="small">파일을 저장할 때마다 바뀐 내용으로 답합니다.</span>
+        <span class="muted small">오늘 29회</span>
+      </div>
+      <span class="wire" data-route="c" style="grid-column:4;grid-row:4" aria-hidden="true"></span>
+      <div class="place live" style="grid-column:5;grid-row:4">
+        <span class="chip tool">Gortex</span>
+        <h3>작업 중인 저장소</h3>
+        <span class="small mono">~/work/payments-service</span>
+      </div>
+    </div>
+
+    <div class="sent">
+      <div id="sent-a" data-pane="sent">
+        <h3>「결제 서비스 코드」에 보내는 질의</h3>
+        <div class="code"><span class="k">MATCH</span> (a:Symbol)-[r:CALLS]-&gt;(b:Symbol {name: <span class="s">'RefundService.Issue'</span>})
+<span class="k">WHERE</span> r.confidence &lt;&gt; <span class="s">'AMBIGUOUS'</span>
+<span class="k">RETURN</span> a.name, r.confidence, r.source</div>
+      </div>
+      <div id="sent-b" data-pane="sent" hidden>
+        <h3>켜 둔 버킷 모두에 보내는 물음</h3>
+        <div class="code"><span class="k">찾는 뜻</span>      <span class="s">멱등성 키를 왜 쓰기로 했나</span>
+<span class="k">따라갈 관계</span>  DECIDES, ABOUT, DOCUMENTS  <span class="c">한 단계까지</span>
+<span class="k">빼는 것</span>      모호
+<span class="k">순서</span>        신뢰도, 최신, 버킷 우선순위</div>
+      </div>
+      <div id="sent-c" data-pane="sent" hidden>
+        <h3>작업 중인 저장소에 보내는 물음</h3>
+        <div class="code"><span class="k">심볼</span>    <span class="s">RefundService.Validate</span>
+<span class="k">볼 것</span>   영향받는 곳  <span class="c">두 단계까지</span>
+<span class="k">기준</span>    마지막 저장, 2초 전</div>
+      </div>
+    </div>
+
+    <div class="rules">
+      <div>
+        <span class="conf guess">추론</span>
+        <h3>확실하지 않은 지식은 근거를 먼저 보여 주고 답합니다</h3>
+        <p class="muted small">어느 문서의 어느 부분에서 짐작했는지 먼저 적고, 그다음에 답을 적습니다.</p>
+      </div>
+      <div>
+        <span class="conf vague">모호</span>
+        <h3>모호한 것은 기본으로 답에서 뺍니다</h3>
+        <p class="muted small">지금 14건이 빠져 있습니다. <a href="review.html">검수</a>에서 확인하면 답에 들어갑니다.</p>
+      </div>
+    </div>
+
+    <details class="guide">
+      <summary>내보낼 지침 글 미리 보기</summary>
+      <div class="code"><span class="k"># 지식 스튜디오에 묻는 법</span>
+
+- 구조를 묻는 질문은 버킷 스토어에 그래프 질의로 묻는다.
+- 뜻을 묻는 질문은 버킷 스토어에 관계와 의미를 함께 묻는다.
+- 지금 코드 상태를 묻는 질문은 Gortex 에 묻는다.
+- 추론한 지식은 근거를 먼저 보여 주고 답한다.
+- 모호한 지식은 답에서 뺀다. 사용자가 원하면 모호하다고 밝히고 보여 준다.
+- 읽기만 한다. 지식을 바꿔야 하면 사용자에게 원본 노트를 고쳐 달라고 한다.</div>
+    </details>
+  </section>
+
+  <section class="panel flush gap" aria-labelledby="who-h">
+    <div class="panel-head">
+      <div>
+        <h2 id="who-h">연결된 에이전트와 볼 수 있는 곳</h2>
+        <span class="muted small">스위치를 끄면 그 에이전트는 그 버킷에 물을 수 없습니다.</span>
+      </div>
+      <span class="chip on">모든 연결은 읽기만</span>
+    </div>
+    <div class="scroll-x">
+      <table class="tbl">
+        <thead>
+          <tr><th>에이전트</th><th>마지막 물음</th><th>결제 서비스 코드</th><th>설계 문서</th><th>내 노트</th><th>지금 코드 <span class="chip tool">Gortex</span></th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr data-agent="claude">
+            <td><span class="dot" style="display:inline-block"></span> <b>Claude Code</b><br><span class="muted small">연결됨, 오늘 124회 물음</span></td>
+            <td>3분 전<br><span class="muted small">RefundService.Issue 를 부르는 곳</span></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="code" aria-label="Claude Code 가 결제 서비스 코드 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="docs" aria-label="Claude Code 가 설계 문서 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="false" data-src="note" aria-label="Claude Code 가 내 노트 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="live" aria-label="Claude Code 가 지금 코드 보기"><i></i></button></td>
+            <td class="r"><button type="button" class="btn small danger" data-toast="Claude Code 연결을 끊었습니다">연결 끊기</button></td>
+          </tr>
+          <tr data-agent="cursor">
+            <td><span class="dot idle" style="display:inline-block"></span> <b>Cursor</b><br><span class="muted small">연결 안 됨</span></td>
+            <td class="muted">아직 없음</td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="code" aria-label="Cursor 가 결제 서비스 코드 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="false" data-src="docs" aria-label="Cursor 가 설계 문서 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="false" data-src="note" aria-label="Cursor 가 내 노트 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="live" aria-label="Cursor 가 지금 코드 보기"><i></i></button></td>
+            <td class="r"><a class="btn small" href="#connect" data-pick="cursor">연결하기</a></td>
+          </tr>
+          <tr data-agent="other">
+            <td><span class="dot idle" style="display:inline-block"></span> <b>그 밖의 도구</b><br><span class="muted small">MCP 를 쓸 수 있으면 됩니다</span></td>
+            <td class="muted">아직 없음</td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="code" aria-label="그 밖의 도구가 결제 서비스 코드 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="true" data-src="docs" aria-label="그 밖의 도구가 설계 문서 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="false" data-src="note" aria-label="그 밖의 도구가 내 노트 보기"><i></i></button></td>
+            <td><button type="button" class="switch" role="switch" aria-checked="false" data-src="live" aria-label="그 밖의 도구가 지금 코드 보기"><i></i></button></td>
+            <td class="r"><a class="btn small" href="#connect" data-pick="other">도구 더하기</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="foot muted small">「내 노트」는 개인 버킷이라 처음에는 꺼 둡니다. 보관된 「옛 모바일 앱」은 <a href="stores.html">되살려야</a> 물을 수 있습니다.</p>
+  </section>
+
+  <section class="panel gap" id="connect" style="scroll-margin-top:72px" aria-labelledby="con-h">
+    <div class="split">
+      <div>
+        <div class="spread" style="flex-wrap:wrap">
+          <h2 id="con-h">연결하는 법</h2>
+          <div class="seg" role="group" aria-label="연결할 에이전트">
+            <button type="button" aria-pressed="true" data-tool="claude">Claude Code</button>
+            <button type="button" aria-pressed="false" data-tool="cursor">Cursor</button>
+            <button type="button" aria-pressed="false" data-tool="other">그 밖의 도구</button>
+          </div>
+        </div>
+        <div class="spread codebar">
+          <span class="small" id="where"></span>
+          <button type="button" class="btn small" id="copy">복사</button>
+        </div>
+        <div class="code" id="config" tabindex="0" aria-label="붙여 넣을 설정"></div>
+        <div class="spread" style="margin-top:12px;flex-wrap:wrap">
+          <span class="muted small">붙여 넣고 에이전트를 다시 켠 뒤 확인하세요.</span>
+          <button type="button" class="btn primary" id="check">연결 확인</button>
+        </div>
+      </div>
+      <div class="stack">
+        <div>
+          <h3>버킷 스토어에 묻는 길 <span class="chip tool">Relate</span></h3>
+          <p class="muted small">버킷마다 주소가 하나입니다. 위 표에서 켠 버킷만 설정에 들어갑니다.</p>
+        </div>
+        <div>
+          <h3>코드에 실시간으로 묻는 길 <span class="chip tool">Gortex</span></h3>
+          <p class="muted small">작업 중인 저장소를 봅니다. 넣기를 다시 하지 않아도 저장한 내용이 바로 보입니다.</p>
+        </div>
+        <div class="note">
+          <b>이 기기 안에서만 열립니다.</b><br>
+          주소가 모두 127.0.0.1 이라 다른 기기나 인터넷에서는 들어올 수 없습니다.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel gap" aria-labelledby="cli-h">
+    <div class="panel-head">
+      <h2 id="cli-h">명령줄로 묻기</h2>
+      <span class="chip on">읽기 전용</span>
+    </div>
+    <p class="small" style="margin:8px 0"><span class="mono">&lt;스토어 파일&gt;</span> 자리에 「결제 서비스 코드」의 스토어 파일 경로를 넣습니다. 아래 질의는 <span class="mono">RefundService.Issue</span>를 부르는 곳을 찾습니다.</p>
+    <div class="code" tabindex="0">relate -d &lt;스토어 파일&gt; "MATCH (a:Symbol)-[:CALLS]-&gt;(:Symbol {name: 'RefundService.Issue'}) RETURN a.name"</div>
+  </section>
+
+  <section class="panel flush" id="log" style="scroll-margin-top:72px" aria-labelledby="log-h">
+    <div class="panel-head" style="flex-wrap:wrap">
+      <h2 id="log-h">최근 에이전트가 물은 것</h2>
+      <div class="seg" role="group" aria-label="길로 거르기">
+        <button type="button" aria-pressed="true" data-way="">전체</button>
+        <button type="button" aria-pressed="false" data-way="a">그래프 질의</button>
+        <button type="button" aria-pressed="false" data-way="b">관계와 의미</button>
+        <button type="button" aria-pressed="false" data-way="c">실시간 코드</button>
+      </div>
+    </div>
+    <div class="scroll-x">
+      <table class="tbl" id="logtable">
+        <thead><tr><th>언제</th><th>누가</th><th>무슨 질문</th><th>어느 길로</th><th class="r">돌려준 것</th><th class="r">걸린 시간</th></tr></thead>
+        <tbody>
+          <tr data-way="a"><td class="muted">3분 전</td><td>Claude Code</td><td><a href="code.html">RefundService.Issue 를 부르는 곳</a></td><td>그래프 질의 <span class="chip tool">Relate</span></td><td class="r">7건</td><td class="r">18ms</td></tr>
+          <tr data-way="c"><td class="muted">4분 전</td><td>Claude Code</td><td>RefundService.Validate 를 바꾸면 영향받는 곳</td><td>실시간 코드 <span class="chip tool">Gortex</span></td><td class="r">11건</td><td class="r">42ms</td></tr>
+          <tr data-way="b"><td class="muted">9분 전</td><td>Claude Code</td><td><a href="search.html">멱등성 키를 왜 쓰기로 했나</a></td><td>관계와 의미 <span class="chip tool">Relate</span></td><td class="r">4건</td><td class="r">126ms</td></tr>
+          <tr data-way="b"><td class="muted">22분 전</td><td>Claude Code</td><td><a href="search.html">환불이 두 번 나가는 경우</a><br><span class="muted small">모호한 2건은 빼고 답했습니다.</span></td><td>관계와 의미 <span class="chip tool">Relate</span></td><td class="r">12건</td><td class="r">143ms</td></tr>
+          <tr data-way="a"><td class="muted">35분 전</td><td>Claude Code</td><td>SettlementBatch.Run 에서 LedgerRepo.Append 까지 가는 길</td><td>그래프 질의 <span class="chip tool">Relate</span></td><td class="r">2건</td><td class="r">24ms</td></tr>
+          <tr data-way="c"><td class="muted">41분 전</td><td>Claude Code</td><td>IdempotencyKey.Check 가 지금 받는 값</td><td>실시간 코드 <span class="chip tool">Gortex</span></td><td class="r">1건</td><td class="r">9ms</td></tr>
+          <tr data-way="b"><td class="muted">1시간 전</td><td>Claude Code</td><td>부분 환불을 한 번에 묶은 결정이 있었나<br><span class="muted small">맞는 지식이 없었습니다. <a href="note.html">노트로 남기기</a></span></td><td>관계와 의미 <span class="chip tool">Relate</span></td><td class="r">0건</td><td class="r">118ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="foot muted small">기록은 이 기기에만 남습니다.</p>
+  </section>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var tool = 'claude';
+  var NAMES = { claude: 'Claude Code', cursor: 'Cursor', other: '이 도구' };
+  var WHERE = {
+    claude: '저장소 폴더의 <span class="mono">.mcp.json</span> 에 붙여 넣습니다.',
+    cursor: '<span class="mono">~/.cursor/mcp.json</span> 에 붙여 넣습니다.',
+    other: '도구의 MCP 설정에 이름과 주소를 적습니다.'
+  };
+  var SRC = {
+    code: ['ks-payments-code', 7701], docs: ['ks-design-docs', 7702],
+    note: ['ks-my-notes', 7703], live: ['gortex-live', 7710]
+  };
+  function k(s) { return '<span class="k">' + s + '</span>'; }
+  function v(s) { return '<span class="s">' + s + '</span>'; }
+
+  function draw() {
+    var on = $$('tr[data-agent="' + tool + '"] .switch[aria-checked="true"]').map(function (b) { return SRC[b.dataset.src]; });
+    $('#where').innerHTML = WHERE[tool];
+    $('#copy').disabled = !on.length;
+    var out;
+    if (!on.length) {
+      out = '<span class="c">켜 둔 곳이 없습니다. 위 표에서 버킷을 하나 이상 켜 주세요.</span>';
+    } else if (tool === 'other') {
+      out = on.map(function (s) { return k(s[0].padEnd(18)) + v('http://127.0.0.1:' + s[1] + '/mcp'); }).join('\n');
+    } else {
+      out = '{\n  ' + k('"mcpServers"') + ': {\n' + on.map(function (s) {
+        return '    ' + k('"' + s[0] + '"') + ': { ' + (tool === 'claude' ? '"type": ' + v('"http"') + ', ' : '') +
+          '"url": ' + v('"http://127.0.0.1:' + s[1] + '/mcp"') + ' }';
+      }).join(',\n') + '\n  }\n}';
+    }
+    $('#config').innerHTML = out;
+  }
+  function pick(name) {
+    tool = name;
+    $$('[data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tool === name)); });
+    draw();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button, a');
+    if (!t) return;
+    if (t.matches('.ask')) {
+      $$('.ask, .way, .wire').forEach(function (n) { n.classList.toggle('lit', n.dataset.route === t.dataset.route); });
+      $$('.ask').forEach(function (n) { n.setAttribute('aria-pressed', String(n === t)); });
+    }
+    if (t.dataset.tool) pick(t.dataset.tool);
+    if (t.dataset.pick) pick(t.dataset.pick);
+    if (t.matches('.switch')) pick(t.closest('tr').dataset.agent);
+    if (t.matches('[data-way]')) {
+      $$('#logtable tbody tr').forEach(function (r) { r.hidden = !!t.dataset.way && r.dataset.way !== t.dataset.way; });
+    }
+    if (t.id === 'copy') {
+      var fail = function () { window.ksToast('복사하지 못했습니다. 글을 직접 골라 복사해 주세요'); };
+      if (!navigator.clipboard) return fail();
+      navigator.clipboard.writeText($('#config').textContent).then(function () { window.ksToast('설정을 복사했습니다'); }, fail);
+    }
+    if (t.id === 'check') {
+      window.ksToast(tool === 'claude' ? 'Claude Code 가 연결되어 있습니다' : NAMES[tool] + '에서 온 물음이 없습니다. 도구를 다시 켜 보세요');
+    }
+  });
+  draw();
+})();
+</script>
+</body>
+</html>

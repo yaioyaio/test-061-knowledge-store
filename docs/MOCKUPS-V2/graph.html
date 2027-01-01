@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>그래프 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .page-head { margin-bottom: 14px; }
+  .explorer { display: grid; grid-template-columns: 204px minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; background: var(--surface); }
+  .knobs { border-right: 1px solid var(--line); padding: 14px 14px 18px; font-size: 0.9rem; }
+  .knobs fieldset { border: 0; margin: 0 0 14px; padding: 0; }
+  .knobs legend { font-weight: 700; padding: 0 0 4px; }
+  .knobs label { display: flex; align-items: center; gap: 7px; padding: 2px 0; cursor: pointer; }
+  .knobs label span:last-child { margin-left: auto; color: var(--muted); font-size: 0.83rem; }
+  .knobs input { accent-color: var(--teal); margin: 0; }
+  .knobs select { height: 30px; }
+  .knobs .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .knobs .switch { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--ink); }
+  .stagebox { position: relative; height: 740px; background: var(--paper); }
+  .stagebox svg { display: block; width: 100%; height: 100%; }
+  .sys { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex: none; }
+  .c0 { fill: var(--teal); stroke: var(--teal); background: var(--teal); border-color: var(--teal); }
+  .c1 { fill: var(--ink-2); stroke: var(--ink-2); background: var(--ink-2); border-color: var(--ink-2); }
+  .c2 { fill: var(--indigo); stroke: var(--indigo); background: var(--indigo); border-color: var(--indigo); }
+  .c3 { fill: var(--teal-wash); stroke: var(--teal); background: var(--teal-wash); border-color: var(--teal); }
+  .c4 { fill: var(--indigo-wash); stroke: var(--indigo); background: var(--indigo-wash); border-color: var(--indigo); }
+  .edge { stroke: var(--line-strong); stroke-width: 1; fill: none; }
+  .edge.guess { stroke-dasharray: 7 4; }
+  .edge.vague { stroke-dasharray: 2 4; }
+  .edge.h2 { stroke: var(--ink-2); stroke-width: 1.8; }
+  .edge.h1 { stroke: var(--ink); stroke-width: 3.6; }
+  .nd { cursor: pointer; }
+  .nd .shape { stroke-width: 2; }
+  .nd.isvague .shape { stroke-dasharray: 3 3; }
+  .nd text { font-size: 11.5px; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+  .nd.far { opacity: 0.42; }
+  .nd.near text { font-weight: 650; }
+  .nd.sel text { font-size: 14px; font-weight: 750; }
+  .nd .ring { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+  .nd:focus { outline: none; }
+  .nd:focus-visible .shape { stroke: var(--ink); stroke-width: 4; }
+  .info { padding: 14px 16px; font-size: 0.9rem; overflow-wrap: anywhere; }
+  .info .list li { padding: 2px 0; }
+  .info .list button { white-space: normal; height: auto; padding: 4px 0; text-align: left; }
+  @media (min-width: 1001px) {
+    .stagebox { display: grid; grid-template-columns: minmax(0, 1fr) 264px; grid-template-rows: minmax(0, 1fr); }
+    .info { overflow-y: auto; border-radius: 0; border-width: 0 0 0 1px; }
+  }
+  .info h2 { overflow-wrap: anywhere; margin-bottom: 8px; }
+  .info .kv { gap: 4px 12px; font-size: 0.87rem; margin: 10px 0; }
+  .info dd { overflow-wrap: anywhere; }
+  .zoom { position: absolute; left: 14px; top: 14px; display: flex; gap: 6px; }
+  .key { display: flex; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; margin-top: 12px; }
+  .key svg { width: 26px; height: 14px; flex: none; }
+  .key .mk { fill: var(--sunken); stroke: var(--ink-2); stroke-width: 1.5; }
+  @media (max-width: 1000px) {
+    .explorer { grid-template-columns: 1fr; }
+    .knobs { border-right: 0; border-bottom: 1px solid var(--line); }
+    .stagebox { height: auto; }
+    .stagebox svg { height: auto; aspect-ratio: 940 / 740; }
+    .info { position: static; width: auto; border-radius: 0; border-width: 1px 0 0; }
+  }
+</style>
+</head>
+<body data-verb="보기" data-page="graph.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>그래프</h1>
+      <p><span class="num">전체 노드 16,486 · 관계 48,920</span> 가운데 「환불」 둘레의 <span id="shown"></span>를 보고 있습니다.</p>
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" data-toast="지금 보이는 그래프를 graph.html 로 저장했습니다">그림 파일로 내보내기(graph.html)</button>
+    </div>
+  </div>
+
+  <div class="explorer">
+    <form class="knobs" id="knobs" aria-label="그래프 거르기">
+      <fieldset>
+        <legend>버킷</legend>
+        <label><input type="checkbox" name="b" value="결제 서비스 코드" checked><span>결제 서비스 코드</span></label>
+        <label><input type="checkbox" name="b" value="설계 문서" checked><span>설계 문서</span></label>
+        <label><input type="checkbox" name="b" value="내 노트" checked><span>내 노트</span></label>
+        <label class="muted" title="보관된 버킷은 켠 뒤에 볼 수 있습니다"><input type="checkbox" disabled><span>옛 모바일 앱</span><span>보관됨</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>서브시스템</legend>
+        <label><input type="checkbox" name="g" value="0" checked><i class="sys c0"></i><span>환불</span><span data-n="0"></span></label>
+        <label><input type="checkbox" name="g" value="1" checked><i class="sys c1"></i><span>멱등성 키</span><span data-n="1"></span></label>
+        <label><input type="checkbox" name="g" value="2" checked><i class="sys c2"></i><span>정산과 원장</span><span data-n="2"></span></label>
+        <label><input type="checkbox" name="g" value="3" checked><i class="sys c3"></i><span>결제 승인</span><span data-n="3"></span></label>
+        <label><input type="checkbox" name="g" value="4" checked><i class="sys c4"></i><span>장애 회고</span><span data-n="4"></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>신뢰도</legend>
+        <label><input type="checkbox" name="c" value="확정" checked><span class="conf sure">확정</span></label>
+        <label><input type="checkbox" name="c" value="추론" checked><span class="conf guess">추론</span></label>
+        <button class="switch" type="button" role="switch" aria-checked="false" id="vague"><i></i>모호한 것도 보기</button>
+        <div class="small muted" id="vagueline">모호 3건은 숨겼습니다. <a href="review.html">검수에서 확인</a></div>
+      </fieldset>
+      <fieldset>
+        <legend>유형</legend>
+        <div class="two">
+          <label><input type="checkbox" name="k" value="심볼" checked><span>심볼</span></label>
+          <label><input type="checkbox" name="k" value="파일" checked><span>파일</span></label>
+          <label><input type="checkbox" name="k" value="개념" checked><span>개념</span></label>
+          <label><input type="checkbox" name="k" value="문서" checked><span>문서</span></label>
+          <label><input type="checkbox" name="k" value="결정" checked><span>결정</span></label>
+          <label><input type="checkbox" name="k" value="노트" checked><span>노트</span></label>
+          <label><input type="checkbox" name="k" value="계약" checked><span>계약</span></label>
+        </div>
+      </fieldset>
+      <fieldset style="margin-bottom:0">
+        <legend>태그</legend>
+        <select class="input" name="t" aria-label="태그">
+          <option value="">모든 태그</option><option>환불</option><option>정산</option><option>장애</option>
+        </select>
+      </fieldset>
+    </form>
+
+    <div class="stagebox">
+      <svg id="g" viewBox="0 0 940 740" role="group" aria-label="환불 둘레의 지식 그래프. 노드를 누르면 두 걸음 안의 길이 굵어집니다."></svg>
+      <div class="zoom">
+        <button class="btn small" type="button" data-zoom="0.8" aria-label="크게 보기">+</button>
+        <button class="btn small" type="button" data-zoom="1.25" aria-label="작게 보기">−</button>
+        <button class="btn small" type="button" data-zoom="0">전체 보기</button>
+      </div>
+      <aside class="panel info" id="info" aria-label="고른 노드">
+        <div id="details" aria-live="polite"></div>
+        <section class="stack" id="connect" style="margin-top:14px">
+          <h3>다른 노드와 잇기</h3>
+          <div class="field">
+            <label for="target">상대 노드 찾기</label>
+            <input type="search" id="target" list="targets" placeholder="화면에 보이는 노드 이름">
+            <datalist id="targets"></datalist>
+          </div>
+          <div class="field">
+            <label for="relation">관계 종류</label>
+            <div class="actions">
+              <select id="relation" style="flex:1"><option>참조함</option><option>설명함</option><option>따름</option><option>구현함</option></select>
+              <button type="button" class="btn primary" id="link" data-toast="두 노드를 이었습니다." disabled>잇기</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="key">
+    <div class="legend" aria-label="모양이 뜻하는 유형">
+      <span><svg viewBox="0 0 26 14"><circle class="mk" cx="13" cy="7" r="5.5"/></svg>심볼</span>
+      <span><svg viewBox="0 0 26 14"><path class="mk" d="M10 1.500h6l3.200 5.500-3.200 5.500h-6l-3.200-5.500z"/></svg>개념</span>
+      <span><svg viewBox="0 0 26 14"><rect class="mk" x="8" y="2" width="10" height="10"/></svg>파일·문서·노트</span>
+      <span><svg viewBox="0 0 26 14"><path class="mk" d="M13 .5 19.500 7 13 13.500 6.500 7z"/></svg>결정·계약</span>
+    </div>
+    <div class="legend" aria-label="선이 뜻하는 것">
+      <span><svg viewBox="0 0 26 14"><path class="edge h1" d="M0 7h26"/></svg>한 걸음</span>
+      <span><svg viewBox="0 0 26 14"><path class="edge h2" d="M0 7h26"/></svg>두 걸음</span>
+      <span><svg viewBox="0 0 26 14"><path class="edge h2 guess" d="M0 7h26"/></svg>추론한 관계</span>
+    </div>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var CODE = '결제 서비스 코드', DOC = '설계 문서', NOTE = '내 노트';
+  var TAG = ['환불', '환불', '정산', '', '장애'];
+  // 이름, 유형, 서브시스템, 버킷, 가로, 세로, 출처, 신뢰도(비우면 확정)
+  var N = [
+    ['RefundService.Issue', '심볼', 0, CODE, 400, 345, 'refund/service.go:44'],
+    ['RefundService.Validate', '심볼', 0, CODE, 285, 405, 'refund/service.go:71'],
+    ['RefundService', '심볼', 0, CODE, 318, 275, 'refund/service.go:18'],
+    ['refund/service.go', '파일', 0, CODE, 225, 335, 'refund/service.go'],
+    ['환불 중복 지급', '개념', 0, DOC, 500, 262, '환불 정책 개정안.docx, 4쪽'],
+    ['부분 환불', '개념', 0, DOC, 190, 452, '환불 정책 개정안.docx, 6쪽', '추론'],
+    ['환불 정책 개정안.docx', '문서', 0, DOC, 92, 395, '환불 정책 개정안.docx'],
+    ['POST /v1/refunds', '계약', 0, CODE, 130, 205, 'refund/handler.go:31'],
+    ['RefundHandler.Create', '심볼', 0, CODE, 255, 195, 'refund/handler.go:31'],
+    ['IdempotencyKey.Check', '심볼', 1, CODE, 455, 172, 'idempotency/key.go:29'],
+    ['IdempotencyKey', '심볼', 1, CODE, 375, 105, 'idempotency/key.go:12'],
+    ['idempotency/key.go', '파일', 1, CODE, 475, 48, 'idempotency/key.go'],
+    ['멱등성 키', '개념', 1, DOC, 580, 150, '멱등성 키 결정 기록.md, 「결정」'],
+    ['멱등성 키 결정 기록.md', '결정', 1, DOC, 600, 62, '멱등성 키 결정 기록.md'],
+    ['LedgerRepo.Append', '심볼', 2, CODE, 505, 425, 'ledger/repo.go:52'],
+    ['LedgerRepo', '심볼', 2, CODE, 612, 452, 'ledger/repo.go:20'],
+    ['ledger/repo.go', '파일', 2, CODE, 705, 480, 'ledger/repo.go'],
+    ['원장', '개념', 2, DOC, 590, 525, '정산 배치 설계서.md, 「기록」', '추론'],
+    ['SettlementBatch.Run', '심볼', 2, CODE, 425, 510, 'settlement/batch.go:118'],
+    ['SettlementBatch', '심볼', 2, CODE, 485, 595, 'settlement/batch.go:33'],
+    ['settlement/batch.go', '파일', 2, CODE, 395, 660, 'settlement/batch.go'],
+    ['정산 배치', '개념', 2, DOC, 595, 625, '정산 배치 설계서.md, 첫 문단'],
+    ['정산 배치 설계서.md', '문서', 2, DOC, 690, 575, '정산 배치 설계서.md'],
+    ['SettlementJob.Start', '심볼', 2, CODE, 520, 698, 'settlement/job.go:19'],
+    ['PaymentGateway.Capture', '심볼', 3, CODE, 262, 520, 'gateway/payment.go:88'],
+    ['PaymentGateway', '심볼', 3, CODE, 125, 540, 'gateway/payment.go:25'],
+    ['gateway/payment.go', '파일', 3, CODE, 85, 628, 'gateway/payment.go'],
+    ['PaymentGateway.Cancel', '심볼', 3, CODE, 230, 600, 'gateway/payment.go:141'],
+    ['CheckoutHandler.Confirm', '심볼', 3, CODE, 215, 690, 'checkout/handler.go:44'],
+    ['장애 회고', '개념', 4, DOC, 815, 505, '환불 정책 개정안.docx, 머리말', '추론'],
+    ['2027 결제 장애 회고.pdf', '문서', 4, DOC, 845, 655, '2027 결제 장애 회고.pdf'],
+    ['월요일 회의 메모', '노트', 4, NOTE, 770, 595, '월요일 회의 메모'],
+    ['중복 환불', '개념', 0, NOTE, 610, 322, '월요일 회의 메모, 셋째 줄', '모호'],
+    ['환불 재시도', '개념', 0, DOC, 75, 300, '환불 정책 개정안.docx, 5쪽', '모호'],
+    ['키 보관 기간', '개념', 1, DOC, 270, 62, '멱등성 키 결정 기록.md, 「남은 일」', '모호']
+  ];
+  // 시작, 끝, 신뢰도(비우면 확정)
+  var E = [[0,1],[0,9],[0,14],[0,27],[8,0],[18,0],[24,0],[2,0],[2,1],[3,2],[4,0,'추론'],[1,5,'추론'],[6,4],[6,5],[5,4,'추론'],
+    [7,8],[9,12,'추론'],[10,9],[11,10],[13,12],[12,4],[13,11,'추론'],[15,14],[16,15],[14,17,'추론'],[18,14],[19,18],[20,19],[21,19,'추론'],[22,21],[22,17],[23,18],
+    [25,24],[25,27],[26,25],[28,24],[29,4,'추론'],[31,29],[31,30],[6,29,'추론'],[31,4],[22,31,'추론'],[32,4,'모호'],[33,6,'모호'],[34,12,'모호']];
+  var CLS = { '확정': 'sure', '추론': 'guess', '모호': 'vague' };
+  var sel = 0, view = [0, 0, 940, 740];
+  var svg = document.getElementById('g'), knobs = document.getElementById('knobs');
+  function on(name) { return Array.prototype.map.call(knobs.querySelectorAll('[name="' + name + '"]:checked'), function (i) { return i.value; }); }
+  function shape(n, r) {
+    var x = n[4], y = n[5], c = 'class="shape c' + n[2] + '"';
+    if (n[1] === '심볼') return '<circle ' + c + ' cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+    if (n[1] === '개념') return '<path ' + c + ' d="M' + (x - r * .6) + ' ' + (y - r) + 'h' + r * 1.2 + 'l' + r * .6 + ' ' + r + 'l' + -r * .6 + ' ' + r + 'h' + -r * 1.2 + 'l' + -r * .6 + ' ' + -r + 'z"/>';
+    if (n[1] === '결정' || n[1] === '계약') return '<path ' + c + ' d="M' + x + ' ' + (y - r * 1.2) + 'l' + r * 1.2 + ' ' + r * 1.2 + 'l' + -r * 1.2 + ' ' + r * 1.2 + 'l' + -r * 1.2 + ' ' + -r * 1.2 + 'z"/>';
+    return '<rect ' + c + ' x="' + (x - r * .9) + '" y="' + (y - r * .9) + '" width="' + r * 1.8 + '" height="' + r * 1.8 + '" rx="2"/>';
+  }
+  function draw() {
+    var b = on('b'), g = on('g'), k = on('k'), c = on('c'), t = knobs.elements.t.value;
+    var vague = document.getElementById('vague').getAttribute('aria-checked') === 'true';
+    if (vague) c.push('모호');
+    var vis = N.map(function (n) {
+      return b.indexOf(n[3]) >= 0 && g.indexOf(String(n[2])) >= 0 && k.indexOf(n[1]) >= 0 && c.indexOf(n[7] || '확정') >= 0 && (!t || TAG[n[2]] === t);
+    });
+    if (!vis[sel]) sel = vis.indexOf(true);
+    var edges = E.filter(function (e) { return vis[e[0]] && vis[e[1]] && c.indexOf(e[2] || '확정') >= 0; });
+    var dist = {}; if (sel >= 0) dist[sel] = 0;
+    [1, 2].forEach(function (d) {
+      edges.forEach(function (e) {
+        [[e[0], e[1]], [e[1], e[0]]].forEach(function (p) { if (dist[p[0]] === d - 1 && dist[p[1]] === undefined) dist[p[1]] = d; });
+      });
+    });
+    function hop(e) { // 고른 노드에서 이 선을 지나는 데 필요한 걸음 수
+      var a = dist[e[0]], z = dist[e[1]];
+      if (a === undefined || z === undefined) return 0;
+      var m = Math.min(a, z) + 1; return m <= 2 ? m : 0;
+    }
+    var html = edges.slice().sort(function (p, q) { return (hop(p) || 9) < (hop(q) || 9) ? 1 : -1; }).map(function (e) {
+      var p = N[e[0]], q = N[e[1]], h = hop(e);
+      return '<path class="edge ' + CLS[e[2] || '확정'] + (h ? ' h' + h : '') + '" d="M' + p[4] + ' ' + p[5] + 'L' + q[4] + ' ' + q[5] + '"/>';
+    }).join('');
+    N.forEach(function (n, i) {
+      if (!vis[i]) return;
+      var d = dist[i], r = i === sel ? 17 : d === 1 ? 11 : 8;
+      html += '<g class="nd ' + (i === sel ? 'sel' : d === undefined ? 'far' : 'near') + (n[7] === '모호' ? ' isvague' : '') + '" data-i="' + i + '" tabindex="0" role="button" aria-pressed="' + (i === sel) + '" aria-label="' + n[0] + ', ' + n[1] + '">' +
+        (i === sel ? '<circle class="ring" cx="' + n[4] + '" cy="' + n[5] + '" r="23"/>' : '') + shape(n, r) +
+        '<text x="' + n[4] + '" y="' + (n[5] + r + (i === sel ? 23 : 15)) + '">' + n[0] + '</text></g>';
+    });
+    svg.innerHTML = html;
+    svg.setAttribute('viewBox', view.join(' '));
+    document.getElementById('shown').textContent = '노드 ' + vis.filter(Boolean).length + '개와 관계 ' + edges.length + '개';
+    document.getElementById('vagueline').innerHTML = (vague ? '모호 3건도 점선으로 보입니다. ' : '모호 3건은 숨겼습니다. ') + '<a href="review.html">검수에서 확인</a>';
+    knobs.querySelectorAll('[data-n]').forEach(function (s) {
+      s.textContent = N.filter(function (n) { return String(n[2]) === s.dataset.n && (vague || n[7] !== '모호'); }).length;
+    });
+    info(edges, dist, vis);
+  }
+  var target = document.getElementById('target'), link = document.getElementById('link');
+  target.addEventListener('input', function () {
+    link.disabled = !Array.from(target.list.options).some(function (o) { return o.value === target.value; });
+  });
+  function info(edges, dist, vis) {
+    var box = document.getElementById('details');
+    document.getElementById('info').scrollTop = 0;
+    document.getElementById('connect').hidden = sel < 0;
+    target.value = '';
+    link.disabled = true;
+    target.list.innerHTML = N.map(function (node, i) {
+      return vis[i] && i !== sel ? '<option value="' + node[0] + '" label="' + node[3] + '"></option>' : '';
+    }).join('');
+    if (sel < 0) { box.innerHTML = '<h2>보이는 노드가 없습니다</h2><p class="muted">왼쪽에서 버킷이나 유형을 다시 켜면 나타납니다.</p>'; return; }
+    var n = N[sel], c = n[7] || '확정';
+    var out = edges.filter(function (e) { return e[0] === sel; }), inn = edges.filter(function (e) { return e[1] === sel; });
+    var cross = out.concat(inn).filter(function (e) { return N[e[0]][3] !== N[e[1]][3]; }).length;
+    var two = Object.keys(dist).length - 1;
+    function backlinks(same) {
+      var rows = inn.filter(function (e) { return (N[e[0]][3] === n[3]) === same; });
+      var title = '<b class="small muted">' + (same ? '같은 버킷' : '다른 버킷') + ' · ' + rows.length + '개</b>';
+      if (!rows.length) return title;
+      return title + '<ul class="list">' + rows.map(function (e) {
+        var from = N[e[0]];
+        return '<li><button type="button" class="btn quiet small" data-i="' + e[0] + '">' + from[0] + '</button>' +
+          (same ? '' : ' <span class="chip">' + from[3] + '</span>') +
+          (e[2] ? ' <span class="conf ' + CLS[e[2]] + '">' + e[2] + '</span>' : '') + '</li>';
+      }).join('') + '</ul>';
+    }
+    box.innerHTML = '<h2>' + n[0] + '</h2><div class="chips"><span class="kind">' + n[1] + '</span><span class="conf ' + CLS[c] + '">' + c + '</span></div>' +
+      '<dl class="kv"><dt>버킷</dt><dd>' + n[3] + '</dd><dt>출처</dt><dd>' + n[6] + '</dd>' +
+      '<dt>화면에서<br>이어진 것</dt><dd>나가는 것 ' + out.length + ', 들어오는 것 ' + inn.length + (cross ? '<br>다른 버킷으로 ' + cross : '') + '</dd>' +
+      '<dt>두 걸음 안</dt><dd>노드 ' + two + '개</dd></dl>' +
+      '<div class="actions">' + (n[1] === '심볼' ? '<a class="btn small primary" href="code.html">코드 그래프에서 보기</a>' : '') + '<a class="btn small" href="wiki.html">위키에서 보기</a></div>' +
+      '<h3 style="margin:14px 0 6px">이 노드를 가리키는 것</h3>' +
+      '<div>' + backlinks(true) + '</div><div>' + backlinks(false) + '</div>';
+  }
+  function pick(e) {
+    var g = e.target.closest('[data-i]'); if (!g) return;
+    e.preventDefault(); sel = +g.dataset.i; draw();
+    svg.querySelector('.nd.sel').focus();
+  }
+  svg.addEventListener('click', pick);
+  document.getElementById('details').addEventListener('click', pick);
+  svg.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') pick(e); });
+  knobs.addEventListener('change', draw);
+  knobs.addEventListener('submit', function (e) { e.preventDefault(); });
+  // 켜고 끄는 일은 ks.js 가 맡으므로 그 뒤에 다시 그린다.
+  document.getElementById('vague').addEventListener('click', function () { setTimeout(draw, 0); });
+  document.querySelectorAll('[data-zoom]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var z = +b.dataset.zoom;
+      if (!z) view = [0, 0, 940, 740];
+      else {
+        var w = Math.min(940, Math.max(300, view[2] * z)), h = w * 740 / 940, at = N[sel] || [0, 0, 0, 0, 470, 370];
+        view = [Math.min(940 - w, Math.max(0, at[4] - w / 2)), Math.min(740 - h, Math.max(0, at[5] - h / 2)), w, h];
+      }
+      svg.setAttribute('viewBox', view.join(' '));
+    });
+  });
+  draw();
+})();
+</script>
+</body>
+</html>

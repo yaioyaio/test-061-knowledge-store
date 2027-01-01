@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위키 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .wiki { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 32px; align-items: start; }
+  .toc { position: sticky; top: 76px; }
+  .toc .seg { margin-bottom: 14px; }
+  .toc ul { list-style: none; margin: 0; padding: 0; }
+  .toc ul ul { margin: 2px 0 8px 10px; padding-left: 8px; border-left: 1px solid var(--line); }
+  .toc a { display: block; padding: 5px 8px; border-radius: var(--r-s); color: var(--ink-2); }
+  .toc a:hover { background: var(--sunken); text-decoration: none; }
+  .toc .top > li > a { font-weight: 650; color: var(--ink); }
+  .toc a[aria-current="page"] { background: var(--teal-wash); color: var(--teal-ink); font-weight: 650; }
+  .toc h3 { padding: 8px 8px 2px; color: var(--muted); }
+
+  .prose { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 34px 40px 40px; }
+  .prose h1 { font-size: 2rem; margin-bottom: 6px; }
+  .prose h2 { font-size: 1.25rem; margin: 32px 0 8px; }
+  .prose .body { font-size: 1.08rem; line-height: 1.85; max-width: 38em; word-break: keep-all; overflow-wrap: anywhere; }
+  .prose .lead { font-size: 1.18rem; line-height: 1.75; margin-top: 18px; }
+  .prose .body a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .prose .body a:hover { background: var(--indigo-wash); }
+  .prose .body .mono { background: var(--sunken); border-radius: var(--r-s); padding: 1px 5px; font-size: 0.92rem; }
+  .why { display: flex; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--muted); font-size: 0.85rem; }
+  .path { margin: 14px 0 6px; }
+  .path svg { display: block; width: 100%; height: auto; }
+  .path text { font-family: var(--mono); font-size: 12px; fill: var(--ink); text-anchor: middle; }
+  .path .say { font-family: var(--font); fill: var(--muted); }
+  .side h2 { margin-bottom: 4px; }
+  .side .list { margin-bottom: 18px; }
+  .side .list li { padding: 8px 0; overflow-wrap: anywhere; }
+  .made { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .made p { max-width: 62ch; }
+  @media (max-width: 1240px) { .page { grid-template-columns: 1fr; } }
+  @media (max-width: 1000px) { .wiki { grid-template-columns: 1fr; gap: 18px; } .toc { position: static; } .prose { padding: 22px 20px; } }
+</style>
+</head>
+<body data-verb="보기" data-page="wiki.html">
+<main>
+  <div class="note made">
+    <p>이 글은 그래프에서 자동으로 만든 것이라 여기서 고칠 수 없습니다. 원본 노트에서 고치면 다시 만들어집니다.<br><span class="muted small">마지막으로 만든 때: <span id="made">오늘 09:13</span></span></p>
+    <div class="actions">
+      <a class="btn small" href="note.html">원본 노트 열기</a>
+      <button type="button" class="btn small" id="remake">다시 만들기</button>
+    </div>
+  </div>
+
+  <div class="wiki">
+    <nav class="toc" aria-label="위키 페이지">
+      <div class="seg" role="group" aria-label="묶어 보기">
+        <button type="button" aria-pressed="true" data-show="by-system" data-group="toc">서브시스템</button>
+        <button type="button" aria-pressed="false" data-show="by-tag" data-group="toc">태그</button>
+      </div>
+      <div id="by-system" data-pane="toc">
+        <ul class="top">
+          <li><a href="#refund">환불 처리</a>
+            <ul>
+              <li><a href="#double-refund">환불 중복 지급</a></li>
+              <li><a href="#idempotency">멱등성 키</a></li>
+              <li><a href="#partial">부분 환불</a></li>
+            </ul>
+          </li>
+          <li><a href="#settlement">정산 배치</a>
+            <ul><li><a href="#incident">장애 회고</a></li></ul>
+          </li>
+          <li><a href="#ledger">원장</a></li>
+        </ul>
+      </div>
+      <div id="by-tag" data-pane="toc" hidden>
+        <h3>#환불</h3>
+        <ul><li><a href="#refund">환불 처리</a></li><li><a href="#double-refund">환불 중복 지급</a></li><li><a href="#partial">부분 환불</a></li></ul>
+        <h3>#정산</h3>
+        <ul><li><a href="#settlement">정산 배치</a></li><li><a href="#ledger">원장</a></li></ul>
+        <h3>#장애</h3>
+        <ul><li><a href="#incident">장애 회고</a></li><li><a href="#double-refund">환불 중복 지급</a></li><li><a href="#idempotency">멱등성 키</a></li></ul>
+      </div>
+    </nav>
+
+    <div>
+      <div class="page" data-wiki="refund">
+        <article class="prose">
+          <h1>환불 처리</h1>
+          <p class="muted">서브시스템, 노드 46개와 문서 3개로 만든 글</p>
+          <div class="body">
+            <p class="lead">환불 처리는 환불 요청을 확인하고, 돈을 돌려주고, 그 사실을 <a href="#ledger">원장</a>에 남기는 일을 맡습니다. 가장 조심하는 것은 같은 환불이 두 번 나가는 일입니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 8개</div>
+
+            <h2>환불 한 건이 지나가는 길</h2>
+            <p>환불은 <span class="mono">RefundService.Issue</span> 에서 시작합니다. 먼저 <span class="mono">RefundService.Validate</span> 가 환불할 수 있는 결제인지 보고, <span class="mono">IdempotencyKey.Check</span> 가 이미 처리한 요청인지 확인합니다. 둘 다 지나야 <span class="mono">LedgerRepo.Append</span> 가 원장에 한 줄을 더합니다.</p>
+            <div class="path">
+              <svg viewBox="0 0 560 150" role="img" aria-label="RefundService.Issue 가 Validate, Check, Append 를 차례로 부른다">
+                <g fill="none" stroke="var(--teal)" stroke-width="2">
+                  <path d="M280 42 V64 H95 V86"/><path d="M280 42 V86"/><path d="M280 64 H465 V86"/>
+                </g>
+                <rect x="190" y="8" width="180" height="34" rx="8" fill="var(--teal-wash)" stroke="var(--teal)" stroke-width="2"/>
+                <text x="280" y="30">RefundService.Issue</text>
+                <g fill="var(--surface)" stroke="var(--line-strong)">
+                  <rect x="5" y="86" width="180" height="34" rx="8"/><rect x="195" y="86" width="170" height="34" rx="8"/><rect x="380" y="86" width="170" height="34" rx="8"/>
+                </g>
+                <text x="95" y="108">RefundService.Validate</text><text x="280" y="108">IdempotencyKey.Check</text><text x="465" y="108">LedgerRepo.Append</text>
+                <text class="say" x="95" y="140">1. 환불할 수 있나</text><text class="say" x="280" y="140">2. 처음 온 요청인가</text><text class="say" x="465" y="140">3. 원장에 적기</text>
+              </svg>
+            </div>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 11개</div>
+
+            <h2>두 번 나가지 않게 하는 방법</h2>
+            <p><a href="#double-refund">환불 중복 지급</a>은 응답이 늦어 같은 요청이 다시 들어올 때 생깁니다. 그래서 요청마다 <a href="#idempotency">멱등성 키</a>를 하나씩 붙입니다. 같은 키로 다시 오면 돈을 보내지 않고 처음 결과를 그대로 돌려줍니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 9개</div>
+            <p>이 방식은 2027년 <a href="#incident">장애 회고</a>에서 나온 대책과 이어지는 것으로 보입니다. 회고에 적힌 원인과 결정 기록의 이유가 같은 상황을 가리킵니다.</p>
+            <div class="why"><span class="conf guess">추론</span> 근거 노드 4개</div>
+
+            <h2>정산과 만나는 곳</h2>
+            <p>하루치 환불은 <a href="#settlement">정산 배치</a>가 모아서 처리합니다. 배치의 <span class="mono">SettlementBatch.Run</span> 도 <span class="mono">RefundService.Issue</span> 를 부르므로, 이 함수를 바꾸면 배치까지 함께 확인해야 합니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 8개</div>
+            <p><a href="#partial">부분 환불</a>은 결제 한 건에 여러 번 일어날 수 있어 원장에도 여러 줄로 남는 것으로 보입니다.</p>
+            <div class="why"><span class="conf guess">추론</span> 근거 노드 6개</div>
+          </div>
+          <p class="muted small">모호한 연결 2건은 이 글에서 뺐습니다. <a href="review.html">검수하기</a></p>
+        </article>
+        <aside class="side">
+          <h2>이 글의 근거</h2>
+          <ul class="list">
+            <li><a href="docs.html">환불 정책 개정안.docx</a><br><span class="muted small">문서, 노드 14개</span></li>
+            <li><a href="docs.html">2027 결제 장애 회고.pdf</a><br><span class="muted small">문서, 노드 6개</span></li>
+            <li><a class="mono" href="code.html">RefundService.Issue</a><br><span class="muted small">코드 심볼, 부르는 곳 7</span></li>
+            <li><a class="mono" href="code.html">IdempotencyKey.Check</a><br><span class="muted small">코드 심볼</span></li>
+            <li><a href="data.html">노드 46개 모두 보기</a></li>
+          </ul>
+          <h2>관련 결정 기록</h2>
+          <ul class="list">
+            <li><a href="docs.html">환불 요청마다 멱등성 키를 쓴다</a><br><span class="muted small">멱등성 키 결정 기록.md</span></li>
+          </ul>
+          <a class="btn" href="graph.html">그래프에서 보기</a>
+        </aside>
+      </div>
+
+      <div class="page" data-wiki="double-refund" hidden>
+        <article class="prose">
+          <h1>환불 중복 지급</h1>
+          <p class="muted">개념, <a href="#refund">환불 처리</a> 안의 페이지</p>
+          <div class="body">
+            <p class="lead">같은 환불이 두 번 나가는 문제입니다. 응답이 늦어 요청이 다시 들어왔는데 처음 온 것으로 알고 처리하면 생깁니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 5개</div>
+            <p>지금은 <a href="#idempotency">멱등성 키</a>로 막습니다. <a href="#settlement">정산 배치</a>가 다시 돌 때도 같은 확인을 거치는 것으로 보입니다.</p>
+            <div class="why"><span class="conf guess">추론</span> 근거 노드 3개</div>
+          </div>
+        </article>
+        <aside class="side"><h2>이 글의 근거</h2><ul class="list"><li><a href="docs.html">2027 결제 장애 회고.pdf</a><br><span class="muted small">문서</span></li><li><a class="mono" href="code.html">RefundService.Issue</a><br><span class="muted small">코드 심볼</span></li></ul><a class="btn" href="graph.html">그래프에서 보기</a></aside>
+      </div>
+
+      <div class="page" data-wiki="idempotency" hidden>
+        <article class="prose">
+          <h1>멱등성 키</h1>
+          <p class="muted">개념, <a href="#refund">환불 처리</a> 안의 페이지</p>
+          <div class="body">
+            <p class="lead">요청마다 하나씩 붙이는 표입니다. 같은 표를 단 요청이 다시 오면 새로 처리하지 않고 처음 결과를 돌려줍니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 6개</div>
+            <p><a href="#double-refund">환불 중복 지급</a>을 막으려고 쓰기로 했습니다. 코드에서는 <span class="mono">IdempotencyKey.Check</span> 가 확인합니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 4개</div>
+          </div>
+        </article>
+        <aside class="side"><h2>이 글의 근거</h2><ul class="list"><li><a class="mono" href="code.html">IdempotencyKey.Check</a><br><span class="muted small">코드 심볼</span></li></ul><h2>관련 결정 기록</h2><ul class="list"><li><a href="docs.html">환불 요청마다 멱등성 키를 쓴다</a><br><span class="muted small">멱등성 키 결정 기록.md</span></li></ul><a class="btn" href="graph.html">그래프에서 보기</a></aside>
+      </div>
+
+      <div class="page" data-wiki="partial" hidden>
+        <article class="prose">
+          <h1>부분 환불</h1>
+          <p class="muted">개념, <a href="#refund">환불 처리</a> 안의 페이지</p>
+          <div class="body">
+            <p class="lead">결제 금액의 일부만 돌려주는 환불입니다. 결제 한 건에 여러 번 일어날 수 있습니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 3개</div>
+            <p>돌려줄 때마다 <a href="#ledger">원장</a>에 한 줄씩 따로 적는 것으로 보입니다.</p>
+            <div class="why"><span class="conf guess">추론</span> 근거 노드 2개</div>
+          </div>
+        </article>
+        <aside class="side"><h2>이 글의 근거</h2><ul class="list"><li><a href="docs.html">환불 정책 개정안.docx</a><br><span class="muted small">문서</span></li><li><a class="mono" href="code.html">RefundService.Validate</a><br><span class="muted small">코드 심볼</span></li></ul><a class="btn" href="graph.html">그래프에서 보기</a></aside>
+      </div>
+
+      <div class="page" data-wiki="settlement" hidden>
+        <article class="prose">
+          <h1>정산 배치</h1>
+          <p class="muted">서브시스템, 노드 31개와 문서 1개로 만든 글</p>
+          <div class="body">
+            <p class="lead">하루 동안 쌓인 결제와 환불을 모아 정산하는 일을 맡습니다. <span class="mono">SettlementBatch.Run</span> 에서 시작합니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 9개</div>
+            <p>배치는 <a href="#refund">환불 처리</a>를 부르고, 결과를 <a href="#ledger">원장</a>에 적습니다. 도중에 멈췄을 때의 일은 <a href="#incident">장애 회고</a>에 있습니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 7개</div>
+          </div>
+        </article>
+        <aside class="side"><h2>이 글의 근거</h2><ul class="list"><li><a href="docs.html">정산 배치 설계서.md</a><br><span class="muted small">문서</span></li><li><a class="mono" href="code.html">SettlementBatch.Run</a><br><span class="muted small">코드 심볼</span></li></ul><a class="btn" href="graph.html">그래프에서 보기</a></aside>
+      </div>
+
+      <div class="page" data-wiki="incident" hidden>
+        <article class="prose">
+          <h1>장애 회고</h1>
+          <p class="muted">개념, <a href="#settlement">정산 배치</a> 안의 페이지</p>
+          <div class="body">
+            <p class="lead">2027년 결제 장애를 돌아본 기록입니다. 응답이 늦어진 사이 같은 환불 요청이 다시 들어온 일을 다룹니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 6개</div>
+            <p>이 일이 <a href="#idempotency">멱등성 키</a>를 쓰기로 한 까닭으로 보입니다.</p>
+            <div class="why"><span class="conf guess">추론</span> 근거 노드 4개</div>
+          </div>
+        </article>
+        <aside class="side"><h2>이 글의 근거</h2><ul class="list"><li><a href="docs.html">2027 결제 장애 회고.pdf</a><br><span class="muted small">문서</span></li></ul><a class="btn" href="graph.html">그래프에서 보기</a></aside>
+      </div>
+
+      <div class="page" data-wiki="ledger" hidden>
+        <article class="prose">
+          <h1>원장</h1>
+          <p class="muted">서브시스템, 노드 22개와 문서 2개로 만든 글</p>
+          <div class="body">
+            <p class="lead">돈이 오간 사실을 한 줄씩 쌓는 장부입니다. <span class="mono">LedgerRepo.Append</span> 는 줄을 더하기만 합니다.</p>
+            <div class="why"><span class="conf sure">확정</span> 근거 노드 7개</div>
+            <p><a href="#refund">환불 처리</a>와 <a href="#settlement">정산 배치</a>가 여기에 적습니다. <a href="#partial">부분 환불</a>도 따로 한 줄을 차지하는 것으로 보입니다.</p>
+            <div class="why"><span class="conf guess">추론</span> 근거 노드 3개</div>
+          </div>
+        </article>
+        <aside class="side"><h2>이 글의 근거</h2><ul class="list"><li><a href="docs.html">정산 배치 설계서.md</a><br><span class="muted small">문서</span></li><li><a class="mono" href="code.html">LedgerRepo.Append</a><br><span class="muted small">코드 심볼</span></li></ul><a class="btn" href="graph.html">그래프에서 보기</a></aside>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var pages = document.querySelectorAll('[data-wiki]');
+  function go() {
+    var id = location.hash.slice(1);
+    if (!document.querySelector('[data-wiki="' + CSS.escape(id) + '"]')) id = 'refund';
+    pages.forEach(function (p) { p.hidden = p.dataset.wiki !== id; });
+    document.querySelectorAll('.toc a').forEach(function (a) {
+      if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  document.querySelectorAll('.body a').forEach(function (a) { a.title = '「' + a.textContent + '」 페이지로 갑니다'; });
+  window.addEventListener('hashchange', function () { go(); window.scrollTo(0, 0); });
+  document.getElementById('remake').addEventListener('click', function () {
+    document.getElementById('made').textContent = '방금';
+    window.ksToast('그래프에서 위키를 다시 만들었습니다');
+  });
+  go();
+})();
+</script>
+</body>
+</html>
