@@ -315,15 +315,16 @@ func (s *Store) ExecuteScoped(ctx context.Context, id string, includesGraph bool
 			if _, err := os.Stat(src); err != nil {
 				continue // 스토어 없는 버킷은 건너뜀
 			}
-			skipped, err := copyTree(filepath.Dir(src), filepath.Join(backupDir, "graph"),
-				copyTreeOptions{onFile: func(rel string, size int64, sum string) {
-					record(filepath.Join("graph", rel), size, sum)
-				}})
+			// 지시 481: 그 버킷의 .rl 한 파일만 담는다. 전에는 스토어 폴더 전체를
+			// 버킷마다 되풀이해 복사해, 매니페스트에 같은 경로가 여러 번 실렸고
+			// 활성이 아닌 버킷의 파일까지 담겼다(그런 매니페스트는 복원이 실패했다).
+			rel := bkt + ".rl"
+			size, sum, err := copyFileWithHash(src, filepath.Join(backupDir, "graph", rel))
 			if err != nil {
 				s.markFailed(ctx, id, err)
 				return total, fmt.Errorf("backupstore: 스토어 복사 실패 (%s): %w", bkt, err)
 			}
-			m.SkippedLinks += skipped
+			record(filepath.Join("graph", rel), size, sum)
 		}
 	}
 
@@ -499,6 +500,20 @@ func (s *Store) Restore(ctx context.Context, id string, scope Scope) (*RestoreRe
 	// ④ 현재 파일을 pre-restore-{시각}/로 옮긴 뒤 ⑤ 백업본을 복사.
 	stamp := time.Now().UTC().Format("20060102T150405Z")
 	preDir := filepath.Join(backupDir, "pre-restore-"+stamp)
+
+	// 지시 481: 매니페스트에 같은 경로가 두 번 이상 실려 있으면 첫 항목만 쓴다.
+	// 이전 백업은 그래프 파일이 여러 번 적혀 있어, 두 번째 항목에서 이미 옮긴
+	// 파일을 다시 옮기려다 복원이 실패했다.
+	seenPaths := make(map[string]bool, len(m.Files))
+	uniqueFiles := make([]manifestFile, 0, len(m.Files))
+	for _, f := range m.Files {
+		if seenPaths[f.Path] {
+			continue
+		}
+		seenPaths[f.Path] = true
+		uniqueFiles = append(uniqueFiles, f)
+	}
+	m.Files = uniqueFiles
 
 	items := make([]restoreItem, 0, len(m.Files))
 
