@@ -96,9 +96,19 @@ function Field({
  * 하나도 빼지 않고 자리만 맞춘다. AMBIGUOUS 면 점선 테두리(#e5e7eb)와 흐린 글자(#9ca3af),
  * data-testid="link-card-ambiguous" 로 구분한다.
  */
-function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 'in' }) {
+function LinkCard({ item, direction, currentBucketId, bucketNames }: { item: NodeLinkItem; direction: 'out' | 'in'; currentBucketId?: string; bucketNames?: Record<string, string> }) {
   const prefix = direction === 'out' ? '→' : '←';
   const ambiguous = item.confidenceTag === 'AMBIGUOUS';
+  // 지시 486: 상대 노드의 버킷 — 응답에 없으면 gid 둘째 마디. 이름은 버킷 목록에서, 없으면 식별자.
+  const otherBucketId = item.bucketId ?? item.gid.split(':')[1] ?? '';
+  const nameOf = (id: string) => bucketNames?.[id] ?? id;
+  const scopeText = !currentBucketId || !otherBucketId || item.dangling
+    ? ''
+    : otherBucketId === currentBucketId
+      ? `· ${nameOf(otherBucketId)} 내`
+      : direction === 'out'
+        ? `· 크로스 버킷 (${nameOf(currentBucketId)} → ${nameOf(otherBucketId)})`
+        : `· 역방향 (${nameOf(otherBucketId)} → ${nameOf(currentBucketId)})`;
   return (
     // 지시 349 화면 17 항목 1: 카드 높이 82px (목업) — 패딩 «10px 24px», 줄간
     // 격 4px, 제목 줄간격 20px, 관계 글자 줄간격 16px.
@@ -138,7 +148,11 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
         )}
         {/* 지시 37 D-27: 타 버킷 노드 — 대상 식별자를 라벨 아래 표시 */}
         {item.gid.includes(':') && !item.dangling && (
-          <span
+          <>
+            {otherBucketId && (
+              <Text data-testid="link-bucket-name" style={{ color: '#6b7280', fontSize: '11px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{nameOf(otherBucketId)} ·</Text>
+            )}
+            <span
             title={item.gid}
             style={{
               color: '#6b7280',
@@ -151,12 +165,16 @@ function LinkCard({ item, direction }: { item: NodeLinkItem; direction: 'out' | 
             }}
           >
             {item.gid}
-          </span>
+            </span>
+          </>
         )}
       </Stack>
       {/* ③ 관계 — 지시 349 화면 17 항목 1: 줄간격 16px. */}
       {item.edgeType && (
-        <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '16px' }}>관계: {item.edgeType}</Text>
+        <Stack direction="horizontal" gap={1} style={{ alignItems: 'center' }}>
+          <Text style={{ color: '#6b7280', fontSize: '11px', lineHeight: '16px' }}>관계: {item.edgeType}</Text>
+          {scopeText && (<Text data-testid="link-scope" style={{ color: '#6b7280', fontSize: '11px', lineHeight: '16px' }}>{scopeText}</Text>)}
+        </Stack>
       )}
       {item.dangling && (
         <Text style={{ color: '#6b7280', fontSize: '11px' }}>
@@ -392,10 +410,10 @@ export default function NodeDetailPage() {
           </Stack>
 
           {outLinks.map((item) => (
-            <LinkCard key={`out-${item.gid}-${item.edgeType ?? ''}`} item={item} direction="out" />
+            <LinkCard key={`out-${item.gid}-${item.edgeType ?? ''}`} item={item} direction="out" currentBucketId={node.bucketId} bucketNames={bucketNames} />
           ))}
           {backLinks.map((item) => (
-            <LinkCard key={`in-${item.gid}-${item.edgeType ?? ''}`} item={item} direction="in" />
+            <LinkCard key={`in-${item.gid}-${item.edgeType ?? ''}`} item={item} direction="in" currentBucketId={node.bucketId} bucketNames={bucketNames} />
           ))}
 
           {linkedCount === 0 && (

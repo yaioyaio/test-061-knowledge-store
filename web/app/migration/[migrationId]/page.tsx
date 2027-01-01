@@ -18,6 +18,7 @@ import {
   MigrationStatusResponse,
 } from '@/src/lib/api';
 import { userMessage } from '@/src/lib/user-message';
+import { useBucketNames } from '@/src/lib/use-bucket-names';
 import { formatDateTime } from '@/src/lib/datetime';
 import { setShellTransitioning, clearShellTransitioning } from '@/src/lib/shell-state';
 import { MockNote } from '@/src/components/mock-note';
@@ -87,6 +88,7 @@ export default function MigrationStatusPage() {
   const params = useParams();
   const migrationId = typeof params.migrationId === 'string' ? params.migrationId : '';
 
+  const bucketNames = useBucketNames();
   const [status, setStatus] = useState<MigrationStatusResponse | null>(null);
   // 마이그레이션 ID가 없으면 로드할 것이 없으므로 처음부터 로딩 아님.
   const [loading, setLoading] = useState(Boolean(migrationId));
@@ -326,7 +328,7 @@ export default function MigrationStatusPage() {
     ? [
         ...(status.targetBucket ? [`대상 스토어: ${status.targetBucket}`] : []),
         ...(status.sourceBuckets.length > 0
-          ? [`병합 대상: 소스 버킷 ${status.sourceBuckets.length}개 → gid 보존, 관계 재바인딩`]
+          ? [`병합 대상: ${status.sourceBuckets.map((id) => bucketNames[id] ?? id).join(' + ')} → gid 보존, 관계 재바인딩`]
           : []),
         ...(isCompleted ? ['아카이브: 원본 버킷은 읽기 전용 보존 (R-INT-3)'] : []),
       ]

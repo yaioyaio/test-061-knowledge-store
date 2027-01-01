@@ -199,7 +199,7 @@ export default function BacklinksPage() {
               y=248 로 내려온다. 둘째 묶음은 위 2px (지시문 계산값: 둘째 머리글
               454, 둘째 카드 478). */}
           <Text style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280', marginTop: '6px', marginBottom: '4px', ...(groupIndex > 0 ? { marginTop: '2px' } : {}) }}>
-            {bucketNames[bucketKey] ?? bucketKey} 버킷 ({bucketItems.length})
+            {bucketNames[bucketKey] ?? bucketKey} 버킷{nodeDetail?.bucketId && bucketKey !== nodeDetail.bucketId ? ' — 크로스 버킷' : ''} ({bucketItems.length})
           </Text>
           {bucketItems.map((item) => (
             <div

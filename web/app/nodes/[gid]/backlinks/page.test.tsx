@@ -466,3 +466,18 @@ describe('지시 375 — 화면 27 보정 (지시 410에서 반전)', () => {
     expect(document.querySelectorAll('[data-mock="true"]')).toHaveLength(0);
   });
 });
+
+describe('지시 486 — 묶음 머리글 크로스 버킷', () => {
+  it('현재 노드와 다른 버킷 묶음에 크로스 버킷 표시가 붙는다', async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/backlinks')) return new Response(JSON.stringify({ items: ITEMS, count: 2 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes(`/nodes/${ENCODED_GID}`)) return new Response(JSON.stringify({ gid: GID, label: '스토어 분할 규칙', type: 'System', bucketId: 'bkt-1', confidenceTag: 'EXTRACTED', confidence: 0.9, source: 'x', excerpt: '', createdAt: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '개인 노트' }, { id: 'bkt-2', name: '비교 노트' }], count: 2 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response('{}', { status: 404 });
+    });
+    render(<BacklinksPage />);
+    await waitFor(() => expect(screen.getByText('비교 노트 버킷 — 크로스 버킷 (1)')).toBeInTheDocument());
+    expect(screen.getByText('개인 노트 버킷 (1)')).toBeInTheDocument();
+  });
+});

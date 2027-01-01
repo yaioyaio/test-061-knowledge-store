@@ -844,3 +844,16 @@ describe('지시 388 · 지시 403 — 화면 19 보정', () => {
     await waitFor(() => expect(getShellStatusText()).toBeNull());
   });
 });
+
+describe('지시 486 — 병합 대상 버킷 이름', () => {
+  it('소스 버킷 두 개는 이름 나열로 보인다', async () => {
+    stubFetch([{ status: 200, body: RUNNING }]);
+    const orig = global.fetch;
+    global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'b1', name: '개인 노트' }, { id: 'b2', name: '지식 / 문서' }], count: 2 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return orig(input, init);
+    };
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 대상: 개인 노트 + 지식 / 문서 → gid 보존, 관계 재바인딩')).toBeInTheDocument());
+  });
+});
