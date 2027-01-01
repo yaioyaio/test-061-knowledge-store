@@ -211,11 +211,10 @@ func (h *Handler) physical(w http.ResponseWriter, r *http.Request, req updateMod
 		problem.Write(w, p)
 		return
 	}
-	target := ""
-	if len(req.TargetBuckets) > 0 {
-		target = req.TargetBuckets[0]
-	}
-	migID, err := h.migrator.StartPhysicalMigration(r.Context(), req.TargetBuckets, target)
+	// 지시 480: targetBuckets 는 병합할 원본 목록이다. 대상은 넘기지 않는다 —
+	// 실행기가 「첫 원본 이름 + -merged」 새 버킷을 대상으로 만든다(명세 §4.7).
+	// 전에는 첫 원본을 대상으로 넘겨, 자료가 든 버킷으로는 전환할 수 없었다.
+	migID, err := h.migrator.StartPhysicalMigration(r.Context(), req.TargetBuckets, "")
 	if err != nil {
 		h.log.Error("물리적 통합 시작 실패", err)
 		problem.Write(w, problem.New(problem.CodeInternalError, http.StatusInternalServerError))

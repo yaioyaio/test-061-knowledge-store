@@ -1,6 +1,6 @@
 # 지식 스튜디오 API 명세 (API SPEC)
 
-- 문서 버전: 1.02
+- 문서 버전: 1.03
 - 작성일: 2026-12-28
 - 상위 문서: [[`KNOWLEDGE-STUDIO-REQUIREMENTS.md`](KNOWLEDGE-STUDIO-REQUIREMENTS.html)](KNOWLEDGE-STUDIO-REQUIREMENTS.html) v1.1
 - 하위 문서: [[`KNOWLEDGE-STUDIO-DB-SCHEMA.md`](KNOWLEDGE-STUDIO-DB-SCHEMA.html)](KNOWLEDGE-STUDIO-DB-SCHEMA.html) v0.3 (미결정 U2 해소)
@@ -830,8 +830,10 @@ POST /api/v1/migration/physical
 실행하는 2차 요청은 통합 테스트가 부르지 않는다(통합 모드를 실제로 바꾼다) — 1차와
 거부 경로만 흐름 E가 단언한다.
 
-대상 버킷: 요청에 `targetBuckets`가 있으면 그것, 없으면 첫 원본 버킷 이름 + `-merged`로
-새 버킷을 생성한다.
+대상 버킷: `PUT /workspace/integration-mode` 의 `targetBuckets` 는 병합할 원본 버킷 목록이다.
+이 경로의 대상은 항상 첫 원본 버킷 이름 + `-merged`로 새로 만드는 버킷이다(지시 480).
+`POST /migration/physical` 은 요청에 대상 버킷이 있으면 그것, 없으면 같은 규칙으로 새 버킷을 만든다.
+스토어 파일이 아직 없는 버킷은 노드·간선 0건으로 본다.
 
 **논리 → 물리 6단계 (지시 32 D-23)** — 각 단계마다 `migration.steps`·`state`를 DB에 기록한다.
 
@@ -1852,3 +1854,4 @@ U2·U4가 해소되면서 이 문서의 다른 절도 함께 확정됐다.
 | 1.00 | 2026-12-31 | 지시 432 — 적재(커밋)에서 만들어질 노드가 0건이면 아무것도 쓰지 않고 422다 (빈 버킷·깨진 스토어 행 방지). 기존 오류 코드 `unprocessable` 재사용. 응답 모양·엔드포인트 수 87 유지 |
 | 1.01 | 2027-01-01 | 지시 466 — 검수 큐 목록(`GET /review/queue`) 항목에 `label`(노드 이름)·`confidenceTag`(지금 신뢰도 표기)를 더했다. 둘 다 문자열 또는 null·필수(키는 항상 싣는다)이고, 그래프에서 노드를 못 읽으면 null 이다. `promotedTag`(승인하면 붙을 표기)와 뜻이 다르다. 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
 | 1.02 | 2027-01-01 | 지시 470 — 버킷 종류(요구사항 R-BKT-5): 버킷 응답(목록·생성·수정)에 `kind`(`code`·`knowledge`·`personal`, 필수)를 더했다. `POST /buckets` 는 `kind` 를 선택으로 받고(생략 시 `knowledge`), `PATCH /buckets/{bucketId}` 는 `kind` 변경을 받는다. 허용 값이 아니면 400(validation-failed). 기존 칸은 그대로다. 엔드포인트 수 87 유지 |
+| 1.03 | 2027-01-01 | 지시 480 — 물리적 통합: `PUT /workspace/integration-mode` 의 `targetBuckets` 는 원본 목록이고 대상은 항상 새 병합 버킷(첫 원본 이름 + `-merged`)임을 밝혔다(전에는 첫 원본이 대상으로 넘어가 자료가 든 버킷으로는 전환할 수 없었다). 스토어 파일이 없는 버킷은 0건으로 본다. 요청·응답 모양은 그대로, 엔드포인트 수 87 유지 |
