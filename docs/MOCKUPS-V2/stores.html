@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토어와 백업 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .procs { border-color: var(--teal); margin-bottom: 16px; }
+  .procs td { padding-top: 13px; padding-bottom: 13px; }
+  .procs tr.bad td { background: var(--danger-wash); }
+  .scroll { overflow-x: auto; }
+  .box { padding: 14px 20px; border-top: 1px solid var(--line); }
+  .dot.inline { display: inline-block; margin-right: 6px; }
+  td .btn + .btn { margin-left: 4px; }
+</style>
+</head>
+<body data-verb="관리" data-page="stores.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>스토어 프로세스와 백업</h1>
+      <p>버킷 하나에 스토어 하나, 프로세스 하나가 돕니다. 한 버킷이 멈춰도 다른 버킷은 계속 씁니다.</p>
+    </div>
+    <div class="actions"><button type="button" class="btn primary" data-backup>지금 백업</button></div>
+  </div>
+
+  <section class="panel flush procs">
+    <div class="panel-head"><h2>버킷마다 돌고 있는 프로세스</h2><span class="muted small" id="summary">동작 중 2 · 문제 있음 1 · 꺼짐 1</span></div>
+    <div class="scroll">
+      <table class="tbl">
+        <thead><tr><th>버킷</th><th>상태</th><th class="r">프로세스 번호</th><th class="r">메모리</th><th class="r">스토어 파일</th><th class="r">마지막 확인</th><th class="r">켜고 끄기</th></tr></thead>
+        <tbody>
+          <tr data-proc>
+            <td><b>결제 서비스 코드</b></td><td class="st"><span class="dot inline"></span>동작 중</td><td class="r mono pid">4117</td><td class="r mem">1.3GB</td><td class="r">412MB</td><td class="r muted seen">5초 전</td>
+            <td class="r"><button type="button" class="btn small" data-act="off">끄기</button><button type="button" class="btn small" data-act="again">다시 켜기</button></td>
+          </tr>
+          <tr data-proc>
+            <td><b>설계 문서</b></td><td class="st"><span class="dot inline"></span>동작 중</td><td class="r mono pid">4122</td><td class="r mem">340MB</td><td class="r">96MB</td><td class="r muted seen">5초 전</td>
+            <td class="r"><button type="button" class="btn small" data-act="off">끄기</button><button type="button" class="btn small" data-act="again">다시 켜기</button></td>
+          </tr>
+          <tr data-proc class="bad">
+            <td><b>내 노트</b></td><td class="st"><span class="dot down inline"></span>문제 있음</td><td class="r mono pid">4130</td><td class="r mem">118MB</td><td class="r">31MB</td><td class="r muted seen">3분 전</td>
+            <td class="r"><button type="button" class="btn small" data-act="off">끄기</button><button type="button" class="btn small primary" data-act="again">다시 켜기</button></td>
+          </tr>
+          <tr data-proc>
+            <td><span class="muted">옛 모바일 앱</span><br><span class="muted small">보관됨, 읽기 전용</span></td><td class="st"><span class="dot idle inline"></span>꺼짐</td><td class="r mono pid">없음</td><td class="r mem">0MB</td><td class="r">168MB</td><td class="r muted seen">오늘 09:00</td>
+            <td class="r"><button type="button" class="btn small" data-act="on">켜기</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="box" id="problem">
+      <div class="note danger"><b>「내 노트」가 3분째 답하지 않습니다.</b> 프로세스는 남아 있지만 찾기 결과에서 이 버킷이 빠집니다. 노트 원본은 안전합니다. 「다시 켜기」를 누르고, 그래도 같으면 아래에서 그래프를 다시 만듭니다.</div>
+    </div>
+  </section>
+
+  <div class="split">
+    <div class="stack">
+      <section class="panel flush">
+        <div class="panel-head"><h2>백업</h2><button type="button" class="btn small" data-backup>지금 백업</button></div>
+        <div class="scroll">
+          <table class="tbl">
+            <thead><tr><th>이름</th><th>만든 때</th><th class="r">크기</th><th>그래프</th><th></th></tr></thead>
+            <tbody id="backups">
+              <tr><td>전체 백업 2026-12-23</td><td class="muted">9일 전 22:10</td><td class="r">561MB</td><td><span class="chip on">포함</span></td><td class="r"><button type="button" class="btn small" data-ask="restore">되살리기</button><button type="button" class="btn small danger" data-ask="delete">지우기</button></td></tr>
+              <tr><td>전체 백업 2026-12-09</td><td class="muted">2026-12-09 21:48</td><td class="r">58MB</td><td><span class="chip">원본만</span></td><td class="r"><button type="button" class="btn small" data-ask="restore">되살리기</button><button type="button" class="btn small danger" data-ask="delete">지우기</button></td></tr>
+              <tr><td>통합 전 스냅숏<br><span class="muted small">결제 서비스 코드, 설계 문서</span></td><td class="muted">2026-11-18 14:05</td><td class="r">472MB</td><td><span class="chip on">포함</span></td><td class="r"><button type="button" class="btn small" data-ask="restore">되살리기</button><button type="button" class="btn small danger" data-ask="delete">지우기</button></td></tr>
+              <tr><td>보관된 버킷: 옛 모바일 앱<br><span class="muted small"><a href="buckets.html">버킷 관리에서 보기</a></span></td><td class="muted">2026-10-02 10:31</td><td class="r">168MB</td><td><span class="chip on">포함</span></td><td class="r"><button type="button" class="btn small" data-ask="restore">되살리기</button><button type="button" class="btn small danger" data-ask="delete">지우기</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="box" id="ask" hidden>
+          <div class="note warn" id="ask-text"></div>
+          <div class="actions" style="margin-top:10px">
+            <button type="button" class="btn" id="ask-ok"></button>
+            <button type="button" class="btn quiet" id="ask-no">그만두기</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel flush">
+        <div class="panel-head"><h2>그래프 다시 만들기</h2><span class="muted small">원본은 바꾸지 않습니다.</span></div>
+        <div class="box" style="border-top:0">
+          <p>그래프는 원본 노트, 문서, 코드에서 언제든 다시 만들 수 있습니다. 검색이 이상하거나 스토어가 깨졌을 때 씁니다.</p>
+        </div>
+        <div class="scroll">
+          <table class="tbl">
+            <thead><tr><th>버킷</th><th>원본</th><th>도구</th><th class="r">예상 시간</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>결제 서비스 코드</td><td class="mono">~/work/payments-service</td><td><span class="chip tool">Graphify</span> <span class="chip tool">Gortex</span></td><td class="r">6분</td><td class="r"><button type="button" class="btn small" data-rebuild="결제 서비스 코드">다시 만들기</button></td></tr>
+              <tr><td>설계 문서</td><td>문서 48건</td><td><span class="chip tool">Graphify</span> <span class="chip tool">Ollama</span></td><td class="r">14분</td><td class="r"><button type="button" class="btn small" data-rebuild="설계 문서">다시 만들기</button></td></tr>
+              <tr><td>내 노트</td><td>노트 212건</td><td><span class="chip tool">Relate</span></td><td class="r">1분</td><td class="r"><button type="button" class="btn small" data-rebuild="내 노트">다시 만들기</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel">
+      <h2>메모리</h2>
+      <div class="stat" style="margin-bottom:10px"><b>1.8GB / 16GB</b><span>이 기기 메모리의 11%를 그래프가 씁니다</span></div>
+      <div class="meter multi" aria-label="버킷별 메모리" style="margin-bottom:12px">
+        <i style="width:8.1%;background:var(--teal)"></i><i style="width:2.1%;background:var(--indigo)"></i><i style="width:0.8%;background:var(--danger)"></i>
+      </div>
+      <dl class="kv" style="margin-bottom:14px">
+        <dt><span class="swatch" style="background:var(--teal)"></span> 결제 서비스 코드</dt><dd>1.3GB</dd>
+        <dt><span class="swatch" style="background:var(--indigo)"></span> 설계 문서</dt><dd>340MB</dd>
+        <dt><span class="swatch" style="background:var(--danger)"></span> 내 노트</dt><dd>118MB</dd>
+      </dl>
+      <p class="small">그래프는 전부 메모리에 올라갑니다. 버킷 하나가 2GB를 넘으면 나눠 담기를 권합니다.</p>
+      <p class="muted small" style="margin-top:8px">「결제 서비스 코드」는 노드 12,480개로 가장 큽니다. 아직 여유가 있습니다.</p>
+      <p style="margin-top:12px"><a href="buckets.html">버킷 나누기</a></p>
+    </aside>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var rail = document.querySelectorAll('.ks-vessel .dot');
+  if (rail[2]) { rail[2].className = 'dot down'; rail[2].title = '문제 있음'; }
+
+  var STATE = { on: '<span class="dot inline"></span>동작 중', off: '<span class="dot idle inline"></span>꺼짐' };
+  var nextPid = 4206;
+  document.querySelectorAll('[data-proc]').forEach(function (row, i) {
+    var mem = ['1.3GB', '340MB', '118MB', '610MB'][i];
+    row.lastElementChild.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var off = b.dataset.act === 'off';
+      row.classList.remove('bad');
+      row.querySelector('.st').innerHTML = STATE[off ? 'off' : 'on'];
+      row.querySelector('.pid').textContent = off ? '없음' : nextPid++;
+      row.querySelector('.mem').textContent = off ? '0MB' : mem;
+      row.querySelector('.seen').textContent = '방금';
+      row.lastElementChild.innerHTML = off
+        ? '<button type="button" class="btn small" data-act="on">켜기</button>'
+        : '<button type="button" class="btn small" data-act="off">끄기</button><button type="button" class="btn small" data-act="again">다시 켜기</button>';
+      if (i === 2) {
+        document.getElementById('problem').hidden = true;
+        if (rail[2]) rail[2].className = off ? 'dot idle' : 'dot';
+      }
+      var texts = Array.prototype.map.call(document.querySelectorAll('[data-proc] .st'), function (c) { return c.textContent; });
+      document.getElementById('summary').textContent = ['동작 중', '문제 있음', '꺼짐'].map(function (k) {
+        return k + ' ' + texts.filter(function (t) { return t === k; }).length;
+      }).join(' · ');
+      window.ksToast(off ? '버킷을 껐습니다' : '버킷을 켰습니다');
+    });
+  });
+
+  var list = document.getElementById('backups');
+  var ask = document.getElementById('ask');
+  var ok = document.getElementById('ask-ok');
+  var pending = null;
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ask]');
+    if (!b) return;
+    var row = b.closest('tr');
+    var name = row.cells[0].firstChild.textContent;
+    var del = b.dataset.ask === 'delete';
+    pending = { row: row, del: del };
+    document.getElementById('ask-text').textContent = del
+      ? '「' + name + '」을 지우면 이 시점으로는 되살릴 수 없습니다. 원본 노트와 문서는 남습니다.'
+      : '「' + name + '」에서 되살립니다. 지금 상태를 먼저 백업하고, 되살리는 동안 해당 버킷은 잠시 꺼집니다.';
+    ok.textContent = del ? '백업 지우기' : '백업에서 되살리기';
+    ok.className = del ? 'btn danger' : 'btn primary';
+    ask.hidden = false;
+  });
+  ok.addEventListener('click', function () {
+    if (!pending) return;
+    if (pending.del) pending.row.remove();
+    window.ksToast(pending.del ? '백업을 지웠습니다' : '되살리기를 시작했습니다');
+    pending = null;
+    ask.hidden = true;
+  });
+  document.getElementById('ask-no').addEventListener('click', function () { pending = null; ask.hidden = true; });
+
+  var made = false;
+  document.querySelectorAll('[data-backup]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (made) { window.ksToast('방금 백업했습니다'); return; }
+      made = true;
+      var row = list.insertRow(0);
+      row.innerHTML = '<td>전체 백업 2027-01-01</td><td class="muted">방금</td><td class="r">574MB</td><td><span class="chip on">포함</span></td><td class="r"><button type="button" class="btn small" data-ask="restore">되살리기</button><button type="button" class="btn small danger" data-ask="delete">지우기</button></td>';
+      window.ksToast('백업을 만들었습니다');
+    });
+  });
+
+  document.querySelectorAll('[data-rebuild]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!b.dataset.sure) {
+        b.dataset.sure = '1';
+        b.textContent = '한 번 더 눌러 시작';
+        window.ksToast('만드는 동안 이 버킷은 찾기에서 빠집니다');
+        return;
+      }
+      b.disabled = true;
+      b.textContent = '만드는 중';
+      window.ksToast('「' + b.dataset.rebuild + '」 그래프를 다시 만듭니다');
+    });
+  });
+})();
+</script>
+</body>
+</html>

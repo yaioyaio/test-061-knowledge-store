@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설정 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .set { display: grid; grid-template-columns: 190px minmax(0, 760px); gap: 24px; align-items: start; }
+  .toc { position: sticky; top: 76px; display: grid; gap: 2px; }
+  .toc a { padding: 7px 10px; border-radius: var(--r-m); color: var(--ink-2); font-weight: 600; }
+  .toc a:hover { background: var(--sunken); text-decoration: none; }
+  .set section { scroll-margin-top: 72px; }
+  .form { display: grid; gap: 14px; }
+  .opt { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .opt:last-child { border-bottom: 0; }
+  .sw { border: 0; background: none; padding: 0; flex: none; }
+  .rules { list-style: none; margin: 8px 0; padding: 0; }
+  .rules li { display: flex; gap: 8px; margin-bottom: 6px; }
+  .rules input, .add-rule input { font-family: var(--mono); }
+  .add-rule { display: flex; gap: 8px; }
+  .narrow { max-width: 220px; }
+  @media (max-width: 1000px) { .set { grid-template-columns: 1fr; } .toc { position: static; } }
+</style>
+</head>
+<body data-verb="관리" data-page="settings.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>설정</h1>
+      <p>개념을 뽑는 모델, 걸러내는 규칙, 찾는 방식, 계정을 정합니다.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" data-toast="설정을 저장했습니다.">설정 저장</button>
+    </div>
+  </div>
+
+  <div class="set">
+    <nav class="toc" aria-label="설정 항목">
+      <a href="#model">모델</a>
+      <a href="#filter">걸러내기</a>
+      <a href="#search">찾기 기본값</a>
+      <a href="#account">계정과 로그인</a>
+      <a href="#keep">알림 보관</a>
+      <a href="#access">접속 범위</a>
+    </nav>
+
+    <div class="stack">
+      <section class="panel" id="model">
+        <h2>개념을 뽑는 모델</h2>
+        <div class="seg" role="group" aria-label="개념을 뽑는 모델">
+          <button aria-pressed="true" data-show="m-local" data-group="model">이 기기의 Ollama</button>
+          <button aria-pressed="false" data-show="m-other" data-group="model">다른 모델</button>
+          <button aria-pressed="false" data-show="m-off" data-group="model">쓰지 않음</button>
+        </div>
+
+        <div id="m-local" data-pane="model" class="form" style="margin-top:14px">
+          <p class="note">자료가 이 기기 밖으로 나가지 않습니다. <span class="chip tool">Ollama</span></p>
+          <div class="grid cols-2">
+            <div class="field"><label for="lm">모델 이름</label><input id="lm" class="mono" value="llama3.1:8b"></div>
+            <div class="field"><label for="la">주소</label><input id="la" class="mono" value="http://127.0.0.1:11434"></div>
+          </div>
+          <div class="actions">
+            <button class="btn" data-toast="연결됐습니다. llama3.1:8b 가 답했습니다.">연결 확인</button>
+          </div>
+        </div>
+        <div id="m-other" data-pane="model" class="form" style="margin-top:14px" hidden>
+          <p class="note warn">넣는 문서의 내용이 적은 주소로 전송됩니다. 밖으로 나가면 안 되는 문서가 있다면 쓰지 마세요.</p>
+          <div class="grid cols-2">
+            <div class="field"><label for="om">모델 이름</label><input id="om" class="mono" placeholder="쓰려는 모델 이름"></div>
+            <div class="field"><label for="oa">주소</label><input id="oa" class="mono" placeholder="https://"></div>
+          </div>
+          <div class="field"><label for="ok">접속 키</label><input id="ok" type="password" autocomplete="off"><span class="hint">필요한 모델만 넣습니다.</span></div>
+          <div class="actions">
+            <button class="btn" data-toast="연결하지 못했습니다. 모델 이름과 주소를 적고 다시 확인해 주세요.">연결 확인</button>
+          </div>
+        </div>
+        <div id="m-off" data-pane="model" style="margin-top:14px" hidden>
+          <p class="note warn">문서를 넣어도 개념과 관계를 뽑지 않습니다. 코드 구조와 노트 링크는 그대로 만듭니다.</p>
+        </div>
+
+        <h3 style="margin:20px 0 8px">의미 색인에 쓰는 모델</h3>
+        <div class="grid cols-2">
+          <div class="field"><label for="em">모델 이름</label><input id="em" class="mono" value="nomic-embed-text"></div>
+          <div class="field"><label for="ea">주소</label><input id="ea" class="mono" value="http://127.0.0.1:11434"></div>
+        </div>
+        <div class="spread" style="margin-top:10px">
+          <span class="muted small">모델을 바꾸면 의미 색인을 다시 만들어야 합니다.</span>
+          <button class="btn" data-toast="연결됐습니다. nomic-embed-text 가 답했습니다.">연결 확인</button>
+        </div>
+      </section>
+
+      <section class="panel" id="filter">
+        <h2>넣을 때 걸러내는 규칙</h2>
+        <div class="opt">
+          <div><b>빌드 출력 빼기</b><br><span class="muted small">아래 경로 규칙에 맞는 파일은 넣지 않습니다.</span></div>
+          <button class="switch sw" role="switch" aria-checked="true" aria-label="빌드 출력 빼기"><i></i></button>
+        </div>
+        <ul class="rules" id="rules-build">
+          <li><input class="input" aria-label="경로 규칙" value="**/node_modules/**"><button class="btn small" data-del>지우기</button></li>
+          <li><input class="input" aria-label="경로 규칙" value="**/dist/**"><button class="btn small" data-del>지우기</button></li>
+          <li><input class="input" aria-label="경로 규칙" value="**/*.min.js"><button class="btn small" data-del>지우기</button></li>
+        </ul>
+        <form class="add-rule" data-list="rules-build">
+          <input class="input" aria-label="새 빌드 출력 규칙" placeholder="예: **/vendor/**">
+          <button class="btn">규칙 더하기</button>
+        </form>
+        <div class="opt">
+          <div><b>반복 문서 빼기</b><br><span class="muted small">내용이 같은 문서는 한 번만 개념을 뽑습니다.</span></div>
+          <button class="switch sw" role="switch" aria-checked="true" aria-label="반복 문서 빼기"><i></i></button>
+        </div>
+        <div class="opt">
+          <div><b>비밀 파일 빼기</b><br><span class="muted small">비밀번호와 키가 담기기 쉬운 파일은 읽지 않습니다.</span></div>
+          <button class="switch sw" role="switch" aria-checked="true" aria-label="비밀 파일 빼기"><i></i></button>
+        </div>
+        <ul class="rules" id="rules-secret">
+          <li><input class="input" aria-label="경로 규칙" value="**/.env*"><button class="btn small" data-del>지우기</button></li>
+          <li><input class="input" aria-label="경로 규칙" value="**/*.pem"><button class="btn small" data-del>지우기</button></li>
+          <li><input class="input" aria-label="경로 규칙" value="**/*.key"><button class="btn small" data-del>지우기</button></li>
+        </ul>
+        <form class="add-rule" data-list="rules-secret">
+          <input class="input" aria-label="새 비밀 파일 규칙" placeholder="예: **/*.p12">
+          <button class="btn">규칙 더하기</button>
+        </form>
+        <p class="muted small" style="margin-top:10px">바꾼 규칙은 다음에 넣을 때부터 적용됩니다.</p>
+      </section>
+
+      <section class="panel" id="search">
+        <h2>찾기 기본값</h2>
+        <div class="opt">
+          <div><b>찾는 방식</b><br><span class="muted small">함께는 관계와 의미를 둘 다 씁니다.</span></div>
+          <div class="seg" role="group" aria-label="찾는 방식">
+            <button aria-pressed="true">함께</button><button aria-pressed="false">관계</button><button aria-pressed="false">의미</button>
+          </div>
+        </div>
+        <div class="opt">
+          <div><b>모호한 것 빼기</b><br><span class="muted small">확인하지 않은 <span class="conf vague">모호</span> 연결은 결과에서 뺍니다.</span></div>
+          <button class="switch sw" role="switch" aria-checked="true" aria-label="모호한 것 빼기"><i></i></button>
+        </div>
+        <h3 style="margin:14px 0 0">순서를 정할 때 얼마나 볼지</h3>
+        <div class="opt">
+          <span>신뢰도</span>
+          <div class="seg" role="group" aria-label="신뢰도 비중"><button aria-pressed="false">안 봄</button><button aria-pressed="false">조금</button><button aria-pressed="true">많이</button></div>
+        </div>
+        <div class="opt">
+          <span>최신</span>
+          <div class="seg" role="group" aria-label="최신 비중"><button aria-pressed="false">안 봄</button><button aria-pressed="true">조금</button><button aria-pressed="false">많이</button></div>
+        </div>
+        <div class="opt">
+          <div>버킷 순서<br><span class="muted small">결제 서비스 코드, 설계 문서, 내 노트 순서입니다. <a href="buckets.html">순서 바꾸기</a></span></div>
+          <div class="seg" role="group" aria-label="버킷 순서 비중"><button aria-pressed="false">안 봄</button><button aria-pressed="true">조금</button><button aria-pressed="false">많이</button></div>
+        </div>
+      </section>
+
+      <section class="panel" id="account">
+        <h2>계정과 로그인</h2>
+        <form class="form" id="pw-form" novalidate>
+          <h3>비밀번호 바꾸기</h3>
+          <div class="field narrow" style="max-width:360px"><label for="pw0">지금 비밀번호</label><input id="pw0" type="password" autocomplete="current-password"></div>
+          <div class="grid cols-2">
+            <div class="field"><label for="pw1">새 비밀번호</label><input id="pw1" type="password" autocomplete="new-password"><span class="hint">8자 이상</span></div>
+            <div class="field"><label for="pw2">새 비밀번호 다시</label><input id="pw2" type="password" autocomplete="new-password"></div>
+          </div>
+          <p class="note warn">바꾸면 다른 곳의 로그인은 모두 끊깁니다. 이 화면에서도 새 비밀번호로 다시 로그인합니다.</p>
+          <p class="note danger" id="pw-err" role="alert" hidden></p>
+          <div><button class="btn">비밀번호 바꾸기</button></div>
+        </form>
+        <div class="opt" style="margin-top:16px;border-top:1px solid var(--line)">
+          <div><label for="to"><b>자동 로그아웃 시간</b></label><br><span class="muted small">이 시간 동안 아무것도 하지 않으면 로그아웃됩니다.</span></div>
+          <select class="input narrow" id="to"><option>15분</option><option selected>30분</option><option>1시간</option><option>4시간</option></select>
+        </div>
+        <div class="opt">
+          <span class="muted small">이 브라우저에서 나가고 로그인 화면으로 갑니다.</span>
+          <a class="btn danger" href="start.html#login">로그아웃</a>
+        </div>
+      </section>
+
+      <section class="panel" id="keep">
+        <h2>알림 보관</h2>
+        <div class="opt">
+          <div><label for="kd"><b>알림 보관 기간</b></label><br><span class="muted small">지난 알림만 지웁니다. 자료는 그대로입니다. <a href="alerts.html">알림 보기</a></span></div>
+          <select class="input narrow" id="kd"><option>7일</option><option selected>30일</option><option>90일</option><option>1년</option></select>
+        </div>
+      </section>
+
+      <section class="panel" id="access">
+        <h2>접속 범위</h2>
+        <p>지금은 이 기기 안에서만 열려 있습니다. <span class="chip mono">127.0.0.1</span></p>
+        <p class="muted small" style="margin-top:8px">같은 네트워크의 다른 기기에서 쓰려면, 암호화 접속(HTTPS)을 붙이고 같은 네트워크만 들여보내는 중계 서버를 앞에 따로 두어야 합니다.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-del]');
+    if (!b) return;
+    b.parentNode.remove();
+    ksToast('규칙을 지웠습니다. 설정을 저장하면 적용됩니다.');
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.add-rule'), function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = f.querySelector('input'), v = input.value.trim();
+      if (!v) { ksToast('더할 경로 규칙을 적어 주세요.'); return; }
+      var li = document.createElement('li');
+      li.innerHTML = '<input class="input" aria-label="경로 규칙"><button class="btn small" data-del>지우기</button>';
+      li.firstChild.value = v;
+      document.getElementById(f.dataset.list).appendChild(li);
+      input.value = '';
+    });
+  });
+  document.getElementById('pw-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var a = document.getElementById('pw0').value, b = document.getElementById('pw1').value, c = document.getElementById('pw2').value;
+    var msg = !a ? '지금 비밀번호를 입력해 주세요.' : b.length < 8 ? '새 비밀번호는 8자 이상이어야 합니다.' : b !== c ? '새 비밀번호 두 칸이 서로 다릅니다. 다시 입력해 주세요.' : '';
+    var err = document.getElementById('pw-err');
+    err.textContent = msg; err.hidden = !msg;
+    if (!msg) { e.target.reset(); ksToast('비밀번호를 바꿨습니다. 다시 로그인해 주세요.'); }
+  });
+</script>
+</body>
+</html>

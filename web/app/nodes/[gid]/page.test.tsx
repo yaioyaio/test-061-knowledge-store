@@ -631,3 +631,17 @@ describe('지시 425 — 사용성 보정 (화면 17)', () => {
     expect(button).toHaveAttribute('title', '준비 중인 기능입니다');
   });
 });
+
+describe('지시 486 — 연결 카드 버킷 표시', () => {
+  it('다른 버킷 링크는 크로스 버킷 글과 버킷 이름을 보인다', async () => {
+    stubFetch({ links: { items: [{ gid: 'ws-1:bkt-2:Decision-1', label: '다른 결정', type: 'Decision', bucketId: 'bkt-2', edgeType: 'DECIDES', confidenceTag: 'EXTRACTED', confidence: 0.9 }], count: 1 } });
+    const orig = global.fetch;
+    global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/buckets')) return new Response(JSON.stringify({ items: [{ id: 'bkt-1', name: '개인 노트' }, { id: 'bkt-2', name: '지식 / 문서' }], count: 2 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return orig(input, init);
+    };
+    render(<NodeDetailPage />);
+    await waitFor(() => expect(screen.getByText('· 크로스 버킷 (개인 노트 → 지식 / 문서)')).toBeInTheDocument());
+    expect(screen.getByText('지식 / 문서 ·')).toBeInTheDocument();
+  });
+});

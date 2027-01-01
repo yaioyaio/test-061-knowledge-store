@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코드 저장소 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  section { margin-bottom: 16px; }
+  .scroll { overflow-x: auto; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 20px; }
+  .mode-pick { display: grid; gap: 12px; align-content: start; padding: 18px 20px; border: 2px solid var(--line); border-radius: var(--r-l); cursor: pointer; }
+  .mode-pick:hover { border-color: var(--line-strong); }
+  .mode-pick:has(input:checked) { border-color: var(--teal); background: var(--teal-wash); }
+  .mode-pick:has(input:focus-visible) { outline: 2px solid var(--indigo); outline-offset: 2px; }
+  .mode-pick .top { display: flex; align-items: center; gap: 10px; }
+  .mode-pick .top b { font-size: 1.25rem; letter-spacing: -0.01em; }
+  .mode-pick .top .chip { margin-left: auto; }
+  .mode-pick svg { width: 100%; height: auto; background: var(--surface); border-radius: var(--r-m); }
+  .mode-pick text { font-family: var(--font); font-size: 13px; fill: var(--ink-2); }
+  input[type="radio"] { width: 18px; height: 18px; margin: 0; accent-color: var(--teal); }
+  .compare th:first-child, .compare td:first-child { padding-left: 20px; color: var(--muted); width: 190px; }
+  .compare .on { background: var(--teal-wash); }
+  .step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+  .step > .no { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: #fff; font-weight: 700; font-size: 0.87rem; }
+  .step > div { display: grid; gap: 12px; }
+  .step:last-child { border-bottom: 0; }
+  .row-in { display: flex; gap: 8px; }
+  .row-in .input { flex: 1; min-width: 0; }
+  .live li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .live .when { color: var(--muted); font-size: 0.87rem; }
+  .live .gain { color: var(--sure); font-weight: 650; font-size: 0.87rem; }
+  button.switch { border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+  @media (max-width: 1000px) { .modes { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-verb="넣기" data-page="repo.html" data-vessel="0">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>코드 저장소를 연결해 둡니다</h1>
+      <p>연결한 저장소는 함수와 호출 관계가 그래프로 담깁니다. 코드 파일은 읽기만 하고 고치지 않습니다.</p>
+    </div>
+    <div class="actions"><a class="btn primary" href="#add-repo">저장소 추가</a></div>
+  </div>
+
+  <section class="panel flush">
+    <h2>연결된 저장소</h2>
+    <div class="scroll">
+      <table class="tbl">
+        <thead><tr><th>경로</th><th>버킷</th><th>갱신 방식</th><th class="r">심볼</th><th class="r">호출</th><th>마지막 갱신</th><th>상태</th><th><span class="muted">할 일</span></th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b class="mono">~/work/payments-service</b><br><span class="muted small">Go, 파일 412개</span></td><td>결제 서비스 코드</td><td id="mode-now">저장할 때마다</td>
+            <td class="r">11,902</td><td class="r">31,940</td><td>2초 전</td>
+            <td><span class="spread" style="justify-content:flex-start;gap:7px"><span class="dot"></span><span id="state-now">지켜보는 중</span></span></td>
+            <td><button class="btn small" type="button" data-toast="저장소 전체를 다시 읽습니다. 약 3분 걸립니다.">전체 다시 읽기</button></td>
+          </tr>
+          <tr>
+            <td><span class="mono">~/work/mobile-legacy</span><br><span class="muted small">파일 268개</span></td><td>옛 모바일 앱</td><td>한 번에 찍어 두기</td>
+            <td class="r">4,811</td><td class="r">12,306</td><td>석 달 전</td>
+            <td><span class="spread" style="justify-content:flex-start;gap:7px"><span class="dot idle"></span><span class="muted">보관됨</span></span></td>
+            <td><a class="btn small" href="buckets.html">버킷 다시 켜기</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel flush" aria-labelledby="mode-title">
+    <div class="panel-head"><h2 id="mode-title"><span class="mono" style="font-size:1rem">~/work/payments-service</span> 를 어떻게 갱신할까요</h2><span class="muted small">언제든 바꿀 수 있고, 담긴 지식은 그대로 있습니다</span></div>
+    <div class="modes">
+      <label class="mode-pick">
+        <span class="top"><input type="radio" name="mode" value="live" checked><b>저장할 때마다</b><span class="chip tool">Gortex</span></span>
+        <svg viewBox="0 0 520 112" role="img" aria-label="파일을 저장한 시각마다 그래프가 바로 갱신되는 하루">
+          <text x="16" y="24">저장</text><text x="16" y="62">그래프</text>
+          <g stroke="var(--indigo)" stroke-width="2"><path d="M92 12v14M118 12v14M131 12v14M196 12v14M214 12v14M262 12v14M331 12v14M346 12v14M402 12v14M468 12v14"/></g>
+          <g stroke="var(--line-strong)" stroke-dasharray="2 3"><path d="M92 28v20M118 28v20M131 28v20M196 28v20M214 28v20M262 28v20M331 28v20M346 28v20M402 28v20M468 28v20"/></g>
+          <path d="M76 57H504" stroke="var(--teal)" stroke-width="10"/>
+          <g fill="var(--surface)" stroke="var(--teal)" stroke-width="2"><circle cx="92" cy="57" r="6"/><circle cx="118" cy="57" r="6"/><circle cx="131" cy="57" r="6"/><circle cx="196" cy="57" r="6"/><circle cx="214" cy="57" r="6"/><circle cx="262" cy="57" r="6"/><circle cx="331" cy="57" r="6"/><circle cx="346" cy="57" r="6"/><circle cx="402" cy="57" r="6"/><circle cx="468" cy="57" r="6"/></g>
+          <text x="76" y="96">09시</text><text x="470" y="96">18시</text><text x="200" y="96">그래프가 늘 지금 코드와 같음</text>
+        </svg>
+        <span>파일을 지켜보다가 저장하면 바로 갱신합니다. 호출과 영향 범위, 다른 저장소와 주고받는 계약까지 잇습니다.</span>
+        <span class="muted small"><b>이럴 때</b> 지금 고치고 있는 저장소</span>
+      </label>
+      <label class="mode-pick">
+        <span class="top"><input type="radio" name="mode" value="snap"><b>한 번에 찍어 두기</b><span class="chip tool">Graphify</span></span>
+        <svg viewBox="0 0 520 112" role="img" aria-label="09시 12분에 한 번 찍고, 그 뒤 저장한 것은 다음에 찍을 때 들어가는 하루">
+          <text x="16" y="24">저장</text><text x="16" y="62">그래프</text>
+          <g stroke="var(--indigo)" stroke-width="2"><path d="M92 12v14M118 12v14M131 12v14M196 12v14M214 12v14M262 12v14M331 12v14M346 12v14M402 12v14M468 12v14"/></g>
+          <path d="M92 28v16" stroke="var(--line-strong)" stroke-dasharray="2 3"/>
+          <path d="M100 57H504" stroke="var(--line-strong)" stroke-width="2" stroke-dasharray="6 5"/>
+          <rect x="80" y="45" width="24" height="24" rx="4" fill="var(--teal)"/>
+          <text x="76" y="96">09:12</text><text x="470" y="96">18시</text><text x="180" y="96">이 뒤에 저장한 것은 다음에 찍을 때 들어감</text>
+        </svg>
+        <span>저장소 전체를 읽어 그 순간의 스냅숏을 만듭니다. 40여 개 언어를 읽고, 비슷한 것끼리 묶어 줍니다.</span>
+        <span class="muted small"><b>이럴 때</b> 자주 바뀌지 않거나 여러 언어가 섞인 저장소</span>
+      </label>
+    </div>
+    <div class="scroll" style="border-top:1px solid var(--line)">
+      <table class="tbl compare" id="compare">
+        <thead><tr><th>차이</th><th>저장할 때마다</th><th>한 번에 찍어 두기</th></tr></thead>
+        <tbody>
+          <tr><td>갱신되는 때</td><td>저장하고 몇 초 안</td><td>「전체 다시 읽기」를 누를 때</td></tr>
+          <tr><td>고치면 어디가 영향받는지</td><td>바로 보여 줌</td><td>찍은 때의 코드로 보여 줌</td></tr>
+          <tr><td>다른 저장소와의 계약</td><td>서로 맞춰 이어 줌</td><td>잇지 않음</td></tr>
+          <tr><td>관계의 신뢰도</td><td>거의 모두 확정</td><td>확정에 추론이 섞임, 파일마다 짐작하기 때문</td></tr>
+          <tr><td>이 기기에 주는 부담</td><td>늘 조금씩 씀</td><td>찍을 때만 씀, 이 저장소는 약 3분</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="split">
+    <section class="panel flush" id="add-repo">
+      <h2>저장소 추가</h2>
+      <div class="step">
+        <span class="no">1</span>
+        <div>
+          <h3>폴더 고르기</h3>
+          <div class="row-in"><input class="input mono" aria-label="저장소 폴더 경로" value="~/work/settlement-batch"><button class="btn" type="button" data-toast="폴더 고르는 창을 엽니다.">폴더 고르기</button></div>
+        </div>
+      </div>
+      <div class="step">
+        <span class="no">2</span>
+        <div>
+          <h3>들어가는 것 미리 보기</h3>
+          <p><b>파일 218개가 들어갑니다.</b> <span class="muted">2,175개 가운데 나머지는 아래 이유로 빠집니다.</span></p>
+          <div>
+            <div class="meter multi" aria-hidden="true" style="height:14px;margin-bottom:8px"><i style="width:68%;background:var(--indigo)"></i><i style="width:18%;background:var(--teal)"></i><i style="width:8%;background:var(--muted)"></i><i style="width:6%;background:var(--line-strong)"></i></div>
+            <div class="legend">
+              <span><i class="swatch" style="background:var(--indigo)"></i>Go 68%, 148개</span>
+              <span><i class="swatch" style="background:var(--teal)"></i>SQL 18%, 39개</span>
+              <span><i class="swatch" style="background:var(--muted)"></i>Python 8%, 17개</span>
+              <span><i class="swatch" style="background:var(--line-strong)"></i>마크다운 6%, 14개</span>
+            </div>
+          </div>
+          <dl class="kv">
+            <dt class="mono">node_modules</dt><dd>1,904개 빠짐, 남이 만든 꾸러미</dd>
+            <dt class="mono">dist, bin</dt><dd>37개 빠짐, 빌드 출력</dd>
+            <dt class="mono">.env 등</dt><dd>2개 빠짐, 비밀 파일은 열지 않고 자동으로 뺍니다</dd>
+          </dl>
+          <div class="note warn">
+            <b>.pls 파일 14개는 읽지 못합니다.</b> Oracle 프로시저 파일이라 기본으로 읽는 언어에 없습니다. 언어 맞춤을 더하거나 노트로 적어 둘 수 있습니다.
+            <div class="actions" style="margin-top:8px"><button class="btn small" type="button" data-show="map">언어 맞춤 더하기</button><a class="btn small" href="note.html">노트로 적어 두기</a></div>
+            <div id="map" hidden style="margin-top:12px">
+              <div class="field"><label for="lang">.pls 파일을 어떤 언어처럼 읽을까요</label><select id="lang"><option>SQL</option><option>일반 글</option></select><span class="hint">비슷한 언어로 읽으므로 이 파일들의 관계는 「추론」으로 담깁니다.</span></div>
+              <button class="btn small" type="button" style="margin-top:8px" data-toast=".pls 파일 14개를 고른 언어로 읽습니다.">맞춤 저장</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step">
+        <span class="no">3</span>
+        <div>
+          <h3>넣을 버킷과 갱신 방식</h3>
+          <div class="grid cols-2">
+            <div class="field"><label for="bucket">버킷</label><select id="bucket"><option>결제 서비스 코드</option><option>설계 문서</option><option>새 버킷 만들기</option></select><span class="hint">같은 버킷에 넣으면 두 저장소의 호출이 이어집니다.</span></div>
+            <div class="field"><label id="seg-l">갱신 방식</label><div><div class="seg" role="group" aria-labelledby="seg-l"><button type="button" aria-pressed="true">저장할 때마다</button><button type="button" aria-pressed="false">한 번에 찍어 두기</button></div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="step">
+        <span class="no">4</span>
+        <div>
+          <h3>연결</h3>
+          <div class="spread"><p class="muted">파일 218개를 「<span id="to">결제 서비스 코드</span>」에 담습니다. 처음 읽는 데 약 2분 걸립니다.</p><button class="btn primary" type="button" data-toast="저장소를 연결했습니다. 처음 읽기를 시작합니다.">저장소 연결</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="spread"><h2>방금 바뀐 것</h2><button class="switch small" type="button" role="switch" aria-checked="true"><i></i>지켜보기</button></div>
+      <p class="muted small" style="margin:4px 0 6px"><span class="mono">payments-service</span> 에서 저장한 파일</p>
+      <ul class="list live">
+        <li><span class="mono">refund/service.go</span><span class="when">2초 전</span><span class="gain">심볼 +3, 호출 +9</span></li>
+        <li><span class="mono">refund/validate.go</span><span class="when">2초 전</span><span class="gain">심볼 +2, 호출 +5</span></li>
+        <li><span class="mono">settlement/batch.go</span><span class="when">2초 전</span><span class="gain">심볼 +2, 호출 +4</span></li>
+        <li><span class="mono">ledger/repo.go</span><span class="when">2초 전</span><span class="gain">심볼 +1, 호출 +3</span></li>
+        <li><span class="mono">payment/gateway.go</span><span class="when">2초 전</span><span class="gain">심볼 +1, 호출 +2</span></li>
+        <li><span class="mono">idempotency/key.go</span><span class="when">14분 전</span><span class="muted small">호출 1개 줄어듦</span></li>
+      </ul>
+      <p class="note small" style="margin-top:12px"><span class="mono">RefundService.Issue</span> 가 바뀌었습니다. 이 함수를 부르는 <a href="code.html">7곳을 살펴보세요</a>.</p>
+    </section>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+  // 고른 갱신 방식을 비교표와 저장소 목록에 함께 보인다
+  function paint() {
+    var live = document.querySelector('input[name="mode"]:checked').value === 'live';
+    document.querySelectorAll('#compare tr').forEach(function (r) {
+      r.children[1].classList.toggle('on', live); r.children[2].classList.toggle('on', !live);
+    });
+    document.getElementById('mode-now').textContent = live ? '저장할 때마다' : '한 번에 찍어 두기';
+    document.getElementById('state-now').textContent = live ? '지켜보는 중' : '찍어 둠';
+    return live;
+  }
+  document.querySelectorAll('input[name="mode"]').forEach(function (i) {
+    i.addEventListener('change', function () {
+      window.ksToast(paint() ? '이제 저장할 때마다 갱신합니다.' : '이제 「전체 다시 읽기」를 누를 때만 갱신합니다.');
+    });
+  });
+  paint();
+  document.getElementById('bucket').addEventListener('change', function () {
+    document.getElementById('to').textContent = this.value === '새 버킷 만들기' ? '새 버킷' : this.value;
+  });
+</script>
+</body>
+</html>

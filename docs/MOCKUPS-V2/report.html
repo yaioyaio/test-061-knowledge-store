@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리포트 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .surprise { border-color: var(--teal); margin-bottom: 16px; }
+  .surprise ol { list-style: none; margin: 0; padding: 0; }
+  .surprise li { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .surprise li:last-child { border-bottom: 0; }
+  .say { font-size: 1.05rem; font-weight: 650; line-height: 1.6; }
+  .surprise li.lead { padding: 24px 20px; background: var(--teal-wash); }
+  .lead .say { font-size: 1.4rem; font-weight: 750; letter-spacing: -0.02em; max-width: 40em; }
+  .why { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+  .path { display: flex; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .end { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: 6px 12px; font-size: 0.9rem; }
+  .end small { display: block; color: var(--muted); }
+  .edge { display: grid; justify-items: center; min-width: 150px; font-size: 0.8rem; color: var(--ink-2); padding: 0 4px; }
+  .edge i { display: block; width: 100%; border-top: 2px solid var(--indigo); margin-top: 2px; }
+  .edge.guess i { border-top-style: dashed; border-color: var(--guess); }
+  .under { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+  .rank { display: grid; grid-template-columns: 112px 1fr 52px; gap: 10px; align-items: center; padding: 6px 0; font-size: 0.93rem; }
+  .rank span:last-child { text-align: right; color: var(--muted); }
+  .ask a { display: block; padding: 11px 20px; border-bottom: 1px solid var(--line); }
+  .ask a:last-child { border-bottom: 0; }
+  .ask a:hover { background: var(--sunken); text-decoration: none; }
+  .ask a span { display: block; color: var(--muted); font-size: 0.85rem; }
+  @media (max-width: 1000px) { .under { grid-template-columns: 1fr; } .edge { min-width: 100%; padding: 6px 0; } }
+</style>
+</head>
+<body data-verb="보기" data-page="report.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>그래프 리포트</h1>
+      <p>2027년 1월 1일 09:14에 만들었습니다. 보관한 버킷과 확인하지 않은 연결은 뺐습니다.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="graph.html">그래프로 보기</a>
+      <button class="btn primary" data-toast="리포트를 다시 만듭니다. 1분쯤 걸리고, 끝나면 알림에 남깁니다.">다시 만들기</button>
+    </div>
+  </div>
+
+  <section class="panel flush surprise">
+    <div class="panel-head"><h2>뜻밖의 연결</h2><span class="muted small">서로 다른 버킷이나 서브시스템을 잇는 드문 연결 4건</span></div>
+    <ol>
+      <li class="lead">
+        <p class="say">내 노트의 월요일 회의 메모가 결제 서비스 코드의 <span class="mono" style="font-size:inherit">IdempotencyKey.Check</span> 와 이어집니다.</p>
+        <p class="why">회의 메모에서 코드까지 닿는 길은 이 하나뿐입니다. 메모에 적은 「키 보관 30일」이 코드의 만료 값을 가리킵니다.</p>
+        <div class="path">
+          <span class="end">월요일 회의 메모<small>내 노트</small></span>
+          <span class="edge">참조한다<i></i></span>
+          <span class="end">멱등성 키<small>설계 문서</small></span>
+          <span class="edge guess"><span class="conf guess">추론</span><i></i></span>
+          <span class="end mono">IdempotencyKey.Check<small>결제 서비스 코드</small></span>
+        </div>
+      </li>
+      <li>
+        <p class="say">설계 문서의 환불 정책 개정안이 <span class="mono">SettlementBatch.Run</span> 과 이어집니다.</p>
+        <p class="why">환불 정책 문서인데 정산 쪽 코드에 닿습니다. 부분 환불의 마감 시각이 정산 배치 시작 시각과 묶여 있습니다.</p>
+        <div class="path">
+          <span class="end">환불 정책 개정안.docx<small>설계 문서</small></span>
+          <span class="edge">다룬다<i></i></span>
+          <span class="end">부분 환불<small>설계 문서</small></span>
+          <span class="edge guess"><span class="conf guess">추론</span><i></i></span>
+          <span class="end mono">SettlementBatch.Run<small>결제 서비스 코드</small></span>
+        </div>
+      </li>
+      <li>
+        <p class="say">2027 결제 장애 회고가 <span class="mono">LedgerRepo.Append</span> 와 이어집니다.</p>
+        <p class="why">회고는 게이트웨이 지연을 다루지만, 원장에 같은 환불이 두 줄 남은 자리도 함께 적었습니다.</p>
+        <div class="path">
+          <span class="end">2027 결제 장애 회고.pdf<small>설계 문서</small></span>
+          <span class="edge">언급한다<i></i></span>
+          <span class="end">원장<small>설계 문서</small></span>
+          <span class="edge">구현된다<i></i></span>
+          <span class="end mono">LedgerRepo.Append<small>결제 서비스 코드</small></span>
+        </div>
+      </li>
+      <li>
+        <p class="say">내 노트의 게이트웨이 재시도 실험이 <span class="mono">RefundService.Validate</span> 와 이어집니다.</p>
+        <p class="why">승인 쪽 실험인데 환불 검사 코드에 닿습니다. 두 곳이 같은 재시도 횟수를 씁니다.</p>
+        <div class="path">
+          <span class="end">게이트웨이 재시도 실험<small>내 노트</small></span>
+          <span class="edge">설명한다<i></i></span>
+          <span class="end mono">PaymentGateway.Capture<small>결제 서비스 코드</small></span>
+          <span class="edge guess"><span class="conf guess">추론</span><i></i></span>
+          <span class="end mono">RefundService.Validate<small>결제 서비스 코드</small></span>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <div class="under">
+    <section class="panel">
+      <h2>핵심 개념</h2>
+      <p class="muted small" style="margin-bottom:8px">가장 많이 이어진 순서입니다. 숫자는 이어진 수입니다.</p>
+      <div class="rank"><a href="wiki.html">원장</a><div class="meter"><i style="width:100%"></i></div><span>412</span></div>
+      <div class="rank"><a href="wiki.html">멱등성 키</a><div class="meter"><i style="width:83%"></i></div><span>342</span></div>
+      <div class="rank"><a href="wiki.html">정산 배치</a><div class="meter"><i style="width:72%"></i></div><span>297</span></div>
+      <div class="rank"><a href="wiki.html">부분 환불</a><div class="meter"><i style="width:49%"></i></div><span>203</span></div>
+      <div class="rank"><a href="wiki.html">환불 중복 지급</a><div class="meter"><i style="width:38%"></i></div><span>156</span></div>
+      <div class="rank"><a href="wiki.html">장애 회고</a><div class="meter"><i style="width:21%"></i></div><span>88</span></div>
+    </section>
+
+    <section class="panel flush ask">
+      <div class="panel-head"><h2>물어볼 만한 질문</h2><span class="muted small">누르면 찾기로 갑니다</span></div>
+      <a href="search.html">환불이 두 번 나가는 경우는 지금 모두 막혀 있나요?<span>환불 중복 지급과 이어진 코드 가운데 키 검사를 거치지 않는 길이 있습니다.</span></a>
+      <a href="search.html">RefundService.Issue 를 부르는 곳 가운데 멱등성 키를 넘기지 않는 곳은 어디인가요?<span>호출자 7곳과 키 개념의 연결이 고르지 않습니다.</span></a>
+      <a href="search.html">정산 배치가 하루 밀리면 부분 환불은 어떻게 되나요?<span>두 개념을 함께 설명한 문서가 하나뿐입니다.</span></a>
+      <a href="search.html">멱등성 키를 왜 쓰기로 했나요?<span>결정 기록과 장애 회고가 같은 사건을 가리킵니다.</span></a>
+    </section>
+  </div>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>서브시스템</h2><span class="muted small">서로 촘촘히 이어진 것끼리 묶었습니다. 6묶음, 노드 16,486</span></div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr><th>묶음</th><th class="r">노드</th><th>대표 개념</th><th style="width:30%">다른 묶음과 이어진 정도</th><th class="r">바깥 연결</th></tr></thead>
+        <tbody>
+          <tr><td><a href="wiki.html">환불 처리</a></td><td class="r">3,940</td><td>환불 중복 지급, 멱등성 키</td><td><div class="meter"><i style="width:34%"></i></div></td><td class="r">34%</td></tr>
+          <tr><td><a href="wiki.html">정산 배치</a></td><td class="r">3,210</td><td>정산 배치</td><td><div class="meter"><i style="width:22%"></i></div></td><td class="r">22%</td></tr>
+          <tr><td><a href="wiki.html">설계 결정과 회고</a></td><td class="r">3,107</td><td>장애 회고, 부분 환불</td><td><div class="meter"><i style="width:41%"></i></div></td><td class="r">41%</td></tr>
+          <tr><td><a href="wiki.html">원장</a></td><td class="r">2,875</td><td>원장</td><td><div class="meter"><i style="width:47%"></i></div></td><td class="r">47%</td></tr>
+          <tr><td><a href="wiki.html">결제 승인</a></td><td class="r">2,460</td><td>게이트웨이 재시도</td><td><div class="meter"><i style="width:18%"></i></div></td><td class="r">18%</td></tr>
+          <tr><td><a href="wiki.html">개인 메모</a></td><td class="r">894</td><td>회의 메모, 실험 기록</td><td><div class="meter"><i style="width:9%"></i></div></td><td class="r">9%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="ks.js"></script>
+</body>
+</html>

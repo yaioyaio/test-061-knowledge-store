@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노트 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .writer { display: grid; grid-template-columns: 228px minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+  .notes button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: var(--ink); padding: 9px 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .notes button:hover { background: var(--sunken); }
+  .notes button[aria-current="true"] { background: var(--teal-wash); color: var(--teal-ink); }
+  .notes b { display: block; font-size: 0.93rem; line-height: 1.4; }
+  .notes span { display: block; color: var(--muted); font-size: 0.83rem; }
+  .sheet { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); }
+  .sheet-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .prose { max-width: 38em; margin: 0 auto; padding: 28px 24px 40px; font-size: 1.04rem; line-height: 1.85; min-height: 560px; outline: none; }
+  .source { white-space: pre-wrap; word-break: keep-all; }
+  .source .mk { color: var(--muted); }
+  .source .h { font-weight: 750; font-size: 1.1rem; }
+  .source .h1 { font-weight: 750; font-size: 1.45rem; letter-spacing: -0.02em; }
+  .wl { color: var(--indigo); background: var(--indigo-wash); border-radius: var(--r-s); padding: 0 2px; }
+  .tg { color: var(--teal-ink); background: var(--teal-wash); border-radius: var(--r-s); padding: 0 3px; }
+  .preview h2 { font-size: 1.45rem; margin-bottom: 12px; }
+  .preview h3 { font-size: 1.1rem; margin: 22px 0 6px; }
+  .preview p { margin-bottom: 10px; }
+  .preview ul { margin: 0 0 10px; padding-left: 20px; }
+  .saved { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--ink-2); flex-wrap: wrap; }
+  .origin { margin-top: 12px; font-size: 0.9rem; color: var(--ink-2); }
+  .origin .mono { word-break: break-all; }
+  .side h3 { margin-bottom: 4px; }
+  .side .list li { padding: 8px 0; font-size: 0.92rem; }
+  @media (max-width: 1240px) { .writer { grid-template-columns: 220px minmax(0, 1fr); } .writer > .side { grid-column: 2; } }
+  @media (max-width: 1000px) { .writer { grid-template-columns: 1fr; } .writer > .side { grid-column: 1; } }
+</style>
+</head>
+<body data-verb="넣기" data-page="note.html" data-vessel="2">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>노트</h1>
+      <p>적는 대로 마크다운 파일이 되고, 링크와 태그는 그래프에 이어집니다.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" data-toast="「제목 없는 노트」를 내 노트에 만들었습니다.">새 노트</button>
+    </div>
+  </div>
+
+  <div class="writer">
+    <nav class="panel flush notes" aria-label="노트 목록">
+      <div style="padding:10px 12px;border-bottom:1px solid var(--line)"><input class="input" type="search" placeholder="노트 제목이나 태그" aria-label="노트 거르기"></div>
+      <button aria-current="true"><b>멱등성 키 결정 기록</b><span>방금</span><span>#결정 #환불</span></button>
+      <button data-toast="「월요일 회의 메모」를 엽니다."><b>월요일 회의 메모</b><span>1시간 전</span><span>#회의 #환불</span></button>
+      <button data-toast="「부분 환불 경계 사례」를 엽니다."><b>부분 환불 경계 사례</b><span>어제 18:40</span><span>#환불</span></button>
+      <button data-toast="「원장 덧붙이기 규칙」을 엽니다."><b>원장 덧붙이기 규칙</b><span>12월 29일</span><span>#원장</span></button>
+      <button data-toast="「정산 배치가 밀린 날」을 엽니다."><b>정산 배치가 밀린 날</b><span>12월 22일</span><span>#정산 #장애</span></button>
+      <button data-toast="「게이트웨이 재시도 실험」을 엽니다."><b>게이트웨이 재시도 실험</b><span>12월 15일</span><span>#결제승인</span></button>
+    </nav>
+
+    <section class="sheet" aria-label="멱등성 키 결정 기록 편집">
+      <div class="sheet-bar">
+        <div class="seg" role="group" aria-label="보기 방식">
+          <button aria-pressed="true" data-show="write" data-group="mode">쓰기</button>
+          <button aria-pressed="false" data-show="preview" data-group="mode">미리 보기</button>
+        </div>
+        <span class="muted small">[[ 를 치면 노트와 개념을 골라 잇습니다. # 은 태그입니다.</span>
+      </div>
+
+      <div id="write" data-pane="mode" class="prose source" contenteditable="true" spellcheck="false" aria-label="마크다운 본문"><span class="h1"><span class="mk"># </span>멱등성 키 결정 기록</span>
+
+<span class="tg">#결정</span> <span class="tg">#환불</span>
+
+<span class="h"><span class="mk">## </span>무엇이 문제였나</span>
+12월 둘째 주에 <span class="wl">[[환불 중복 지급]]</span>이 세 건 나왔습니다. 결제 게이트웨이 응답이 늦으면 화면에서 환불을 다시 눌렀고, <span class="mk">`</span><span class="mono">RefundService.Issue</span><span class="mk">`</span> 는 두 요청을 서로 다른 환불로 처리했습니다.
+
+<span class="h"><span class="mk">## </span>정한 것</span>
+환불 요청마다 <span class="wl">[[멱등성 키]]</span>를 받습니다.
+<span class="mk">- </span>키는 주문 번호, 환불 금액, 요청 회차로 만듭니다.
+<span class="mk">- </span><span class="mk">`</span><span class="mono">IdempotencyKey.Check</span><span class="mk">`</span> 를 게이트웨이 호출보다 먼저 부릅니다.
+<span class="mk">- </span>같은 키가 다시 오면 처음 결과를 그대로 돌려줍니다.
+<span class="mk">- </span>키는 30일 보관합니다. <span class="wl">[[정산 배치]]</span>가 하루 늦어도 남아 있어야 합니다.
+
+<span class="h"><span class="mk">## </span>버린 방법</span>
+원장에서 같은 금액의 환불을 찾아 막는 방법은 <span class="wl">[[부분 환불]]</span>을 두 번 하는 정상 요청까지 막습니다.
+
+<span class="h"><span class="mk">## </span>남은 일</span>
+<span class="mk">- [ ] </span>정산 배치가 실패한 환불을 다시 보낼 때도 같은 키를 쓰는지 확인
+<span class="mk">- [x] </span><span class="wl">[[월요일 회의 메모]]</span>에 결정 공유</div>
+
+      <div id="preview" data-pane="mode" class="prose preview" hidden>
+        <h2>멱등성 키 결정 기록</h2>
+        <p><span class="tg">#결정</span> <span class="tg">#환불</span></p>
+        <h3>무엇이 문제였나</h3>
+        <p>12월 둘째 주에 <a class="wl" href="wiki.html">환불 중복 지급</a>이 세 건 나왔습니다. 결제 게이트웨이 응답이 늦으면 화면에서 환불을 다시 눌렀고, <span class="mono">RefundService.Issue</span> 는 두 요청을 서로 다른 환불로 처리했습니다.</p>
+        <h3>정한 것</h3>
+        <p>환불 요청마다 <a class="wl" href="wiki.html">멱등성 키</a>를 받습니다.</p>
+        <ul>
+          <li>키는 주문 번호, 환불 금액, 요청 회차로 만듭니다.</li>
+          <li><span class="mono">IdempotencyKey.Check</span> 를 게이트웨이 호출보다 먼저 부릅니다.</li>
+          <li>같은 키가 다시 오면 처음 결과를 그대로 돌려줍니다.</li>
+          <li>키는 30일 보관합니다. <a class="wl" href="wiki.html">정산 배치</a>가 하루 늦어도 남아 있어야 합니다.</li>
+        </ul>
+        <h3>버린 방법</h3>
+        <p>원장에서 같은 금액의 환불을 찾아 막는 방법은 <a class="wl" href="wiki.html">부분 환불</a>을 두 번 하는 정상 요청까지 막습니다.</p>
+        <h3>남은 일</h3>
+        <ul>
+          <li><input type="checkbox" aria-label="남은 일"> 정산 배치가 실패한 환불을 다시 보낼 때도 같은 키를 쓰는지 확인</li>
+          <li><input type="checkbox" checked aria-label="끝난 일"> <span class="wl">월요일 회의 메모</span>에 결정 공유</li>
+        </ul>
+      </div>
+
+      <div class="saved" role="status"><span class="dot"></span><span>원본 파일로 저장됨. 그래프에 반영됨(3초 전)</span></div>
+    </section>
+
+    <aside class="stack side">
+      <section class="panel">
+        <h3>이 노트에서 나가는 링크</h3>
+        <ul class="list">
+          <li><a href="wiki.html">환불 중복 지급</a> <span class="kind">개념</span></li>
+          <li><a href="wiki.html">멱등성 키</a> <span class="kind">개념</span></li>
+          <li><a href="wiki.html">정산 배치</a> <span class="kind">개념</span></li>
+          <li><a href="wiki.html">부분 환불</a> <span class="kind">개념</span></li>
+          <li><a href="note.html">월요일 회의 메모</a> <span class="kind">노트</span></li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h3>이 노트를 가리키는 링크</h3>
+        <ul class="list">
+          <li><a href="note.html">월요일 회의 메모</a><br><span class="muted small">「키 보관 기간은 결정 기록대로 30일」</span></li>
+          <li><a href="note.html">부분 환불 경계 사례</a><br><span class="muted small">「회차를 키에 넣은 이유」</span></li>
+          <li><a href="docs.html">2027 결제 장애 회고.pdf</a><br><span class="muted small">「재발 방지책으로 멱등성 키 도입」</span></li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h3>이 노트에서 만들어진 노드</h3>
+        <ul class="list">
+          <li><div class="spread"><span>키를 받기로 한 결정 <span class="kind">결정</span></span><span class="conf sure">확정</span></div></li>
+          <li><div class="spread"><span>남은 일: 재전송 키 확인 <span class="kind">할 일</span></span><span class="conf sure">확정</span></div></li>
+          <li><div class="spread"><span><span class="mono">IdempotencyKey.Check</span> 를 설명함</span><span class="conf guess">추론</span></div></li>
+          <li><div class="spread"><span>정산 배치가 키를 씀</span><span class="conf vague">모호</span></div><a class="small" href="review.html">검수에서 확인하기</a></li>
+        </ul>
+        <a class="small" href="graph.html">그래프에서 보기</a>
+      </section>
+
+      <section class="panel">
+        <h3>태그</h3>
+        <div class="chips" id="tags" style="margin:8px 0">
+          <span class="chip on">결정</span>
+          <span class="chip on">환불</span>
+        </div>
+        <form id="tagform" style="display:flex;gap:6px">
+          <input class="input" id="tagname" placeholder="태그 이름" aria-label="붙일 태그 이름">
+          <button class="btn" type="submit">붙이기</button>
+        </form>
+        <p class="small" style="margin-top:8px"><a href="tags.html">태그 관리</a></p>
+      </section>
+    </aside>
+  </div>
+
+  <div class="note origin">
+    원본은 마크다운 파일 그대로 남습니다. 이 도구를 쓰지 않아도 어느 편집기로든 열 수 있습니다.<br>
+    파일 위치 <span class="mono">~/knowledge-studio/notes/멱등성 키 결정 기록.md</span><br>
+    <a href="settings.html">바깥 노트 앱의 폴더를 이어 쓰기</a>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+  document.getElementById('tagform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('tagname');
+    var name = input.value.trim().replace(/^#/, '');
+    if (!name) { if (window.ksToast) window.ksToast('붙일 태그 이름을 적어 주세요.'); return; }
+    var chip = document.createElement('span');
+    chip.className = 'chip on';
+    chip.textContent = name;
+    document.getElementById('tags').appendChild(chip);
+    input.value = '';
+    if (window.ksToast) window.ksToast('「' + name + '」 태그를 붙였습니다.');
+  });
+</script>
+</body>
+</html>

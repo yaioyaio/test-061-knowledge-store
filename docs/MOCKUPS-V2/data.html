@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데이터와 질의 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  @media (min-width: 1001px) { .split.left-side { grid-template-columns: 228px minmax(0, 1fr); } }
+  .split > * { min-width: 0; }
+  .scroll-x { overflow-x: auto; }
+  .tree { padding: 14px 10px; }
+  .tree h2, .tree h3 { padding: 0 8px 8px; margin: 0; }
+  .tree h3 { color: var(--muted); font-weight: 600; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .tree button { display: grid; grid-template-columns: 14px 1fr; gap: 2px 8px; align-items: center; width: 100%; padding: 8px; border: 0; border-radius: var(--r-m); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .tree button:hover { background: var(--sunken); }
+  .tree button[aria-pressed="true"] { background: var(--teal-wash); color: var(--teal-ink); }
+  .tree button .sub { grid-column: 2; color: var(--muted); font-size: 0.8rem; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .filters .input { width: auto; height: 34px; }
+  .filters input.input { flex: 1 1 180px; }
+  #rows td { white-space: nowrap; }
+  #rows .mono { font-size: 0.8rem; }
+  .foot { padding: 10px 20px; border-top: 1px solid var(--line); }
+  .pager { display: flex; gap: 4px; align-items: center; }
+  .empty { margin: 20px; }
+  .ask-box { display: grid; grid-template-columns: minmax(0, 1fr) 232px; }
+  .ask-box > div { padding: 16px 20px; min-width: 0; }
+  .ask-box > div + div { border-left: 1px solid var(--line); }
+  textarea.code { width: 100%; height: 148px; border: 0; resize: vertical; display: block; }
+  .pre { display: grid; gap: 2px; margin-top: 8px; }
+  .pre button { border: 0; background: none; font: inherit; color: var(--indigo); text-align: left; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-s); cursor: pointer; }
+  .pre button:hover { background: var(--sunken); }
+  .result { border-top: 1px solid var(--line); }
+  .result .bar { padding: 10px 20px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .result .note { margin: 16px 20px; }
+  @media (max-width: 1000px) { .ask-box { grid-template-columns: 1fr; } .ask-box > div + div { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body data-verb="보기" data-page="data.html">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>담긴 지식을 한 줄씩 보기</h1>
+      <p>버킷에 담긴 노드와 관계를 표로 확인하고, 더 알고 싶으면 아래에서 직접 질의합니다.</p>
+    </div>
+  </div>
+
+  <div class="split left-side">
+    <nav class="panel tree" aria-label="버킷 고르기">
+      <h2>버킷</h2>
+      <button type="button" data-bucket="code" aria-pressed="true"><span class="dot"></span><b>결제 서비스 코드</b><span class="sub mono">payments-code.relate</span><span class="sub">노드 12,480</span></button>
+      <button type="button" data-bucket="docs" aria-pressed="false"><span class="dot"></span><b>설계 문서</b><span class="sub mono">design-docs.relate</span><span class="sub">노드 3,112</span></button>
+      <button type="button" data-bucket="note" aria-pressed="false"><span class="dot"></span><b>내 노트</b><span class="sub mono">my-notes.relate</span><span class="sub">노드 894</span></button>
+      <h3>보관됨</h3>
+      <button type="button" data-bucket="old" aria-pressed="false"><span class="dot idle"></span><span>옛 모바일 앱</span><span class="sub mono">old-mobile.relate</span><span class="sub">노드 5,207</span></button>
+    </nav>
+
+    <div class="stack" style="gap:16px">
+      <section class="panel flush" aria-labelledby="t-h">
+        <div class="panel-head" style="flex-wrap:wrap">
+          <h2 id="t-h">결제 서비스 코드</h2>
+          <div class="actions">
+            <div class="seg" role="group" aria-label="볼 표">
+              <button type="button" aria-pressed="true" data-table="node" id="seg-node">노드</button>
+              <button type="button" aria-pressed="false" data-table="edge" id="seg-edge">관계</button>
+            </div>
+            <button type="button" class="btn small" id="export" data-toast="지금 거른 줄을 표 파일(CSV)로 내보냈습니다">표로 내보내기</button>
+          </div>
+        </div>
+        <div class="filters">
+          <input class="input" id="f-text" type="search" placeholder="이름이나 식별자로 거르기" aria-label="이름이나 식별자로 거르기">
+          <select class="input" id="f-kind" aria-label="유형이나 관계"></select>
+          <select class="input" id="f-conf" aria-label="신뢰도">
+            <option value="">모든 신뢰도</option><option>확정</option><option>추론</option><option>모호</option>
+          </select>
+        </div>
+        <div class="scroll-x" id="wrap">
+          <table class="tbl"><thead id="heads"></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="empty" id="none" hidden>
+          <h3>이 조건에 맞는 줄이 없습니다</h3>
+          <p>거르기를 풀면 전체가 다시 보입니다.</p>
+          <p style="margin-top:12px"><button type="button" class="btn" id="clear">거르기 풀기</button></p>
+        </div>
+        <div class="empty" id="stored" hidden>
+          <h3>보관된 버킷이라 꺼져 있습니다</h3>
+          <p>되살리면 노드 5,207개를 다시 볼 수 있습니다.</p>
+          <p style="margin-top:12px"><a class="btn" href="stores.html">보관함에서 되살리기</a></p>
+        </div>
+        <div class="spread foot" id="foot">
+          <span class="muted small" id="count" role="status"></span>
+          <div class="pager">
+            <button type="button" class="btn small" disabled>이전</button>
+            <span class="small" id="pages"></span>
+            <button type="button" class="btn small" data-toast="다음 쪽을 불러왔습니다">다음</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel flush" aria-labelledby="q-h">
+        <div class="panel-head" style="flex-wrap:wrap">
+          <h2 id="q-h">직접 질의하기 <span class="muted small">Cypher</span></h2>
+          <span class="small"><span class="chip on">읽기만</span> 읽기만 됩니다. 바꾸는 질의는 실행되지 않습니다.</span>
+        </div>
+        <div class="ask-box">
+          <div>
+            <textarea class="code" id="q" spellcheck="false" aria-label="질의"></textarea>
+            <div class="spread" style="margin-top:10px;flex-wrap:wrap">
+              <label class="small">물을 버킷
+                <select class="input" id="q-bucket" style="width:auto;height:34px;margin-left:6px">
+                  <option value="code">결제 서비스 코드</option><option value="docs">설계 문서</option><option value="note">내 노트</option>
+                </select>
+              </label>
+              <button type="button" class="btn primary" id="run">질의 실행</button>
+            </div>
+          </div>
+          <div>
+            <h3>자주 쓰는 질의</h3>
+            <div class="pre">
+              <button type="button" data-q="calls">RefundService.Issue 를 부르는 곳</button>
+              <button type="button" data-q="why">결정과 그 근거 문서</button>
+              <button type="button" data-q="weak">추론한 관계만 모아 보기</button>
+            </div>
+            <h3 style="margin-top:14px">막히는 질의</h3>
+            <div class="pre"><button type="button" data-q="write">바꾸는 질의를 넣으면</button></div>
+          </div>
+        </div>
+
+        <div class="result" aria-live="polite">
+          <div id="r-calls" data-pane="result">
+            <div class="bar spread small"><b>결과 3줄</b><span class="muted">결제 서비스 코드, 18ms</span></div>
+            <div class="scroll-x"><table class="tbl">
+              <thead><tr><th>부르는 심볼</th><th class="r">부르는 곳</th><th>신뢰도</th><th>출처</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">SettlementBatch.Run</td><td class="r">4</td><td><span class="conf sure">확정</span></td><td class="mono">settlement/batch.go</td></tr>
+                <tr><td class="mono">PaymentGateway.Capture</td><td class="r">2</td><td><span class="conf sure">확정</span></td><td class="mono">gateway/payment.go</td></tr>
+                <tr><td class="mono">RefundService.Validate</td><td class="r">1</td><td><span class="conf guess">추론</span></td><td class="mono">refund/service.go</td></tr>
+              </tbody></table></div>
+          </div>
+          <div id="r-why" data-pane="result" hidden>
+            <div class="bar spread small"><b>결과 3줄</b><span class="muted">설계 문서, 23ms</span></div>
+            <div class="scroll-x"><table class="tbl">
+              <thead><tr><th>결정</th><th>근거 문서</th><th>신뢰도</th></tr></thead>
+              <tbody>
+                <tr><td>환불 요청마다 멱등성 키를 쓴다</td><td>멱등성 키 결정 기록.md</td><td><span class="conf sure">확정</span></td></tr>
+                <tr><td>부분 환불은 원장에 따로 적는다</td><td>환불 정책 개정안.docx</td><td><span class="conf guess">추론</span></td></tr>
+                <tr><td>정산 배치는 하루 한 번 돈다</td><td>정산 배치 설계서.md</td><td><span class="conf sure">확정</span></td></tr>
+              </tbody></table></div>
+          </div>
+          <div id="r-weak" data-pane="result" hidden>
+            <div class="bar spread small"><b>결과 3줄</b><span class="muted">설계 문서, 31ms</span></div>
+            <div class="scroll-x"><table class="tbl">
+              <thead><tr><th>어디서</th><th>무슨 관계</th><th>어디로</th><th>출처</th></tr></thead>
+              <tbody>
+                <tr><td>환불 중복 지급</td><td class="mono">SIMILAR_TO</td><td>장애 회고</td><td>2027 결제 장애 회고.pdf</td></tr>
+                <tr><td>부분 환불</td><td class="mono">ABOUT</td><td>원장</td><td>환불 정책 개정안.docx</td></tr>
+                <tr><td>정산 배치</td><td class="mono">USES</td><td>멱등성 키</td><td>정산 배치 설계서.md</td></tr>
+              </tbody></table></div>
+          </div>
+          <div id="r-blocked" data-pane="result" hidden>
+            <div class="note danger">
+              <b>바꾸는 질의라 실행하지 않았습니다</b><br>
+              <span id="word" class="mono">SET</span> 은 담긴 지식을 바꾸는 말입니다. 버킷에는 아무 일도 일어나지 않았습니다. 내용을 고치려면 원본 노트를 고쳐 주세요.
+              <div class="actions" style="margin-top:10px"><a class="btn small" href="note.html">노트 고치러 가기</a><button type="button" class="btn small" data-q="calls">읽는 질의로 되돌리기</button></div>
+            </div>
+          </div>
+          <div id="r-empty" data-pane="result" hidden>
+            <div class="empty"><h3>맞는 줄이 없습니다</h3><p>이름과 관계의 철자, 물을 버킷을 확인하고 다시 실행해 주세요.</p></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = '확정', G = '추론', V = '모호';
+  var CLS = { '확정': 'sure', '추론': 'guess', '모호': 'vague' };
+  var B = {
+    code: { name: '결제 서비스 코드', node: '12,480', edge: '39,610' },
+    docs: { name: '설계 문서', node: '3,112', edge: '7,205' },
+    note: { name: '내 노트', node: '894', edge: '2,105' },
+    old: { name: '옛 모바일 앱' }
+  };
+  // 노드: 식별자, 이름, 유형, 신뢰도, 출처
+  var NODE = {
+    code: [
+      ['ws:payments-code:RefundService.Issue', 'RefundService.Issue', '심볼', S, 'refund/service.go'],
+      ['ws:payments-code:RefundService.Validate', 'RefundService.Validate', '심볼', S, 'refund/service.go'],
+      ['ws:payments-code:LedgerRepo.Append', 'LedgerRepo.Append', '심볼', S, 'ledger/repo.go'],
+      ['ws:payments-code:SettlementBatch.Run', 'SettlementBatch.Run', '심볼', S, 'settlement/batch.go'],
+      ['ws:payments-code:IdempotencyKey.Check', 'IdempotencyKey.Check', '심볼', S, 'idempotency/key.go'],
+      ['ws:payments-code:PaymentGateway.Capture', 'PaymentGateway.Capture', '심볼', S, 'gateway/payment.go'],
+      ['ws:payments-code:refund', '환불 처리', '시스템', G, 'refund/'],
+      ['ws:payments-code:partial-refund', '부분 환불', '개념', V, 'refund/service.go']
+    ],
+    docs: [
+      ['ws:design-docs:refund-policy', '환불 정책 개정안.docx', '문서', S, '환불 정책 개정안.docx'],
+      ['ws:design-docs:incident-2027', '2027 결제 장애 회고.pdf', '문서', S, '2027 결제 장애 회고.pdf'],
+      ['ws:design-docs:settlement', '정산 배치 설계서.md', '문서', S, '정산 배치 설계서.md'],
+      ['ws:design-docs:idempotency-adr', '환불 요청마다 멱등성 키를 쓴다', '결정', S, '멱등성 키 결정 기록.md'],
+      ['ws:design-docs:double-refund', '환불 중복 지급', '개념', G, '2027 결제 장애 회고.pdf'],
+      ['ws:design-docs:idempotency-key', '멱등성 키', '개념', S, '멱등성 키 결정 기록.md'],
+      ['ws:design-docs:ledger', '원장', '개념', G, '정산 배치 설계서.md'],
+      ['ws:design-docs:partial-refund', '부분 환불', '개념', V, '환불 정책 개정안.docx']
+    ],
+    note: [
+      ['ws:my-notes:monday-memo', '월요일 회의 메모', '노트', S, '월요일 회의 메모.md'],
+      ['ws:my-notes:double-refund', '환불 중복 지급', '개념', S, '월요일 회의 메모.md'],
+      ['ws:my-notes:settlement', '정산 배치', '개념', S, '월요일 회의 메모.md'],
+      ['ws:my-notes:incident', '장애 회고', '개념', G, '월요일 회의 메모.md']
+    ]
+  };
+  // 관계: 어디서, 무슨 관계, 어디로, 신뢰도, 출처, 만든 때
+  var EDGE = {
+    code: [
+      ['RefundService.Issue', 'CALLS', 'RefundService.Validate', S, 'refund/service.go', '2초 전'],
+      ['RefundService.Issue', 'CALLS', 'IdempotencyKey.Check', S, 'refund/service.go', '2초 전'],
+      ['RefundService.Issue', 'CALLS', 'LedgerRepo.Append', S, 'refund/service.go', '2초 전'],
+      ['SettlementBatch.Run', 'CALLS', 'RefundService.Issue', S, 'settlement/batch.go', '오늘 09:12'],
+      ['SettlementBatch.Run', 'CALLS', 'LedgerRepo.Append', S, 'settlement/batch.go', '오늘 09:12'],
+      ['PaymentGateway.Capture', 'CALLS', 'RefundService.Issue', S, 'gateway/payment.go', '오늘 09:12'],
+      ['RefundService.Issue', 'IMPLEMENTS', '환불 처리', G, 'refund/service.go', '오늘 09:12'],
+      ['RefundService.Validate', 'IMPLEMENTS', '부분 환불', V, 'refund/service.go', '오늘 09:12']
+    ],
+    docs: [
+      ['멱등성 키 결정 기록.md', 'DECIDES', '멱등성 키', S, '멱등성 키 결정 기록.md', '오늘 09:12'],
+      ['정산 배치 설계서.md', 'DOCUMENTS', '정산 배치', S, '정산 배치 설계서.md', '오늘 09:12'],
+      ['2027 결제 장애 회고.pdf', 'ABOUT', '환불 중복 지급', G, '2027 결제 장애 회고.pdf', '오늘 09:12'],
+      ['환불 중복 지급', 'SIMILAR_TO', '장애 회고', G, '2027 결제 장애 회고.pdf', '오늘 09:12'],
+      ['부분 환불', 'ABOUT', '원장', G, '환불 정책 개정안.docx', '11분 전'],
+      ['환불 정책 개정안.docx', 'REFERENCES', '부분 환불', V, '환불 정책 개정안.docx', '11분 전']
+    ],
+    note: [
+      ['월요일 회의 메모', 'REFERENCES', '환불 중복 지급', S, '월요일 회의 메모.md', '1시간 전'],
+      ['월요일 회의 메모', 'REFERENCES', '정산 배치', S, '월요일 회의 메모.md', '1시간 전'],
+      ['월요일 회의 메모', 'ABOUT', '장애 회고', G, '월요일 회의 메모.md', '1시간 전']
+    ]
+  };
+  var Q = {
+    calls: ['code', "MATCH (a:Symbol)-[r:CALLS]->(b:Symbol)\nWHERE b.name = 'RefundService.Issue'\nRETURN a.name, count(r) AS sites, r.confidence, r.source\nORDER BY sites DESC"],
+    why: ['docs', "MATCH (d:Document)-[r:DECIDES]->(x:Decision)\nRETURN x.name, d.name, r.confidence\nLIMIT 20"],
+    weak: ['docs', "MATCH (a)-[r]->(b)\nWHERE r.confidence = 'INFERRED'\nRETURN a.name, type(r), b.name, r.source\nLIMIT 20"],
+    write: ['code', "MATCH (n:Symbol)\nWHERE n.name = 'RefundService.Issue'\nSET n.name = 'RefundService.Pay'\nRETURN n"]
+  };
+  var bucket = 'code', table = 'node';
+
+  function kinds() {
+    var at = table === 'node' ? 2 : 1;
+    var seen = (table === 'node' ? NODE : EDGE)[bucket] || [];
+    var list = seen.map(function (r) { return r[at]; }).filter(function (k, i, a) { return a.indexOf(k) === i; });
+    $('f-kind').innerHTML = '<option value="">' + (table === 'node' ? '모든 유형' : '모든 관계') + '</option>' +
+      list.map(function (k) { return '<option>' + k + '</option>'; }).join('');
+  }
+  function draw() {
+    var old = bucket === 'old', node = table === 'node';
+    $('t-h').textContent = B[bucket].name;
+    $('export').disabled = old;
+    $('stored').hidden = !old;
+    $('foot').hidden = old;
+    document.querySelector('.filters').hidden = old;
+    if (old) { $('wrap').hidden = true; $('none').hidden = true; return; }
+    var all = (node ? NODE : EDGE)[bucket];
+    var text = $('f-text').value.trim().toLowerCase(), kind = $('f-kind').value, conf = $('f-conf').value;
+    var rows = all.filter(function (r) {
+      return (!text || r.join(' ').toLowerCase().indexOf(text) >= 0) && (!kind || r[node ? 2 : 1] === kind) && (!conf || r[3] === conf);
+    });
+    var heads = node ? ['식별자', '이름', '유형', '버킷', '신뢰도', '출처'] : ['어디서', '무슨 관계', '어디로', '신뢰도', '출처', '만든 때'];
+    $('heads').innerHTML = '<tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
+    $('rows').innerHTML = rows.map(function (r) {
+      var c = '<span class="conf ' + CLS[r[3]] + '">' + r[3] + '</span>';
+      var cells = node
+        ? ['<span class="mono">' + r[0] + '</span>', '<b>' + r[1] + '</b>', '<span class="kind">' + r[2] + '</span>', B[bucket].name, c, r[4]]
+        : ['<b>' + r[0] + '</b>', '<span class="mono">' + r[1] + '</span>', '<b>' + r[2] + '</b>', c, r[4], '<span class="muted">' + r[5] + '</span>'];
+      return '<tr><td>' + cells.join('</td><td>') + '</td></tr>';
+    }).join('');
+    $('wrap').hidden = !rows.length;
+    $('none').hidden = !!rows.length;
+    var total = B[bucket][table];
+    $('count').textContent = rows.length === all.length
+      ? (node ? '노드 ' : '관계 ') + total + '개 중 1~' + all.length
+      : '이 쪽의 ' + all.length + '줄 중 ' + rows.length + '줄이 맞습니다';
+    $('pages').textContent = '1 / ' + Math.ceil(Number(total.replace(',', '')) / all.length).toLocaleString();
+  }
+  function reset() { $('f-text').value = ''; $('f-conf').value = ''; kinds(); draw(); }
+  function show(id) {
+    document.querySelectorAll('[data-pane="result"]').forEach(function (p) { p.hidden = p.id !== 'r-' + id; });
+  }
+  function run() {
+    var text = $('q').value;
+    // 따옴표 안의 글자는 빼고 바꾸는 말이 있는지 본다.
+    var hit = text.replace(/'[^']*'|"[^"]*"/g, '').match(/\b(CREATE|MERGE|SET|DELETE|REMOVE|DROP|INSERT|LOAD)\b/i);
+    if (hit) { $('word').textContent = hit[1].toUpperCase(); return show('blocked'); }
+    var name = Object.keys(Q).filter(function (k) { return Q[k][1] === text.trim() && Q[k][0] === $('q-bucket').value; })[0];
+    show(name || 'empty');
+  }
+  function load(name) { $('q-bucket').value = Q[name][0]; $('q').value = Q[name][1]; run(); }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.bucket) {
+      bucket = t.dataset.bucket;
+      document.querySelectorAll('[data-bucket]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });
+      reset();
+    }
+    if (t.dataset.table) { table = t.dataset.table; reset(); }
+    if (t.dataset.q) load(t.dataset.q);
+    if (t.id === 'clear') reset();
+    if (t.id === 'run') run();
+  });
+  $('f-text').addEventListener('input', draw);
+  $('f-kind').addEventListener('change', draw);
+  $('f-conf').addEventListener('change', draw);
+  reset();
+  load('calls');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문서와 링크 — 지식 스튜디오</title>
+<link rel="stylesheet" href="ks.css">
+<style>
+  .intake { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-bottom: 16px; }
+  .intake > div { padding: 18px 20px; display: grid; gap: 12px; align-content: start; }
+  .intake > div + div { border-left: 1px solid var(--line); }
+  .drop { border: 2px dashed var(--line-strong); border-radius: var(--r-m); padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .drop.over { border-color: var(--teal); background: var(--teal-wash); }
+  .row-in { display: flex; gap: 8px; }
+  .row-in .input { flex: 1; min-width: 0; }
+  .model { display: grid; grid-template-columns: 20px 1fr auto; gap: 0 10px; align-items: start; cursor: pointer; }
+  input[type="radio"], input[type="checkbox"] { width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--teal); }
+
+  .q { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+  .q.cur { background: var(--teal-wash); border-left-color: var(--teal); }
+  .q button { border: 0; background: none; padding: 0; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
+  .q button b { display: block; }
+  .q button:hover b { text-decoration: underline; }
+
+  .preview { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr); }
+  .source { padding: 18px 22px; background: var(--paper); border-right: 1px solid var(--line); line-height: 1.85; }
+  .source h3 { margin: 20px 0 4px; }
+  .source .page { display: block; color: var(--muted); font-size: 0.83rem; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 6px; }
+  .source .page:first-of-type { border: 0; margin-top: 6px; padding-top: 0; }
+  .source mark { background: none; color: inherit; border-bottom: 2px solid var(--line-strong); padding: 1px 0; }
+  .source mark.hit { background: var(--indigo-wash); border-bottom-color: var(--indigo); }
+  .found { padding: 14px 20px 8px; }
+  .found h3 { margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line-strong); }
+  .found h3:first-child { margin-top: 0; }
+  .item { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; gap: 7px; }
+  .item.out .what { opacity: 0.5; text-decoration: line-through; }
+  .item .what { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+  .item .what b { font-weight: 650; }
+  .item .what i { font-style: normal; color: var(--indigo); }
+  .item .what .conf { margin-left: auto; }
+  .item .what input { font: inherit; width: 9em; height: 28px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: var(--r-s); color: var(--ink); background: var(--surface); }
+  .item .do { display: flex; align-items: center; gap: 4px; }
+  .item .do .ref { margin-right: auto; padding-left: 0; }
+  .item .seg button { padding: 2px 10px; font-size: 0.87rem; }
+  .commit { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 20px; background: var(--surface); border-top: 2px solid var(--teal); border-radius: 0 0 var(--r-l) var(--r-l); }
+  .commit .sum { margin-right: auto; }
+  .commit .field { display: flex; align-items: center; gap: 8px; }
+  .commit .field label { white-space: nowrap; }
+  .holds-sticky { overflow: visible !important; }
+  .holds-sticky .panel-head { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  @media (max-width: 1000px) {
+    .intake, .preview { grid-template-columns: 1fr; }
+    .intake > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    .source { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body data-verb="넣기" data-page="docs.html" data-vessel="1">
+<main>
+  <div class="page-head">
+    <div>
+      <h1>문서에서 무엇을 뽑을지 보고 담습니다</h1>
+      <p>개념과 관계를 먼저 뽑아 보여 드립니다. 고른 것만 버킷에 들어갑니다.</p>
+    </div>
+  </div>
+
+  <section class="panel flush intake" aria-label="문서 넣는 곳과 추출 모델">
+    <div>
+      <div class="drop" id="drop">
+        <div><b>파일을 여기에 끌어다 놓으세요</b><br><span class="muted small">여러 개를 한꺼번에 놓아도 됩니다.</span></div>
+        <button class="btn" type="button" data-toast="파일 고르는 창을 엽니다.">파일 고르기</button>
+      </div>
+      <form class="row-in" id="url-form"><input class="input" id="url" type="url" required aria-label="문서 주소" placeholder="https:// 로 시작하는 주소 붙여 넣기"><button class="btn" type="submit">주소 넣기</button></form>
+      <div>
+        <div class="chips"><span class="chip">마크다운</span><span class="chip">PDF·논문</span><span class="chip">오피스 문서</span><span class="chip">이미지·다이어그램</span><span class="chip">영상·음성</span></div>
+        <p class="muted small" style="margin-top:8px">영상과 음성은 이 기기에서 글로 옮긴 뒤 뽑습니다. 이미지는 그림을 읽는 모델이 있어야 하고, 뽑을 때마다 결과가 조금 다를 수 있습니다.</p>
+      </div>
+    </div>
+    <div>
+      <h2>추출을 맡는 모델</h2>
+      <label class="model"><input type="radio" name="model" value="local" checked><span><b>이 기기의 Ollama</b> <span class="chip on">기본</span><br><span class="muted small">자료가 밖으로 나가지 않습니다.</span></span><span class="small">3건에 약 4분, 0원</span></label>
+      <label class="model"><input type="radio" name="model" value="cloud"><span><b>바깥 모델</b><br><span class="muted small">더 빠르지만 문서 글을 밖으로 보냅니다.</span></span><span class="small">3건에 약 1분, 420원</span></label>
+      <p class="note warn small" id="cloud-note" hidden>추출을 시작하면 고른 문서의 글이 이 기기 밖으로 나갑니다. 쓸 모델은 <a href="settings.html">설정</a>에서 고릅니다.</p>
+      <p class="muted small" id="local-note">뽑는 질은 모델에 따라 다릅니다. 짐작한 것은 「추론」, 애매한 것은 「모호」로 표시합니다.</p>
+    </div>
+  </section>
+
+  <div class="split left-side">
+    <section class="panel flush">
+      <div class="panel-head" style="padding:14px 16px"><h2>대기 목록</h2><span class="muted small">골라서 넣습니다</span></div>
+      <div id="queue">
+        <div class="q cur"><input type="checkbox" checked data-min="2" data-won="260" aria-label="2027 결제 장애 회고.pdf 넣기"><button type="button" aria-current="true" data-show="doc-a" data-group="doc"><b>2027 결제 장애 회고.pdf</b><span class="muted small">12쪽, <span class="est">약 2분, 0원</span><br>앞 3쪽을 먼저 뽑아 봄</span></button></div>
+        <div class="q"><input type="checkbox" checked data-min="1" data-won="90" aria-label="정산 배치 설계서.md 넣기"><button type="button" data-show="doc-b" data-group="doc"><b>정산 배치 설계서.md</b><span class="muted small">글자 8,400개, <span class="est">약 1분, 0원</span></span></button></div>
+        <div class="q"><input type="checkbox" checked data-min="1" data-won="70" aria-label="멱등성 키 결정 기록.md 넣기"><button type="button" data-show="doc-c" data-group="doc"><b>멱등성 키 결정 기록.md</b><span class="muted small">글자 5,100개, <span class="est">약 1분, 0원</span></span></button></div>
+      </div>
+      <div style="padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)">
+        <span id="total"><b>3건 고름</b>, 약 4분, 0원</span>
+        <button class="btn small" id="run" type="button" style="justify-self:start">고른 문서 추출하기</button>
+      </div>
+      <div style="padding:14px 16px">
+        <h3>반복 문서로 보여 뺀 것</h3>
+        <p class="small" style="margin:6px 0 8px"><b>환불 정책 개정안 (1).docx</b><br><span class="muted">11분 전에 담은 「환불 정책 개정안.docx」와 98% 같습니다.</span></p>
+        <button class="btn small" type="button" data-toast="반복 문서지만 대기 목록에 올렸습니다.">그래도 넣기</button>
+      </div>
+    </section>
+
+    <section class="panel flush holds-sticky" aria-label="추출 미리 보기">
+      <div id="doc-a" data-pane="doc">
+        <div class="panel-head">
+          <div><h2>2027 결제 장애 회고.pdf</h2><span class="muted small">12쪽 가운데 앞 3쪽을 뽑아 본 결과입니다. 아직 담기지 않았습니다.</span></div>
+          <div class="chips"><span class="chip tool">Graphify</span><span class="chip tool">Ollama</span></div>
+        </div>
+        <div class="preview">
+          <article class="source" aria-label="원문 발췌">
+            <span class="page">1쪽</span>
+            <h3 style="margin-top:4px">요약</h3>
+            <p>14시 02분부터 41분 동안 결제 응답이 늦어졌다. 그 사이 <mark id="m1">같은 환불 요청이 두 번 처리되어 환불 중복 지급 37건이 생겼다</mark>.</p>
+            <span class="page">2쪽</span>
+            <h3 style="margin-top:4px">원인</h3>
+            <p><mark id="m2">RefundService.Issue 는 지급하기 전에 멱등성 키를 확인한다</mark>. 그러나 <mark id="m3">재시도 요청이 새 키를 달고 들어와 같은 환불인지 알아보지 못했다</mark>.</p>
+            <p style="margin-top:10px"><mark id="m4">같은 시각에 돌던 정산 배치가 원장을 오래 잡고 있었던 것으로 보인다</mark>. 응답이 늦어지자 재시도가 몰렸다.</p>
+            <span class="page">3쪽</span>
+            <h3 style="margin-top:4px">조치</h3>
+            <p><mark id="m5">재시도에도 처음 받은 키를 그대로 쓰도록 고쳤다</mark>. <mark id="m6">부분 환불도 같은 문제가 있는지는 더 살펴봐야 한다</mark>.</p>
+          </article>
+
+          <div class="found" id="found">
+            <h3>개념 5개</h3>
+            <div class="item" data-kind="c"><div class="what"><b>환불 중복 지급</b><span class="conf sure">확정</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m1">원문 1쪽</button></div></div>
+            <div class="item" data-kind="c"><div class="what"><b>멱등성 키</b><span class="muted small">이미 있는 개념에 합침</span><span class="conf sure">확정</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m2">원문 2쪽</button></div></div>
+            <div class="item" data-kind="c"><div class="what"><b>정산 배치</b><span class="muted small">이미 있는 개념에 합침</span><span class="conf sure">확정</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m4">원문 2쪽</button></div></div>
+            <div class="item" data-kind="c"><div class="what"><b>원장</b><span class="conf sure">확정</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m4">원문 2쪽</button></div></div>
+            <div class="item" data-kind="c"><div class="what"><b>부분 환불</b><span class="conf sure">확정</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m6">원문 3쪽</button></div></div>
+
+            <h3>관계 6개</h3>
+            <div class="item" data-kind="r"><div class="what"><b class="mono">RefundService.Issue</b><i>확인함</i><b>멱등성 키</b><span class="conf sure">확정</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m2">원문 2쪽</button></div></div>
+            <div class="item" data-kind="r"><div class="what"><b>새 키를 단 재시도</b><i>일으킴</i><b>환불 중복 지급</b><span class="conf guess">추론</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m3">원문 2쪽</button></div></div>
+            <div class="item" data-kind="r"><div class="what"><b>정산 배치</b><i>오래 잡음</i><b>원장</b><span class="conf guess">추론</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m4">원문 2쪽</button></div></div>
+            <div class="item" data-kind="r"><div class="what"><b>처음 키 다시 쓰기</b><i>막음</i><b>환불 중복 지급</b><span class="conf guess">추론</span></div><div class="do"><button class="btn quiet small ref" type="button" data-ref="m5">원문 3쪽</button></div></div>
+            <div class="item" data-kind="r" data-vague><div class="what"><b>정산 배치</b><i>일으킴</i><b>환불 중복 지급</b><span class="conf vague">모호</span></div><span class="muted small">원문이 「보인다」고만 적어 원인인지 분명하지 않습니다.</span><div class="do"><button class="btn quiet small ref" type="button" data-ref="m4">원문 2쪽</button></div></div>
+            <div class="item" data-kind="r" data-vague><div class="what"><b>부분 환불</b><i>같은 문제를 가짐</i><b>환불 중복 지급</b><span class="conf vague">모호</span></div><span class="muted small">아직 살펴보지 않았다고 적혀 있습니다.</span><div class="do"><button class="btn quiet small ref" type="button" data-ref="m6">원문 3쪽</button></div></div>
+          </div>
+        </div>
+        <div class="commit">
+          <div class="sum"><b id="sum-in"></b><br><span class="muted small" id="sum-rest"></span></div>
+          <div class="field"><label for="bucket">담을 버킷</label><select id="bucket" style="width:170px"><option>설계 문서</option><option>결제 서비스 코드</option><option>내 노트</option></select></div>
+          <button class="btn primary" id="commit" type="button">고른 것 담기</button>
+        </div>
+      </div>
+
+      <div id="doc-b" data-pane="doc" hidden>
+        <div class="panel-head"><h2>정산 배치 설계서.md</h2></div>
+        <div style="padding:20px"><div class="empty"><h3>아직 뽑아 보지 않았습니다</h3><p>앞부분만 먼저 뽑아 보면 담을 만한 문서인지 알 수 있습니다. 약 20초 걸립니다.</p><button class="btn primary" type="button" style="margin-top:14px" data-toast="「정산 배치 설계서.md」 앞부분을 뽑습니다.">앞부분 뽑아 보기</button></div></div>
+      </div>
+      <div id="doc-c" data-pane="doc" hidden>
+        <div class="panel-head"><h2>멱등성 키 결정 기록.md</h2></div>
+        <div style="padding:20px"><div class="empty"><h3>아직 뽑아 보지 않았습니다</h3><p>앞부분만 먼저 뽑아 보면 담을 만한 문서인지 알 수 있습니다. 약 15초 걸립니다.</p><button class="btn primary" type="button" style="margin-top:14px" data-toast="「멱등성 키 결정 기록.md」 앞부분을 뽑습니다.">앞부분 뽑아 보기</button></div></div>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="ks.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var items = all('#found .item');
+
+  // 항목마다 넣기·빼기(모호는 검수로 보내기)와 고치기를 붙인다
+  items.forEach(function (it) {
+    var vague = it.hasAttribute('data-vague');
+    var names = vague ? [['넣기', 'in'], ['빼기', 'out'], ['검수로 보내기', 'review']] : [['넣기', 'in'], ['빼기', 'out']];
+    var first = vague ? 'review' : 'in';
+    it.dataset.pick = first;
+    it.querySelector('.do').insertAdjacentHTML('beforeend',
+      '<button class="btn quiet small" type="button" data-fix>고치기</button><div class="seg" role="group" aria-label="이 항목을 어떻게 할지">' +
+      names.map(function (n) { return '<button type="button" data-pick="' + n[1] + '" aria-pressed="' + (n[1] === first) + '">' + n[0] + '</button>'; }).join('') + '</div>');
+  });
+  function count(pick, kind) { return items.filter(function (i) { return i.dataset.pick === pick && (!kind || i.dataset.kind === kind); }).length; }
+  function sum() {
+    $('sum-in').textContent = '개념 ' + count('in', 'c') + '개, 관계 ' + count('in', 'r') + '개를 담습니다';
+    $('sum-rest').textContent = '검수로 보낼 것 ' + count('review') + '개, 뺀 것 ' + count('out') + '개';
+    $('commit').disabled = count('in') + count('review') === 0;
+  }
+  function show(ref) { all('.source mark').forEach(function (m) { m.classList.toggle('hit', m.id === ref); }); }
+  $('found').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var it = b.closest('.item');
+    if (b.dataset.ref) { show(b.dataset.ref); $(b.dataset.ref).scrollIntoView({ block: 'nearest' }); }
+    if (b.dataset.pick) { it.dataset.pick = b.dataset.pick; it.classList.toggle('out', b.dataset.pick === 'out'); sum(); }
+    if (b.hasAttribute('data-fix')) {
+      var editing = all('.what input', it);
+      if (!editing.length) {
+        all('.what b, .what i', it).forEach(function (n) {
+          var f = document.createElement('input'); f.value = n.textContent; f.setAttribute('aria-label', n.tagName === 'I' ? '관계 이름' : '개념 이름');
+          n.hidden = true; n.after(f);
+        });
+        it.querySelector('.what input').focus(); b.textContent = '고친 것 저장';
+      } else {
+        editing.forEach(function (f) { var n = f.previousElementSibling; if (f.value.trim()) n.textContent = f.value.trim(); n.hidden = false; f.remove(); });
+        b.textContent = '고치기'; window.ksToast('고친 이름으로 담습니다.');
+      }
+    }
+  });
+  items.forEach(function (it) { it.addEventListener('mouseenter', function () { show(it.querySelector('[data-ref]').dataset.ref); }); });
+  $('commit').addEventListener('click', function () {
+    window.ksToast('「' + $('bucket').value + '」에 ' + count('in') + '개를 담고 ' + count('review') + '개를 검수로 보냈습니다.');
+  });
+
+  // 대기 목록: 고른 문서와 모델에 맞춰 시간과 비용을 다시 셈한다
+  function total() {
+    var cloud = document.querySelector('input[name="model"]:checked').value === 'cloud', n = 0, min = 0, won = 0;
+    all('#queue .q').forEach(function (q) {
+      var c = q.querySelector('input');
+      q.querySelector('.est').textContent = cloud ? '약 20초, ' + c.dataset.won + '원' : '약 ' + c.dataset.min + '분, 0원';
+      if (c.checked) { n++; min += +c.dataset.min; won += +c.dataset.won; }
+    });
+    $('total').innerHTML = n ? '<b>' + n + '건 고름</b>, ' + (cloud ? (n === 3 ? '약 1분' : '약 ' + n * 20 + '초') + ', ' + won + '원' : '약 ' + min + '분, 0원') : '<b>고른 문서가 없습니다</b>';
+    $('run').disabled = !n;
+    $('cloud-note').hidden = !cloud; $('local-note').hidden = cloud;
+  }
+  all('input[name="model"], #queue input').forEach(function (i) { i.addEventListener('change', total); });
+  $('run').addEventListener('click', function () { window.ksToast('고른 문서를 추출합니다. 끝나면 여기서 골라 담을 수 있습니다.'); });
+  $('queue').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    all('#queue .q').forEach(function (q) {
+      var on = q.contains(b); q.classList.toggle('cur', on);
+      if (on) q.querySelector('button').setAttribute('aria-current', 'true'); else q.querySelector('button').removeAttribute('aria-current');
+    });
+  });
+
+  $('url-form').addEventListener('submit', function (e) { e.preventDefault(); $('url').value = ''; window.ksToast('주소를 읽어 대기 목록에 올립니다.'); });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); $('drop').classList.add('over'); });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault(); $('drop').classList.remove('over');
+    var n = e.dataTransfer.files.length;
+    window.ksToast(n ? '파일 ' + n + '개를 대기 목록에 올렸습니다.' : '파일이 아니어서 넣지 못했습니다.');
+  });
+  show('m1'); sum(); total();
+})();
+</script>
+</body>
+</html>

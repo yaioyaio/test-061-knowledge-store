@@ -22,6 +22,15 @@ vi.mock('next/navigation', () => ({
   useRouter: () => routerStub,
   useParams: () => paramsStub,
 }));
+// 지시 487: 버킷 이름 훅은 가짜로 — 순서형 stubFetch 가 GET /buckets 에 응답을 빼앗기지 않게 한다.
+const bucketNamesStub = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+vi.mock('@/src/lib/use-bucket-names', () => ({
+  useBucketNames: () => bucketNamesStub.value,
+}));
+
+afterEach(() => {
+  bucketNamesStub.value = {};
+});
 
 /** 단계 행렬 스텁 — 서버 물리 방향 6단계 (지시 32 D-23). */
 function stepsBody(states: string[]) {
@@ -842,5 +851,14 @@ describe('지시 388 · 지시 403 — 화면 19 보정', () => {
     // 이펙트 cleanup 플러시가 별단계라 실제 조건으로 기다린다 (값은 그대로).
     await waitFor(() => expect(getShellTransitioning()).toBe(false));
     await waitFor(() => expect(getShellStatusText()).toBeNull());
+  });
+});
+
+describe('지시 486 — 병합 대상 버킷 이름', () => {
+  it('소스 버킷 두 개는 이름 나열로 보인다', async () => {
+    bucketNamesStub.value = { b1: '개인 노트', b2: '지식 / 문서' };
+    stubFetch([{ status: 200, body: RUNNING }]);
+    render(<MigrationStatusPage />);
+    await waitFor(() => expect(screen.getByText('병합 대상: 개인 노트 + 지식 / 문서 → gid 보존, 관계 재바인딩')).toBeInTheDocument());
   });
 });
